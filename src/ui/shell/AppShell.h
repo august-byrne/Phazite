@@ -22,10 +22,12 @@
 #include "services/AssistantChat.h"
 #include "services/CatalogueInstalls.h"
 #include "services/ChatSetup.h"
+#include "services/UsageNumbers.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
 #include "ui/browser/CataloguePage.h"
 #include "ui/components/ModalCard.h"
+#include "ui/input/DropScroll.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/input/TextFieldRelease.h"
 #include "ui/mixer/DevicesView.h"
@@ -75,8 +77,8 @@ public:
     // Which panels show, which fills the window, and their sizes (PanelLayout.h); the settings keep them (ShellLayout.h).
     const PanelLayout& getPanelLayout() const noexcept { return layout.getPanelLayout(); }
 
-    // The bars along the top and the bottom. The window gives the title bar its menus and its own buttons (Windows), and
-    // asks it what its frame does where.
+    // The bars along the top and the bottom. The window gives the title bar its menus and, where it is the window's own, the
+    // window's buttons, and asks it what its frame does where.
     TitleBar& getTitleBar() noexcept { return titleBar; }
     StatusBar& getStatusBar() noexcept { return statusBar; }
     ActivityBar& getActivityBar() noexcept { return activityBar; } // whose settings' icon the window marks for an update
@@ -90,6 +92,15 @@ public:
     // What Phazite tells without asking, news or a problem, in a card over the bottom right corner (Notices.h).
     Notices& getNotices() noexcept { return notices; }
 
+    // What listeners wrote about the open project's song on its share links, which outlives this: shown above the playlist's
+    // tracks and in the Project view, with its commands (addCommands(), before which this is called). Without a call, where
+    // Phazite has no sharing server, nothing of that is here.
+    void setListenerNotes (ListenerNotes*);
+
+    // Which part of Phazite, as its usage numbers count them, a component of this one's is in, docked or in a window of its
+    // own; none for what is in none, such as a divider, and what isn't this one's.
+    std::optional<UsageNumbers::Part> findPart (const juce::Component&) const;
+
     // A card over the whole window, the title bar included (ui/components/ModalCard.h: the settings, as VS Code's modal
     // editor), in front of everything else here, which takes the window's clicks and keys until it closes: by its Close,
     // Escape, a press around it, or closeModal(). The keys it lets through run the few commands of the window the gate lets run
@@ -102,8 +113,8 @@ public:
     // Shows the catalogue's page with what it lists chosen (Get More Sound Packs... shows the sound packs).
     void showCatalogue (CataloguePage::Show);
 
-    // How far the panels keep from the window's sides: the band there that resizes a restored window on Windows, whose
-    // scroll bars it would take (app/MainWindow.h). The bars across the top and the bottom reach the sides.
+    // How far the panels keep from the window's sides: the band there that resizes a restored window with Phazite's title bar,
+    // whose scroll bars it would take (app/MainWindow.h). The bars across the top and the bottom reach the sides.
     void setEdgeInset (int);
 
     // Swap from outside the Devices view (a drum sampler's pads in the device's own window, app/PluginWindow.h): the browser
@@ -235,6 +246,9 @@ private:
     // A press away from a text field gives the keys back to the window's shortcuts.
     TextFieldRelease textFieldRelease;
 
+    // What is held at an edge of a view that scrolls, to be dropped further on in it, scrolls it.
+    juce::SharedResourcePointer<DropScroll> dropScroll;
+
     // Over the panels, under the lesson's card: their corners and edges, each a card as VS Code's Modern UI's.
     PanelCards cards;
 
@@ -266,6 +280,11 @@ private:
                          computerKeyboard };
 
     void setScrollingContinuously (bool); // in every editor that follows playback, kept in the settings
+
+    ListenerNotes* listenerNotes = nullptr;                        // setListenerNotes()
+    void setListenerNotesShown (bool);                             // in the settings, which this follows:
+    void followListenerNotesSetting();                             // whether the playlist shows them, and Phazite looks for more by itself
+    void showLookResult (const juce::String& problem, int numNew); // of a look for new ones that the user asked for, as a notice
 
     // The editor the time line's commands act on: the one used last, while it shows; or one that shows, the playlist first.
     TimelineEditor* getTimelineEditorInUse();

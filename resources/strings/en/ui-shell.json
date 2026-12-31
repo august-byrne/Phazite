@@ -75,6 +75,11 @@
         "description": "While the song plays, keeps the playhead in the middle and scrolls the song under it, rather than turning the page at the edge.",
         "synonyms": "smooth scrolling, stationary playhead, centered playhead, scroll in play, follow"
       },
+      "listenerNotes": {
+        "name": "Listener Notes",
+        "description": "Shows what listeners wrote about the song on its share links above the tracks, each note at its bar, and looks for new ones by itself.",
+        "synonyms": "comments, feedback, annotations, review, share link, collaborate"
+      },
       "maximizePanel": {
         "name": "Maximize the Panel in Use",
         "description": "Fills the window with the panel you are using (the one with the keyboard focus), the others hidden until you restore them, or brings them back.",
@@ -221,7 +226,8 @@
     "press": "press {{key}}",
     "pressFirst": "Press {{key}}",
     "lateDevice": "{{device}} ({{time}})",
-    "tryAgain": "Try Again"
+    "tryAgain": "Try Again",
+    "dontSend": "Don't Send"
   },
   "packs_note": "The sound packs as the window offers them (src/ui/shell/PackRow.cpp, PackCard.cpp, Welcome.cpp): a pack's row with its buttons and what became of its download, the page that lists the packs, and the card that offers the pack a preset needs. {{size}} is a size as the system writes it (73.3 MB); {{folder}} a folder's whole path.",
   "packs": {
@@ -343,6 +349,14 @@
     "searchHint": {
       "withoutKey": "Search for any command with \"Search commands\" at the top.",
       "withKey": "Press {{key}} to search for any command."
+    },
+    "listenerNotes_note": "What a notice says once Phazite has looked for new listener notes because the user asked it to: that it couldn't, with why under it; or how many there are, and where they show. And versionNotOpened, with why under it, where the version of the song that a note is about was to be opened and couldn't be.",
+    "listenerNotes": {
+      "failed": "Couldn't look for new listener notes",
+      "found_one": "{{count}} new listener note",
+      "found_other": "{{count}} new listener notes",
+      "none": "No new listener notes",
+      "versionNotOpened": "Couldn't open the listener note's version"
     }
   },
   "assistantView_note": "The AI Assistant in the left panel (ui/shell/AssistantView.h).",
@@ -439,6 +453,13 @@
       "typeACommandE": "Type a command, e.g. undo"
     }
   },
+  "crashReport_note": "The window that asks, as Phazite opens after a crash, whether the crash's report is sent. \"The report\" is what a screen reader calls the box that shows it.",
+  "crashReport": {
+    "title": "Send a crash report?",
+    "about": "You can read it before it goes to Phazite's server. It says where in the code Phazite stopped, and nothing about your song.",
+    "report": "The report",
+    "send": "Send"
+  },
   "deviceNotices": {
     "titles": {
       "audioInputConnected": "Audio Input Connected",
@@ -473,6 +494,7 @@
       "format": "Format",
       "sampleRate": "Sample rate",
       "bitDepth": "Bit depth",
+      "bitRate": "Bit rate",
       "loudness": "Loudness",
       "target": "Target",
       "ceiling": "Ceiling",
@@ -491,6 +513,7 @@
       "format": "Format",
       "sampleRate": "Sample rate",
       "bitDepth": "Bit depth",
+      "bitRate": "Bit rate",
       "loudness": "Loudness",
       "file": "File",
       "exportProgress": "Export progress"
@@ -498,8 +521,10 @@
     "menu": {
       "theSong": "The song",
       "stemsAFileFor": "Stems: a file for each channel",
+      "shareLink": "Share link: a page that plays it",
       "wav": "WAV",
       "flacLosslessSmaller": "FLAC (lossless, smaller)",
+      "mp3SmallForSharing": "MP3 (small, for sharing)",
       "normalize": "Normalize"
     },
     "tooltips": {
@@ -522,6 +547,12 @@
       "dithered": "16-bit, dithered",
       "floating": "{{bits}}-bit float",
       "whole": "{{bits}}-bit"
+    },
+    "bitRates_note": "The bit rates to export an MP3 at: {{bitRate}} is in thousands of bits a second.",
+    "bitRates": {
+      "best": "{{bitRate}} kbps (best sound)",
+      "plain": "{{bitRate}} kbps",
+      "smallest": "{{bitRate}} kbps (smallest)"
     },
     "replace_note": "Asked before an export replaces a file or a folder: {{name}} is its name, {{path}} the whole path of the folder it is in.",
     "replace": {
@@ -554,6 +585,62 @@
     "controls": {
       "change": "Change...",
       "exportFile": "Export"
+    },
+    "share_note": "The window with Share link chosen: the song is sent to the sharing server, which gives a link to a page that plays it and takes listeners' notes. {{count}} is how many days a link lasts, {{songs}} of {{most}} songs are shared now, {{size}} is how big the song's sound is (\"6.6 MB\"), {{why}} why it failed (a sentence) and {{day}} the day the link ends (\"28 Jan 2027\").",
+    "share": {
+      "heading": "Share the Song",
+      "about_one": "Phazite sends the song to its sharing server, and you get a link to a page that plays it. Anyone who has the link can listen in a web browser and leave notes along the song. After {{count}} day the link ends, and its notes go.",
+      "about_other": "Phazite sends the song to its sharing server, and you get a link to a page that plays it. Anyone who has the link can listen in a web browser and leave notes along the song. After {{count}} days the link ends, and its notes go.",
+      "aboutMix_note": "In place of that, where the song goes to a link that is there: {{oldest}} is the version of the mix that goes, where the link holds no more.",
+      "aboutMix_one": "Phazite sends the song as the newest mix to a link you already share. Its listeners hear it first, and can switch to the ones before, each until {{count}} day after you shared it. The notes stay, and the link itself lasts another {{count}} day.",
+      "aboutMix_other": "Phazite sends the song as the newest mix to a link you already share. Its listeners hear it first, and can switch to the ones before, each until {{count}} days after you shared it. The notes stay, and the link itself lasts another {{count}} days.",
+      "aboutMixForOldest_one": "Phazite sends the song as the newest mix to a link you already share. Its listeners hear it first, and can switch to the ones before, each until {{count}} day after you shared it. The oldest, \"{{oldest}}\", goes to make room. The notes stay, and the link itself lasts another {{count}} day.",
+      "aboutMixForOldest_other": "Phazite sends the song as the newest mix to a link you already share. Its listeners hear it first, and can switch to the ones before, each until {{count}} days after you shared it. The oldest, \"{{oldest}}\", goes to make room. The notes stay, and the link itself lasts another {{count}} days.",
+      "hint": "The song goes as sound, Opus at 256 kbps, with its title, its version, its bars and its sections. Nothing else of the project is sent.",
+      "hintWithVersion_note": "The same where the project keeps the version of the song that is shared, as nearly all do.",
+      "hintWithVersion": "The song goes as sound, Opus at 256 kbps, with its title, its version, its bars and its sections. Nothing else of the project is sent. The project keeps this version of the song, so that you can open it again from a listener's note.",
+      "songTitle": "Title",
+      "version": "Version",
+      "versionHelp": "Tells listeners which mix of the song they hear, beside the day you share it",
+      "unnamedVersion": "Mix",
+      "unnamedVersion_note": "A version's name on the link's page, where the user gives none.",
+      "nextVersion": "{{mix}} {{number}}",
+      "nextVersion_note": "What the next mix on a link is called: \"Mix 2\" after \"Mix\".",
+      "sendTo": "Send to",
+      "sendTo_note": "Beside the list of links the song can go to.",
+      "newLink": "A new link",
+      "linkOf": "{{song}} ({{mix}})",
+      "linkOf_note": "A link the user already shares, by the title and the version of the mix its listeners hear first.",
+      "linkOfDay": "{{song}} ({{mix}}), {{day}}",
+      "linkOfDay_note": "The same with the day that mix was shared, where two links would read alike.",
+      "linkOfTime": "{{song}} ({{mix}}), {{day}}, {{time}}",
+      "linkOfTime_note": "The same with the time of day too (\"14:05\"), where they still would.",
+      "sendToHelp": "A new link, or one you already share, where the song goes as its newest mix",
+      "sendToHelpFirst": "Once you've shared a song, its next mixes can go to the same link",
+      "sharedNow": "Shared now",
+      "none": "None yet",
+      "looking": "Looking...",
+      "notKnown": "Not known right now",
+      "howMany": "{{songs}} of {{most}} songs",
+      "link": "Link",
+      "copyLink": "Copy Link",
+      "openPage": "Open Page",
+      "button": "Share",
+      "alreadyShared": "Shared under this title and version already: change one of them to share the song again",
+      "makingSound": "Making the song's sound...",
+      "sending": "Sending it ({{size}})...",
+      "failed": "The song wasn't shared. {{why}}",
+      "cancelled": "Sharing canceled.",
+      "done": "The link is copied, ready to paste. It ends on {{day}}.",
+      "doneMix": "The new mix is on the link, which is copied, ready to paste. It ends on {{day}}.",
+      "stops": "Stops sharing the song",
+      "stopTitle": "Stop sharing the song?",
+      "stopMessage": "It won't get a link.",
+      "stopMessageMix": "The link won't get this mix.",
+      "stopMessageMixForOldest": "The link won't get this mix. Its oldest one, \"{{oldest}}\", may already have made room for it.",
+      "stopMessageMixForOldest_note": "The same for a link that holds no more mixes: the oldest goes as the new one gets there, which may have been before the user stopped it.",
+      "stopSharing": "Stop Sharing",
+      "keepSharing": "Keep Sharing"
     }
   },
   "guide": {
@@ -878,7 +965,8 @@
       "fullTools": "Full",
       "aiPort": "AI Control port",
       "copySetup": "Copy Setup",
-      "newToken": "New Token"
+      "newToken": "New Token",
+      "show": "Show..."
     },
     "tooltips": {
       "resetSetting": "Reset Setting"
@@ -926,6 +1014,7 @@
       "makesEverythingInPhazites_note": "{{larger}} and {{smaller}} are the names of the commands that step through the sizes, {{where}} where they are in the menus (\"View > Interface Size\").",
       "makesEverythingInPhazites": "Makes everything in Phazite's windows bigger or smaller. {{larger}} and {{smaller}}, in {{where}}, step through these sizes.",
       "undoSteps": "Undo Steps",
+      "usageNumbersSent": "Usage Numbers Sent",
       "aiTools": "Tools",
       "smallForLocalModels": "Which commands an AI may run: Small, for local models, which choose best from a short list of tools; or Full, every command an AI may run.",
       "aiPort": "Port",
@@ -943,6 +1032,7 @@
       "versions": "Versions",
       "startup": "Startup",
       "updates": "Updates",
+      "privacy": "Privacy",
       "assistant": "AI Assistant",
       "aiControl": "AI Control",
       "shortcuts": "Shortcuts"
@@ -1051,6 +1141,62 @@
       "filter": "Filter Settings",
       "contents": "Contents",
       "sash": "Table of contents' edge"
+    }
+  },
+  "sharedSongsPanel_note": "The Shared Songs window: the songs shared by links from this copy of Phazite. {{song}} is a song's title, {{version}} its version's name, {{songs}} of {{most}} songs are shared now, {{day}} a day (\"28 Jan 2027\") and {{time}} a time of that day (\"14:05\"), {{path}} where the menus have Export Song, {{choice}} what to choose there.",
+  "sharedSongsPanel": {
+    "title": "Shared Songs",
+    "status": {
+      "looking": "Looking up the songs you share...",
+      "none": "You share no songs yet. To share one, use {{path}} and choose \"{{choice}}\".",
+      "noneYet": "You share no songs yet.",
+      "noneYet_note": "In the Export window, where the user is about to share one.",
+      "summary": "You share {{songs}} of the {{most}} songs you can share at a time. Whoever has a song's link can listen and leave notes until it ends.",
+      "copied": "Copied the link to \"{{song}}\".",
+      "stopping": "Stopping \"{{song}}\"...",
+      "stopped": "\"{{song}}\" is no longer shared."
+    },
+    "rows_note": "A song's row, whose parts screen readers say one after another; its tooltip says when exactly it ends.",
+    "rows": {
+      "made": "Shared on {{day}}",
+      "mixes_note": "In place of that, where the song has more than one mix: {{day}} is when the newest was shared.",
+      "mixes_one": "{{count}} mix, shared on {{day}}",
+      "mixes_other": "{{count}} mixes, the newest shared on {{day}}",
+      "silent": "Its sound hasn't arrived",
+      "silentHelp": "Its link plays nothing, and goes by itself within an hour",
+      "silentHelp_note": "A song's tooltip, where its sending broke off and it couldn't be taken down.",
+      "notes_one": "{{count}} note",
+      "notes_other": "{{count}} notes",
+      "notesSomeDone_note": "Where the user ticked some of the notes off, or all of them, as done.",
+      "notesSomeDone_one": "{{count}} note, {{done}} done",
+      "notesSomeDone_other": "{{count}} notes, {{done}} done",
+      "notesAllDone_one": "{{count}} note, done",
+      "notesAllDone_other": "{{count}} notes, all done",
+      "endsIn_one": "Ends in {{count}} day",
+      "endsIn_other": "Ends in {{count}} days",
+      "endsTomorrow": "Ends tomorrow at {{time}}",
+      "endsToday": "Ends today at {{time}}",
+      "ended": "Ended",
+      "endsOn": "Ends on {{day}} at {{time}}"
+    },
+    "controls": {
+      "stopSharing": "Stop Sharing...",
+      "back": "Back",
+      "back_note": "From the list back to the form that shares a song, in the Export window."
+    },
+    "tooltips": {
+      "copyLink": "Copies the song's link, to paste where its listeners get it",
+      "openPage": "Opens the song's page in your web browser, with the notes left there",
+      "stopSharing": "Ends the song's link now, and frees its place for another song"
+    },
+    "stop_note": "Asked before a song stops being shared: {{count}} is how many notes listeners left on it.",
+    "stop": {
+      "title": "Stop sharing \"{{song}}\"?",
+      "message": "Its link stops working at once.",
+      "messageWithNotes_one": "Its link stops working at once, and the {{count}} note on it goes too. If you see it in the song, it stays there.",
+      "messageWithNotes_other": "Its link stops working at once, and the {{count}} notes on it go too. The ones you see in the song stay there.",
+      "stopSharing": "Stop Sharing",
+      "keepSharing": "Keep Sharing"
     }
   },
   "shellLayout": {
@@ -1293,12 +1439,6 @@
     "projectName": {
       "unsaved": "{{name}} •",
       "unsavedTip": "{{name}}: changed since it was saved"
-    },
-    "window_note": "The window's buttons at the right of the title bar, as screen readers name them.",
-    "window": {
-      "minimize": "Minimize",
-      "maximize": "Maximize",
-      "restore": "Restore"
     }
   },
   "topBar": {
@@ -1416,6 +1556,28 @@
     },
     "installTip": "Closes Phazite, asking to save first, and installs the update"
   },
+  "usage_note": "The usage numbers (src/ui/shell/UsagePanels.cpp): the welcome window's page that asks whether Phazite may send them, and the window that shows what it sent last. The owner chose what they hold and that they are asked for (2026-12-30): should more be counted, these words say so first.",
+  "usage": {
+    "totals": "See Everyone's Numbers",
+    "totalsTip": "Opens the page with the totals in the browser",
+    "ask": {
+      "title": "Help make Phazite better",
+      "what": "Phazite can send usage numbers once a day: the date, its version, your system, how long you used each part of the window, how often each command ran, and whether Phazite crashed. They carry no name and no ID, and nothing from your songs, files or plug-ins. Anyone can see the totals.",
+      "send": "Send Usage Numbers",
+      "isOn": "Phazite sends them now.",
+      "isOff": "Phazite doesn't send them.",
+      "later_note": "{{privacy}} is the name of the settings' group they are in (\"Privacy\").",
+      "later": "{{privacy}}, in the settings, changes this at any time, and shows exactly what was sent last."
+    },
+    "sent": {
+      "title": "Usage Numbers Sent",
+      "last": "This is what Phazite sent last, word for word:",
+      "notYet": "Nothing was sent yet. This is today so far, which goes once the day is over:",
+      "never": "Phazite hasn't sent any usage numbers.",
+      "text_note": "What screen readers call the text that was sent.",
+      "text": "The numbers"
+    }
+  },
   "viewAreas": {
     "texts": {
       "playlistTheSongsTracks": "Playlist: the song's tracks and their clips, over time",
@@ -1479,9 +1641,9 @@
       "thisOutputIsBluetooth": "This output is Bluetooth, which adds about {{extra}} between a key and its sound: fine for listening, too slow for playing. For playing and recording, plug in wired headphones or speakers and choose them below.",
       "aNewProjectStarts": "A new project starts empty. Open an example song to hear what Phazite does and take it apart, or take a short lesson. {{examples}} and {{lessonsMenu}} have them too.",
       "welcomeToPhazite": "Welcome to Phazite",
-      "threeThingsToSet_note": "The first page's line: {{where}} is where the Welcome command is in the menus (\"Help > Welcome\"); without its name (no registry), threeThingsToSetAlone.",
-      "threeThingsToSet": "Three things to set up, all of them optional, and where to start. {{where}} brings this window back.",
-      "threeThingsToSetAlone": "Three things to set up, all of them optional, and where to start."
+      "thingsToSet_note": "The first page's line: {{where}} is where the Welcome command is in the menus (\"Help > Welcome\"); without its name (no registry), thingsToSetAlone.",
+      "thingsToSet": "A few things to set up, all of them optional, and where to start. {{where}} brings this window back.",
+      "thingsToSetAlone": "A few things to set up, all of them optional, and where to start."
     },
     "tooltips": {
       "playsABeepThrough": "Plays a beep through the output chosen below"

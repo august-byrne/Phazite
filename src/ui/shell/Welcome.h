@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The welcome window (docs/design.md, section 13): what Phazite asks when it first opens, a page at a time, all of it
 // optional. Which app's shortcuts to use ("Coming from...?"), the audio output, with a test sound, Phazite Sounds, the free
-// sounds that aren't part of Phazite's own download, and where to start: an example song or a lesson. Help > Welcome opens
-// it again, and Help > Phazite Sounds at its third page.
+// sounds that aren't part of Phazite's own download, whether Phazite may send its usage numbers (UsagePanels.h), and where to
+// start: an example song or a lesson. Help > Welcome opens it again, and Help > Phazite Sounds at its third page.
 #pragma once
 
 #include "PackRow.h"
+#include "UsagePanels.h"
+#include "ui/components/WrappedLabel.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -115,7 +117,7 @@ private:
     const std::function<void (const juce::String&)> run;
     juce::Label title, about, examplesHeading, lessonsHeading;
     juce::OwnedArray<juce::TextButton> examples, lessons;
-    juce::OwnedArray<juce::Label> exampleDescriptions;
+    juce::OwnedArray<WrappedLabel> exampleDescriptions;
 };
 
 //==============================================================================
@@ -123,27 +125,27 @@ class WelcomePanel : public juce::Component,
                      private juce::ChangeListener
 {
 public:
-    // Its pages, in order.
+    // Its pages, in order. That about the usage numbers is there only where they are given.
     enum Page
     {
         comingFrom,
         sound,
         sounds,
+        usage,
         start
     };
-
-    static constexpr int numPages = 4;
 
     // keymapName: the keymap in use. chooseKeymap: switches to another (the main window's). runCommand: runs the command of
     // an example song or a lesson, chosen on the last page (the app's registry), and then the window closes. nameCommand: a
     // command's name, as the registry has it, for the sentence that says where this window is in the menus; without it, or
     // where it names nothing, that sentence says no place.
     // isOutputBluetooth: whether the output is Bluetooth (EngineContext::getAudioOutput()); none, for an output never
-    // Bluetooth.
+    // Bluetooth. usageNumbers: none where there is no server to send them to.
     WelcomePanel (SoundPacks&, juce::AudioDeviceManager&, const juce::String& keymapName,
                   std::function<void (const juce::String& keymapName)> chooseKeymap,
                   std::function<void (const juce::String& commandID)> runCommand,
-                  std::function<juce::String (const juce::String& commandID)> nameCommand, std::function<bool()> isOutputBluetooth = {});
+                  std::function<juce::String (const juce::String& commandID)> nameCommand, std::function<bool()> isOutputBluetooth = {},
+                  UsageNumbers* usageNumbers = nullptr);
     ~WelcomePanel() override;
 
     void showPage (Page);
@@ -158,12 +160,14 @@ public:
 
     // For tests.
     juce::String getIntroText() const { return intro.getText(); }
+    juce::String getStepText() const { return stepLabel.getText(); }
     juce::TextButton& getCloseButton() noexcept { return closeButton; }
     juce::TextButton& getNextButton() noexcept { return nextButton; }
     juce::TextButton& getBackButton() noexcept { return backButton; }
     ComingFromPage& getComingFromPage() noexcept { return comingFromPage; }
     SoundPage& getSoundPage() noexcept { return soundPage; }
     SoundPackPage& getSoundPackPage() noexcept { return soundPackPage; }
+    UsagePage* getUsagePage() noexcept { return usagePage.get(); }
     StartPage& getStartPage() noexcept { return startPage; }
 
 private:
@@ -173,9 +177,12 @@ private:
     ComingFromPage comingFromPage;
     SoundPage soundPage;
     SoundPackPage soundPackPage;
+    std::unique_ptr<UsagePage> usagePage;
     StartPage startPage;
+    std::vector<std::pair<Page, juce::Component*>> pages; // those there are
     juce::TextButton backButton, closeButton, nextButton;
 
+    int getPageIndex() const; // among those there are
     void updateButtons();
     void close(); // calls onClose, and closes the dialog window
     void changeListenerCallback (juce::ChangeBroadcaster*) override { updateButtons(); }

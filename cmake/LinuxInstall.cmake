@@ -3,6 +3,8 @@
 #   cmake --build --preset linux-release --target archive
 #       makes build/linux-release/archive/Phazite-<version>-linux-<processor>.tar.xz with its SHA-256 beside it: Phazite as the
 #       rules install it, and packaging/linux/install.sh, which installs it for one user. tools/test-linux-archive.sh tries it.
+#       Beside it too, by its name and "-places.gz": the list that a crash report of that Phazite is read with
+#       (cmake/MakePlacesList.cmake), as what is installed has no symbols.
 #   cmake --install build/linux-release --component phazite --prefix <prefix> --strip
 #       installs it there, for every user or into a package
 
@@ -28,10 +30,13 @@ install(FILES "packaging/linux/${_phazite_id}.desktop" DESTINATION share/applica
 install(FILES "packaging/linux/${_phazite_id}.xml" DESTINATION share/mime/packages COMPONENT phazite)
 install(FILES resources/logo/phazite.svg DESTINATION share/icons/hicolor/scalable/apps RENAME "${_phazite_id}.svg" COMPONENT phazite)
 
+set(_phazite_archive_name "Phazite-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR}")
 add_custom_target(archive
-    COMMAND "${CMAKE_COMMAND}" "-DBUILD_FOLDER=${CMAKE_BINARY_DIR}"
-            "-DNAME=Phazite-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR}"
+    COMMAND "${CMAKE_COMMAND}" "-DBUILD_FOLDER=${CMAKE_BINARY_DIR}" "-DNAME=${_phazite_archive_name}"
             -P "${CMAKE_CURRENT_LIST_DIR}/MakeLinuxArchive.cmake"
+    COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:Phazite>" "-DVERSION=${PROJECT_VERSION}"
+            "-DLIST=${CMAKE_BINARY_DIR}/archive/${_phazite_archive_name}-places.gz"
+            -P "${CMAKE_CURRENT_LIST_DIR}/MakePlacesList.cmake"
     COMMENT "Making the archive of Phazite for Linux"
     VERBATIM)
 add_dependencies(archive Phazite) # and so PhaziteHost, which goes next to it

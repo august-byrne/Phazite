@@ -31,6 +31,7 @@ namespace
     static_assert (Settings::interfaceScale.range.contains (Settings::interfaceScale.defaultValue));
     static_assert (Settings::exportSampleRate.range.contains (Settings::exportSampleRate.defaultValue));
     static_assert (Settings::exportBitDepth.range.contains (Settings::exportBitDepth.defaultValue));
+    static_assert (Settings::exportBitRate.range.contains (Settings::exportBitRate.defaultValue));
     static_assert (Settings::exportLoudnessTarget.range.contains (Settings::exportLoudnessTarget.defaultValue));
     static_assert (Settings::exportTruePeakCeiling.range.contains (Settings::exportTruePeakCeiling.defaultValue));
     static_assert (Settings::recordingCorrection.range.contains (Settings::recordingCorrection.defaultValue));
@@ -60,6 +61,15 @@ juce::PropertiesFile::Options Settings::getFileOptions()
 juce::File Settings::getFolder()
 {
     return getFileOptions().getDefaultFile().getParentDirectory();
+}
+
+juce::File Settings::getLocalFolder()
+{
+#if JUCE_WINDOWS
+    return juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile (appName);
+#else
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (appName);
+#endif
 }
 
 bool Settings::get (const BoolSetting& setting) const

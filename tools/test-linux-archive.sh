@@ -1,9 +1,10 @@
 #!/bin/sh
 # Tries the archive of Phazite for Linux (cmake/LinuxInstall.cmake makes it) as somebody who downloaded it would: unpacks it,
 # starts Phazite from there, installs it, starts what it installed, installs it once more over that, and uninstalls it; and
-# then once more where somebody's programs and data are in folders of their own. All of it happens in a home folder made for
-# it, which goes at the end: nothing of the user's is read or changed. Phazite's window shows for a moment, so it needs a
-# display: on a machine without one, run it under xvfb-run. Close Phazite first.
+# then once more where somebody's programs and data are in folders of their own. And it crashes the installed Phazite, to see
+# that the report of it can be read (tools/read-crash.pl) with the list beside the archive. All of it happens in a home folder
+# made for it, which goes at the end: nothing of the user's is read or changed. Phazite's window shows for a moment, so it
+# needs a display: on a machine without one, run it under xvfb-run. Close Phazite first.
 #
 #   sh tools/test-linux-archive.sh build/linux-release/archive/Phazite-0.1.0-linux-x86_64.tar.xz
 #
@@ -12,6 +13,7 @@ set -eu
 
 [ -f "${1:-}" ] || { echo "Say which archive to try (the top of tools/test-linux-archive.sh)." >&2; exit 1; }
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+tools=$(cd "$(dirname "$0")" && pwd)
 name=$(basename "$archive" .tar.xz)
 failed=0
 
@@ -62,6 +64,25 @@ waits_for_phazite_to_close() {
     cmp "$(command -v sh)" "$app/Phazite"
 }
 
+# Phazite started whole, in a home folder that nothing else looks at, and ended by a signal as a fault of its own would end it:
+# its report's places are named with the list made with the archive, though the program has no symbols.
+leaves_a_report() {
+    ulimit -c 0
+    HOME="$work/crashed" "$app/Phazite" > /dev/null 2>&1 &
+    open=$!
+    # Once it catches the signal (the 11th), which it does as soon as its report's file is open. A minute is plenty for that.
+    tries=0
+    until caught=$(sed -n 's/^SigCgt:[[:space:]]*//p' "/proc/$open/status") && [ $((0x${caught:-0} & 0x400)) -ne 0 ]; do
+        tries=$((tries + 1))
+        kill -0 "$open" && [ "$tries" -lt 600 ] || { echo "It catches no signal."; kill "$open"; return 1; }
+        sleep 0.1
+    done
+    kill -s SEGV "$open"
+    wait "$open" 2> /dev/null || true
+    perl "$tools/read-crash.pl" "${archive%.tar.xz}-places.gz" "$(find "$work/crashed" -name Running.txt)" > "$work/report" 2>&1 || true
+    grep -q ' juce::JUCEApplicationBase::main(.*) + 0x' "$work/report" || { cat "$work/report"; return 1; }
+}
+
 # A program of the user's own by Phazite's name, a link here: install.sh neither writes over it nor takes it away.
 make_own_program() { mkdir -p "$HOME/.local/bin" && ln -sfn /bin/true "$HOME/.local/bin/phazite"; }
 own_program_is_there() { [ "$(readlink "$HOME/.local/bin/phazite")" = /bin/true ]; }
@@ -101,6 +122,7 @@ check "its icon is there" [ -s "$data/icons/hicolor/scalable/apps/$id.svg" ]
 check "projects open in it" lists_type application/x-phazite-project .phazite
 check "projects are its own" lists_entry application/x-phazite-project
 check "DAWproject files are offered to it" lists_entry application/x-dawproject
+check "a crash of it leaves a report that can be read" leaves_a_report
 check "it doesn't install over a Phazite that is open" waits_for_phazite_to_close
 rm "$app/NOTICES.txt"
 check "it installs over the one installed" "$from/install.sh"

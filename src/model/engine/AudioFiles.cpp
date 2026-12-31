@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AudioFiles.h"
+#include "Mp3File.h"
 #include "devices/core/Clock.h"
 #include "devices/core/Processor.h"
 #include "model/base/Json.h"
@@ -502,7 +503,7 @@ namespace
 {
     std::unique_ptr<juce::AudioFormatReader> keepIfSound (juce::AudioFormatReader* made)
     {
-        std::unique_ptr<juce::AudioFormatReader> reader (made);
+        auto reader = readMp3InPlace (std::unique_ptr<juce::AudioFormatReader> (made));
 
         if (reader == nullptr || ! std::isfinite (reader->sampleRate) || reader->sampleRate <= 0.0 || reader->sampleRate > highestSampleRate
             || reader->numChannels == 0 || reader->lengthInSamples < 0)

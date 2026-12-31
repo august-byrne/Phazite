@@ -467,7 +467,7 @@ TEST_CASE ("A key that is + itself is written as one")
 TEST_CASE ("A held key runs its command once, unless the command takes a step")
 {
     // Holding Space used to start and stop playing over and over as the key repeated.
-    int toggles = 0, steps = 0, releases = 0;
+    int toggles = 0, steps = 0, repeats = 0, releases = 0;
 
     phazite::ui::Keymap keymap;
     keymap.name = "Test";
@@ -483,7 +483,12 @@ TEST_CASE ("A held key runs its command once, unless the command takes a step")
     toggle.keyReleased = [&releases] { ++releases; };
     registry.add (std::move (toggle));
 
-    auto step = makeCommand ("test.step", "Step", [&steps] { ++steps; });
+    auto step = makeCommand ("test.step", "Step",
+                             [&]
+                             {
+                                 ++steps;
+                                 repeats += keys.isRepeating() ? 1 : 0; // which what counts its uses asks
+                             });
     step.repeatsWhileHeld = true;
     registry.add (std::move (step));
 
@@ -498,6 +503,8 @@ TEST_CASE ("A held key runs its command once, unless the command takes a step")
 
     CHECK (toggles == 1);
     CHECK (steps == 3);
+    CHECK (repeats == 2);
+    CHECK_FALSE (keys.isRepeating());
     CHECK (releases == 0);
 
     // Let go (no key is really down while the tests run), and pressed again.
@@ -505,6 +512,9 @@ TEST_CASE ("A held key runs its command once, unless the command takes a step")
     CHECK (releases == 1);
     CHECK (keys.keyPressed (space, nullptr));
     CHECK (toggles == 2);
+    CHECK (keys.keyPressed (right, nullptr));
+    CHECK (steps == 4);
+    CHECK (repeats == 2);
 
     // A window that loses the keyboard lets go of its keys too.
     keys.releaseHeldKeys();

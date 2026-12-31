@@ -3,6 +3,7 @@
 
 #include "AppCommands.h"
 #include "AppServices.h"
+#include "CrashWriter.h"
 #include "MainWindow.h"
 #include "ProjectSession.h"
 #include "RunMarker.h"
@@ -196,6 +197,9 @@ public:
             // What a second start hands over from now on, taken once the message loop runs.
             secondStart = std::make_unique<SecondStart> ([this] (const juce::String& line) { anotherInstanceStarted (line); });
 #endif
+
+            // What the last run wrote as it crashed, if it did, is put aside for the question, and this run's is made ready.
+            writeCrashesTo (CrashReports::begin (CrashReports::getDefaultFolder()), getApplicationVersion());
         }
 
         // The one engine context: the audio device, Phazite's engine on it and the plug-ins' helpers. The services load the
@@ -269,6 +273,7 @@ public:
 
         // An earlier update's installer goes, and a newer release is asked for if the user turned that on (services/Updates.h).
         services->updates.startUp();
+        services->crashReports.startUp(); // those that the user agreed to send, and the server couldn't take then
     }
 
     void shutdown() override
@@ -375,8 +380,21 @@ public:
         // cancels it, so that a quit's close it ends doesn't turn the ending off after it is set (setSessionEnding()).
         session->setSessionEnding (ending);
 
-        if (ending && ! session->isClosing() && ! isDialogShowing())
+        if (! ending)
+            return;
+
+        dropCrashQuestion();
+
+        if (! session->isClosing() && ! isDialogShowing())
             systemRequestedQuit();
+    }
+
+    // The question after a crash holds up no quit that gets here, the system's above all: it came by itself, and can come
+    // again. The window's own Close doesn't get here while a dialog is open.
+    void dropCrashQuestion()
+    {
+        if (mainWindow != nullptr)
+            mainWindow->dropCrashQuestion();
     }
 
     // A dialog the user is to finish first (such as "Save changes?"): not the window's hold on its input while a command
@@ -394,6 +412,8 @@ public:
         // progress window is no dialog to finish), and the close goes on to its question.
         if (session != nullptr)
             session->cancelWork();
+
+        dropCrashQuestion();
 
         if (isDialogShowing())
         {
@@ -426,8 +446,8 @@ public:
     }
 
 private:
-    // The smoke test's services: settings in memory, and its sounds, presets, updates and plug-ins installed from the
-    // catalogue in its own folder.
+    // The smoke test's services: settings in memory, and its sounds, presets, updates, usage numbers and plug-ins installed
+    // from the catalogue in its own folder.
     AppServicesOptions getSmokeTestServices() const
     {
         AppServicesOptions options;
@@ -435,6 +455,9 @@ private:
         options.packsFolder = smokeTestFolder.getChildFile ("Sounds");
         options.presetsFolder = smokeTestFolder.getChildFile ("Presets");
         options.updatesFolder = smokeTestFolder.getChildFile ("Updates");
+        options.sharedSoundsFolder = smokeTestFolder.getChildFile ("Shared Songs");
+        options.usageFolder = smokeTestFolder.getChildFile ("Usage Numbers");
+        options.crashFolder = smokeTestFolder.getChildFile ("Crash Reports");
         options.pluginInstalls.folder = smokeTestFolder.getChildFile ("Plug-ins");
         return options;
     }

@@ -1,4 +1,11 @@
 {
+  "windowButtons_note": "A window's own buttons, at the right of the title bar Phazite draws (the main window's, a dialog's, a plug-in's), as screen readers name them. restore is maximize's while the window is maximized. close is the window's own, not a button in a dialog (ui-components buttons.close).",
+  "windowButtons": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
   "themeFile": {
     "mistakes_note": "What is wrong with a theme's file (a design tokens file of colors), as the gallery shows it after the file's name and the line. {{token}} is a token's path (\"palette.text\"), {{group}} a group's name; $value, $type, $description, colorSpace, components, alpha and hex are the format's own words and stay as they are.",
     "mistakes": {

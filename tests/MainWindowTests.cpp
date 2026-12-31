@@ -10,14 +10,17 @@
 // (its dark mode, the keyboard's layout, the transparency setting) is there without a display server, as Linux CI has
 // none. On Windows also what needs a real window, as AppShellTests.cpp's detached panels do: the devices' windows, and
 // Full Screen, which Windows' kiosk mode makes of the window's own style; on Linux, Full Screen fills the display JUCE
-// knows of, which ScopedDisplay gives a machine without one.
+// knows of, as it centres the dialogs on it, which ScopedDisplay gives a machine without one.
 #include "TestHelpers.h"
 
 #include "GoldenFiles.h"
+#include "HelperWindows.h"
 #include "PaintCheck.h"
 #include "SandboxedPlugins.h"
+#include "SharingStandIn.h"
 #include "TestClips.h"
 #include "TestEngine.h"
+#include "TestLabels.h"
 #include "TestPacks.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
@@ -53,22 +56,33 @@
 #include "player/plugins/internal/PluginHost.h"
 #include "ui/browser/CataloguePage.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/WindowFrame.h"
 #include "ui/components/WindowServices.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/input/Keymap.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/input/PresetPick.h"
+#include "ui/playlist/Playlist.h"
+#include "ui/project/ProjectView.h"
+#include "ui/shell/CrashReportPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/GenreGuidePanel.h"
 #include "ui/shell/Lessons.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/ProgressionsPanel.h"
 #include "ui/shell/SettingsPanel.h"
+#include "ui/shell/ShareForm.h"
+#include "ui/shell/SharedSongsPanel.h"
+#include "ui/shell/TitleBar.h"
+#include "ui/shell/UsagePanels.h"
 #include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <initializer_list>
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -76,27 +90,20 @@ namespace
 {
 using phazite::test::dispatchPendingMessages;
 
-// A dialog of the main window's (or the New Project window), as JUCE's DialogWindow::LaunchOptions::launchAsync() makes it,
-// modal and deleted once it is closed, but on the desktop through a peer with no window behind it.
-class HeadlessDialog final : public juce::DialogWindow
+// A dialog of the main window's (or the New Project window), as ui::launchDialog() makes it, modal and deleted once it is closed,
+// but on the desktop through a peer with no window behind it.
+class HeadlessDialog final : public phazite::ui::Dialog
 {
 public:
     explicit HeadlessDialog (juce::DialogWindow::LaunchOptions& options)
-        : juce::DialogWindow (options.dialogTitle, options.dialogBackgroundColour, options.escapeKeyTriggersCloseButton, false)
+        : phazite::ui::Dialog (options),
+          owner (options.associatedComponent)
     {
-        if (options.content.willDeleteObject())
-            setContentOwned (options.content.release(), true);
-        else
-            setContentNonOwned (options.content.release(), true);
-
-        setResizable (options.resizable, options.useBottomRightCornerResizer);
-        setUsingNativeTitleBar (options.useNativeTitleBar);
         addToDesktop();
-        setVisible (true);
         enterModalState (true, nullptr, true);
     }
 
-    void closeButtonPressed() override { setVisible (false); } // as JUCE's own: hidden, it is dismissed, and deleted
+    const juce::Component* const owner; // the window it stays above
 
 protected:
     juce::ComponentPeer* createNewPeer (const juce::DesktopWindowOptions& options) override
@@ -104,6 +111,29 @@ protected:
         return phazite::test::createHeadlessPeer (*this, options);
     }
 };
+
+// Checks that a dialog has room for all it shows, at the size it opens in: each control whole inside what holds it, and none
+// too small to click.
+void checkRoom (juce::Component& content)
+{
+    INFO ("the room in " << content.getTitle());
+    CHECK (phazite::test::findCutControls (content).joinIntoString (", ") == juce::String());
+
+    for (auto* button : phazite::test::findAll<juce::Button> (content))
+    {
+        INFO ("the button " << button->getButtonText());
+        CHECK ((! button->isShowing() || std::min (button->getWidth(), button->getHeight()) >= 24)); // as WCAG 2.2 asks (2.5.8)
+    }
+
+    for (auto* label : phazite::test::findAll<juce::Label> (content))
+    {
+        if (! label->isShowing() || label->getText().isEmpty() || dynamic_cast<juce::ComboBox*> (label->getParentComponent()) != nullptr)
+            continue;
+
+        INFO ("the text " << label->getText() << " in " << label->getBounds().toString());
+        CHECK (phazite::test::showsWhole (*label));
+    }
+}
 
 // The main window, put on the desktop once it is made, through a peer with no window behind it, or a real one where a
 // test needs one (never shown).
@@ -140,10 +170,15 @@ struct MainScreen
     };
 
     // setUp: what to do before the window is made (the settings it starts with); screens: the screens' areas it sees (none:
-    // one of 1920 by 1040, so that the window is as large on every machine).
+    // one of 1920 by 1040, so that the window is as large on every machine); server: where songs are shared, none for a
+    // Phazite without one (the address given leads nowhere, and is asked nothing until a song is shared); crash: the report
+    // that the last run left, if it crashed.
     explicit MainScreen (std::function<void (phazite::Settings&)> setUp = {}, juce::Array<juce::Rectangle<int>> screensToUse = {},
-                         Peer peer = Peer::onNoScreen)
-        : screens (screensToUse.isEmpty() ? juce::Array<juce::Rectangle<int>> { juce::Rectangle<int> (0, 0, 1920, 1040) }
+                         Peer peer = Peer::onNoScreen, const juce::String& server = "https://share.example.com",
+                         const juce::String& crash = {})
+        : sharingServer (server),
+          crashFolder (makeCrashFolder (temp.folder.getChildFile ("Crash Reports"), crash)),
+          screens (screensToUse.isEmpty() ? juce::Array<juce::Rectangle<int>> { juce::Rectangle<int> (0, 0, 1920, 1040) }
                                           : std::move (screensToUse))
     {
         if (setUp != nullptr)
@@ -167,6 +202,7 @@ struct MainScreen
                                                 { return launch (options); },
                                                 .quit = [this] { quit(); },
                                                 .screens = [this] { return screens; },
+                                                .isInFront = [this] { return isInFront; },
                                                 .createPeer = [] (juce::Component& c, const juce::DesktopWindowOptions& options)
                                                 { return phazite::test::createHeadlessPeer (c, options); } });
         window->putOnDesktop (peer == Peer::onNoScreen);
@@ -179,6 +215,9 @@ struct MainScreen
         session.openAtStartup();
         dispatchPendingMessages();
         REQUIRE (session.getProject() != nullptr);
+
+        // Its first version, which is the song as it is once the folder was read: before a test edits it.
+        REQUIRE (phazite::test::waitForVersionHistory (session.getContext()));
     }
 
     ~MainScreen()
@@ -190,6 +229,19 @@ struct MainScreen
             delete dialog.getComponent();
 
         phazite::test::runTimersUntil ([this] { return ! services.library.isIndexing(); });
+    }
+
+    // As Phazite's start finds the folder of the crashes' reports after a run that left one there, or none.
+    static juce::File makeCrashFolder (const juce::File& folder, const juce::String& report)
+    {
+        if (report.isNotEmpty())
+        {
+            REQUIRE (folder.createDirectory().wasOk());
+            REQUIRE (folder.getChildFile ("Running.txt").replaceWithText (report, false, false, "\n"));
+            phazite::CrashReports::begin (folder);
+        }
+
+        return folder;
     }
 
     // A track with a note on it, so that there is a song to export (an empty one has nothing).
@@ -215,10 +267,11 @@ struct MainScreen
         return open;
     }
 
-    // What quitting does in the app (Main.cpp: systemRequestedQuit()): the session asks about unsaved changes, then Phazite
-    // quits, the window going first.
+    // What quitting does in the app (Main.cpp: systemRequestedQuit()): the question after a crash goes, the session asks about
+    // unsaved changes, then Phazite quits, the window going first.
     void quit()
     {
+        window->dropCrashQuestion();
         session.closeThen (
             [this] (bool closed)
             {
@@ -229,26 +282,28 @@ struct MainScreen
 
     juce::DialogWindow* launch (juce::DialogWindow::LaunchOptions& options)
     {
+        const phazite::test::ScopedDisplay display; // JUCE centres a dialog on its display
         auto* dialog = new HeadlessDialog (options);
+        CHECK (dialog->owner == window.get()); // or a click beside it could leave it behind the main window
+        checkRoom (*dialog->getContentComponent());
         dialogs.add (dialog);
         return dialog;
     }
 
     phazite::test::TemporaryFolder temp;
-    phazite::ui::LookAndFeel lookAndFeel;
 
-    // Dialogs and menus take the app's look, as Main.cpp sets it; the interface's size is the normal one again after.
+    // Dialogs and menus take the app's look, as Main.cpp sets it, in the app's own font, whose words take the room they take there;
+    // the interface's size is the normal one again after.
+    const phazite::test::AppFontLook appLook;
+    phazite::ui::LookAndFeel& lookAndFeel = appLook.get();
+
     struct Globals
     {
-        explicit Globals (juce::LookAndFeel& look) { juce::LookAndFeel::setDefaultLookAndFeel (&look); }
+        ~Globals() { juce::Desktop::getInstance().setGlobalScaleFactor (1.0f); }
+    } globals;
 
-        ~Globals()
-        {
-            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
-            juce::Desktop::getInstance().setGlobalScaleFactor (1.0f);
-        }
-    } globals { lookAndFeel };
-
+    const juce::String sharingServer;
+    const juce::File crashFolder;
     juce::File updateFile = temp.folder.getChildFile ("Releases/phazite-update.json"); // none: a check fails, offline
     phazite::AppServices services {
         phazite::test::getEngineContext(),
@@ -259,7 +314,11 @@ struct MainScreen
           .updateSource = { .updateFile = juce::URL (updateFile),
                             .installerPrefix = juce::URL (temp.folder.getChildFile ("Releases")).toString (false) + "/",
                             .releasesPage = juce::URL (temp.folder.getChildFile ("Releases")) },
-          .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead } }
+          .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead },
+          .sharingServer = sharingServer,
+          .sharedSoundsFolder = temp.folder.getChildFile ("Shared Songs"),
+          .usageFolder = temp.folder.getChildFile ("Usage Numbers"),
+          .crashFolder = crashFolder }
     };
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry };
@@ -272,7 +331,31 @@ struct MainScreen
     phazite::ProjectSession::UnsavedChanges answerToSave = phazite::ProjectSession::UnsavedChanges::cancel;
     int askedToSave = 0;
     bool quitting = false;
+    bool isInFront = true; // of the screen's other programs
 };
+
+// The Genre Guide's windows on the desktop: none until it is asked for, then the one.
+juce::Array<phazite::GenreGuideWindow*> findGenreGuides()
+{
+    juce::Array<phazite::GenreGuideWindow*> found;
+    auto& desktop = juce::Desktop::getInstance();
+
+    for (int i = 0; i < desktop.getNumComponents(); ++i)
+        if (auto* guide = dynamic_cast<phazite::GenreGuideWindow*> (desktop.getComponent (i)))
+            found.add (guide);
+
+    return found;
+}
+
+phazite::GenreGuideWindow& openGenreGuide (MainScreen& screen)
+{
+    REQUIRE (screen.registry.invoke ("section.genreGuide"));
+    dispatchPendingMessages();
+    const auto found = findGenreGuides();
+    REQUIRE (found.size() == 1);
+    CHECK (found[0]->isVisible());
+    return *found[0];
+}
 
 // The window's menus, as its title bar shows them.
 juce::MenuBarModel& getMenus (MainScreen& screen)
@@ -387,6 +470,15 @@ void closeDialog (MainScreen& screen, juce::DialogWindow* dialog)
     CHECK (screen.getOpenDialogs().isEmpty());
 }
 
+// Gives a dialog's window the keyboard as a window manager on Linux does: only once it has put the window on the screen, long
+// after it opened.
+void giveKeyboardLate (juce::DialogWindow* dialog)
+{
+    dispatchPendingMessages();
+    juce::Component::unfocusAllComponents();
+    dialog->getPeer()->handleFocusGain();
+}
+
 // The modes' commands and the theme each draws in the look a window starts in, Porcelain (Settings::look).
 const std::array<std::pair<const char*, phazite::ui::ThemeName>, 3> themeCommands {
     { { "options.theme.light", phazite::ui::ThemeName::porcelainLight },
@@ -447,8 +539,8 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
     // Each once, in each theme, then the dark one again; a second time while it is open, it stays the one. Scan for Plug-ins
     // isn't among them: it scans the machine's VST3 folders. The settings aren't a dialog: they show in a card over the window
     // (below).
-    for (const auto* id :
-         { "project.export", "help.about", "help.checkForUpdates", "chords.progressions", "project.cleanUpAudio", "help.welcome" })
+    for (const auto* id : { "project.export", "project.sharedSongs", "help.about", "help.checkForUpdates", "chords.progressions",
+                            "project.cleanUpAudio", "help.welcome" })
     {
         INFO ("command " << std::string (id));
         auto* dialog = openDialog (screen, id);
@@ -456,6 +548,15 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
         dispatchPendingMessages();
         CHECK (screen.getOpenDialogs().size() == 1);
         CHECK (dialog->isResizable() == (juce::String (id) == "chords.progressions")); // the one that may be made larger
+
+        // Its keys go to what it shows, which has a name for a screen reader to say, and from there Tab leads into it.
+        const auto& content = *dialog->getContentComponent();
+        CHECK (juce::Component::getCurrentlyFocusedComponent() == &content);
+        giveKeyboardLate (dialog);
+        CHECK (juce::Component::getCurrentlyFocusedComponent() == &content);
+        CHECK (content.getTitle().isNotEmpty());
+        dialog->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::tabKey));
+        CHECK (content.isParentOf (juce::Component::getCurrentlyFocusedComponent()));
 
         // In Porcelain, the look a window starts in, then in Classic.
         for (const auto* look : { "options.look.porcelain", "options.look.classic" })
@@ -478,9 +579,20 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
         closeDialog (screen, dialog);
     }
 
-    // The welcome window's other page.
+    // The welcome window's other pages.
     auto* sounds = openDialog (screen, "help.phaziteSounds");
     phazite::test::checkPaints (*sounds->getContentComponent(), "Phazite Sounds");
+    auto* welcome = dynamic_cast<phazite::ui::WelcomePanel*> (sounds->getContentComponent());
+    REQUIRE (welcome != nullptr);
+
+    // Not its sound page, whose rows are as many as the machine's sound devices ask for (tests/WelcomeTests.cpp has it).
+    for (const auto page : { phazite::ui::WelcomePanel::usage, phazite::ui::WelcomePanel::start })
+    {
+        CAPTURE (page);
+        welcome->showPage (page);
+        checkRoom (*welcome);
+    }
+
     closeDialog (screen, sounds);
 
     // The New Project window, last: the session opens it once the open project may close.
@@ -489,6 +601,91 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
     CHECK (newProject->getName() == "New Project");
     phazite::test::checkPaints (*newProject->getContentComponent(), "New Project");
     closeDialog (screen, newProject);
+}
+
+TEST_CASE ("The main window and the windows beside it wear one title bar: Phazite's, or the system's where Linux's settings ask for it")
+{
+    for (const auto systems : { false, true })
+    {
+        CAPTURE (systems);
+        MainScreen screen ([systems] (phazite::Settings& settings) { settings.set (phazite::Settings::systemTitleBars, systems); });
+#if JUCE_WINDOWS
+        const auto drawn = true; // whatever that setting says, which is Linux's
+#elif JUCE_LINUX || JUCE_BSD
+        const auto drawn = ! systems;
+#else
+        const auto drawn = false;
+#endif
+        CHECK (screen.window->isUsingNativeTitleBar() == ! drawn);
+        CHECK (screen.window->getShell().getTitleBar().hasWindowButtons() == drawn);
+
+        // The main window's own, and the session's (New Project).
+        screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+
+        for (const auto* id : { "help.about", "project.new" })
+        {
+            INFO (id);
+            auto* dialog = openDialog (screen, id);
+            CHECK (dialog->isUsingNativeTitleBar() == ! drawn);
+
+            // What it shows has the size it was made for, whatever is around it.
+            const auto frame = dialog->getContentComponentBorder();
+            CHECK (frame.getTop() == (drawn ? phazite::ui::Shell::titleBarHeight : 0));
+            CHECK (dialog->getContentComponent()->getBounds() == frame.subtractedFrom (dialog->getLocalBounds()));
+            closeDialog (screen, dialog);
+        }
+
+        // And the Genre Guide's, which is no dialog.
+        auto& guide = openGenreGuide (screen);
+        CHECK (guide.isUsingNativeTitleBar() == ! drawn);
+        CHECK (guide.getContentComponentBorder().getTop() == (drawn ? phazite::ui::Shell::titleBarHeight : 0));
+        CHECK (guide.getPanel().getWidth() == phazite::ui::GenreGuidePanel::defaultWidth);
+        CHECK (guide.getPanel().getHeight() == phazite::ui::GenreGuidePanel::defaultHeight);
+    }
+}
+
+#if JUCE_LINUX || JUCE_BSD
+TEST_CASE ("The system's title bars are for Phazite's next start, which a notice says until they are set back")
+{
+    MainScreen screen;
+    auto& notices = screen.window->getShell().getNotices();
+    const auto isOn = [&screen] { return screen.services.settings.get (phazite::Settings::systemTitleBars); };
+    REQUIRE_FALSE (isOn());
+    REQUIRE (notices.getNumNotices() == 0);
+
+    // Nothing of the windows open now changes, so that they go on matching.
+    REQUIRE (screen.registry.invoke ("options.systemTitleBars"));
+    CHECK (isOn());
+    CHECK (screen.registry.find ("options.systemTitleBars")->isTicked());
+    CHECK_FALSE (screen.window->isUsingNativeTitleBar());
+    auto* about = openDialog (screen, "help.about");
+    CHECK_FALSE (about->isUsingNativeTitleBar());
+    closeDialog (screen, about);
+    REQUIRE (notices.getNumNotices() == 1);
+    CHECK (notices.getTitle (0) == "The title bars change the next time Phazite starts");
+    CHECK_FALSE (notices.isProblem (0));
+    notices.countShown (10'000.0);
+    CHECK (notices.getNumNotices() == 1);
+
+    // Set back, there is nothing to say.
+    REQUIRE (screen.registry.invoke ("options.systemTitleBars"));
+    CHECK_FALSE (isOn());
+    CHECK (notices.getNumNotices() == 0);
+}
+#endif
+
+TEST_CASE ("Enter in the New Project window makes the project as soon as the window has the keyboard")
+{
+    MainScreen screen;
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    const auto before = screen.session.getContext().getProjectNumber();
+    auto* dialog = openDialog (screen, "project.new");
+    CHECK (juce::Component::getCurrentlyFocusedComponent() == dialog->getContentComponent());
+    giveKeyboardLate (dialog);
+    dialog->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::returnKey));
+    dispatchPendingMessages();
+    CHECK (screen.getOpenDialogs().isEmpty());
+    CHECK (screen.session.getContext().getProjectNumber() != before);
 }
 
 TEST_CASE ("The welcome window's More sound packs... closes it and shows the catalogue's sound packs in the main window")
@@ -793,7 +990,7 @@ TEST_CASE ("Closing the main window quits at once without unsaved changes, and a
     }
 }
 
-TEST_CASE ("The windows that hold a project's song close as another project opens; About stays")
+TEST_CASE ("The windows that hold a project's song close as another project opens; About and the songs shared stay")
 {
     MainScreen screen;
     phazite::test::dispatchPendingMessages();
@@ -813,7 +1010,10 @@ TEST_CASE ("The windows that hold a project's song close as another project open
     REQUIRE (screen.registry.invoke ("help.about"));
     dispatchPendingMessages();
     const juce::Component::SafePointer<juce::DialogWindow> about (screen.getOpenDialogs().getLast());
-    REQUIRE (screen.getOpenDialogs().size() == 4);
+    REQUIRE (screen.registry.invoke ("project.sharedSongs"));
+    dispatchPendingMessages();
+    const juce::Component::SafePointer<juce::DialogWindow> sharedSongs (screen.getOpenDialogs().getLast());
+    REQUIRE (screen.getOpenDialogs().size() == 5);
 
     // As the New Project window's Create does.
     REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
@@ -823,34 +1023,9 @@ TEST_CASE ("The windows that hold a project's song close as another project open
         CHECK (dialog == nullptr);
 
     CHECK (about != nullptr);
+    CHECK (sharedSongs != nullptr);
     CHECK (screen.session.getProject() != nullptr);
 }
-
-namespace
-{
-// The Genre Guide's windows on the desktop: none until it is asked for, then the one.
-juce::Array<phazite::GenreGuideWindow*> findGenreGuides()
-{
-    juce::Array<phazite::GenreGuideWindow*> found;
-    auto& desktop = juce::Desktop::getInstance();
-
-    for (int i = 0; i < desktop.getNumComponents(); ++i)
-        if (auto* guide = dynamic_cast<phazite::GenreGuideWindow*> (desktop.getComponent (i)))
-            found.add (guide);
-
-    return found;
-}
-
-phazite::GenreGuideWindow& openGenreGuide (MainScreen& screen)
-{
-    REQUIRE (screen.registry.invoke ("section.genreGuide"));
-    dispatchPendingMessages();
-    const auto found = findGenreGuides();
-    REQUIRE (found.size() == 1);
-    CHECK (found[0]->isVisible());
-    return *found[0];
-}
-} // namespace
 
 TEST_CASE ("The Genre Guide's window stays open beside the song, no dialog, and closed and opened again is as it was left")
 {
@@ -863,9 +1038,8 @@ TEST_CASE ("The Genre Guide's window stays open beside the song, no dialog, and 
     CHECK (juce::Component::getCurrentlyModalComponent() == nullptr); // the song can be worked on meanwhile
     CHECK (&openGenreGuide (screen) == &guide);                       // asked for again, the same one
 
-    // In the middle of the window, on the screen with its title bar.
-    CHECK (guide.getWidth() == phazite::ui::GenreGuidePanel::defaultWidth);
-    CHECK (guide.getHeight() == phazite::ui::GenreGuidePanel::defaultHeight);
+    // In the middle of the window, with room for all it shows.
+    checkRoom (guide.getPanel());
     CHECK (std::abs (guide.getBounds().getCentreX() - screen.window->getBounds().getCentreX()) <= 1);
     CHECK (std::abs (guide.getBounds().getCentreY() - screen.window->getBounds().getCentreY()) <= 1);
 
@@ -918,7 +1092,7 @@ TEST_CASE ("The Genre Guide's window is no larger than the screen it opens on")
     MainScreen screen ({}, { juce::Rectangle<int> (0, 0, 1024, 600) });
     auto& guide = openGenreGuide (screen);
     CHECK (juce::Rectangle<int> (0, 0, 1024, 600).contains (guide.getBounds()));
-    CHECK (guide.getHeight() < phazite::ui::GenreGuidePanel::leastHeight);
+    CHECK (guide.getPanel().getHeight() < phazite::ui::GenreGuidePanel::leastHeight);
     phazite::test::checkPaints (guide.getPanel(), "the Genre Guide on a small screen");
 }
 
@@ -983,10 +1157,12 @@ TEST_CASE ("The Genre Guide puts into the song only what its buttons are pressed
     CHECK (findGenreGuides().size() == 1);
 }
 
-#if JUCE_WINDOWS
-// Real windows, which Linux CI can't open without a display.
+// Real windows, on a screen.
 TEST_CASE ("A device's window and a plug-in's window open, show their device, and close when the device goes")
 {
+    if (phazite::test::isScreenMissing())
+        return;
+
     phazite::test::SandboxedPlugins sandboxed;
     phazite::test::TestSong song;
     song.rename (song.firstTrack, "Bass");
@@ -1007,6 +1183,8 @@ TEST_CASE ("A device's window and a plug-in's window open, show their device, an
     REQUIRE (eqContent != nullptr);
     CHECK (eqContent->getEditor() != nullptr);
     CHECK (phazite::isDeviceWindowOpen (song.context, eq));
+    CHECK (phazite::DeviceWindows::isInDeviceWindow (*eqContent->getEditor()));
+    CHECK_FALSE (phazite::DeviceWindows::isInPluginWindow (*eqContent));
 
     // A plug-in's once its helper has made its editor, which it is asked for without waiting (known bug 166).
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return windows.findWindow (plugin) != nullptr; }));
@@ -1015,7 +1193,9 @@ TEST_CASE ("A device's window and a plug-in's window open, show their device, an
     CHECK (pluginWindow->isShowing());
     CHECK (pluginWindow->getName() == phazite::getDeviceName (*phazite::findSong (song.context), plugin));
     CHECK (phazite::test::findComponentWithTitle (*pluginWindow, "Plug-in window's header") != nullptr);
-    CHECK (pluginWindow->getContentComponent() != nullptr);
+    REQUIRE (pluginWindow->getContentComponent() != nullptr);
+    CHECK (phazite::DeviceWindows::isInPluginWindow (*pluginWindow->getContentComponent()));
+    CHECK_FALSE (phazite::DeviceWindows::isInDeviceWindow (*pluginWindow));
 
     // Asked again, the same windows.
     phazite::showDeviceWindow (song.context, eq);
@@ -1029,7 +1209,6 @@ TEST_CASE ("A device's window and a plug-in's window open, show their device, an
     CHECK (phazite::test::dispatchMessagesUntil ([&] { return windows.findWindow (plugin) == nullptr; }));
     CHECK_FALSE (phazite::isDeviceWindowOpen (song.context, plugin));
 }
-#endif
 
 TEST_CASE ("Escape while the song exports asks before it stops; the window closed while it exports stops it and says so")
 {
@@ -1091,6 +1270,1059 @@ TEST_CASE ("Escape while the song exports asks before it stops; the window close
     REQUIRE (notices.getNumNotices() == before + 1);
     CHECK (notices.getTitle (before) == "Export canceled");
     CHECK_FALSE (notices.isProblem (before));
+}
+
+TEST_CASE ("The Export window shares the open project's song under its name and its version's, and opens the list of those shared")
+{
+    MainScreen screen;
+    screen.addNotes();
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    auto& context = screen.session.getContext();
+
+    // The names a link has unless the user says otherwise, in an Export window opened now.
+    struct Names
+    {
+        juce::String title, version;
+    };
+
+    const auto getNames = [&screen]
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        REQUIRE (panel->getShareForm() != nullptr);
+        const Names names { panel->getShareForm()->getSongTitle(), panel->getShareForm()->getVersionName() };
+        closeDialog (screen, dialog);
+        return names;
+    };
+
+    const auto saveVersion = [&context] (const juce::String& name)
+    {
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+        phazite::setVersionDraft (context, name, {});
+        std::optional<juce::Result> result;
+        REQUIRE (phazite::saveVersion (context, [&result] (juce::Result r) { result = r; }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&result] { return result.has_value(); }));
+        REQUIRE (result->wasOk());
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+    };
+
+    CHECK (getNames().title == screen.session.getProject()->getFile().getFileNameWithoutExtension());
+    CHECK (getNames().version == "Mix");
+    saveVersion ({}); // one that only says what changed
+    CHECK (getNames().version == "Mix");
+    screen.addNotes();
+    saveVersion ("Louder drums");
+    CHECK (getNames().version == "Louder drums");
+    const auto louder = phazite::getLastVersion (context)->id;
+    screen.addNotes(); // no longer that one
+    CHECK (getNames().version == "Mix");
+    saveVersion ("Softer drums");
+    CHECK (getNames().version == "Softer drums");
+
+    // While another version is open to look at, an export is of the song as it is now, not of that one.
+    REQUIRE (phazite::test::finished (context, [&] { return phazite::openVersion (context, louder); }));
+    REQUIRE (phazite::getOpenVersion (context) == louder);
+    CHECK (getNames().version != "Louder drums");
+    CHECK (phazite::getOpenVersion (context).isEmpty());
+
+    // The list of the songs shared, in the Export window itself, whose button for it is named after the command.
+    auto* dialog = openDialog (screen, "project.export");
+    auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    auto& listButton = panel->getShareForm()->getListButton();
+    CHECK (listButton.getButtonText() == "Shared Songs...");
+    listButton.onClick();
+    dispatchPendingMessages();
+    CHECK (screen.getOpenDialogs().size() == 1);
+    REQUIRE (panel->isShowingSongs());
+    panel->getSongsList()->getCloseButton().onClick();
+    CHECK_FALSE (panel->isShowingSongs());
+
+    // The Export window closed while it shares: stopped, and a notice says that, not that an export was.
+    auto& notices = screen.window->getShell().getNotices();
+    const auto before = notices.getNumNotices();
+    panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+    REQUIRE (panel->isSharing());
+    panel->getExportButton().onClick();
+    REQUIRE (panel->isExporting());
+    delete dialog;
+    REQUIRE (notices.getNumNotices() == before + 1);
+    CHECK (notices.getTitle (before) == "Sharing canceled");
+    CHECK (notices.getText (before) == "The window closed before the song had its link, so the song isn't shared.");
+}
+
+TEST_CASE ("A share link isn't called by the version that Phazite saves as a project begins, whose name nobody gave it")
+{
+    MainScreen screen;
+    screen.session.openExampleSong ("houseGroove");
+    auto& context = screen.session.getContext();
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    REQUIRE (phazite::getLastVersion (context).has_value());
+    REQUIRE (phazite::getLastVersion (context)->hasOwnName);
+    REQUIRE_FALSE (phazite::mayHaveChangesSinceLastVersion (phazite::test::withChangesIn (context))); // it is that very song
+    auto* dialog = openDialog (screen, "project.export");
+    auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    REQUIRE (panel->getShareForm() != nullptr);
+    CHECK (panel->getShareForm()->getVersionName() == "Mix");
+    closeDialog (screen, dialog);
+}
+
+TEST_CASE ("A song's next mix goes to the link it was shared on, also once its project was saved elsewhere and opened again")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    server.now = juce::Time::currentTimeMillis();
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress());
+    screen.addNotes();
+
+    // The link that the Export window offers for the song, once it knows which there are; and the song shared from it.
+    const auto openForm = [&screen]
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.sharing.isAsking(); }));
+        dispatchPendingMessages();
+        return std::pair (dialog, panel);
+    };
+
+    const auto getOffered = [&]
+    {
+        const auto [dialog, panel] = openForm();
+        const auto offered = panel->getShareForm()->getChosenLink();
+        closeDialog (screen, dialog);
+        return offered;
+    };
+
+    const auto share = [&]
+    {
+        const auto [dialog, panel] = openForm();
+        panel->getShareForm()->copyText = [] (const juce::String&) {};
+        panel->getExportButton().onClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([panel = panel] { return ! panel->isExporting(); }));
+        CHECK (panel->getStatus().contains ("copied"));
+        closeDialog (screen, dialog);
+    };
+
+    CHECK (getOffered().isEmpty());
+    share();
+    CHECK (server.getMixes ("link-1").joinIntoString (", ") == "Mix");
+    CHECK (getOffered() == "link-1");
+
+    // Its first save moves the project, and the link with it.
+    const auto untitled = screen.session.getProject()->getFile();
+    CHECK (phazite::SongLinks::getIDFile (untitled).existsAsFile());
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    const auto file = screen.session.getProject()->getFile();
+    CHECK (phazite::SongLinks::getIDFile (file).existsAsFile());
+    CHECK_FALSE (phazite::SongLinks::getIDFile (untitled).exists());
+    CHECK (getOffered() == "link-1");
+    share();
+    CHECK (server.getMixes ("link-1").joinIntoString (", ") == "Mix 2, Mix");
+
+    // Another project has a link of its own, or none.
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    screen.addNotes();
+    CHECK (getOffered().isEmpty());
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    screen.session.openFile (file);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return screen.session.getProject() != nullptr && screen.session.getProject()->getFile() == file; }));
+    CHECK (getOffered() == "link-1");
+    CHECK (server.getSharedIDs() == juce::StringArray { "link-1" });
+
+    // The window closed with the next mix on its way there: stopped, which a notice says.
+    const auto [dialog, panel] = openForm();
+    server.holdsSound = true;
+    panel->getExportButton().onClick();
+    REQUIRE (panel->isExporting());
+    delete dialog;
+    const auto& notices = screen.window->getShell().getNotices();
+    REQUIRE (notices.getNumNotices() > 0);
+    CHECK (notices.getTitle (notices.getNumNotices() - 1) == "Sharing canceled");
+    CHECK (notices.getText (notices.getNumNotices() - 1)
+           == "The window closed before the new mix was on its link, so the link's listeners don't get it.");
+}
+
+TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in the Project view, from where a click goes to it")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    server.now = juce::Time::currentTimeMillis();
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress());
+    screen.addNotes();
+    auto& shell = screen.window->getShell();
+    auto& notices = shell.getNotices();
+    auto& playlist = *phazite::test::findAll<phazite::ui::Playlist> (shell).getFirst();
+    auto& view = *phazite::test::findAll<phazite::ui::ProjectView> (shell).getFirst();
+    auto& pane = view.getListenerNotes();
+    const auto& strip = *phazite::test::findAll<phazite::ui::ListenerNotesLane> (playlist).getFirst();
+    REQUIRE (screen.registry.invoke ("view.project"));
+    dispatchPendingMessages();
+    int recent = 0;
+
+    const auto isEnabled = [&screen] (const juce::String& id)
+    {
+        const auto* command = screen.registry.find (id);
+        REQUIRE (command != nullptr);
+        return phazite::CommandRegistry::isEnabled (*command);
+    };
+
+    const auto look = [&]
+    {
+        const auto before = notices.getNumNotices();
+        REQUIRE (screen.registry.invoke ("project.lookForListenerNotes"));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return notices.getNumNotices() > before; }));
+        dispatchPendingMessages();
+        return notices.getTitle (notices.getNumNotices() - 1);
+    };
+
+    // The song was never shared: nothing of it anywhere, and nothing to look for.
+    CHECK_FALSE (strip.isVisible());
+    CHECK_FALSE (pane.isVisible());
+    CHECK_FALSE (isEnabled ("project.lookForListenerNotes"));
+    CHECK_FALSE (isEnabled ("transport.nextListenerNote"));
+    const auto found = checkMenus (screen, recent);
+
+    for (const auto* id :
+         { "transport.previousListenerNote", "transport.nextListenerNote", "project.listenerNoteDone", "project.openListenerNoteVersion",
+           "project.deleteListenerNote", "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
+    {
+        CAPTURE (id);
+        CHECK (found.contains (id));
+    }
+
+    // Shared, and nobody has written yet.
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.sharing.isAsking(); }));
+        panel->getShareForm()->copyText = [] (const juce::String&) {};
+        panel->getExportButton().onClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([panel] { return ! panel->isExporting(); }));
+        closeDialog (screen, dialog);
+    }
+
+    REQUIRE (server.getMixes ("link-1").size() == 1);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
+    dispatchPendingMessages();
+    CHECK (look() == "No new listener notes");
+    CHECK_FALSE (strip.isVisible());
+    CHECK (pane.isVisible());
+    CHECK (pane.getEmptyText().isNotEmpty());
+
+    // Two do.
+    server.setNotes ("link-1", { { .id = "early", .at = 0.5, .bar = 1.25, .text = "Softer here", .name = "Mia" },
+                                 { .id = "later", .at = 8.0, .bar = 5.0, .text = "Louder drums" } });
+    CHECK (look() == "2 new listener notes");
+    CHECK (strip.isVisible());
+    CHECK (strip.getNumMarks() == 2);
+    CHECK (pane.getNumNotes() == 2);
+    CHECK (pane.isShowing());
+    checkMenus (screen, recent);
+
+    // A click in the Project view goes there, also from a window that doesn't show the playlist.
+    REQUIRE (screen.registry.invoke ("view.toggleSong"));
+    dispatchPendingMessages();
+    REQUIRE_FALSE (playlist.isShowing());
+    phazite::test::Mouse mouse (pane.getList());
+    const auto box = pane.getBoxPosition (1);
+    mouse.click ({ box.getRight() + 40, box.getCentreY() });
+    dispatchPendingMessages();
+    CHECK (playlist.isShowing());
+    auto* words = dynamic_cast<juce::TextEditor*> (phazite::test::findComponentWithTitle (playlist, "What the listener wrote"));
+    REQUIRE (words != nullptr);
+    CHECK (words->isShowing());
+    CHECK (words->getText() == "Louder drums");
+    CHECK (phazite::getPlayheadBeat (*phazite::findSong (screen.session.getContext())).inBeats() == doctest::Approx (16.0));
+
+    // It is dealt with: the server has it, and so has the menu's name for the command.
+    CHECK (phazite::getCurrentName (*screen.registry.find ("project.listenerNoteDone")) == "Mark Listener Note as Done");
+    REQUIRE (screen.registry.invoke ("project.listenerNoteDone"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&server] { return server.getNotes ("link-1").back().isDone; }));
+    dispatchPendingMessages();
+    CHECK (phazite::getCurrentName (*screen.registry.find ("project.listenerNoteDone")) == "Mark Listener Note as Not Done");
+    checkMenus (screen, recent);
+
+    // Away from above the tracks, and from what Phazite asks by itself, by the View menu's own switch, which is kept.
+    const auto* shown = screen.registry.find ("view.listenerNotes");
+    CHECK (shown->isTicked());
+
+    // Shared on another link too, whether it asks for that one's notes at once.
+    const auto looksAtNewLink = [&] (const juce::String& id)
+    {
+        server.add (id, "Night Drive", 0.0, 0);
+        const juce::Time now (server.now);
+        const auto ends = now + juce::RelativeTime::days (28.0);
+        screen.services.songLinks.addMix ({ .id = id,
+                                            .page = server.getAddress() + "/s/" + id,
+                                            .ends = ends,
+                                            .mixes = { { .number = 1, .title = "Night Drive", .made = now, .ends = ends } } });
+        dispatchPendingMessages();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
+        return ! server.getRequests ("GET", "/" + id + "/notes").empty();
+    };
+
+    REQUIRE (screen.registry.invoke ("view.listenerNotes"));
+    CHECK_FALSE (shown->isTicked());
+    CHECK_FALSE (screen.services.settings.get (phazite::Settings::showListenerNotes));
+    CHECK_FALSE (playlist.areListenerNotesShown());
+    CHECK (pane.getNumNotes() == 2);
+    CHECK_FALSE (looksAtNewLink ("link-2"));
+    REQUIRE (screen.registry.invoke ("view.listenerNotes"));
+    CHECK (playlist.areListenerNotesShown());
+    CHECK (strip.isVisible());
+    CHECK (looksAtNewLink ("link-3"));
+    dispatchPendingMessages();
+
+    // None of it is the song's: nothing to undo, nothing more to save. And another project has none of it.
+    CHECK_FALSE (phazite::findSong (screen.session.getContext())->getHistory().getUndoName().contains ("Listener"));
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    dispatchPendingMessages();
+    CHECK_FALSE (strip.isVisible());
+    CHECK_FALSE (pane.isVisible());
+}
+
+TEST_CASE ("A listener's note brings back the song as it was shared: the version of it that was taken as Share was clicked")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    server.now = juce::Time::currentTimeMillis();
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress());
+    auto& context = screen.session.getContext();
+    auto& playlist = *phazite::test::findAll<phazite::ui::Playlist> (screen.window->getShell()).getFirst();
+    const auto countTracks = [&context] { return phazite::getAllPlaylistTracks (context).size(); };
+
+    const auto share = [&]
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.sharing.isAsking(); }));
+        panel->getShareForm()->copyText = [] (const juce::String&) {};
+        panel->getExportButton().onClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([panel] { return ! panel->isExporting(); }));
+        closeDialog (screen, dialog);
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+    };
+
+    // Two mixes of it, the second with a track more, and one more since.
+    screen.addNotes();
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    const auto numTracks = countTracks();
+    const auto numVersions = phazite::getVersions (context).size();
+    share();
+    screen.addNotes();
+    share();
+    screen.addNotes();
+    REQUIRE (server.getMixes ("link-1").joinIntoString (", ") == "Mix 2, Mix");
+    const auto versions = phazite::getVersions (context);
+    REQUIRE (versions.size() == numVersions + 2);
+    CHECK (versions[0].name == "Mix 2");
+    CHECK (versions[1].name == "Mix");
+    CHECK (screen.session.isUntitled()); // no save of the project's own
+
+    // Each note opens the one its writer heard, at its bar.
+    server.setNotes ("link-1", { { .id = "early", .mix = 1, .at = 0.5, .bar = 1.25, .text = "Softer here" },
+                                 { .id = "later", .mix = 2, .at = 1.0, .bar = 1.5, .text = "Louder drums" } });
+    screen.services.listenerNotes.look();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
+    const auto goTo = [&] (const juce::String& text)
+    {
+        for (const auto& note : screen.services.listenerNotes.getAll())
+            if (note.said.text == text)
+            {
+                playlist.goToListenerNote (note.name);
+                break;
+            }
+    };
+
+    const auto open = [&] (const juce::String& text)
+    {
+        goTo (text);
+        REQUIRE (phazite::test::finished (context, [&] { return screen.registry.invoke ("project.openListenerNoteVersion"); }));
+        dispatchPendingMessages();
+        return phazite::getOpenVersion (context);
+    };
+
+    const auto getPlayhead = [&context] { return phazite::getPlayheadBeat (*phazite::findSong (context)).inBeats(); };
+    CHECK (open ("Softer here") == versions[1].id);
+    CHECK (countTracks() == numTracks);
+    CHECK (getPlayhead() == doctest::Approx (1.0));
+    CHECK (open ("Louder drums") == versions[0].id);
+    CHECK (countTracks() == numTracks + 1);
+    CHECK (getPlayhead() == doctest::Approx (2.0));
+    CHECK (phazite::getCurrentName (*screen.registry.find ("project.openListenerNoteVersion")) == "Back to Now");
+    REQUIRE (screen.registry.invoke ("project.openListenerNoteVersion"));
+    CHECK (phazite::getOpenVersion (context).isEmpty());
+    CHECK (countTracks() == numTracks + 2);
+
+    // Which it is is known still once the project was saved, closed and opened again, and never went to the server.
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    const auto file = screen.session.getProject()->getFile();
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    screen.session.openFile (file);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return screen.session.getProject() != nullptr && screen.session.getProject()->getFile() == file; }));
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
+    CHECK (open ("Softer here") == versions[1].id);
+    CHECK (countTracks() == numTracks);
+
+    for (const auto& request : server.getRequests ("POST"))
+        for (const auto& version : versions)
+            CHECK (request.body.find (version.id.toStdString()) == std::string::npos);
+
+    // One that can't be read, as what it is made of has gone from the project's folder: a notice says why.
+    const auto pieces = phazite::getVersionsFolder (*phazite::findSong (context)).getChildFile ("pieces");
+
+    for (const auto& pack : pieces.findChildFiles (juce::File::findFiles, false, "*.pack"))
+        REQUIRE (pack.deleteFile());
+
+    auto& notices = screen.window->getShell().getNotices();
+    const auto numNotices = notices.getNumNotices();
+    goTo ("Louder drums");
+    REQUIRE (screen.registry.invoke ("project.openListenerNoteVersion"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return notices.getNumNotices() > numNotices; }));
+    CHECK (notices.getTitle (numNotices) == "Couldn't open the listener note's version");
+    CHECK (notices.getText (numNotices) == phazite::getReadingProblem (context));
+    CHECK (notices.getText (numNotices).startsWith ("\"Mix 2\" can't be opened"));
+    CHECK (notices.isProblem (numNotices));
+    CHECK (phazite::getOpenVersion (context) == versions[1].id); // still
+}
+
+TEST_CASE ("The Export window says that the project keeps the version shared, unless it can't be saved")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::autoSave, false); }, {},
+                       MainScreen::Peer::onNoScreen, server.getAddress());
+    auto& context = screen.session.getContext();
+    const auto saysSo = [&]
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+        const auto labels = phazite::test::findAll<juce::Label> (*panel->getShareForm());
+        const auto says = std::ranges::any_of (labels, [] (const juce::Label* label)
+                                               { return label->getText().contains ("The project keeps this version of the song"); });
+        closeDialog (screen, dialog);
+        return says;
+    };
+
+    const auto saveVersion = [&context] (const juce::String& name)
+    {
+        std::optional<juce::Result> saved;
+        REQUIRE (phazite::saveVersionWith (context, name, {}, {}, [&saved] (juce::Result result) { saved = result; }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&saved] { return saved.has_value(); }));
+        REQUIRE (saved->wasOk());
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+    };
+
+    screen.addNotes();
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    CHECK (saysSo());
+
+    // A version saved and then the project, and one more, without which it is closed: the branch goes on from the file's song.
+    saveVersion ("Verse 1");
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    const auto file = screen.session.getProject()->getFile();
+    screen.addNotes();
+    saveVersion ("Verse 2");
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    screen.session.openFile (file);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return screen.session.getProject() != nullptr && screen.session.getProject()->getFile() == file; }));
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    REQUIRE (phazite::countNewerVersions (context) == 1);
+    phazite::test::withChangesIn (context);
+    CHECK (saysSo()); // as the song is a version still
+    screen.addNotes();
+    CHECK_FALSE (saysSo());
+}
+
+TEST_CASE ("The welcome window asks for the usage numbers on a page of its own, where nothing is chosen beforehand")
+{
+    using Welcome = phazite::ui::WelcomePanel;
+    MainScreen screen;
+    auto& numbers = screen.services.usageNumbers;
+    CHECK_FALSE (numbers.wasAsked());
+    auto* dialog = openDialog (screen, "help.welcome");
+    auto* panel = dynamic_cast<Welcome*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    CHECK (panel->getStepText() == "1 of 5");
+    CHECK_FALSE (numbers.wasAsked()); // not before that page shows
+
+    for (const auto expected : { Welcome::sound, Welcome::sounds, Welcome::usage })
+    {
+        panel->getNextButton().triggerClick();
+        dispatchPendingMessages();
+        CHECK (panel->getPage() == expected);
+    }
+
+    auto* page = panel->getUsagePage();
+    REQUIRE (page != nullptr);
+    CHECK (page->isShowing());
+    CHECK (panel->getStepText() == "4 of 5");
+    CHECK (numbers.wasAsked());
+    CHECK_FALSE (numbers.isOn());
+    CHECK (page->getState() == "");
+
+    // A yes and a no look alike: as large as each other, and neither in the colour of the one to press.
+    auto& send = page->getSendButton();
+    auto& dontSend = page->getDontSendButton();
+    CHECK (send.getButtonText() == "Send Usage Numbers");
+    CHECK (dontSend.getButtonText() == "Don't Send");
+    CHECK (send.getBounds().getWidth() == dontSend.getBounds().getWidth());
+    CHECK (send.getBounds().getHeight() == dontSend.getBounds().getHeight());
+
+    for (const auto colour : { juce::TextButton::buttonColourId, juce::TextButton::textColourOffId })
+        CHECK (send.findColour (colour) == dontSend.findColour (colour));
+
+    CHECK (panel->getCloseButton().getButtonText() == "Not Now");
+    phazite::test::checkPaints (*panel, "The page that asks");
+
+    juce::StringArray opened;
+    page->openPage = [&opened] (const juce::String& address) { opened.add (address); };
+    page->getTotalsButton().triggerClick();
+    dispatchPendingMessages();
+    CHECK (opened == juce::StringArray { "https://share.example.com/usage" });
+
+    SUBCASE ("A no")
+    {
+        dontSend.triggerClick();
+        dispatchPendingMessages();
+        CHECK_FALSE (numbers.isOn());
+        CHECK (page->getState() == "Phazite doesn't send them.");
+    }
+
+    SUBCASE ("A yes, which a no takes back")
+    {
+        send.triggerClick();
+        dispatchPendingMessages();
+        CHECK (numbers.isOn());
+        CHECK (page->getState() == "Phazite sends them now.");
+        CHECK (screen.registry.find ("options.usageNumbers")->isTicked());
+        dontSend.triggerClick();
+        dispatchPendingMessages();
+        CHECK_FALSE (numbers.isOn());
+        CHECK (page->getState() == "Phazite doesn't send them.");
+    }
+
+    CHECK (panel->getPage() == Welcome::usage);
+    CHECK (panel->getCloseButton().getButtonText() == "Done");
+    panel->getNextButton().triggerClick();
+    dispatchPendingMessages();
+    CHECK (panel->getPage() == Welcome::start);
+    CHECK (panel->getStepText() == "5 of 5");
+
+    // Opened again, it says what was answered.
+    closeDialog (screen, dialog);
+    panel = dynamic_cast<Welcome*> (openDialog (screen, "help.welcome")->getContentComponent());
+    REQUIRE (panel != nullptr);
+    panel->showPage (Welcome::usage);
+    CHECK (panel->getUsagePage()->getState() == "Phazite doesn't send them.");
+    CHECK (panel->getCloseButton().getButtonText() == "Done");
+}
+
+TEST_CASE ("Who wasn't asked for the usage numbers in the welcome window is asked once in a notice, as Phazite opens")
+{
+    using Welcome = phazite::ui::WelcomePanel;
+    MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::welcomeShown, true); });
+    auto& numbers = screen.services.usageNumbers;
+    auto& notices = screen.window->getShell().getNotices();
+
+    SUBCASE ("Not asked yet")
+    {
+        screen.window->showWelcomeOnFirstRun();
+        dispatchPendingMessages();
+        CHECK (screen.getOpenDialogs().isEmpty());
+        REQUIRE (notices.getNumNotices() == 1);
+        CHECK (notices.getTitle (0) == "Help make Phazite better?");
+        CHECK_FALSE (notices.isProblem (0));
+        CHECK_FALSE (numbers.isOn());
+        notices.countShown (10'000.0);
+        CHECK (notices.getNumNotices() == 1); // until it is answered or closed
+
+        SUBCASE ("Its button opens the page that asks")
+        {
+            notices.getActionButton (0)->triggerClick();
+            dispatchPendingMessages();
+            CHECK (notices.getNumNotices() == 0);
+            REQUIRE (screen.getOpenDialogs().size() == 1);
+            auto* panel = dynamic_cast<Welcome*> (screen.getOpenDialogs().getFirst()->getContentComponent());
+            REQUIRE (panel != nullptr);
+            CHECK (panel->getPage() == Welcome::usage);
+
+            // Asked by now, and not answered.
+            CHECK (panel->getUsagePage()->getState() == "");
+            CHECK (panel->getCloseButton().getButtonText() == "Not Now");
+        }
+
+        SUBCASE ("Answered with a no meanwhile, on the page that Help opens, it goes")
+        {
+            numbers.answer (false);
+            notices.countShown (1.0);
+            CHECK (notices.getNumNotices() == 0);
+        }
+
+        SUBCASE ("Switched on in the settings meanwhile, it goes")
+        {
+            REQUIRE (screen.registry.invoke ("options.usageNumbers"));
+            notices.countShown (1.0);
+            CHECK (notices.getNumNotices() == 0);
+        }
+
+        SUBCASE ("Closed, it doesn't come back")
+        {
+            notices.getCloseButton (0).triggerClick();
+            dispatchPendingMessages();
+            screen.window->showWelcomeOnFirstRun();
+            dispatchPendingMessages();
+            CHECK (notices.getNumNotices() == 0);
+            CHECK_FALSE (numbers.isOn());
+        }
+    }
+
+    SUBCASE ("Asked before")
+    {
+        numbers.answer (false);
+        screen.window->showWelcomeOnFirstRun();
+        dispatchPendingMessages();
+        CHECK (notices.getNumNotices() == 0);
+    }
+}
+
+TEST_CASE ("The settings switch the usage numbers, and show what was sent of them last")
+{
+    MainScreen screen;
+    auto& numbers = screen.services.usageNumbers;
+    REQUIRE (screen.registry.invoke ("options.settings"));
+    dispatchPendingMessages();
+    auto* settings = dynamic_cast<phazite::ui::SettingsPanel*> (&screen.window->getShell().getModal()->getContent());
+    REQUIRE (settings != nullptr);
+    auto* row = settings->findRow ("Send Usage Numbers");
+    REQUIRE (row != nullptr);
+    CHECK (row->group == phazite::ui::SettingsPanel::privacy);
+    CHECK (phazite::ui::getGroupName (row->group) == "Privacy");
+    auto* box = dynamic_cast<juce::Button*> (row->getControl());
+    REQUIRE (box != nullptr);
+    CHECK_FALSE (box->getToggleState());
+    box->setToggleState (true, juce::sendNotificationSync);
+    dispatchPendingMessages();
+    CHECK (numbers.isOn());
+    CHECK (numbers.wasAsked());
+
+    auto* sent = settings->findRow ("Usage Numbers Sent");
+    REQUIRE (sent != nullptr);
+    CHECK (sent->group == phazite::ui::SettingsPanel::privacy);
+    auto* show = dynamic_cast<juce::Button*> (sent->getControl());
+    REQUIRE (show != nullptr);
+    CHECK (show->getButtonText() == "Show...");
+
+    // Its window, from the button; another each time, as what it shows is read as it opens.
+    const auto open = [&]
+    {
+        show->triggerClick();
+        dispatchPendingMessages();
+        REQUIRE (screen.getOpenDialogs().size() == 1);
+        auto* dialog = screen.getOpenDialogs().getFirst();
+        CHECK (dialog->getName() == "Usage Numbers Sent");
+        auto* panel = dynamic_cast<phazite::ui::SentUsagePanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        phazite::test::checkPaints (*panel, "What was sent");
+        return panel;
+    };
+
+    // Nothing was sent yet: today's, as they stand.
+    numbers.countCommand ("edit.undo");
+    auto* panel = open();
+    CHECK (panel->getAbout() == "Nothing was sent yet. This is today so far, which goes once the day is over:");
+    CHECK (panel->getText().contains ("\"edit.undo\": 1"));
+    panel->getCloseButton().triggerClick();
+    dispatchPendingMessages();
+    CHECK (screen.getOpenDialogs().isEmpty());
+
+    // What went last, word for word.
+    const auto folder = screen.temp.folder.getChildFile ("Usage Numbers");
+    REQUIRE (folder.createDirectory());
+    REQUIRE (folder.getChildFile ("Sent.json").replaceWithText ("{ what was sent }"));
+    panel = open();
+    CHECK (panel->getAbout() == "This is what Phazite sent last, word for word:");
+    CHECK (panel->getText() == "{ what was sent }");
+    juce::StringArray opened;
+    panel->openPage = [&opened] (const juce::String& address) { opened.add (address); };
+    panel->getTotalsButton().triggerClick();
+    dispatchPendingMessages();
+    CHECK (opened == juce::StringArray { "https://share.example.com/usage" });
+    panel->getCloseButton().triggerClick();
+    dispatchPendingMessages();
+
+    // Off again, and nothing was sent.
+    REQUIRE (folder.getChildFile ("Sent.json").deleteFile());
+    box->setToggleState (false, juce::sendNotificationSync);
+    dispatchPendingMessages();
+    CHECK_FALSE (numbers.isOn());
+    panel = open();
+    CHECK (panel->getAbout() == "Phazite hasn't sent any usage numbers.");
+    CHECK (panel->getText() == "");
+}
+
+namespace
+{
+const juce::String crashReport = "Phazite crash report\n\nVersion: 0.2.0 (9173cdc1d0)\nSystem: Linux\nDay: 2026-12-30\n"
+                                 "Open for: 12 minutes\nWhat happened: access violation reading 0x18\nThread: message thread\n\n"
+                                 "Where:\n  Phazite+0x209e9\n  libc.so.6+0x2a1ca";
+
+// The window that asks about the last run's crash, once it asks, which the main window's look around once a second leads to.
+phazite::ui::CrashReportPanel& waitForCrashQuestion (MainScreen& screen)
+{
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.getOpenDialogs().isEmpty(); }));
+    REQUIRE (screen.getOpenDialogs().size() == 1);
+    auto* panel = dynamic_cast<phazite::ui::CrashReportPanel*> (screen.getOpenDialogs().getFirst()->getContentComponent());
+    REQUIRE (panel != nullptr);
+    return *panel;
+}
+
+// Whether a dialog more is open once the window has tried to ask, as it does once a second.
+bool asksAboutCrash (MainScreen& screen)
+{
+    const auto before = screen.getOpenDialogs().size();
+    screen.window->askAboutCrash();
+    dispatchPendingMessages();
+    return screen.getOpenDialogs().size() > before;
+}
+} // namespace
+
+TEST_CASE ("After a crash Phazite shows its report and asks whether it goes, which only a click says")
+{
+    const phazite::test::WithWeb web;
+    std::atomic<int> status { 204 };
+    phazite::test::ChatServer server { [&status] (const phazite::test::ChatServer::Request&)
+                                       {
+                                           phazite::test::ChatServer::Answer answer { .status = status };
+
+                                           if (answer.status == 400)
+                                               answer.pieces = { R"({"error":"bad_request","message":"No."})" };
+
+                                           return answer;
+                                       } };
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress(), crashReport);
+    auto& notices = screen.window->getShell().getNotices();
+    auto& panel = waitForCrashQuestion (screen);
+    auto* dialog = screen.getOpenDialogs().getFirst();
+    CHECK (dialog->getName() == "Send a crash report?");
+    CHECK (panel.getText() == crashReport); // all that would go
+    phazite::test::checkPaints (panel, "The question after a crash");
+
+    // A yes and a no look alike, and neither has the keyboard: a key meant for the song presses none.
+    auto& send = panel.getSendButton();
+    auto& dontSend = panel.getDontSendButton();
+    CHECK (send.getButtonText() == "Send");
+    CHECK (dontSend.getButtonText() == "Don't Send");
+    CHECK (send.getWidth() == dontSend.getWidth());
+    CHECK (send.getHeight() == dontSend.getHeight());
+
+    for (const auto colour : { juce::TextButton::buttonColourId, juce::TextButton::textColourOffId })
+        CHECK (send.findColour (colour) == dontSend.findColour (colour));
+
+    CHECK (juce::Component::getCurrentlyFocusedComponent() == &panel);
+    giveKeyboardLate (dialog);
+    CHECK (juce::Component::getCurrentlyFocusedComponent() == &panel);
+
+    for (const auto key : { juce::KeyPress::spaceKey, juce::KeyPress::returnKey, juce::KeyPress::escapeKey })
+        dialog->getPeer()->handleKeyPress (juce::KeyPress (key));
+
+    // Tab leads to them all, first to what goes, into which nothing can be typed; nor is Escape an answer there.
+    auto* text = phazite::test::findAll<juce::TextEditor> (panel).getFirst();
+    REQUIRE (text != nullptr);
+
+    for (juce::Component* next : std::initializer_list<juce::Component*> { text, &send, &dontSend })
+    {
+        dialog->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::tabKey));
+        CHECK (juce::Component::getCurrentlyFocusedComponent() == next);
+
+        for (const auto& key : { juce::KeyPress ('x', {}, 'x'), juce::KeyPress (juce::KeyPress::escapeKey) })
+            dialog->getPeer()->handleKeyPress (key);
+    }
+
+    dispatchPendingMessages();
+    CHECK (screen.getOpenDialogs().size() == 1);
+    CHECK (panel.getText() == crashReport);
+    CHECK (screen.services.crashReports.getReport() == crashReport);
+    CHECK (server.countRequests() == 0);
+
+    const auto isTold = [&notices] { return notices.getNumNotices() > 0; };
+    const auto isForgotten = [&screen] { return ! screen.crashFolder.getChildFile ("Last.txt").existsAsFile(); };
+
+    SUBCASE ("Sent, which it says")
+    {
+        send.triggerClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil (isTold));
+        CHECK (notices.getTitle (0) == "Crash report sent");
+        CHECK_FALSE (notices.isProblem (0));
+        REQUIRE (server.countRequests() == 1);
+        CHECK (server.getRequests()[0].path == "/api/v1/crashes");
+        CHECK (phazite::toString (server.getRequests()[0].body) == crashReport);
+    }
+
+    SUBCASE ("Not sent yet, as the server can't take it")
+    {
+        status = 503;
+        send.triggerClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil (isTold));
+        CHECK (notices.getTitle (0) == "The crash report wasn't sent yet");
+        CHECK (notices.getText (0) == "Phazite tries again the next time it opens.");
+        CHECK_FALSE (notices.isProblem (0));
+    }
+
+    SUBCASE ("Not sent, as the server won't have it")
+    {
+        status = 400;
+        send.triggerClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil (isTold));
+        CHECK (notices.getTitle (0) == "The crash report wasn't sent");
+        CHECK (notices.getText (0) == "Phazite's server didn't take it.");
+    }
+
+    SUBCASE ("A no")
+    {
+        dontSend.triggerClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil (isForgotten));
+        CHECK (server.countRequests() == 0);
+        CHECK (notices.getNumNotices() == 0);
+    }
+
+    SUBCASE ("Closed, which is a no")
+    {
+        dialog->closeButtonPressed();
+        screen.window->askAboutCrash(); // at once, while that window is still there
+        CHECK (screen.getOpenDialogs().isEmpty());
+        REQUIRE (phazite::test::dispatchMessagesUntil (isForgotten));
+        CHECK (server.countRequests() == 0);
+        CHECK (notices.getNumNotices() == 0);
+    }
+
+    // Asked once.
+    CHECK (screen.getOpenDialogs().isEmpty());
+    CHECK (screen.services.crashReports.getReport().isEmpty());
+    CHECK_FALSE (asksAboutCrash (screen));
+}
+
+TEST_CASE ("The question about a crash waits for whatever else has the window, and for the next start where nobody answers it")
+{
+    // This has the window from before Phazite is there, but for each of the looks below: the window looks by itself too, at a
+    // time of its own, and would ask between two of them.
+    juce::Component another;
+    another.enterModalState (false);
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, "https://share.example.com", crashReport);
+    CHECK_FALSE (asksAboutCrash (screen));
+
+    const auto asksWithoutThat = [&another, &screen]
+    {
+        another.exitModalState();
+        const auto asks = asksAboutCrash (screen);
+        another.enterModalState (false);
+        return asks;
+    };
+
+    // The settings.
+    REQUIRE (screen.registry.invoke ("options.settings"));
+    REQUIRE (screen.window->getShell().getModal() != nullptr);
+    CHECK_FALSE (asksWithoutThat());
+    screen.window->getShell().closeModal();
+
+    // A dialog.
+    auto* dialog = openDialog (screen, "help.about");
+    CHECK_FALSE (asksWithoutThat());
+    closeDialog (screen, dialog);
+
+    // The mouse, with its button down.
+    phazite::test::Mouse mouse (*screen.window);
+    mouse.press (screen.window->getLocalBounds().getCentre());
+    CHECK_FALSE (asksWithoutThat());
+    mouse.release();
+
+    // A text field, as it would take the keys from there in the middle of a word.
+    {
+        juce::TextEditor field;
+        screen.window->getShell().addAndMakeVisible (field);
+        field.setBounds (0, 0, 100, 20);
+        field.grabKeyboardFocus();
+        REQUIRE (field.hasKeyboardFocus (false));
+        CHECK_FALSE (asksWithoutThat());
+    }
+
+    // Another program, for the same reason.
+    screen.isInFront = false;
+    CHECK_FALSE (asksWithoutThat());
+    screen.isInFront = true;
+
+    // The session at work: here a close, which waits for its question's answer.
+    std::function<void (phazite::ProjectSession::UnsavedChanges)> answerToClose;
+    screen.session.askToSave = [&answerToClose] (const juce::File&, const juce::String&, auto answer)
+    { answerToClose = std::move (answer); };
+    screen.addNotes();
+    screen.quit();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&answerToClose] { return answerToClose != nullptr; }));
+    CHECK_FALSE (asksWithoutThat());
+    answerToClose (phazite::ProjectSession::UnsavedChanges::cancel);
+
+    // Nothing else: it asks, and once at a time.
+    another.exitModalState();
+    waitForCrashQuestion (screen);
+    CHECK_FALSE (asksAboutCrash (screen));
+
+    // It holds up no quit: it goes without an answer, and comes back where Phazite goes on after all.
+    answerToClose = nullptr;
+    screen.quit();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&answerToClose] { return answerToClose != nullptr; }));
+    CHECK (screen.getOpenDialogs().isEmpty());
+    answerToClose (phazite::ProjectSession::UnsavedChanges::cancel);
+    waitForCrashQuestion (screen);
+
+    // Phazite closes with the question open.
+    screen.window = nullptr;
+    dispatchPendingMessages();
+    CHECK (screen.services.crashReports.getReport() == crashReport);
+    CHECK (screen.crashFolder.getChildFile ("Last.txt").existsAsFile());
+}
+
+TEST_CASE ("That Phazite crashed is one of the usage numbers, whatever becomes of the crash's report")
+{
+    for (const auto& report : { juce::String(), crashReport })
+    {
+        MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::sendUsageNumbers, true); }, {},
+                           MainScreen::Peer::onNoScreen, "https://share.example.com", report);
+        CHECK (screen.services.usageNumbers.getToday().contains (report.isEmpty() ? "\"crashed\": false" : "\"crashed\": true"));
+    }
+}
+
+TEST_CASE ("A key held down in the main window is one use of its command")
+{
+    MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::sendUsageNumbers, true); });
+    auto& numbers = screen.services.usageNumbers;
+    auto* peer = screen.window->getPeer();
+    REQUIRE (peer != nullptr);
+
+    for (int i = 0; i < 5; ++i)
+        peer->handleKeyPress (juce::KeyPress ('='));
+
+    CHECK (numbers.getToday().contains ("\"view.zoomIn\": 1"));
+
+    // Let go, as no key is really down here, and pressed again.
+    peer->handleKeyUpOrDown (false);
+    peer->handleKeyPress (juce::KeyPress ('='));
+    CHECK (numbers.getToday().contains ("\"view.zoomIn\": 2"));
+}
+
+TEST_CASE ("The usage numbers know which part of Phazite a component is in, wherever it shows")
+{
+    using Part = phazite::UsageNumbers::Part;
+    phazite::test::SandboxedPlugins sandboxed;
+    MainScreen screen;
+    auto& shell = screen.window->getShell();
+    const auto find = [&screen] (juce::Component* component)
+    {
+        REQUIRE (component != nullptr);
+        return screen.window->findPart (*component);
+    };
+
+    CHECK (find (&shell.getTitleBar()) == Part::topBar);
+    CHECK (find (&shell.getStatusBar()) == Part::topBar);
+    CHECK (find (&shell.getActivityBar()) == Part::topBar);
+    CHECK (find (phazite::test::findAll<phazite::ui::Browser> (shell).getFirst()) == Part::browser);
+    CHECK (find (phazite::test::findAll<phazite::ui::ProjectView> (shell).getFirst()) == Part::project);
+    CHECK (find (phazite::test::findAll<phazite::ui::VersionsView> (shell).getFirst()) == Part::versions);
+    CHECK (find (phazite::test::findAll<phazite::ui::AssistantView> (shell).getFirst()) == Part::assistant);
+    CHECK (find (phazite::test::findAll<phazite::ui::Inspector> (shell).getFirst()) == Part::inspector);
+    CHECK (find (phazite::test::findAll<phazite::ui::PianoRoll> (shell).getFirst()) == Part::pianoRoll);
+    CHECK (find (phazite::test::findAll<phazite::ui::AudioClipEditor> (shell).getFirst()) == Part::audioClipEditor);
+
+    // One deep inside; and what is in none.
+    auto* playlist = phazite::test::findAll<phazite::ui::Playlist> (shell).getFirst();
+    REQUIRE (playlist != nullptr);
+    CHECK (find (playlist) == Part::playlist);
+    CHECK (find (phazite::test::findAll<juce::ScrollBar> (*playlist).getFirst()) == Part::playlist);
+    CHECK (find (&shell) == std::nullopt);
+    CHECK (find (phazite::test::findAll<phazite::ui::PanelDivider> (shell).getFirst()) == std::nullopt);
+
+    // These once they show, in the playlist's place or beside it.
+    REQUIRE (screen.registry.invoke ("view.mixer"));
+    dispatchPendingMessages();
+    CHECK (find (phazite::test::findAll<phazite::ui::MixerView> (shell).getFirst()) == Part::mixer);
+    REQUIRE (screen.registry.invoke ("view.devices"));
+    dispatchPendingMessages();
+    CHECK (find (phazite::test::findAll<phazite::ui::DevicesView> (shell).getFirst()) == Part::devices);
+
+    // The settings, in their card over the rest.
+    REQUIRE (screen.registry.invoke ("options.settings"));
+    dispatchPendingMessages();
+    CHECK (find (&shell.getModal()->getContent()) == Part::windows);
+    shell.closeModal();
+
+    // A dialog, in a window of its own.
+    auto* about = openDialog (screen, "help.about");
+    CHECK (find (about) == Part::windows);
+    CHECK (find (about->getContentComponent()->getChildComponent (0)) == Part::windows);
+    closeDialog (screen, about);
+
+    // The Genre Guide, in the one it stays open in.
+    CHECK (find (&openGenreGuide (screen).getPanel().getUseSectionsButton()) == Part::windows);
+}
+
+TEST_CASE ("Without a sharing server the main window has no word of sharing")
+{
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, {});
+    auto recent = 0;
+    const auto found = checkMenus (screen, recent);
+
+    for (const auto* id : { "project.sharedSongs", "project.lookForListenerNotes", "project.openListenerNoteVersion",
+                            "transport.nextListenerNote", "view.listenerNotes", "options.usageNumbers", "options.sentUsageNumbers" })
+    {
+        CAPTURE (id);
+        CHECK (screen.registry.find (id) == nullptr);
+        CHECK_FALSE (found.contains (id));
+    }
+
+    screen.addNotes();
+    auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (openDialog (screen, "project.export")->getContentComponent());
+    REQUIRE (panel != nullptr);
+    CHECK (panel->getShareForm() == nullptr);
+    closeDialog (screen, screen.getOpenDialogs().getFirst());
+
+    // Nor does it ask for anything to be sent there.
+    auto* welcome = dynamic_cast<phazite::ui::WelcomePanel*> (openDialog (screen, "help.welcome")->getContentComponent());
+    REQUIRE (welcome != nullptr);
+    CHECK (welcome->getStepText() == "1 of 4");
+    CHECK (welcome->getUsagePage() == nullptr);
+    closeDialog (screen, screen.getOpenDialogs().getFirst());
+    screen.services.settings.set (phazite::Settings::welcomeShown, true);
+    screen.window->showWelcomeOnFirstRun();
+    dispatchPendingMessages();
+    CHECK (screen.window->getShell().getNotices().getNumNotices() == 0);
+    REQUIRE (screen.registry.invoke ("options.settings"));
+    dispatchPendingMessages();
+    auto* settings = dynamic_cast<phazite::ui::SettingsPanel*> (&screen.window->getShell().getModal()->getContent());
+    REQUIRE (settings != nullptr);
+
+    for (const auto* row : settings->getShownRows())
+        CHECK (row->group != phazite::ui::SettingsPanel::privacy);
 }
 
 TEST_CASE ("A window maximized on another screen than the one it goes back to opens maximized on that screen next time")
@@ -1690,22 +2922,23 @@ TEST_CASE ("While work holds the window with the settings open over it, Space st
     peer->handleKeyUpOrDown (false);
     CHECK_FALSE (phazite::isSongPlaying (song));
 
-    phazite::ui::ProgressPanel* progress = nullptr;
+    juce::DialogWindow* progress = nullptr;
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&screen, &progress]
         {
             for (auto* dialog : screen.getOpenDialogs())
-                if (auto* shown = dynamic_cast<phazite::ui::ProgressPanel*> (dialog->getContentComponent()))
-                    progress = shown;
+                if (dynamic_cast<phazite::ui::ProgressPanel*> (dialog->getContentComponent()) != nullptr)
+                    progress = dialog;
 
             return progress != nullptr;
         }));
-    static_cast<juce::Component*> (progress)->keyPressed (space);
-    static_cast<juce::Component*> (progress)->keyStateChanged (false);
+    giveKeyboardLate (progress);
+    progress->getPeer()->handleKeyPress (space);
+    progress->getPeer()->handleKeyUpOrDown (false);
     CHECK_FALSE (phazite::isSongPlaying (song));
 
     // Escape is the work's Cancel all the same: nothing changed, and the settings still show.
-    static_cast<juce::Component*> (progress)->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    progress->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::escapeKey));
     gate.letGo = true;
     phazite::test::waitForAudioWork (context);
     dispatchPendingMessages();
@@ -1997,8 +3230,11 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     // Each switch's row is its command's: its name and description, as the command palette shows them, by which the search
     // finds it.
     for (const auto* id : { "transport.overdub", "transport.quantizeRecordings", "transport.countIn", "view.hoverHelp", "help.guide",
-                            "view.scrollContinuously", "project.autoSave", "version.bounceEach", "version.showAutomatic",
-                            "options.startupSound", "options.updateCheck", "options.renderAhead" })
+                            "view.scrollContinuously", "view.listenerNotes", "project.autoSave", "version.bounceEach",
+#if JUCE_LINUX || JUCE_BSD
+                            "options.systemTitleBars",
+#endif
+                            "version.showAutomatic", "options.startupSound", "options.updateCheck", "options.renderAhead" })
     {
         INFO (id);
         const auto* command = screen.registry.find (id);

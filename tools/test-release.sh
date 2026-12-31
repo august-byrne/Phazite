@@ -109,6 +109,8 @@ make_files() {
     printf 'an installer, as far as this test goes' > "$files/Phazite-1.2.3-Setup.exe"
     cmake "-DINSTALLER=$files/Phazite-1.2.3-Setup.exe" -DVERSION=1.2.3 -DSOURCE_URL=https://github.com/someone/Phazite \
         -P "$here/cmake/WriteUpdateFile.cmake" > /dev/null 2>&1
+    printf ' Phazite\n\n Timestamp is 6b34f151 (Mon Jan 01 12:00:00 2029)\n' > "$work/Phazite.map"
+    cmake "-DMAP=$work/Phazite.map" "-DLIST=$files/Phazite-1.2.3-places.gz" -P "$here/cmake/MakePlacesList.cmake" > /dev/null 2>&1
 }
 
 change() { # a file, what sed does to it
@@ -139,6 +141,14 @@ works "so do they with Windows' line ends" check "$files"
 make_files
 rm "$files/phazite-update.json"
 stops "a missing update file stops it" "has no phazite-update.json" check "$files"
+
+make_files
+rm "$files/Phazite-1.2.3-places.gz"
+stops "so does a missing list of the program's functions" "has no Phazite-1.2.3-places.gz" check "$files"
+
+make_files
+printf 'x' > "$files/Phazite-1.2.3-places.gz"
+stops "and a file by its name that is none" "isn't the map that the linker wrote" check "$files"
 
 make_files
 printf 'x' >> "$files/Phazite-1.2.3-Setup.exe"
@@ -215,6 +225,7 @@ given "in Phazite's repository" someone/Phazite
 given "with the installer" "$files/Phazite-1.2.3-Setup.exe"
 given "with its SHA-256" "$files/Phazite-1.2.3-Setup.exe.sha256"
 given "with the update file" "$files/phazite-update.json"
+given "with the list of the program's functions" "$files/Phazite-1.2.3-places.gz"
 same "with the page's text" "$(cat "$ASKED.page" 2> /dev/null || true)" "$(sh "$work/tools/release.sh" page "$files")"
 holds "the run's summary leads to it" "$(cat "$GITHUB_STEP_SUMMARY" 2> /dev/null || true)" "https://github.com/someone/Phazite/releases/tag/untagged-1"
 
@@ -235,6 +246,7 @@ given "over what an upload left of them" --clobber
 given "the installer" "$files/Phazite-1.2.3-Setup.exe"
 given "its SHA-256" "$files/Phazite-1.2.3-Setup.exe.sha256"
 given "the update file" "$files/phazite-update.json"
+given "the list of the program's functions" "$files/Phazite-1.2.3-places.gz"
 gone "it leaves its words" "$ASKED.page"
 holds "the run's summary leads to that one" "$(cat "$GITHUB_STEP_SUMMARY" 2> /dev/null || true)" "https://github.com/someone/Phazite/releases/tag/untagged-2"
 UPLOAD_FAILS=yes

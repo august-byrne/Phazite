@@ -48,7 +48,8 @@ namespace
         // JUCE's WAV, AIFF and FLAC readers give a place read again exactly as before (without loss, sought to the sample),
         // and so does its Ogg Vorbis reader, whose decoder seeks to the sample and gives the same to the bit however the
         // place is reached (tests/ExportTests.cpp); its MP3 reader starts decoding again from a frame before the place, and
-        // Windows Media's seeks by time: not those.
+        // Windows Media's seeks by time: not those. (Phazite's own reader of an MP3, model/engine/Mp3File.h, gives the same
+        // again, but goes by the same name, and a file whose frames it can't make out keeps JUCE's.)
         bool readsAgainTheSame() const override
         {
             const auto& name = reader->getFormatName();

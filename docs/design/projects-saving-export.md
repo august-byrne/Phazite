@@ -22,9 +22,9 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | The format written down for other tools | Built | [project-format.md](../project-format.md) |
 | Files from others taken as untrusted | Partly built | A song is made consistent as it opens; a preset's sounds are not yet limited to the library's folders |
 | Format versions and upgrades of older projects | Planned | When compatibility starts; no roadmap step |
-| Export Song to WAV or FLAC, with Normalize | Built | |
-| Export to MP3 | Planned | Before 1.0 (the owner, 2026-11-17): roadmap step S5.16 |
+| Export Song to WAV, FLAC or MP3, with Normalize | Built | |
 | Stems | Built | |
+| A link to a page that plays the song | Built | [sharing.md](sharing.md); shown once its server is online |
 | Export of a range or of sections | Planned | A range or the loop: roadmap step S5.8; sections have no step |
 | Freeze Track | Built | |
 | Bounce in Place | Built | |
@@ -41,7 +41,7 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | `<name>.phazite` | The project file: the song alone |
 | `Audio/` | Recordings, and imported audio copied in on import |
 | `Generated/` | Sounds made by Phazite's generators |
-| `Renders/` | Exports: the song, its stems and DAWproject files |
+| `Renders/` | Exports: the song, its stems and DAWproject files; and the ID that a song shared by a link has ([sharing.md](sharing.md#the-next-mix-on-the-same-link)) |
 | `Backups/` | Earlier saves of the project file, kept by age ([Backups](#backups)), and the autosave |
 | `Cache/` | What Phazite can make again: frozen tracks' sound and stretched audio clips' renders |
 | `Versions/` | The project's history ([versions.md](versions.md)) |
@@ -260,7 +260,7 @@ An untitled project, and any project while Auto Save is off, is autosaved into a
 ## Export
 
 **Export Song** (File > Export Song, `project.export`, Ctrl+Shift+R) opens the Export window, whose first choice is
-what it exports: the song, or its stems.
+what it exports: the song, its stems, or a link that plays the song to anyone ([sharing.md](sharing.md)).
 
 ### The song
 
@@ -269,7 +269,8 @@ what it exports: the song, or its stems.
 - **Tails** play until they are over: until the sound has been under -70 dB for as long as the longest tail the
   song's devices report, so that a delay's echoes are not cut at the silence between them. They last 10 seconds at
   most.
-- **Format:** WAV or FLAC, at 44.1, 48, 88.2 or 96 kHz, in 16 bits (dithered) or 24 bits, or 32-bit float for WAV.
+- **Format:** WAV or FLAC, at 44.1, 48, 88.2 or 96 kHz, in 16 bits (dithered) or 24 bits, or 32-bit float for WAV; or
+  [MP3](#mp3).
 - **Normalize** turns the whole song up or down to an integrated loudness (EBU R 128), from -30 to -5 LUFS, never
   taking its true peak over a ceiling, from -6 to 0 dBTP. It is one gain and does not limit, so a mix with high
   peaks can end up under the target; the report then says by how much.
@@ -283,7 +284,7 @@ what it exports: the song, or its stems.
 - **A plug-in that fails, fails the export.** A plug-in that crashes while the song renders fails the render, which
   names the plug-in. Nothing is written without it. One that is only slow is waited for, and named after 5 seconds, until
   the user cancels ([plugin-hosting.md](plugin-hosting.md#renders)). Cancelling does not wait for a plug-in either.
-- The settings keep the format, sample rate, bit depth and loudness choices.
+- The settings keep the format, sample rate, bit depth, bit rate and loudness choices.
 
 ### Stems
 
@@ -298,10 +299,54 @@ tracks send to as well. Together they add up to the mix without the master's dev
 - A channel that is muted, or that a solo leaves silent, has no stem.
 - All stems start at the song's start, so they line up wherever they are imported, and run to its end with their own
   tails.
-- Their format, sample rate and bit depth are the song's. Normalize does not apply, so they keep their levels.
+- Their format, sample rate and bit depth or bit rate are the song's. Normalize does not apply, so they keep their
+  levels.
 - They go into a folder named "*project* Stems" in the `Renders` folder, each file named after its channel and
   numbered in the mixer's order ("01 Kick.wav"). The folder is written beside the old one and swapped in only when
   every stem is complete. Exporting again replaces the folder, after asking, and the old one goes to the recycle bin.
+
+### MP3
+
+For a song sent to someone or put online: 3:30 takes about 8 MB at 320 kbps, where a 24-bit WAV takes 56 MB.
+
+- **One bit rate throughout:** 320 kbps unless 256, 192 or 128 is chosen, at 44.1 or 48 kHz, the highest rates MP3 has.
+  Where a higher one is chosen for the other formats, an MP3 has half of it.
+- **Its level is the song's.** LAME turns the sound down by itself at 128 and 192 kbps (0.45 and 0.26 dB), which Phazite
+  undoes: on the music below, an MP3's loudness is within 0.1 LU of the WAV's at every bit rate. Samples over full scale
+  are kept.
+- **The ceiling holds in the file.** What an MP3 leaves out changes its peaks: on that music its true peak came out up to
+  0.8 dB over the WAV's at 128 kbps and 0.1 dB at the others, and on masters limited hard up to 0.9 dB at 128 and 0.4 dB
+  at the others. So a normalized MP3 is measured itself, and written again, lower by what it was over the ceiling and a
+  little more, until it is under.
+- **Its first note is where the song's is.** An MP3 begins with a silence that its coder and its decoder make, 25 ms
+  here, and a tag in its first frame says how long the coder's is. Phazite writes the tag, and heeds it in every MP3 it
+  opens: one imported starts with its sound, and is as long as it. Playback gives each sample at its place, the same
+  however it gets there, and what is damaged in a file's sound is silent and moves nothing. JUCE's own reader does none
+  of this (`src/model/engine/Mp3File.h`, JUCE workaround W97).
+
+**The encoder is LAME's,** its release 4.0 at its quality setting 4. It was chosen on 2026-12-28, by measuring free
+encoders on 16 stretches of music, of 6 to 8 seconds: three of House Groove's mix and four of its stems, two singers,
+six from released songs, and sharp clicks. The table has the noise the coding adds, against the most that the music
+hides (in dB, lower is better), and the share of moments in which some of it may be heard. The numbers are a model's of
+the ear; nobody compared the files by listening. Two programs that predict listeners' scores, Zimtohrli and ViSQOL, put
+the encoders in the same order.
+
+| kbps | LAME 4.0, quality 4 | LAME 4.1 | LAME 3.100 | Shine, as FFmpeg comes with it |
+| --- | --- | --- | --- | --- |
+| 128 | -9.9 dB, 7.5 % | -9.2 dB, 8.2 % | -10.0 dB, 9.0 % | 0.3 dB, 95 % |
+| 192 | -15.4 dB, 1.6 % | -13.9 dB, 2.2 % | -15.6 dB, 1.8 % | -3.6 dB, 49 % |
+| 256 | -20.4 dB, 0.4 % | -18.6 dB, 0.7 % | -20.5 dB, 0.7 % | -7.4 dB, 15 % |
+| 320 | -24.4 dB, 0.3 % | -21.3 dB, 0.3 % | -24.4 dB, 0.3 % | -10.4 dB, 9 % |
+
+- **LAME 4.1** (December 9, 2026) is the newest, and at a constant bit rate it leaves 11 to 16 % of the room in each file
+  empty, where 4.0 leaves 5 %.
+- **LAME 3.100** (2017), which many programs still use, is as good as 4.0 and takes three times as long.
+- **LAME's slower settings** (0 to 3) measured no better, and smear hi-hats at constant bit rates, which
+  [its makers know of](https://sourceforge.net/p/lame/bugs/516/) and advise 4 against.
+- **Shine** is made for small processors. Its newest source says that it has drawn level with LAME, which was not measured.
+- **Helix** is under RealNetworks' licence, which can't be joined with Phazite's.
+
+Phazite's own files measure as 4.0's in the table. A song of 3:30 takes about 2 seconds to encode.
 
 ## Freeze
 
@@ -428,7 +473,8 @@ is, or the version selected in the history, into the project's `Renders` folder 
 - Files are written whole or not at all, with a flush to the disk, because a failed write must never leave a cut
   file where a whole one was, nor pass for one that worked.
 - View state and how the song plays are saved but are not changes, so that scrolling or looping never asks to save.
-- MP3 joins WAV and FLAC before 1.0 (the owner, 2026-11-17; it was declined before), for the drafts producers send.
+- MP3 beside WAV and FLAC (the owner, 2026-11-17; it was declined before), for the drafts producers send, written by the
+  best free encoder there is (the owner, 2026-12-28). It was chosen by measuring, which is why it isn't the newest LAME.
 - Normalize is one gain and never limits; a mix that can't reach its target is reported, not squashed.
 - Tails end by silence measured against the devices' own tail lengths, with a cap, rather than a fixed length.
 - A plug-in that crashes or hangs fails the render rather than leaving a silent part in the file.
@@ -446,7 +492,6 @@ is, or the version selected in the history, into the project's `Renders` folder 
 - Format versions, upgrades of older projects and the handling of a newer Phazite's projects: Planned, when
   compatibility starts.
 - Export of a chosen range or of sections: Planned.
-- MP3 export: Planned, before 1.0 (roadmap step S5.16), with an encoder under a compatible licence.
 - A DAWproject's plug-ins, sends, automation and groups as folders, and clips with more than two warps, imported into
   a new project: Planned, after v1.
 - Warp markers in DAWproject files: Planned, in roadmap step S5.8.
@@ -470,6 +515,8 @@ is, or the version selected in the history, into the project's `Renders` folder 
 - `src/model/base/Song.h`, `src/model/base/internal/Schema.h`, `src/model/base/internal/SongText.h`: the song, its
   names, and how it is written as text.
 - `src/player/project/Export.h`, `internal/Export.h`: Export Song and stems; `src/ui/shell/ExportPanel.h`.
+- `src/player/project/internal/Mp3Writer.h`: an MP3 written with LAME (`external/lame/`); `src/model/engine/Mp3File.h`: an
+  MP3 read in place.
 - `src/player/playback/internal/OfflineRender.h`: the song played offline, its tails and its plug-ins' failures.
 - `src/player/mixer/Freezing.h`: Freeze Track and Bounce in Place; `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`:
   the tracks that are frozen; `src/model/base/Progress.h`, `src/ui/shell/ProgressPanel.h`: the progress window that the
@@ -477,6 +524,6 @@ is, or the version selected in the history, into the project's `Renders` folder 
 - `src/model/project/UnusedAudio.h`, `src/ui/shell/CleanUpPanel.h`: Clean Up Unused Audio.
 - `src/model/project/internal/DawProject.h`, `src/player/project/internal/DawProjectExport.h`: DAWproject export and
   import.
-- Tests: `tests/ProjectTests.cpp`, `tests/WholeFileTests.cpp`, `tests/ExportTests.cpp`, `tests/FreezeTests.cpp`,
-  `tests/CleanUpTests.cpp`, `tests/DawProjectTests.cpp`, `tests/GoldenFormatTests.cpp`; for files from others,
-  `tests/InconsistentProjectTests.cpp`, `tests/FuzzTests.cpp` and `tests/SongCheck.h`.
+- Tests: `tests/ProjectTests.cpp`, `tests/WholeFileTests.cpp`, `tests/ExportTests.cpp`, `tests/Mp3FileTests.cpp`,
+  `tests/FreezeTests.cpp`, `tests/CleanUpTests.cpp`, `tests/DawProjectTests.cpp`, `tests/GoldenFormatTests.cpp`; for
+  files from others, `tests/InconsistentProjectTests.cpp`, `tests/FuzzTests.cpp` and `tests/SongCheck.h`.

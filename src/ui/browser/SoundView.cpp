@@ -7,6 +7,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <cmath>
+#include <memory>
 
 #include <PhaziteText/ui-audioclip.h>
 #include <PhaziteText/ui-browser.h>
@@ -53,13 +54,47 @@ namespace
 
         return units::beats::decimal (juce::String (beats, 1));
     }
+
+    // The format the waveform's file is read in: whichever it is, by a reader made as every other one is (makeAudioReader()),
+    // which reads an MP3 in place and refuses what isn't sound. JUCE's thumbnail, which makes its reader itself, of a stream,
+    // and lets it go a while after its last use, so that the file isn't kept open, takes only a format.
+    class SoundFormat final : public juce::AudioFormat
+    {
+    public:
+        SoundFormat()
+            : juce::AudioFormat ("Sound", "") // not user text: a name for JUCE's list of formats
+        {
+        }
+
+        juce::Array<int> getPossibleSampleRates() override { return {}; }
+        juce::Array<int> getPossibleBitDepths() override { return {}; }
+        bool canDoStereo() override { return true; }
+        bool canDoMono() override { return true; }
+
+        juce::AudioFormatReader* createReaderFor (juce::InputStream* stream, bool deleteStreamIfOpeningFails) override
+        {
+            const auto* ofFile = dynamic_cast<const juce::FileInputStream*> (stream);
+            auto reader = ofFile != nullptr ? makeAudioReader (ofFile->getFile()) : nullptr;
+
+            if (reader != nullptr || deleteStreamIfOpeningFails)
+                delete stream; // which a reader takes over: this one has its own of the same file
+
+            return reader.release();
+        }
+
+        std::unique_ptr<juce::AudioFormatWriter> createWriterFor (std::unique_ptr<juce::OutputStream>&,
+                                                                  const juce::AudioFormatWriterOptions&) override
+        {
+            return {};
+        }
+    };
 } // namespace
 
 SoundView::SoundView()
 {
     setTitle (words::soundView::titles::sound);
     setDescription (words::soundView::descriptions::theSelectedSoundsWaveform);
-    formats.registerBasicFormats();
+    formats.registerFormat (new SoundFormat(), true);
     thumbnail.addChangeListener (this);
 }
 
@@ -84,7 +119,7 @@ void SoundView::show (const std::optional<LibraryItem>& item)
     details = {};
     thumbnail.setSource (file.existsAsFile() ? new juce::FileInputSource (file) : nullptr);
 
-    if (const auto reader = file.existsAsFile() ? makeAudioReader (formats, file) : nullptr; reader != nullptr && reader->sampleRate > 0.0)
+    if (const auto reader = file.existsAsFile() ? makeAudioReader (file) : nullptr; reader != nullptr && reader->sampleRate > 0.0)
     {
         const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
         juce::StringArray parts;

@@ -25,9 +25,9 @@ case "$mode" in
         exit 2 ;;
 esac
 
-# Phazite's own C/C++ files. The submodules under external/ aren't tracked here, so they never match.
+# Phazite's own C/C++ files: not those under external/, whose submodules aren't tracked here anyway, but LAME's files are.
 cxx_files() {
-    git -c core.quotepath=off "$@" -- '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp' '*.hxx' '*.inl' '*.ipp' '*.mm'
+    git -c core.quotepath=off "$@" -- '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp' '*.hxx' '*.inl' '*.ipp' '*.mm' ':!external'
 }
 
 # The C/C++ files that differ from HEAD, in the worktree or the index, and the untracked ones git doesn't ignore.

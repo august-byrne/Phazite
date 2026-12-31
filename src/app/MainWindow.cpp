@@ -8,20 +8,29 @@
 #include "model/project/ExampleSongs.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
+#include "model/versions/VersionsModel.h"
 #include "player/engine/StartupSound.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "player/project/SharedSong.h"
 #include "player/project/internal/Export.h"
+#include "player/project/internal/SharedSong.h"
+#include "ui/components/DialogKeys.h"
 #include "ui/components/ParameterText.h"
+#include "ui/components/WindowFrame.h"
+#include "ui/input/AppInFront.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/shell/AboutPanel.h"
 #include "ui/shell/CleanUpPanel.h"
+#include "ui/shell/CrashReportPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/ProgressionsPanel.h"
+#include "ui/shell/SharedSongsPanel.h"
 #include "ui/shell/UpdatePanel.h"
+#include "ui/shell/UsagePanels.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Materials.h"
 
@@ -57,6 +66,16 @@ namespace
     constexpr std::pair<ui::Look, const char*> lookWords[] { { ui::Look::classic, "classic" },
                                                              { ui::Look::porcelain, "porcelain" },
                                                              { ui::Look::slate, "slate" } };
+
+    // What a share link calls the version of the song it plays, unless the user says otherwise: the name given to the version the
+    // song is now, with nothing changed since, or none. The one a project begins with has none, as Phazite saved and named that
+    // ("First version"); nor has a version open to look at: an export goes back to Now first.
+    juce::String getNameOfVersion (const ProjectContext& context)
+    {
+        const auto base = getBaseVersion (context);
+        const auto isGiven = base.has_value() && base->hasOwnName && ! base->parents.isEmpty();
+        return isGiven && ! mayHaveChangesSinceLastVersion (context) ? base->name : juce::String();
+    }
 
     constexpr bool areThemeWordsTaken()
     {
@@ -106,6 +125,7 @@ namespace
                                          true), // allow plug-ins that load asynchronously (AUv3)
               host (h)
         {
+            setTitle (words::mainWindow::windows::plugins);
             host.takeScanProblems(); // those of a scan before this window
             startTimerHz (problemChecksPerSecond);
         }
@@ -168,22 +188,19 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
       windowServices { [&context = s.getContext()] (const juce::String& title, ProjectContext::Cancel cancel)
                        { return context.holdForWork (title, std::move (cancel)); } }
 {
-    // Phazite's own title bar on Windows (ui/shell/TitleBar.h), in the bar Windows would draw: the content fills the window,
-    // and findControlAtPoint() tells Windows which of its parts are the caption and the buttons. Linux and macOS keep the
-    // system's (docs/design.md, section 4). setResizable(), below, makes the window again with getDesktopWindowStyleFlags().
-#if JUCE_WINDOWS
-    setTitleBarButtonsRequired (0, false);
-    setTitleBarHeight (0);
-    setUsingNativeTitleBar (false);
-#else
-    setUsingNativeTitleBar (true);
-#endif
+    // Phazite's own title bar on Windows and Linux (ui/shell/TitleBar.h), in the bar the system would draw: the content fills the
+    // window, and findControlAtPoint() says which of its parts are the caption and the buttons. macOS keeps the system's, as
+    // Linux does where the settings ask for it (docs/design.md, section 4). setResizable(), below, makes the window again with
+    // getDesktopWindowStyleFlags().
+    lookAndFeel.setTitleBarsDrawn (! services.settings.get (Settings::systemTitleBars));
 
-    // Phazite's logo as the window's icon, where the system takes it from the window; Windows and macOS take the app's
-    // own, which is made from the same drawing (CMakeLists.txt).
-#if JUCE_LINUX || JUCE_BSD
-    setIcon (ui::createLogoImage (ui::Shell::windowIconSize));
-#endif
+    if (lookAndFeel.drawsTitleBars())
+    {
+        setTitleBarButtonsRequired (0, false);
+        setTitleBarHeight (0);
+    }
+
+    setUsingNativeTitleBar (! lookAndFeel.drawsTitleBars());
     setInterfaceScale ((float) services.settings.get (Settings::interfaceScale));
 
     auto content = std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, inputGate,
@@ -193,6 +210,18 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     shell->getAssistantChat().whyNoCalls = [&s]
     { return s.isClosingOrQuitting() ? juce::String (::phazite::text::app::assistant::closing) : juce::String(); };
     setContentOwned (content.release(), false);
+
+    if (services.sharing.hasServer())
+        shell->setListenerNotes (&services.listenerNotes);
+
+    if (services.usageNumbers.canAsk())
+        usageWatch = std::make_unique<ui::UsageWatch> (
+            services.usageNumbers, commands.getRegistry(), [this] (const juce::Component& component) { return findPart (component); },
+            [this] { return shortcutKeys.isRepeating(); });
+
+    // That Phazite crashed is one of those numbers, of the day it did, which only the run after it hears.
+    if (const auto when = services.crashReports.getLastCrash())
+        services.usageNumbers.countCrash (*when);
 
     setResizable (true, false);
     setResizeLimits (800, 500, 16384, 16384);
@@ -230,9 +259,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
 #endif
     setApplicationCommandManagerToWatch (&commands.getCommandManager());
 
-#if JUCE_WINDOWS
-    shell->getTitleBar().setWindowActions (getWindowActions());
-#endif
+    if (! isUsingNativeTitleBar())
+        shell->getTitleBar().setWindowActions (getWindowActions());
 
     // Shortcuts work anywhere in the window, and the computer keyboard gets its letters before they do.
     computerKeyboard.leaveKeysOf (&commands); // the key that turns it off stays that command's
@@ -272,12 +300,15 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
         delete progressionsWindow.getComponent(); // it plays and changes that project's chords
         delete cleanUpWindow.getComponent();      // it lists that project's files
         deviceWindows->closeAll();                // storing what their plug-ins changed into the song
+        services.songLinks.setProjectFile ({});   // once no window sends its song anywhere
     };
     session.onProjectChanged = [this]
     {
         // The views follow the project context by themselves.
         updateTitle();
         menuItemsChanged(); // the recent projects
+        const auto* project = session.getProject();
+        services.songLinks.setProjectFile (project != nullptr ? project->getFile() : juce::File());
     };
 
     // What the session tells without asking anything, news or a problem, in a card over the window's corner rather than a
@@ -288,6 +319,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     // A newer release found marks the settings' icon, and names the update command after it.
     services.updates.addChangeListener (this);
     showUpdateState();
+
+    services.crashReports.onSent = [this] (const SharingServer::Outcome& outcome) { tellOfCrashReport (outcome); };
 
     updateTitle();
     startTimerHz (1); // the title shows unsaved changes
@@ -303,8 +336,10 @@ MainWindow::~MainWindow()
 {
     keepPlace(); // as it closes, maximized or not
     stopTimer();
+    usageWatch = nullptr; // before what it looks through
     juce::Desktop::getInstance().removeDarkModeSettingListener (this);
     services.updates.removeChangeListener (this);
+    services.crashReports.onSent = nullptr;
     session.onProjectClosing = nullptr;
     session.onProjectChanged = nullptr;
     session.onNotice = nullptr;
@@ -324,6 +359,8 @@ MainWindow::~MainWindow()
         if (auto* panel = dynamic_cast<ui::ExportPanel*> (window->getContentComponent()))
             panel->onClosedWhileExporting = nullptr;
 
+    dropCrashQuestion();
+    delete crashWindow.getComponent();
     delete exportWindow.getComponent();
     delete progressWindow.getComponent();
     delete progressionsWindow.getComponent();
@@ -331,7 +368,9 @@ MainWindow::~MainWindow()
     delete pluginListWindow.getComponent();
     delete welcomeWindow.getComponent();
     delete aboutWindow.getComponent();
-    delete updatesWindow.getComponent(); // it listens to the update check, the services'
+    delete updatesWindow.getComponent();     // it listens to the update check, the services'
+    delete sharedSongsWindow.getComponent(); // and this one to the sharing
+    delete sentUsageWindow.getComponent();
     genreGuide = nullptr;
     deviceWindows = nullptr;
 
@@ -371,13 +410,14 @@ juce::DialogWindow* MainWindow::launch (juce::Component* content, const juce::St
     options.dialogTitle = title;
     options.dialogBackgroundColour = lookAndFeel.getPalette().surface;
     options.escapeKeyTriggersCloseButton = shape.escapeCloses;
-    options.useNativeTitleBar = true;
     options.resizable = shape.resizable;
-    options.useBottomRightCornerResizer = shape.cornerResizer;
     options.componentToCentreAround = this;
+    options.associatedComponent = this; // which it stays above, and is minimised and moved with
     options.content.setOwned (content);
 
-    return surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : options.launchAsync();
+    auto* dialog = surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : ui::launchDialog (options);
+    ui::giveKeysToContent (*dialog);
+    return dialog;
 }
 
 void MainWindow::activeWindowStatusChanged()
@@ -396,11 +436,12 @@ void MainWindow::activeWindowStatusChanged()
 
 void MainWindow::lookAgainIfBackInFront()
 {
-    const auto inFront = juce::Process::isForegroundProcess();
+    const auto inFront = ui::isAppInFront();
 
     if (inFront && ! wasInFront)
         lookAgainAtFiles (session.getContext());
 
+    services.listenerNotes.setInFront (inFront);
     wasInFront = inFront;
 }
 
@@ -409,51 +450,35 @@ auto MainWindow::findControlAtPoint (juce::Point<float> point) const -> WindowCo
     using Kind = WindowControlKind;
 
     // Filling the screen, it neither moves nor resizes.
-    if (isKioskMode())
+    if (isFullScreenMode())
         return Kind::client;
 
     // A band along the top resizes the window, as Windows 11 expects it inside the window, and along the title bar's
     // sides; below the title bar, JUCE gives the content's edges and corners a band of their own. Not while it is maximized.
     if (! isFullScreen())
-    {
-        const auto band = (float) ui::Shell::resizeBand;
-        const auto left = point.x < band, right = point.x >= (float) getWidth() - band;
+        if (const auto edge = ui::findTitleBarEdgeAt (point, getWidth(), ui::Shell::titleBarHeight); edge != Kind::client)
+            return edge;
 
-        if (point.y < band)
-            return left ? Kind::sizeTopLeft : right ? Kind::sizeTopRight : Kind::sizeTop;
+    if (ui::isPopUpAt (*this, point))
+        return Kind::client;
 
-        if (point.y < (float) ui::Shell::titleBarHeight && (left || right))
-            return left ? Kind::sizeLeft : Kind::sizeRight;
-    }
-
-    // What pops up inside the window (a menu, the command search, a tooltip: ui/theme/Popups.h) takes the mouse where it is,
-    // over the title bar too. By its bounds alone: contains() could ask Windows, which would ask this again.
-    for (const auto* child : getChildren())
-    {
-        auto clicks = false, clicksChildren = false;
-        child->getInterceptsMouseClicks (clicks, clicksChildren);
-
-        if (child != shell && clicks && child->isVisible() && dynamic_cast<const juce::ResizableBorderComponent*> (child) == nullptr
-            && dynamic_cast<const juce::ResizableCornerComponent*> (child) == nullptr && child->getBounds().toFloat().contains (point))
-            return Kind::client;
-    }
-
-    // The title bar's empty parts are the caption, which moves the window, and its window buttons are Windows' own.
+    // The title bar's empty parts are the caption, which moves the window, and its window buttons are the system's to press on
+    // Windows.
     return shell != nullptr ? shell->getWindowControlAt (shell->getLocalPoint (this, point.roundToInt())) : Kind::client;
 }
 
 void MainWindow::resized()
 {
     juce::DocumentWindow::resized();
-
-    // On Windows the band along a restored window's sides that resizes it is inside the window: the panels keep out of it,
-    // so that their scroll bars there can be dragged.
-#if JUCE_WINDOWS
-    if (shell != nullptr)
-        shell->setEdgeInset (isFullScreen() || isKioskMode() ? 0 : ui::Shell::edgeInset);
-#endif
-
+    ui::raiseResizingEdges (resizableBorder.get());
+    followFullScreen();
     keepPlace();
+}
+
+void MainWindow::maximiseButtonPressed()
+{
+    if (! onLinux.setMaximised (! isFullScreen()))
+        juce::DocumentWindow::maximiseButtonPressed();
 }
 
 void MainWindow::moved()
@@ -506,8 +531,12 @@ void MainWindow::maximizeIfWaiting()
     if (! maximizeWhenOnDesktop || peer == nullptr)
         return;
 
-    // As JUCE puts a maximized window on the desktop again: maximized, then where it goes back to.
     maximizeWhenOnDesktop = false;
+
+    if (onLinux.setMaximised (true)) // the window manager knows where it goes back to: where it is
+        return;
+
+    // As JUCE puts a maximized window on the desktop again: maximized, then where it goes back to.
     const auto restored = getBounds();
     setFullScreen (true);
     peer->setNonFullScreenBounds (restored);
@@ -522,7 +551,7 @@ void MainWindow::parentHierarchyChanged()
 void MainWindow::keepPlace()
 {
     // Not while it is made, minimized, or fills the screen (View > Full Screen, which isn't kept).
-    if (! placeRestored || isMinimised() || isKioskMode())
+    if (! placeRestored || isMinimised() || isFullScreenMode())
         return;
 
     if (isFullScreen())
@@ -601,13 +630,10 @@ juce::Rectangle<int> keepRestoredOnScreen (juce::Rectangle<int> restored, juce::
 
 int MainWindow::getDesktopWindowStyleFlags() const
 {
-    // Phazite draws the window's buttons, but Windows needs to know it has them, for their clicks and its snap layouts.
-    auto styleFlags = juce::DocumentWindow::getDesktopWindowStyleFlags();
-#if JUCE_WINDOWS
-    styleFlags |= juce::ComponentPeer::windowHasMinimiseButton | juce::ComponentPeer::windowHasMaximiseButton
-                  | juce::ComponentPeer::windowHasCloseButton;
-#endif
-    return styleFlags;
+    // The window has these buttons where Phazite draws them too, and the system needs to know it: Windows for their clicks and its
+    // snap layouts, and LinuxWindow.h for a double click on the title bar.
+    return juce::DocumentWindow::getDesktopWindowStyleFlags() | juce::ComponentPeer::windowHasMinimiseButton
+           | juce::ComponentPeer::windowHasMaximiseButton | juce::ComponentPeer::windowHasCloseButton;
 }
 
 ui::TitleBar::WindowActions MainWindow::getWindowActions()
@@ -665,6 +691,15 @@ void MainWindow::addCommands()
                     .description = words::commands::options::assistantSettings::description,
                     .synonyms = phazite::splitSynonyms (words::commands::options::assistantSettings::synonyms),
                     .perform = [this] { showSettings (ui::SettingsPanel::assistant); } });
+
+    // The songs shared by links, once there is a server to share them by.
+    if (services.sharing.hasServer())
+        registry.add ({ .id = "project.sharedSongs",
+                        .name = words::commands::project::sharedSongs::name,
+                        .category = categories::project,
+                        .description = words::commands::project::sharedSongs::description,
+                        .synonyms = phazite::splitSynonyms (words::commands::project::sharedSongs::synonyms),
+                        .perform = [this] { showSharedSongs(); } });
 
     registry.add ({ .id = "chords.progressions",
                     .name = words::commands::chords::progressions::name,
@@ -784,6 +819,17 @@ void MainWindow::addCommands()
                     .perform = [this] { setStartupSound (! services.settings.get (Settings::startupSound)); },
                     .isTicked = [this] { return services.settings.get (Settings::startupSound); } });
 
+    // Where there is a choice: Windows' own can't hold the menus, and Phazite draws none on macOS.
+#if JUCE_LINUX || JUCE_BSD
+    registry.add ({ .id = "options.systemTitleBars",
+                    .name = words::commands::options::systemTitleBars::name,
+                    .category = categories::options,
+                    .description = words::commands::options::systemTitleBars::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::systemTitleBars::synonyms),
+                    .perform = [this] { setSystemTitleBars (! services.settings.get (Settings::systemTitleBars)); },
+                    .isTicked = [this] { return services.settings.get (Settings::systemTitleBars); } });
+#endif
+
     registry.add ({ .id = "options.renderAhead",
                     .name = words::commands::options::renderAhead::name,
                     .category = categories::options,
@@ -862,6 +908,25 @@ void MainWindow::addCommands()
                     .perform = [this] { services.updates.setChecksAtStart (! services.updates.checksAtStart()); },
                     .isTicked = [this] { return services.updates.checksAtStart(); } });
 
+    // Phazite's usage numbers (services/UsageNumbers.h), off until the user agrees, where there is a server to send them to.
+    if (services.usageNumbers.canAsk())
+    {
+        registry.add ({ .id = "options.usageNumbers",
+                        .name = words::commands::options::usageNumbers::name,
+                        .category = categories::options,
+                        .description = words::commands::options::usageNumbers::description,
+                        .synonyms = phazite::splitSynonyms (words::commands::options::usageNumbers::synonyms),
+                        .perform = [this] { services.usageNumbers.answer (! services.usageNumbers.isOn()); },
+                        .isTicked = [this] { return services.usageNumbers.isOn(); } });
+
+        registry.add ({ .id = "options.sentUsageNumbers",
+                        .name = words::commands::options::sentUsageNumbers::name,
+                        .category = categories::options,
+                        .description = words::commands::options::sentUsageNumbers::description,
+                        .synonyms = phazite::splitSynonyms (words::commands::options::sentUsageNumbers::synonyms),
+                        .perform = [this] { showSentUsage(); } });
+    }
+
     // AI Control: an AI app the user chooses reaches Phazite's commands through its MCP server on this computer, off until the
     // user turns it on (services/AiControl.h, which follows the setting).
     registry.add ({ .id = "options.aiControl",
@@ -917,6 +982,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
         return;
     }
 
+    auto* usageNumbers = services.usageNumbers.canAsk() ? &services.usageNumbers : nullptr; // with none, no page asks
     auto* panel = new ui::WelcomePanel (
         services.soundPacks, services.engineContext.getAudioDeviceManager(), commands.getKeymap().name,
         [this] (const juce::String& name) { setKeymap (name); },
@@ -926,7 +992,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
                 safeThis->commands.invoke (commandID);
         },
         [this] (const juce::String& commandID) { return ui::getCommandName (commands, commandID); },
-        [this] { return services.engineContext.getAudioOutput().isBluetooth; });
+        [this] { return services.engineContext.getAudioOutput().isBluetooth; }, usageNumbers);
     // More sound packs...: the window goes, and the catalogue's page shows the sound packs in this one.
     panel->getSoundPackPage().onMoreSoundPacks = [safeThis = juce::Component::SafePointer<MainWindow> (this)]
     {
@@ -938,7 +1004,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
 
         safeThis->shell->showCatalogue (ui::CataloguePage::Show::soundPacks);
     };
-    panel->setSize (600, 560);
+    panel->setSize (600, 588);
     panel->showPage (page);
     welcomePanel = panel;
     welcomeWindow = launch (panel, ::phazite::text::ui::shell::welcome::labels::welcomeToPhazite);
@@ -954,6 +1020,38 @@ void MainWindow::showAbout()
 
     auto* panel = new ui::AboutPanel();
     aboutWindow = launch (panel, panel->getTitle());
+}
+
+void MainWindow::showSentUsage()
+{
+    if (sentUsageWindow != nullptr)
+    {
+        sentUsageWindow->toFront (true);
+        return;
+    }
+
+    auto* panel = new ui::SentUsagePanel (services.usageNumbers);
+    sentUsageWindow = launch (panel, panel->getTitle());
+}
+
+std::optional<UsageNumbers::Part> MainWindow::findPart (const juce::Component& component) const
+{
+    using Part = UsageNumbers::Part;
+
+    if (const auto part = shell->findPart (component); part.has_value())
+        return part;
+
+    if (DeviceWindows::isInPluginWindow (component))
+        return Part::pluginWindows;
+
+    if (DeviceWindows::isInDeviceWindow (component))
+        return Part::devices;
+
+    // A dialog, or the Genre Guide's window; not a menu, which opens inside the window it is of.
+    if (const auto* top = component.getTopLevelComponent(); top != this && dynamic_cast<const juce::TopLevelWindow*> (top) != nullptr)
+        return Part::windows;
+
+    return std::nullopt;
 }
 
 void MainWindow::showUpdates()
@@ -1029,18 +1127,62 @@ void MainWindow::showExport()
     const auto range = getExportRange (song);
     const auto seconds = toSeconds (song, range.getEnd()) - toSeconds (song, range.getStart());
 
+    // Or as a share link, where there is a sharing server.
+    std::optional<ui::ExportPanel::Share> share;
+
+    if (services.sharing.hasServer())
+    {
+        share.emplace (ui::ExportPanel::Share { .sharing = services.sharing,
+                                                .title = project->getFile().getFileNameWithoutExtension(),
+                                                .version = getNameOfVersion (session.getContext()),
+                                                .describe = [&song] { return describeForLink (song); },
+                                                .listName = ui::getCommandName (commands, "project.sharedSongs"),
+                                                .links = services.songLinks.getLinks(),
+                                                .onShared =
+                                                    [this] (const SharedLink& link)
+                                                {
+                                                    services.songLinks.addMix (link);
+                                                    sharedVersions.sent (link);
+                                                },
+                                                .takeVersion = [this] (const juce::String& mix, std::function<void (bool go)> then)
+                                                { sharedVersions.take (mix, std::move (then)); },
+                                                .keepsVersion = sharedVersions.canTake() });
+    }
+
     auto* panel = new ui::ExportPanel (
         services.settings, defaultFile, seconds, stemNames,
         [&song] (const ExportSettings& settings, const juce::File& file, std::function<void (const ExportReport&)> onFinished)
-        { return startExport (song, file, settings, std::move (onFinished)); });
+        { return startExport (song, file, settings, std::move (onFinished)); }, std::move (share));
     panel->setSize (560, 660);
 
     // Its window closed while it exports (its close button: Escape asks first): the export stops, which a notice says, as the
     // window that would have said so has gone.
-    panel->onClosedWhileExporting = [this]
-    { tell (words::mainWindow::notices::exportCancelled, words::mainWindow::notices::exportCancelledWhy, false); };
+    panel->onClosedWhileExporting = [this] (ui::ExportPanel::Stopped stopped)
+    {
+        namespace said = words::mainWindow::notices;
+        using Stopped = ui::ExportPanel::Stopped;
+        tell (stopped == Stopped::files ? said::exportCancelled : said::sharingCancelled,
+              stopped == Stopped::files  ? said::exportCancelledWhy
+              : stopped == Stopped::song ? said::sharingCancelledWhy
+                                         : said::mixCancelledWhy,
+              false);
+    };
 
     exportWindow = launch (panel, ::phazite::text::ui::shell::exportPanel::titles::exportText);
+}
+
+void MainWindow::showSharedSongs()
+{
+    if (sharedSongsWindow != nullptr)
+    {
+        sharedSongsWindow->toFront (true);
+        return;
+    }
+
+    namespace menuWords = ::phazite::text::ui::input;
+    auto* panel = new ui::SharedSongsPanel (services.sharing,
+                                            menuWords::menuPath (menuWords::menus::file, ui::getCommandName (commands, "project.export")));
+    sharedSongsWindow = launch (panel, panel->getTitle());
 }
 
 void MainWindow::showCleanUp()
@@ -1209,7 +1351,10 @@ void MainWindow::showGenreGuide()
 void MainWindow::showWelcomeOnFirstRun()
 {
     if (services.settings.get (Settings::welcomeShown))
+    {
+        askForUsageNumbers();
         return;
+    }
 
     services.settings.set (Settings::welcomeShown, true);
 
@@ -1220,6 +1365,76 @@ void MainWindow::showWelcomeOnFirstRun()
             if (safeThis != nullptr)
                 safeThis->showWelcome (ui::WelcomePanel::comingFrom);
         });
+}
+
+void MainWindow::askForUsageNumbers()
+{
+    auto& numbers = services.usageNumbers;
+
+    if (! numbers.canAsk() || numbers.wasAsked())
+        return;
+
+    // Once, and until it is closed: a question that goes by itself would never be answered.
+    numbers.setAsked();
+    namespace says = words::mainWindow::notices::askUsage;
+    shell->getNotices().show ({ .title = says::title,
+                                .text = says::message,
+                                .actionName = says::choose,
+                                .action = [this] { showWelcome (ui::WelcomePanel::usage); },
+                                .lasts = [&numbers] { return ! numbers.wasAnswered(); } });
+}
+
+void MainWindow::askAboutCrash()
+{
+    const auto report = services.crashReports.getReport();
+
+    if (report.isEmpty() || crashWindow != nullptr || ! session.getState().isIdle()
+        || juce::Component::getCurrentlyModalComponent() != nullptr || juce::Component::isMouseButtonDownAnywhere())
+        return;
+
+    // It takes the keyboard: not from another program, nor out of a text field in the middle of a word.
+    const auto isInFront = surroundings.isInFront != nullptr ? surroundings.isInFront() : ui::isAppInFront();
+
+    if (! isInFront || ui::ComputerKeyboard::isTyping())
+        return;
+
+    // A key that was meant for something else mustn't answer it: a no deletes the report.
+    auto* panel = new ui::CrashReportPanel (report);
+    panel->onAnswer = [this] (bool send) { services.crashReports.answer (send); };
+    crashWindow = launch (panel, panel->getTitle(), { .escapeCloses = false });
+}
+
+void MainWindow::dropCrashQuestion()
+{
+    if (auto* window = crashWindow.getComponent())
+    {
+        if (auto* panel = dynamic_cast<ui::CrashReportPanel*> (window->getContentComponent()))
+            panel->onAnswer = nullptr;
+
+        window->exitModalState (0); // which deletes it
+    }
+}
+
+void MainWindow::tellOfCrashReport (const SharingServer::Outcome& outcome)
+{
+    namespace says = words::mainWindow::notices::crashReport;
+
+    switch (outcome.kind)
+    {
+        case SharingServer::Outcome::Kind::done:
+            tell (says::sent, says::thanks, false);
+            break;
+
+        // Kept, both: the server may be one from before it took any.
+        case SharingServer::Outcome::Kind::later:
+        case SharingServer::Outcome::Kind::gone:
+            tell (says::waits, says::waitsWhy, false);
+            break;
+
+        case SharingServer::Outcome::Kind::refused:
+            tell (says::refused, says::refusedWhy, false);
+            break;
+    }
 }
 
 void MainWindow::showPluginList()
@@ -1236,7 +1451,7 @@ void MainWindow::showPluginList()
     // One scanning thread (JUCE's default here): the scanner has one helper, which scans a file at a time.
     list->setNumberOfThreadsForScanning (1);
     list->setSize (800, 600);
-    pluginListWindow = launch (list, words::mainWindow::windows::plugins, { .resizable = true, .cornerResizer = true });
+    pluginListWindow = launch (list, words::mainWindow::windows::plugins, { .resizable = true });
 
     // Start a VST3 scan, as the list's "Options... > Scan for new or updated VST3 plug-ins" would, in the folders it keeps
     // and the catalogue's plug-ins' folder.
@@ -1398,28 +1613,65 @@ void MainWindow::setKeymap (const juce::String& name)
 
 bool MainWindow::isFullScreenMode() const
 {
-    return juce::Desktop::getInstance().getKioskModeComponent() == this;
+    return juce::Desktop::getInstance().getKioskModeComponent() == this || onLinux.isFillingScreen();
 }
 
 void MainWindow::setFullScreenMode (bool on)
 {
-    // Over the whole screen, the taskbar too, or back where it was. The title bar stays, its menus and search with it, but
-    // not the window's buttons.
-    juce::Desktop::getInstance().setKioskModeComponent (on ? this : nullptr, false);
+    // Over the whole screen, the taskbar too, or back where it was.
+    if (! onLinux.setFillingScreen (on))
+        juce::Desktop::getInstance().setKioskModeComponent (on ? this : nullptr, false);
 
-#if JUCE_WINDOWS
-    shell->getTitleBar().setWindowActions (on ? std::nullopt : std::optional (getWindowActions()));
-#endif
+    followFullScreen();
+}
 
-    // Nor the logo, as VS Code hides its own there (none on macOS: ui/shell/TitleBar.h).
+void MainWindow::followFullScreen()
+{
+    if (shell == nullptr)
+        return;
+
+    if (const auto fills = isFullScreenMode(); fills != std::exchange (fillsScreen, fills))
+    {
+        // The title bar stays, its menus and search with it, but not the window's buttons.
+        if (! isUsingNativeTitleBar())
+            shell->getTitleBar().setWindowActions (fills ? std::nullopt : std::optional (getWindowActions()));
+
+        // Nor the logo, as VS Code hides its own there (none on macOS: ui/shell/TitleBar.h).
 #if ! JUCE_MAC
-    shell->getTitleBar().setLogoShown (! on);
+        shell->getTitleBar().setLogoShown (! fills);
 #endif
+    }
+
+    if (isUsingNativeTitleBar())
+        return;
+
+    // With Phazite's title bar the band along a restored window's sides that resizes it is inside the window: the panels keep
+    // out of it, so that their scroll bars there can be dragged.
+    const auto resizes = ! fillsScreen && ! isFullScreen();
+    shell->setEdgeInset (resizes ? ui::Shell::edgeInset : 0);
+
+    if (resizableBorder != nullptr)
+        resizableBorder->setVisible (resizes);
 }
 
 void MainWindow::setRenderAhead (bool on)
 {
     services.settings.set (Settings::renderAhead, on); // which the services set on the engine (AppServices::followRenderAhead())
+}
+
+void MainWindow::setSystemTitleBars (bool on)
+{
+    namespace says = words::mainWindow::notices::titleBars;
+    services.settings.set (Settings::systemTitleBars, on);
+
+    // Said while the windows open now wear the other, and so no longer than until it is set back.
+    const auto isWaiting = [this] { return services.settings.get (Settings::systemTitleBars) == lookAndFeel.drawsTitleBars(); };
+    auto& notices = shell->getNotices();
+
+    if (isWaiting())
+        notices.show ({ .title = says::title, .text = says::message, .lasts = isWaiting });
+    else
+        notices.closeThoseEnded();
 }
 
 void MainWindow::setStartupSound (bool on)
@@ -1507,6 +1759,20 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             add (menu, { "project.save", "project.saveAs", "project.autoSave", "version.save" });
             menu.addSeparator();
             add (menu, { "project.export", "version.exportDawProject" });
+
+            // The songs shared by links, and what listeners wrote about the one that is open.
+            if (services.sharing.hasServer())
+            {
+                addOne (menu, "project.sharedSongs");
+                juce::PopupMenu notesMenu;
+                add (notesMenu, { "transport.previousListenerNote", "transport.nextListenerNote" });
+                notesMenu.addSeparator();
+                add (notesMenu, { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote" });
+                notesMenu.addSeparator();
+                add (notesMenu, { "project.lookForListenerNotes", "project.allListenerNotesDone" });
+                menu.addSubMenu (::phazite::text::ui::components::listenerNote::title, notesMenu);
+            }
+
             menu.addSeparator();
             add (menu, { "project.cleanUpAudio" });
             menu.addSeparator();
@@ -1592,6 +1858,10 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             add (menu, { "view.fullScreen" });
             menu.addSeparator();
             add (menu, { "view.pianoRoll", "view.mixer" });
+
+            if (services.sharing.hasServer())
+                addOne (menu, "view.listenerNotes");
+
             menu.addSeparator();
 
             juce::PopupMenu zoomMenu;

@@ -41,7 +41,7 @@ struct Welcome
     juce::AudioDeviceManager deviceManager; // never opened
     juce::StringArray chosenKeymaps, commandsRun;
     phazite::ui::WelcomePanel panel;
-    phazite::test::TestWindow window { panel, 600, 560 };
+    phazite::test::TestWindow window { panel, 600, 588 };
 
     void click (juce::Component& c) { phazite::test::Mouse (c).click (c.getLocalBounds().getCentre()); }
 
@@ -305,7 +305,7 @@ TEST_CASE ("The welcome window's piano row shows its own download's progress whi
     phazite::ui::WelcomePanel panel (
         soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
         [] (const juce::String& id) { return id; }, [] { return false; });
-    phazite::test::TestWindow window { panel, 600, 560 };
+    phazite::test::TestWindow window { panel, 600, 588 };
     panel.showPage (phazite::ui::WelcomePanel::sounds);
     auto& page = panel.getSoundPackPage();
     REQUIRE (page.getNumRows() == 2);
@@ -427,7 +427,7 @@ TEST_CASE ("The welcome window's piano row offers Cancel while the pack installs
     phazite::ui::WelcomePanel panel (
         soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
         [] (const juce::String& id) { return id; }, [] { return false; });
-    phazite::test::TestWindow window { panel, 600, 560 };
+    phazite::test::TestWindow window { panel, 600, 588 };
     panel.showPage (phazite::ui::WelcomePanel::sounds);
     auto& grand = panel.getSoundPackPage().getRow (1);
     auto& pack = grand.getPack();
@@ -470,10 +470,10 @@ TEST_CASE ("The welcome window says where it is in the menus by its command's ow
         soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
         [&commands] (const juce::String& id) { return phazite::ui::getCommandName (commands, id); });
     CHECK (named.getIntroText()
-           == "Three things to set up, all of them optional, and where to start. Help > Welcome brings this window back.");
+           == "A few things to set up, all of them optional, and where to start. Help > Welcome brings this window back.");
 
     // No way to name it: the sentence without a place, whole.
     phazite::ui::WelcomePanel unnamed (
         soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {}, nullptr);
-    CHECK (unnamed.getIntroText() == "Three things to set up, all of them optional, and where to start.");
+    CHECK (unnamed.getIntroText() == "A few things to set up, all of them optional, and where to start.");
 }

@@ -43,6 +43,7 @@
 #include "model/devices/MeasuredInstrumentFile.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
+#include "model/engine/Mp3File.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
@@ -59,6 +60,7 @@
 #include "player/engine/EngineContext.h"
 #include "player/engine/internal/PluginScanner.h"
 #include "player/playback/internal/SongPlayer.h"
+#include "player/project/internal/Mp3Writer.h"
 #include "sandbox/core/BlockChannel.h"
 #include "sandbox/core/PluginInfo.h"
 #include "sandbox/core/Protocol.h"
@@ -67,17 +69,24 @@
 #include "services/Catalogue.h"
 #include "services/CatalogueInstalls.h"
 #include "services/ChatFormats.h"
+#include "services/CrashReports.h"
 #include "services/Download.h"
 #include "services/HttpAnswerReader.h"
 #include "services/HttpServer.h"
 #include "services/Library.h"
 #include "services/McpServer.h"
 #include "services/Settings.h"
+#include "services/SharingServer.h"
+#include "services/UsageNumbers.h"
+#include "ui/components/ListenerNoteText.h"
 #include "ui/input/Keymap.h"
+#include "ui/shell/SharedSongsPanel.h"
 #include "ui/theme/ThemeFile.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -558,6 +567,28 @@ TEST_CASE ("The fuzzer takes a text that isn't UTF-8 by the bytes it holds, not 
     REQUIRE (block.getSize() == broken.size());
     CHECK (std::memcmp (block.getData(), broken.data(), broken.size()) == 0);
     phazite::devices::parseOutsideXml (text); // read within its bytes, which a sanitizer sees
+}
+
+TEST_CASE ("The fuzzer's rounds are as good as chance: each of a case's inputs is damaged in about its share of them")
+{
+    for (const std::string name : { "the sharing server's answer", "another", "one more" })
+    {
+        std::array<int, 3> picked {};
+        const auto totals = fuzz::runRounds (name, 300,
+                                             [&picked] (fuzz::Mutator& mutator, juce::MemoryBlock&) -> std::string
+                                             {
+                                                 ++picked[(size_t) mutator.random.nextInt ((int) picked.size())];
+                                                 return {};
+                                             });
+
+        if (totals.rounds == 1)
+            return; // PHAZITE_FUZZ_ROUND: one round alone
+
+        CAPTURE (name);
+
+        for (const auto times : picked)
+            CHECK (times > totals.rounds / 5);
+    }
 }
 
 TEST_CASE ("A number in a project file whose text ends in half a character is read by the bytes it holds, not past them")
@@ -1779,11 +1810,11 @@ TEST_CASE ("Fuzz: the settings file, and the library's facts file, are read into
                        juce::PropertiesFile properties (file, options);
                        const phazite::Settings settings (&properties);
 
-                       for (const auto* number :
-                            { &phazite::Settings::interfaceScale, &phazite::Settings::exportSampleRate, &phazite::Settings::exportBitDepth,
-                              &phazite::Settings::exportLoudnessTarget, &phazite::Settings::exportTruePeakCeiling,
-                              &phazite::Settings::recordingCorrection, &phazite::Settings::playlistHeaderWidth,
-                              &phazite::Settings::pianoRollVelocityHeight, &phazite::Settings::undoSteps })
+                       for (const auto* number : { &phazite::Settings::interfaceScale, &phazite::Settings::exportSampleRate,
+                                                   &phazite::Settings::exportBitDepth, &phazite::Settings::exportBitRate,
+                                                   &phazite::Settings::exportLoudnessTarget, &phazite::Settings::exportTruePeakCeiling,
+                                                   &phazite::Settings::recordingCorrection, &phazite::Settings::playlistHeaderWidth,
+                                                   &phazite::Settings::pianoRollVelocityHeight, &phazite::Settings::undoSteps })
                        {
                            const auto value = settings.get (*number);
 
@@ -2570,6 +2601,96 @@ TEST_CASE ("Fuzz: a theme's token file is read into every colour, or refused wit
                });
 }
 
+namespace
+{
+// The bytes of a short MP3, of LAME's.
+juce::MemoryBlock makeMp3 (const juce::File& file, double sampleRate, int bitRate)
+{
+    juce::AudioBuffer<float> sound (2, 9000);
+
+    for (int i = 0; i < sound.getNumSamples(); ++i)
+        for (int c = 0; c < 2; ++c)
+            sound.setSample (c, i, (i / 1500 % 2 == 0 ? 0.25f : 0.02f) * (float) std::sin ((0.05 + 0.03 * c) * i));
+
+    file.deleteFile();
+    const auto writer = phazite::Mp3Writer::create (file, sampleRate, bitRate);
+    REQUIRE (writer != nullptr);
+    REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
+    REQUIRE (writer->finish());
+    return readBytes (file);
+}
+
+// The bytes of two MP3s joined, without tags, with a silent stretch in mono between them.
+juce::MemoryBlock makeMp3PartlyInMono (const juce::File& file)
+{
+    constexpr size_t frameBytes = 384; // of every frame at 48 kHz and 128 kbps
+    const auto mp3 = makeMp3 (file, 48000.0, 128);
+    const auto* bytes = static_cast<const char*> (mp3.getData());
+    juce::MemoryOutputStream joined;
+    joined.write (bytes + frameBytes, 5 * frameBytes);
+
+    for (int i = 0; i < 8; ++i) // so many that a jump past them begins among them
+    {
+        joined.write (bytes, 3); // a frame's header, then in mono
+        joined.writeByte ((char) (bytes[3] | 0xc0));
+        joined.writeRepeatedByte (0, frameBytes - 4);
+    }
+
+    joined.write (bytes + frameBytes, mp3.getSize() - frameBytes);
+    return joined.getMemoryBlock();
+}
+} // namespace
+
+TEST_CASE ("Fuzz: a damaged MP3 is read to its end, no longer than its bytes can be, and the same however a place is reached")
+{
+    TemporaryFolder temporary;
+    const auto file = temporary.folder.getChildFile ("Sound.mp3");
+    const std::vector<juce::MemoryBlock> seeds { makeMp3 (file, 44100.0, 128), makeMp3 (file, 48000.0, 320), makeMp3 (file, 22050.0, 64),
+                                                 makeMp3PartlyInMono (file) };
+
+    fuzz::run ("MP3 files", seeds, fuzz::Shape::bytes, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   std::unique_ptr<juce::AudioFormatReader> made (
+                       juce::MP3AudioFormat().createReaderFor (std::make_unique<juce::MemoryInputStream> (input, false).release(), true));
+                   const auto* asItWas = made.get();
+                   const auto reader = phazite::readMp3InPlace (std::move (made));
+
+                   if (reader == nullptr || reader.get() == asItWas) // no MP3, or one whose frames can't be made out
+                       return {};
+
+                   constexpr int samplesPerFrame = 1152, smallestFrame = 24;
+
+                   if (reader->lengthInSamples < 0
+                       || reader->lengthInSamples > ((juce::int64) input.getSize() / smallestFrame + 1) * samplesPerFrame)
+                       return "a length its bytes can't hold: " + std::to_string (reader->lengthInSamples);
+
+                   const auto length = (int) reader->lengthInSamples;
+                   juce::AudioBuffer<float> whole (2, length), part (2, 1000);
+
+                   if (! reader->read (&whole, 0, length, 0, true, true))
+                       return "a read failed";
+
+                   juce::Random random (2);
+
+                   for (int i = 0; i < 20 && length > 0; ++i)
+                   {
+                       const auto start = random.nextInt (length);
+                       const auto numSamples = std::min (part.getNumSamples(), length - start);
+
+                       if (! reader->read (&part, 0, numSamples, start, true, true))
+                           return "a read failed after a jump";
+
+                       for (int c = 0; c < 2; ++c)
+                           if (std::memcmp (part.getReadPointer (c), whole.getReadPointer (c, start), (size_t) numSamples * sizeof (float))
+                               != 0)
+                               return "other samples after a jump to " + std::to_string (start) + " of " + std::to_string (length);
+                   }
+
+                   return {};
+               });
+}
+
 TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a length, a rate and loop data it can use")
 {
     TemporaryFolder temporary;
@@ -2609,6 +2730,7 @@ TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a le
              { juce::WavAudioFormat::acidRootNote, "57" } });
     write (aiff, "Sound.aif", {});
     write (flac, "Sound.flac", {});
+    seeds.push_back (makeMp3 (folder.getChildFile ("Sound.mp3"), 44100.0, 128));
 
     // And WAV files whose headers say a rate no sound has: 10 MHz, and none.
     for (const auto rate : { 10000000u, 0u })
@@ -2623,8 +2745,10 @@ TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a le
                [&] (const juce::MemoryBlock& input) -> std::string
                {
                    const auto* data = static_cast<const char*> (input.getData());
-                   const auto starts = [&] (const char* magic) { return input.getSize() >= 4 && std::memcmp (data, magic, 4) == 0; };
-                   const auto file = folder.getChildFile (starts ("FORM") ? "Fuzzed.aif" : starts ("fLaC") ? "Fuzzed.flac" : "Fuzzed.wav");
+                   const auto starts = [&] (const std::string& magic)
+                   { return input.getSize() >= magic.size() && std::memcmp (data, magic.data(), magic.size()) == 0; };
+                   const auto* suffix = starts ("FORM") ? "aif" : starts ("fLaC") ? "flac" : starts ("\xff\xfb") ? "mp3" : "wav";
+                   const auto file = folder.getChildFile ("Fuzzed").withFileExtension (suffix);
                    file.replaceWithData (input.getData(), input.getSize());
                    const auto info = phazite::getAudioFileInfo (file);
                    auto reader = phazite::makeAudioReader (file);
@@ -3201,6 +3325,223 @@ TEST_CASE ("Fuzz: a model's answer in each server's stream is read to the same e
                            for (const auto& model : phazite::readChatModels (provider, *read.value))
                                if (model.id.isEmpty() || model.name.isEmpty())
                                    return "a model listed without an ID or a name";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are its own and whose words can be shown, or refused")
+{
+    const juce::String address ("https://share.example.com");
+    const std::vector seeds {
+        fuzz::toBlock (juce::String::fromUTF8 (
+            R"({"most":25,"mostMixes":5,"links":[)"
+            R"({"id":"Zk3-_xY7pQ2mN8bV5cT1wA","page":"https://share.example.com/s/Zk3-_xY7pQ2mN8bV5cT1wA","ends":1801092000000,)"
+            R"("notes":4,"openNotes":1,"mixes":[{"number":3,"title":"Night Drive","version":"Louder drums","bytes":4021447,)"
+            R"("made":1798500000000,"ends":1801092000000,"isReady":true},{"number":1,"title":"Night Drive","version":"Mix",)"
+            R"("made":1798400000000,"ends":1800992000000,"isReady":true}]},)"
+            R"({"id":"a","page":"https://share.example.com/s/a","ends":2,"mixes":[{"number":1,"title":")"
+            "\xc5\xbdlu\xc5\xa5 \xf0\x9f\x8e\xb9"
+            R"(","version":"Mix","bytes":9,"made":1,"ends":2}]}]})")),
+        fuzz::toBlock (R"({"id":"b","page":"https://share.example.com/s/b","ends":1801092000000,"mix":2,)"
+                       R"("mixes":[{"number":2,"ends":3,"isReady":false}],)"
+                       R"("upload":{"method":"PUT","url":"https://share.example.com/api/v1/links/b/mixes/2/sound"}})"),
+        fuzz::toBlock (R"({"most":25,"links":[]})")
+    };
+
+    fuzz::run ("the sharing server's answer", seeds, fuzz::Shape::json, 400,
+               [&address] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const std::string_view json { static_cast<const char*> (input.getData()), input.getSize() };
+                   auto read = phazite::SharingServer::readLinks (json, address);
+
+                   if (read.has_value() && (read->most < 0 || read->most > 1'000'000))
+                       return "a count of songs that is none";
+
+                   auto links = read.has_value() ? std::move (read->links) : std::vector<phazite::SharedLink>();
+
+                   if (auto link = phazite::SharingServer::readLink (json, address))
+                       links.push_back (*std::move (link));
+
+                   // As this computer keeps a song's.
+                   const auto kept = phazite::writeJson (phazite::SharingServer::writeLinks ({ .links = links }));
+                   const auto written = phazite::SharingServer::readLinks (kept, address);
+
+                   if (! written.has_value() || written->links != links)
+                       return "links that aren't the same once they were written and read again";
+
+                   const auto now = juce::Time::getCurrentTime();
+
+                   for (const auto& link : links)
+                   {
+                       if (link.id.isEmpty() || link.id.containsAnyOf ("/.?#%:& ") || ! link.page.startsWith (address + "/"))
+                           return "a link that leads elsewhere";
+
+                       for (const auto& count : { link.notes, link.openNotes })
+                           if (count.has_value() && (*count < 0 || *count > 1'000'000))
+                               return "a count of notes that is none";
+
+                       // The days, as the windows say them: none that Windows has no day for.
+                       if (phazite::ui::describeEnd (link.ends, now).isEmpty() || link.ends.getYear() > 3000)
+                           return "a day that no calendar has";
+
+                       if (link.mixes.empty())
+                           return "a link without a mix";
+
+                       for (const auto& mix : link.mixes)
+                       {
+                           if (mix.number < 1)
+                               return "a mix without its number";
+
+                           if (mix.title != phazite::toSharedText (mix.title, phazite::maxSharedTitle)
+                               || mix.version != phazite::toSharedText (mix.version, phazite::maxSharedName))
+                               return "a title or a version's name that isn't one line, or too long";
+
+                           if (mix.made.getYear() < 1969 || mix.ends.getYear() > 3000)
+                               return "a day of a mix's that no calendar has";
+                       }
+                   }
+
+                   // Where a mix's sound goes, with the key to all the songs shared.
+                   if (const auto made = phazite::SharingServer::readMade (json, address); made.has_value())
+                   {
+                       if (made->soundAddress.isNotEmpty() && ! made->soundAddress.startsWith (address + "/"))
+                           return "a sound sent elsewhere";
+
+                       if (made->link.id.isEmpty() || made->link.mixes.size() != 1 || made->link.mixes[0].number < 1)
+                           return "a mix made that nobody could take down";
+                   }
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: what listeners wrote, as the sharing server tells it, is read as words to show at a place a song has, or refused")
+{
+    const std::vector seeds {
+        fuzz::toBlock (juce::String::fromUTF8 (
+            R"({"notes":[{"id":"6f1b7c1e-9d04-4e57-8c53-2f0a4a1f7b10","mix":2,"version":"Louder drums","at":34.5,"bar":17.25,)"
+            R"("text":"Too loud here\r\n\r\n\r\nand the hats","name":"Mia","made":1798500000000,"isDone":true,"isMine":false},)"
+            R"({"id":"note-2","mix":1,"version":"Mix","at":0,"bar":1,"text":")"
+            "\xc5\xbdlu\xc5\xa5 \xe2\x80\xae\xf0\x9f\x8e\xb9"
+            R"(\u0007\u202e","name":"","made":1798400000000,"isDone":false,"isMine":true}],)"
+            R"("mixes":[{"number":2,"title":"Night Drive","version":"Louder drums","made":1798500000000,"ends":1801092000000}]})")),
+        fuzz::toBlock (R"({"notes":[],"mixes":[]})")
+    };
+
+    fuzz::run ("a link's notes", seeds, fuzz::Shape::json, 400,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto record = phazite::readJson ({ static_cast<const char*> (input.getData()), input.getSize() }).value;
+                   const auto notes = record.has_value() ? phazite::SharingServer::readNotes (*record) : std::nullopt;
+
+                   for (const auto& note : notes.value_or (std::vector<phazite::ListenerNote>()))
+                   {
+                       // As this computer keeps it.
+                       const auto kept = phazite::readJson (phazite::writeJson (phazite::SharingServer::writeNote (note))).value;
+
+                       if (! kept.has_value() || phazite::SharingServer::readNote (*kept) != note)
+                           return "a note that isn't the same once it was written and read again";
+
+                       if (note.id.isEmpty() || note.id.containsAnyOf ("/.?#%:& "))
+                           return "a note whose name leads elsewhere";
+
+                       if (note.mix < 1)
+                           return "a note about no mix";
+
+                       if (! (note.seconds >= 0.0 && note.seconds <= phazite::maxSharedSeconds)
+                           || ! (note.bar >= 1.0 && note.bar <= phazite::maxSharedBars + 1.0))
+                           return "a note where no song is";
+
+                       for (const auto& line : juce::StringArray::fromLines (note.text))
+                           if (line != phazite::toOneLineName (line, 2000))
+                               return "a line of a note that can't be shown as it is";
+
+                       if (note.text.length() > 2000 || note.name != phazite::toSharedText (note.name, 60)
+                           || note.version != phazite::toSharedText (note.version, phazite::maxSharedName))
+                           return "words longer than there can be, or a name that isn't one line";
+
+                       if (note.made.getYear() < 1969 || note.made.getYear() > 3000)
+                           return "a day that no calendar has";
+
+                       if (phazite::ui::describeListenerNoteWithTime (note).containsAnyOf ("\r\n"))
+                           return "a line about a note that is several";
+                   }
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a day's usage numbers, from the file this computer keeps them in, are read as numbers a day can have, or not at all")
+{
+    phazite::UsageNumbers::Day day { .date = "2026-12-29", .version = "0.1.0", .system = "Windows 11", .crashed = true };
+    day.seconds[0] = 5025.5;
+    day.seconds.back() = 59.0;
+    day.commands = { { "transport.playStop", 128 }, { "edit.undo", 64 }, { "view.mixer", 1 } };
+
+    const std::vector seeds {
+        fuzz::toBlock (phazite::toString (phazite::UsageNumbers::writeDay (day))),
+        fuzz::toBlock (R"({"version":"0.1.0","system":"Linux","crashed":false,"seconds":{},"commands":{}})"),
+        fuzz::toBlock (
+            R"({"version":"","system":7,"crashed":"yes","seconds":{"playlist":1e308,"mixer":-4},"commands":{"":3,"edit.undo":0,"a":1e18}})")
+    };
+
+    fuzz::run ("a day's usage numbers", seeds, fuzz::Shape::json, 400,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   using Numbers = phazite::UsageNumbers;
+                   const auto read = Numbers::readDay ({ static_cast<const char*> (input.getData()), input.getSize() }, "2026-12-29");
+
+                   if (! read.has_value())
+                       return {};
+
+                   for (const auto seconds : read->seconds)
+                       if (! (seconds >= 0.0 && seconds <= 24.0 * 60.0 * 60.0))
+                           return "a part that was used for longer than a day has";
+
+                   if (read->commands.size() > 500)
+                       return "more commands than the server takes";
+
+                   for (const auto& [id, times] : read->commands)
+                       if (times < 1 || times > 100'000)
+                           return "a command that ran less than once, or more often than the server takes";
+
+                   // As it is kept again, and as it is sent.
+                   const auto kept = Numbers::readDay (Numbers::writeDay (*read), "2026-12-29");
+
+                   if (! kept.has_value() || Numbers::writeDay (*kept) != Numbers::writeDay (*read))
+                       return "a day that isn't the same once it was written and read again";
+
+                   const auto sent = phazite::readJson (Numbers::writeRecord (*read).toStdString()).value;
+
+                   if (! sent.has_value() || ! sent->isRecord() || sent->size() != 6)
+                       return "a text to send that isn't a day's";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a crash's report is as many plain letters and lines as the server takes, whatever its file holds")
+{
+    const std::string report = "Phazite crash report\n\nVersion: 0.2.0 (9173cdc1d0)\nSystem: Linux\nDay: 2026-12-30\nOpen for: 12 minutes\n"
+                               "What happened: access violation reading 0x18\nThread: message thread\n\nWhere:\n  Phazite+0x209e9\n"
+                               "  libc.so.6+0x2a1ca\n  (in no file)\n";
+    const std::vector seeds { fuzz::toBlock (report), fuzz::toBlock (report + std::string (4000, 'x')), fuzz::toBlock ("\n") };
+
+    fuzz::run ("crash reports", seeds, fuzz::Shape::bytes, 400,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto text = phazite::CrashReports::read ({ input.begin(), input.getSize() });
+
+                   if (text.length() > 4000)
+                       return "longer than the server takes";
+
+                   if (text != text.trim())
+                       return "with nothing at one of its ends";
+
+                   for (auto letters = text.getCharPointer(); ! letters.isEmpty();)
+                       if (const auto letter = letters.getAndAdvance(); letter != '\n' && (letter < 32 || letter > 126))
+                           return "a letter that no report has";
 
                    return {};
                });

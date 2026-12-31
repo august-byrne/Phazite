@@ -76,6 +76,8 @@ public:
 private:
     ProjectContext& context;
     bool selected = false, shownBelow = false, dropping = false, inUse = false;
+    juce::var presetAsked;    // the drag of the last preset held over it,
+    bool presetTaken = false; // and whether the master takes that, read from its file once
     InUseWatcher use { *this, [this] { updateInUse(); } };
     juce::Label nameLabel;
     DeviceSlots effects;

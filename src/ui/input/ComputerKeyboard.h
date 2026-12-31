@@ -48,6 +48,9 @@ public:
     void setEnabled (bool);
     bool isEnabled() const noexcept { return enabled; }
 
+    // Whether a text field has the keys, which play nothing then.
+    static bool isTyping();
+
     const KeyboardLayout& getLayout() const noexcept { return layout; }
 
     // The note that A plays: middle C (C4, MIDI note 60) to start with. Z and X move it by octaves.
@@ -103,7 +106,6 @@ private:
     juce::String describe (const char* places) const;
     juce::String describeAsList (const char* places) const; // "Z and X"
     static bool isShortcut (juce::ModifierKeys);
-    static bool isTyping(); // a text field has the keys
     void changed();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ComputerKeyboard)

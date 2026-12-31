@@ -24,6 +24,8 @@
 #include "player/transport/internal/Recording.h"
 #include "services/Library.h"
 #include "text/Text.h"
+#include "ui/components/DialogKeys.h"
+#include "ui/components/WindowFrame.h"
 #include "ui/shell/NewProjectPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -498,15 +500,12 @@ void ProjectSession::newProject()
             o.dialogTitle = words::commands::project::newCommand::name; // the command's name, as the panel's own title
             o.dialogBackgroundColour = ui::getPalette (*panel).surface;
             o.escapeKeyTriggersCloseButton = true;
-            o.useNativeTitleBar = true;
             o.resizable = false;
             o.componentToCentreAround = dialogParent;
+            o.associatedComponent = dialogParent; // which it stays above, and is minimised and moved with
             o.content.setOwned (panel);
 
-            if (launchDialog != nullptr)
-                launchDialog (o);
-            else
-                o.launchAsync();
+            ui::giveKeysToContent (*(launchDialog != nullptr ? launchDialog (o) : ui::launchDialog (o)));
         });
 }
 

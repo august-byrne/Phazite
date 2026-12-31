@@ -117,10 +117,26 @@ public:
     juce::ComponentPeer* createNewPeer (const juce::DesktopWindowOptions&) override;
 };
 
+// The image of what is dragged where JUCE shows it in a window of its own, as it does for a drag that may leave the window (the
+// browser's rows, a modulator's grip, a track's header): in front of the others, and the mouse goes through it. As large as the
+// tests' screen, so that it needn't follow the pointer. Made before the press, which its own window would end, and shown once
+// something is dragged.
+class DraggedImageWindow
+{
+public:
+    DraggedImageWindow();
+
+    void show() { window.setVisible (true); }
+
+private:
+    juce::Component image;
+    TestWindow window { image, 1920, 1080 };
+};
+
 // A peer for a component on the desktop that has no window behind it, as TestWindow's: for a window that the app makes
 // (the main window, a dialog), whose createNewPeer() a test's subclass of it gives this. It has the style the options ask
-// for, and the window they say it was opened from: a top-level window whose peer's differ from what it wants makes its peer
-// again, and again.
+// for, and belongs to the window they name: a top-level window whose peer differs from what it wants makes its peer again,
+// and again.
 juce::ComponentPeer* createHeadlessPeer (juce::Component&, const juce::DesktopWindowOptions&);
 
 // The components of a type in a tree (the root included).

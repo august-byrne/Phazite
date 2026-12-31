@@ -7,6 +7,9 @@
 #include "model/commands/internal/UndoCommands.h"
 #include "model/project/internal/Project.h"
 
+#include <functional>
+#include <utility>
+
 namespace
 {
 phazite::Command makeCommand (const juce::String& id, const juce::String& name, std::function<void()> perform = [] {})
@@ -55,6 +58,44 @@ TEST_CASE ("Commands are found, run, and greyed out when disabled")
     CHECK (runs == 1);
 
     CHECK_FALSE (registry.invoke ("test.unknown"));
+}
+
+TEST_CASE ("Who runs a command that waits for the plug-ins' states hears where it doesn't run after all, and only then")
+{
+    phazite::CommandRegistry registry;
+    int runs = 0, told = 0;
+    bool enabled = true;
+    auto command = makeCommand ("test.open", "Open", [&runs] { ++runs; });
+    command.isEnabled = [&enabled] { return enabled; };
+    command.needsPluginStates = true;
+    REQUIRE (registry.add (std::move (command)));
+    const auto invoke = [&registry, &told] { return registry.invoke ("test.open", [&told] { ++told; }); };
+
+    // Nothing to wait for: at once.
+    CHECK (invoke());
+    CHECK (runs == 1);
+
+    // Waited for, and refused meanwhile, which the caller hears as ever.
+    std::function<void (bool)> answer;
+    registry.setPluginStatesGate ([&answer] (std::function<void (bool)> run) { answer = std::move (run); });
+    CHECK (invoke());
+    CHECK_FALSE (invoke());
+    CHECK (runs == 1);
+    std::exchange (answer, {}) (true);
+    CHECK (runs == 2);
+    CHECK (told == 0);
+
+    // The wait cancelled, or over once it can't run any more.
+    CHECK (invoke());
+    std::exchange (answer, {}) (false);
+    CHECK (told == 1);
+    CHECK (invoke());
+    enabled = false;
+    std::exchange (answer, {}) (true);
+    CHECK (told == 2);
+    CHECK (runs == 2);
+    CHECK_FALSE (invoke());
+    CHECK (told == 2);
 }
 
 TEST_CASE ("The command palette's search ranks names, synonyms and categories")

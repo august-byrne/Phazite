@@ -23,7 +23,6 @@ Planned before version 1.0:
 
 - MIDI output to hardware synths and other programs
 - Take lanes and comping
-- MP3 export
 - Separate outputs for plug-ins that have several
 
 Planned after version 1.0:
@@ -47,7 +46,7 @@ Not yet. A Linux beta comes before version 1.0. A macOS version with Audio Units
 
 ## Do I need an account? Does Phazite go online?
 
-You don't need an account. Phazite only goes online when you ask it to. [Privacy](privacy.md) lists each case.
+You don't need an account. Phazite goes online when you ask it to, to look for your listeners' notes on a song you've shared by a link, and, only if you agreed to it, to send usage numbers once a day. It sends a crash report only when you click **Send**. [Privacy](privacy.md) lists each case.
 
 ## Where are my projects?
 

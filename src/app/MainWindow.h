@@ -5,6 +5,8 @@
 #include "PluginWindow.h"
 #include "ProjectSession.h"
 #include "model/base/Progress.h"
+#include "services/SharedVersions.h"
+#include "ui/components/LinuxWindow.h"
 #include "ui/components/WindowServices.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/PluginKeys.h"
@@ -12,6 +14,7 @@
 #include "ui/playlist/ClipWaveform.h"
 #include "ui/shell/AppShell.h"
 #include "ui/shell/SettingsPanel.h"
+#include "ui/shell/UsageWatch.h"
 #include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
@@ -34,9 +37,10 @@ struct Progression;
 struct MainWindowSurroundings
 {
     bool addToDesktop = true; // false: whoever made it adds it, once it is made
-    std::function<juce::DialogWindow*(juce::DialogWindow::LaunchOptions&)> launchDialog {}; // null: launchAsync()
+    std::function<juce::DialogWindow*(juce::DialogWindow::LaunchOptions&)> launchDialog {}; // null: ui::launchDialog()
     std::function<void()> quit {}; // null: the application's systemRequestedQuit(), which asks to save first (Main.cpp)
     std::function<juce::Array<juce::Rectangle<int>>()> screens {}; // the screens' areas for windows; null: the desktop's
+    std::function<bool()> isInFront {}; // the user is at Phazite, for a question that comes by itself; null: the system says
     // What makes the peer of a window it opens that is no dialog, the Genre Guide's; null: the system's.
     std::function<juce::ComponentPeer*(juce::Component&, const juce::DesktopWindowOptions&)> createPeer {};
 };
@@ -69,8 +73,22 @@ public:
     // About Phazite.
     void addCommands();
 
-    // The welcome window, the first time Phazite opens.
+    // The welcome window, the first time Phazite opens; and later, once, a notice for who wasn't asked in it whether Phazite may
+    // send its usage numbers.
     void showWelcomeOnFirstRun();
+
+    // Asks whether the report of the last run's crash is sent, if that crashed (services/CrashReports.h): once the project is
+    // open, while the user is at Phazite, and over nothing else that asks, works or is typed into, so this window tries once a
+    // second until it has asked.
+    void askAboutCrash();
+
+    // Closes that question without an answer, for a quit that is asked for meanwhile: it holds none back, and is asked again,
+    // by the next run, or by this one if that goes on.
+    void dropCrashQuestion();
+
+    // Which part of Phazite a component is in, for those numbers (ui/shell/UsageWatch.h): of this window, of a device's, or
+    // of a dialog; none for a menu or what is between the panels.
+    std::optional<UsageNumbers::Part> findPart (const juce::Component&) const;
 
     // AI Control, which the app makes once the commands are added (Main.cpp), for the settings' rows that show how it stands;
     // none before then, and once it is gone.
@@ -80,10 +98,11 @@ public:
     void activeWindowStatusChanged() override;
     bool keyPressed (const juce::KeyPress&) override;
 
-    // Phazite's own title bar, on Windows (ui/shell/TitleBar.h): the content fills the window, edges and all, the bar's empty
-    // parts move it, and Windows hears that it has the buttons the bar draws.
+    // Phazite's own title bar, on Windows and Linux (ui/shell/TitleBar.h): the content fills the window, edges and all, the bar's
+    // empty parts move it, and the system hears that it has the buttons the bar draws.
     WindowControlKind findControlAtPoint (juce::Point<float>) const override;
     int getDesktopWindowStyleFlags() const override;
+    void maximiseButtonPressed() override;  // by the window manager on Linux
     void resized() override;                // the panels keep out of the band along a restored window's sides; and keepPlace()
     void moved() override;                  // keepPlace()
     void parentHierarchyChanged() override; // put on the desktop: maximized if it was closed so
@@ -109,6 +128,10 @@ private:
     std::unique_ptr<GenreGuideWindow> genreGuide; // once it was shown: it stays, hidden, as it was left; it uses the keys above too
     ui::ClipWaveforms clipWaveforms;              // the audio clips' waveforms in the shell's views, and their files' levels
     ui::AppShell* shell = nullptr;                // owned by the window as its content
+    ui::LinuxWindow onLinux { *this };            // what Windows does by itself, with the title bar and the taskbar
+
+    // Which version of the song each mix is that goes to a share link, for what its listeners write about it.
+    SharedVersions sharedVersions { session.getContext(), services.songLinks };
 
     const ui::WindowServices& getWindowServices() const override { return windowServices; }
 
@@ -116,23 +139,27 @@ private:
     // turned off.
     std::unique_ptr<ui::Tooltips> tipsInside, tipsElsewhere;
     juce::Component::SafePointer<juce::DialogWindow> pluginListWindow, welcomeWindow, exportWindow, progressionsWindow, progressWindow,
-        cleanUpWindow, aboutWindow, updatesWindow;
+        cleanUpWindow, aboutWindow, updatesWindow, sharedSongsWindow, sentUsageWindow, crashWindow;
     juce::Component::SafePointer<ui::SettingsPanel> settingsPanel; // in the shell's modal card while the settings show
     juce::Component::SafePointer<ui::WelcomePanel> welcomePanel;
     AiControl* aiControl = nullptr; // the app's (setAiControl())
+
+    // What of Phazite is used, for its usage numbers, once the user agreed; none where there is no server to send them to.
+    std::unique_ptr<ui::UsageWatch> usageWatch;
+    void askForUsageNumbers();                                        // the notice
+    void tellOfCrashReport (const SharingServer::Outcome& ofSending); // the same
 
     // Renders and waits waiting for the one that shows to end (one at a time).
     std::deque<std::unique_ptr<ProgressItem>> progressWaiting;
     void showNextProgress();
 
-    // A dialog, modal, over this window, in the app's look, with a title bar of the system's: its content (which it owns
-    // from here on), its title, and where it differs from most dialogs, how it closes and resizes (without a shape, as
-    // most: Escape closes it, and its size is its content's).
+    // A dialog, modal, over this window, in the app's look, with a title bar as this window's (ui/components/WindowFrame.h): its
+    // content (which it owns from here on), its title, and where it differs from most dialogs, how it closes and resizes
+    // (without a shape, as most: Escape closes it, and its size is its content's).
     struct DialogShape
     {
         bool escapeCloses = true; // false: only its own buttons close it
         bool resizable = false;
-        bool cornerResizer = false; // resized by a corner of its own rather than by its edges
     };
 
     juce::DialogWindow* launch (juce::Component* content, const juce::String& title);
@@ -154,11 +181,13 @@ private:
     void showPluginList();                                      // the plug-ins scanning found, with a scan for VST3s
     void showWelcome (ui::WelcomePanel::Page);
     void showExport();       // for the open project's song
+    void showSharedSongs();  // the songs shared by links, whatever project is open
     void showCleanUp();      // Clean Up Unused Audio..., for the open project
     void showProgressions(); // the chord progressions, for the open project's chord lane
     void showProgressions (const juce::String& genre, const Progression& selected); // at one of a genre's
     void showGenreGuide(); // how a genre's songs are usually built (GenreGuideWindow.h), beside the song
     void showAbout();      // Phazite's version, license and notices (ui/shell/AboutPanel.h)
+    void showSentUsage();  // the usage numbers sent last, word for word
 
     // The Updates window (ui/shell/UpdatePanel.h), which looks for a newer release unless one was found already; Install and
     // Restart in it saves the project if the user wants, starts the installer, and quits.
@@ -187,8 +216,14 @@ private:
     void stepInterfaceScale (int direction); // to the next larger (1) or smaller (-1) size
     bool isFullScreenMode() const;           // the window fills the screen ("view.fullScreen")
     void setFullScreenMode (bool);
+    void followFullScreen();     // shows the window as it is now: filling the screen, by that command or the window manager, or not
+    bool fillsScreen = false;    // as followFullScreen() showed it last
     void setStartupSound (bool); // whether Phazite plays its sound once it has opened ("options.startupSound")
-    void setRenderAhead (bool);  // whether the engine plays the tracks nobody plays ahead ("options.renderAhead")
+
+    // Whether Phazite's windows wear the system's title bar on Linux ("options.systemTitleBars"), from its next start on, so that
+    // the windows open now keep matching.
+    void setSystemTitleBars (bool);
+    void setRenderAhead (bool); // whether the engine plays the tracks nobody plays ahead ("options.renderAhead")
     void setKeymap (const juce::String& name);
     void updateTitle();
 
@@ -198,7 +233,7 @@ private:
                std::function<void()> action = {});
     ui::TitleBar::WindowActions getWindowActions(); // what the title bar's own window buttons do
 
-    // Phazite back in front from another program (juce::Process::isForegroundProcess(), as the browser asks it): the open
+    // Phazite back in front from another program (ui::isAppInFront(), as the browser asks it): the open
     // song's sound files looked at again, so that one written again in its place meanwhile plays as it is now
     // (model/project/internal/ProjectContext.h: lookAgainAtFiles()). Asked as this window becomes active, and at each tick,
     // which catches a return through another of Phazite's windows.
@@ -210,6 +245,7 @@ private:
         updateTitle();
         showNextProgress(); // one waiting its turn, if the window before went without saying so
         lookAgainIfBackInFront();
+        askAboutCrash();
     }
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the keys changed, or the update check
 

@@ -10,8 +10,9 @@ the bar numbers, and automation lanes under their tracks. You arrange, cut and c
 you edit in the lower panel, in the [piano roll](piano-roll.md) or the [audio clip editor](audio-clips.md). Press
 **F5** to show it.
 
-From the top, the playlist has an overview of the whole song, the time bar (the sections over the bar numbers), the
-tempo lane while the song changes tempo, the chord lane while the song has chords, and then the tracks.
+From the top, the playlist has an overview of the whole song, the time bar (the sections over the bar numbers), your
+listeners' notes if you've [shared the song](exporting.md#share-link), the tempo lane while the song changes tempo, the
+chord lane while the song has chords, and then the tracks.
 
 ## Tracks
 
@@ -50,6 +51,7 @@ To make clips:
 
 - Drag a sound, a MIDI file, an instrument or a preset from the [browser](browser.md) onto a track, or onto the empty
   space below the tracks for a new track. Audio and MIDI files dragged in from your file explorer work the same way.
+  Hold it at the playlist's edge to scroll further.
   Phazite copies each audio file into the project's Audio folder: for a long recording that takes a moment, while the
   window holds still (it takes no clicks or keys but play and stop), and after a second a small window shows how far
   it is, with **Cancel**, which leaves the project as it was. Putting a sound on a drum pad, the sampler or a wavetable

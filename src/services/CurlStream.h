@@ -11,7 +11,6 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
-#include <cstddef>
 #include <memory>
 
 namespace phazite
@@ -26,13 +25,23 @@ public:
     CurlStream (const juce::URL&, bool addParametersToRequestBody);
     ~CurlStream() override;
 
-    // How long the connection may take, and then each wait for more of the answer; and no redirect is followed.
+    // Another method than those (PUT, DELETE), with the same body or none; how long the connection may take, and then each
+    // wait for more of the answer; and no redirect is followed.
     CurlStream& withExtraHeaders (const juce::String&);
+    CurlStream& withCustomRequestCommand (const juce::String& method);
     CurlStream& withConnectionTimeout (int milliseconds);
     CurlStream& withNumRedirectsToFollow (int none);
 
+    // Told how much of the body has gone, on the thread that connects, and says whether to go on.
+    class Listener
+    {
+    public:
+        virtual ~Listener() = default;
+        virtual bool postDataSendProgress (CurlStream&, int bytesSent, int totalBytes) = 0;
+    };
+
     // Sends the request and waits for the answer's headers: false if none came.
-    bool connect (std::nullptr_t);
+    bool connect (Listener*);
     int getStatusCode() const noexcept;
     juce::StringPairArray getResponseHeaders() const;
 
@@ -51,7 +60,7 @@ private:
     struct Transfer;
 
     const juce::URL url;
-    juce::String extraHeaders;
+    juce::String extraHeaders, method;
     int timeout = 0; // milliseconds; 0: libcurl's own for the connection, and none for the answer
     juce::int64 position = 0;
     std::atomic<bool> cancelled { false };

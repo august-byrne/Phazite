@@ -1,6 +1,6 @@
 ---
 title: Exporting
-description: Exporting the song or its stems, and moving songs between DAWs as DAWproject files.
+description: Exporting the song or its stems, sharing it by a link, and moving songs between DAWs as DAWproject files.
 sidebar:
   order: 11
 ---
@@ -11,10 +11,11 @@ sidebar:
 
 | Setting | Choices |
 |---|---|
-| **Export** | **The song** or **Stems: a file for each channel** |
-| **Format** | **WAV** or **FLAC (lossless, smaller)** |
-| **Sample rate** | 44.1, 48, 88.2 or 96 kHz |
-| **Bit depth** | **16-bit, dithered**, **24-bit** or **32-bit float** (WAV only) |
+| **Export** | **The song**, **Stems: a file for each channel** or [**Share link: a page that plays it**](#share-link) |
+| **Format** | **WAV**, **FLAC (lossless, smaller)** or **MP3 (small, for sharing)** |
+| **Sample rate** | 44.1, 48, 88.2 or 96 kHz, for an MP3 44.1 or 48 kHz |
+| **Bit depth** | WAV and FLAC: **16-bit, dithered**, **24-bit** or **32-bit float** (WAV only) |
+| **Bit rate** | MP3: **320 kbps (best sound)**, **256 kbps**, **192 kbps** or **128 kbps (smallest)** |
 | **Loudness** | **Normalize** brings the song to a **Target** and keeps its true peak under a **Ceiling** |
 
 Phazite remembers your choices for the next export.
@@ -23,11 +24,23 @@ The export runs from the song's start to the end of its last bar. Echoes and rev
 
 The file goes into the project's `Renders` folder. If the project isn't saved yet, it goes into `Documents\Phazite\Exports`. **Change...** chooses another place. Phazite asks before it replaces a file.
 
+### MP3
+
+An MP3 is small and plays almost everywhere, so it's good for sending a song to someone. A song of 3:30 takes about 8 MB at 320 kbps and 3 MB at 128 kbps. As a 24-bit WAV it takes 56 MB.
+
+To get that small, an MP3 leaves out what you'd hardly hear. Export a WAV or FLAC for a distributor, for mastering or to keep.
+
+If you drop an exported MP3 into a song, it starts right on the beat. Phazite skips the short silence that every MP3 starts with.
+
+Phazite makes MP3s with [LAME](https://lame.sourceforge.io).
+
 ### Normalize
 
 **Normalize** turns the whole song up or down until it reaches the target. The target can be -30 to -5 LUFS and the ceiling -6 to 0 dBTP.
 
 It never limits the peaks. A song with high peaks can end up quieter than the target. The window tells you by how much. A limiter on the master makes the song louder.
+
+An MP3's peaks come out a little higher than the song's. If that takes it over the ceiling, Phazite turns the MP3 down until it fits.
 
 ## Stems
 
@@ -41,6 +54,62 @@ You get a file for each channel that reaches the master. That's every track outs
 - **Normalize** doesn't apply to stems.
 
 The stems go into a folder named after the project in `Renders`. Their names are numbered in the mixer's order. If you export them again, Phazite asks before it replaces the folder. The old one goes to the recycle bin.
+
+## Share link
+
+Phazite's sharing server isn't online yet. Until it is, Phazite doesn't show what this part describes.
+
+A share link opens a page that plays your song in any web browser, on a phone too. Your listeners can leave notes at exact times, and everyone with the link sees them.
+
+1. Open the Export window and choose **Share link: a page that plays it** under **Export**.
+2. Check the title and the version, such as "Louder drums". Phazite fills in the project's name, and the name you gave the version you're on, or "Mix".
+3. Click **Share**. Phazite makes the sound, sends it and copies the link.
+
+Then paste the link where your listeners get it.
+
+- Anyone who has the link can listen. There's no passcode yet.
+- Only the sound goes, with the title, the version, the bars and the sections. Nothing else of the project is sent.
+- The project keeps the [version](versions.md) of the song you shared. If you've changed the song since its last version, Phazite saves a new one, named as the mix is. That's how you get back to it from [a listener's note](#your-listeners-notes-in-the-song).
+- A link ends 30 days after you last sent something to it. Its notes go from the page with it.
+- You can share 25 songs at a time, each up to 45 minutes long.
+
+### Your listeners' notes in the song
+
+What your listeners write shows in the song too, on a strip above the tracks, at the bar it's about.
+
+- **Click a note** to go there and read all of it, with who wrote it and about which mix. Notes close together share one mark. Click it again to get to the next.
+- **Open Version** brings back the song as that listener heard it, at the note's bar. The button is then **Back to Now**, which returns to your song as it is. **A/B** (**N**) switches between the two. If the version can't be opened, hold the pointer over the button to see why.
+- Tick **Done** when you've dealt with it. It leaves the strip, and the page shows it ticked off.
+- **Delete...** removes a note for everyone who has the link.
+- The **Project** view in the left panel lists all the notes, with those that are done.
+- **File > Listener Notes** goes to the next or the previous one, marks all of them as done and looks for new ones. You can give these commands [keys of your own](keyboard.md).
+
+Phazite looks for new notes when you open the project, when you come back to Phazite, and every ten minutes in between. Turn **View > Listener Notes** off to hide the strip and stop that.
+
+The notes aren't in the project, so whoever gets it from you doesn't get them. Phazite keeps them on this computer, also after the link has ended. If you've moved parts of the song since, a note stays at the number of its bar.
+
+### Send the next mix
+
+When you've changed the song, share it again. **Send to** starts at the link the song already has, so your listeners find the new mix on the page they know. They hear it first, can switch to the ones before, and see their notes on all of them.
+
+- To give the new mix to other people, choose **A new link** under **Send to**.
+- Phazite suggests the next name, such as "Mix 2". Type over it to say what changed.
+- A link holds your five newest mixes. If one has to go to make room, the window says which.
+- Each mix is there for 30 days, and the link lasts as long as its newest one. A new mix doesn't count as another song.
+
+Phazite remembers on this computer which link a song has. The project doesn't hold it, so you can pass the project on without giving the link away.
+
+### The songs you share
+
+**File > Shared Songs...** lists them, the newest first. It shows how many of the 25 you share. For each song you see when you shared it, how many mixes and notes it has and in how many days it ends.
+
+- **Copy Link** copies the chosen song's link again.
+- **Open Page** opens its page. A double-click does the same.
+- **Stop Sharing...** ends its link at once and makes room for another song. Its page goes, with the mixes and the notes on it. The notes Phazite has read stay in the song.
+
+The Export window's **Shared Songs...** button shows the same list. **Back** returns to the song you're about to share.
+
+You don't need an account. Phazite knows your songs by a key it keeps on this computer. That's why the list doesn't show what you shared from another one.
 
 ## DAWproject
 
@@ -81,7 +150,7 @@ If the file was exported from a version of the open project, it comes back as a 
 ## Not yet
 
 - Exporting a range or some of the sections
-- MP3
+- Answering a listener's note
 - Plug-ins, sends, automation, folders and outputs from DAWproject files
 - Warp markers in DAWproject files
 - An archive of a project with all its files

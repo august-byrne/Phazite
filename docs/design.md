@@ -99,7 +99,8 @@ Arming, takes, punch-in and Capture: [design/recording.md](design/recording.md).
 ## 18. Projects, saving and export
 
 The project folder, saving, export, stems, freeze and bounce:
-[design/projects-saving-export.md](design/projects-saving-export.md). The song's versions:
+[design/projects-saving-export.md](design/projects-saving-export.md). A song shared by a link:
+[design/sharing.md](design/sharing.md). The song's versions:
 [design/versions.md](design/versions.md). The formats, written down for other tools:
 [project-format.md](project-format.md) and [versions-format.md](versions-format.md).
 

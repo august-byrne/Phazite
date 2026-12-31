@@ -4,7 +4,7 @@
 // It never crashes, hangs, asserts (TestRunner.cpp fails a test whose code makes JUCE assert), reads out of bounds or
 // allocates without bound, which the test process shows by dying, by a failed check, or under the sanitizers.
 //
-// Each case has a seed of its own (from its name) and runs a fixed number of rounds, round r from the seed plus r, so that
+// Each case has a seed of its own (from its name) and runs a fixed number of rounds, each from the seed and its number, so that
 // a failure happens again exactly: it prints the case, the seed and the round, and writes what was fed to the reader into
 // the golden tests' actual folder (GoldenFiles.h: getActualFolder()). The environment variables:
 //   PHAZITE_FUZZ_TIMES    how many times over each case runs its own rounds (a nightly run: 30; 10,000 at most)

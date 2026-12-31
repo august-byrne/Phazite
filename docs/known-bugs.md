@@ -16,13 +16,15 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Waits for the owner:** 137, 197, 238, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
   nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **The written reason of a test's exception:** 136.
-- **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
+- **Seen once and not again in the runs made to find it:** 259, 275 and 310; 290, seen once on CI, not yet looked for.
 - **A test that crashed twice, here and on CI, its cause not found:** 298.
+- **Tests that failed in some nightly runs:** 311, where the test expects the wrong thing, and 312, seen once, its cause
+  not found.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303 and 304.
+  271, 284, 285, 288, 289, 302, 303, 304, 307 and 308.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -31,6 +33,9 @@ that 280 was not a bug. What stays, each entry saying why:
   neighbours, which moves them at every width).
 - **Found by reading, only past the length a song can have:** 296.
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
+- **Found by a review, seen in a test, and rare in use** (2026-12-30): 309.
+- **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
+- **Seen as something else was tried, and harmless** (2026-12-31): 313 and 314.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -333,6 +338,12 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   saves a version while one that holds a plug-in differently is open, and reads the knobs it holds. A/B pressed twice
   within a third of a second leaves the open version's knobs in the list of changes in the same way, until the next Back
   to Now.
+- **307. A Local History entry whose time is past the year 3000 ends Phazite on Windows** (2026-12-29, found by reading
+  JUCE's dates; not seen, and only a damaged `history` file can hold such a time). Restoring the entry, or looking at it,
+  names its time (`describeSnapshotTime()`, `src/model/versions/VersionsModel.cpp`), and Windows' calendar has no day for
+  it ([juce-workarounds.md](juce-workarounds.md), W103). To fix: `VersionStore::readSnapshotsIn()` passes over a time later
+  than ten years past the clock, as `settleStampFloor()` does. With a test in `tests/VersionStoreTests.cpp` that reads a
+  history with such a line.
 
 ## Devices and playback
 
@@ -386,6 +397,23 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   { Colour, Tone })` named Saturation, the Filter's `makeHeroPart ({ Cutoff, Resonance }, { Slope as buttons })` named
   Shape, Stereo's Balance and Output one part named Gain; then check the least height at 184 and the 552 and 1192
   pictures, where the hero parts may move the small controls beside the large ones.
+- **305. An MP3 loses a little treble in a few of its frames** (2026-12-28, found as the export of MP3s was compared
+  with other decoders). Where a sharp attack is coded in three short blocks and the third reaches higher than the other
+  two, what lies above them is left out: in 3 of the 4770 frames of a two-minute song at 128 kbps, by at most 0.02 of
+  full scale in a sample, and in 11 of them at 320 kbps, by at most 0.013. Every program that reads MP3s with JUCE does
+  it. Why: `MP3Stream::layer3DequantizeSample()` (`juce_audio_formats/codecs/juce_MP3AudioFormat.cpp`) takes the highest
+  of the blocks' ends from `max[0]`, `max[1]` and `max[3]`, where it means `max[2]`; with that one word changed, in a
+  copy of the file made to try it, every frame came out as mpg123 gives it. To fix: report it to JUCE, and take the
+  JUCE that has it fixed.
+- **306. An MP3 coded as intensity stereo has its sharpest hits partly on the wrong side** (2026-12-28, found by reading
+  JUCE's decoder as the fuzzer met [T17](juce-workarounds.md)). Some encoders, at low bit rates, code a sound's upper
+  bands once for both channels, with a direction for each band (LAME never does, so nor does an export). In short
+  blocks, which code sharp attacks, the directions go to other places in the spectrum than the bands they are for. In a
+  drum loop made to have all of its sound on the right, the left was 17 dB below the right where it should be silent.
+  Why: `Layer3SideInfo::Info::doIStereo()` (`juce_audio_formats/codecs/juce_MP3AudioFormat.cpp`) begins a band of a short
+  block at the band's width (`bi.shortDiff[sfb]`) and not at its place (`bi.shortIndex[sfb]`), and the last band too; with
+  both put right, in a copy of the file made to try it, every frame came out as FFmpeg gives it. To fix: report it to
+  JUCE with 305, and take the JUCE that has both fixed.
 
 ## Notes and clips
 
@@ -414,8 +442,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   for the file. To fix: the length and the format from what the library's listing knows; the readers made on a job, as
   the clips' waveforms' are; the preview and the details started once the selection has rested a moment.
 - **215. While the settings show, the system's own Close of the window does nothing** (the taskbar's Close and the
-  window's menu on Windows, the window manager's close button on Linux), a click on its taskbar button or Win+Down
-  doesn't minimize it, and its sides and bottom don't resize it: each only brings the window forward; Alt+F4 quits,
+  window's menu on Windows, on Linux the taskbar's and the system's title bar's), a click on its taskbar button or Win+Down
+  doesn't minimize it, and on Windows its sides and bottom don't resize it: each only brings the window forward; Alt+F4 quits,
   and macOS's close button does. JUCE ignores a close request for a window that holds a modal component (`WM_CLOSE` and `WM_DELETE_WINDOW` call nothing; `SC_CLOSE` calls `inputAttemptWhenModal()`, which
   a click on another window calls too), and its resize border takes no input under a modal component. To fix: take the close request in
   the window's own message handling while a card shows (a JUCE workaround), or show the card without JUCE's modal
@@ -443,6 +471,13 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   and the centre (after the activity bar, the margins and the cards' gaps), with a test that a panel dragged to its
   limit leaves the other side panel's width as it was.
 
+- **309. Settings that can't be saved are lost without a word** (2026-12-30, found by the review of the usage numbers).
+  What is changed in Settings while their file can't be written (a full disk, a folder on a network drive that is away) is
+  as before at the next start, unless the file can be written as Phazite closes, and nobody is told. It matters the most for
+  a "no": usage numbers that were on and are switched off would be on again, and be sent. Why: `Settings::saveNow()`
+  (`src/services/Settings.cpp`) drops what JUCE's `PropertiesFile::saveIfNeeded()` answers, and JUCE tries once more only as
+  the file's object goes. To fix: `saveNow()` tells the settings' listeners that it couldn't, and the window says so in a
+  notice with the folder's name and **Try Again**, once until it worked, with a test whose settings' folder is a file.
 - **260. Closing a project waits for a waveform's file being opened on a drive that doesn't answer.** The window stands
   still as a project closes or another opens, for as long as the drive takes. Why: when the last clip's waveform goes,
   `ClipWaveforms::Levels` is destroyed on the message thread (`src/ui/playlist/ClipWaveform.cpp`): its cache's thread
@@ -487,6 +522,36 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `TimelineEditor::setTool()` and neither the editor nor its tool row has the mouse down (`isMouseButtonDown (true)`,
   as `scrollHeldDrag()` asks), tell it first that the mouse went up; with a test that deletes a recorded lane's last
   point and picks a tool.
+- **308. On Linux, keys over a plug-in's window: a held Space can start and stop the song at each of its repeats, and the
+  computer keyboard plays nothing** (2026-12-30, found by reading, as held keys were mended). The plug-in's helper has the
+  window, so it hears the keys and hands them back (`SandboxedEditor::runKey()`, `src/app/SandboxedEditor.cpp`), and
+  Phazite then asks JUCE whether they are down. On Linux JUCE knows only of the keys its own process heard, so none is:
+  each repeat counts as a new press (`KeyDispatcher::keyStateChanged()`), and no note begins (`KeysymLayout::isDown()`).
+  Only where the helper's own parts have the keyboard, not the plug-in's. To fix: what the helper hands back says itself
+  which keys are down. With a test in `tests/PluginKeysTests.cpp` that holds a key the way the helper tells it.
+- **310. On Linux a question opened with the keyboard, but none of its buttons had it, once** (2026-12-30, "Stop the
+  export?", in 263 openings of it by a script in the real app, on a virtual screen with openbox). Tab did nothing until it
+  was closed; Escape worked. A question is JUCE's own window (`juce::AlertWindow`), whose first button gets the keyboard
+  once the window manager has given it to the window. Its cause isn't found. One way there, by reading: JUCE counts the
+  window as having the keyboard from the event that says so (`XWindowSystem::handleFocusInEvent()`), but takes it once more
+  and asks the X server before it gives it to a button (`Component::takeKeyboardFocus()`); were it elsewhere just then, no
+  button would get it, nor later. Taking it away for about a millisecond, at a moment up to 6 ms after it came, didn't do
+  that in 60 openings of the About window. To find it: log both, and what has the keyboard, in a loop that opens the
+  question while a song is exported.
+- **313. Ctrl+K pressed twice opens the command search twice,** one over the other (2026-12-31, seen as the window's title bar
+  was tried on Linux; the code is every system's). Escape closes one, then the other. The search's own keys don't hold the
+  shortcut back, and `CommandPalette::show()` (`src/ui/shell/CommandPalette.cpp`) opens a box without looking for one that is
+  open. To fix: with one open, `show()` gives it the keys, its text selected, and opens no other. With a test in
+  `tests/CommandPaletteTests.cpp`.
+- **314. On Linux a scan for plug-ins shows its progress before it begins** (2026-12-31, seen as the window's title bar was
+  tried): "Scanning for plug-ins..." shows while the box that asks which folders to scan still waits for its answer. It is
+  under that box with most window managers, over it with GNOME's, and on sway the box that asks is behind the window of the
+  plug-ins; Return still answers it. Until the scan begins, the progress has no icon in the taskbar, and on labwc and sway it
+  has their title bar. Both boxes are JUCE's (`juce_PluginListComponent.cpp`), made at once. Why: JUCE makes a box's window
+  anew once the box knows what it belongs to, and brings it to the front (`TopLevelWindow::recreateDesktopWindow()`), which on
+  Linux shows a window that was hidden (`LinuxComponentPeer::toFront()`, `juce_Windowing_linux.cpp`). To fix: as a scan is
+  asked for, from the command and from the list's own menu, `PluginList` (`src/app/MainWindow.cpp`) hides the window of each
+  box that JUCE itself takes for hidden (a JUCE workaround); or a scan has boxes of Phazite's own.
 
 ## Tests
 
@@ -557,3 +622,21 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   of an instrument at once. To find it: read the crash report the test program writes since that day
   (`tests/CrashReport.h`: the stack of the thread that crashed, its registers, and where the other threads were). CI's
   `windows-debug` crashed so in 1 of its 21 runs before, so one before long should name the place.
+
+- **311. The fuzzer can fail on a pack's name that is right** (2026-12-26 to 29, CI's nightly on three commits, each time
+  in round 1081 of "pack names" in `tests/FuzzTests.cpp`). The round made `pack:Phazite/Soft/Grand Piano.sfz` of a name.
+  The test expects a pack in every name in the pack's form, but one whose pack is "Phazite" is an instrument of Phazite's
+  own, for which `findInstrumentPack()` gives none on purpose (`src/model/devices/SamplerInstrumentModel.h`). Since
+  9f992a0 the fuzzer damages its inputs in another order, and none of the nightly's rounds makes such a name now; a new
+  input or another order can bring it back. To fix it: where `isOwnInstrumentPath()` takes the name, let the test expect
+  no pack, and that a file it names is inside `getOwnInstrumentsFolder()`.
+
+- **312. Select All's looks at the clips were once counted 2,001 too high** (2026-12-29, CI's nightly `windows-asan` on
+  2796091: `tests/PerformanceGateTests.cpp`, "Performance gate: Select All on a song of 200 tracks...": 4,001 looks at
+  2,000 clips by the selection's message, where 2,010 are the most allowed; the job has passed since). Why isn't found.
+  The 2,001 are exactly one more walk of all of the song's clips (`forEachClip()`, `src/model/arrangement/Clips.cpp`):
+  probably something that came due while the message was delivered, as the test makes three such looks itself before it
+  counts (its comments: 2026-12-17, 19 and 24). Two things tried on Linux (release, 2026-12-30) didn't bring it: up to 3
+  seconds' wait before the count, so that every timer was due, and the look at the clip renders' folder held back. To
+  find it: where the count is too high, let the test print the stacks that called `countVisited()`
+  (`src/model/base/Visits.cpp`), and run it on the nightly's `windows-asan`.

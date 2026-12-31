@@ -25,3 +25,8 @@ tests/golden/format/*.pack binary
 *.wav binary
 *.png binary
 *.mid binary
+
+# LAME's files are in the repository as its makers released them (external/lame/README.md), spaces at the ends of lines and
+# all, and so is a license's text: git's whitespace checks (the pre-commit hook's, CI's) leave them alone.
+external/lame/** -whitespace
+resources/licenses/LGPL-2.1.txt -whitespace

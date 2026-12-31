@@ -93,7 +93,7 @@ of one that only takes in others: [recording.md](recording.md)). So the strips a
 | Ctrl+click, Shift+click an effect's name | Selects it with others |
 | Right-click an effect's name, or the instrument's on the input's line | Opens the device's menu |
 | Right-click a bus's "3 tracks" | Opens the menu of what else comes in: every other track and bus |
-| Drag an effect's name up or down | Moves it in the chain; a line shows where it goes |
+| Drag an effect's name up or down | Moves it in the chain, here or in the Devices view's column; a line shows where it goes |
 | Drag a send sideways | Sets its level; a click types one |
 | Right-click a send | Offers to take it before the fader, and to remove it |
 | "+" beside the output | Offers a new track, a new track with an effect, then every other track and bus, those sent to already first (one whose sound would come back greyed, with why) |

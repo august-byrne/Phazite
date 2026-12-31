@@ -42,6 +42,8 @@ private:
 };
 
 // Writes a file that only the user's account may read, from the moment it exists: whether it was written whole. On Windows
-// the file is one of the user's application data, which other accounts can't read.
+// the file is one of the user's application data, which other accounts can't read. And makes such a folder, or one that is
+// there such: whether it is.
 bool writePrivateFile (const juce::File&, const juce::String& text);
+bool makePrivateFolder (const juce::File&);
 } // namespace phazite

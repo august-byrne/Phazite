@@ -59,6 +59,24 @@
     "installerChanged": "The downloaded installer changed after Phazite checked it, so Phazite deleted it. Download it again.",
     "couldntStart": "Phazite couldn't start {{file}}."
   },
+  "sharing_note": "Why a song couldn't be shared by a link, or the songs shared couldn't be listed (src/services/SharingServer.cpp, Sharing.cpp): the Export window and the Shared Songs window show it. {{server}} is the sharing server's name (share.example.com), {{status}} the number it answered.",
+  "sharing": {
+    "needsCurl": "Phazite needs libcurl to share songs, and this computer doesn't have it.",
+    "tooMany": "You already share as many songs as you can at a time. Stop sharing one, or wait until one ends.",
+    "full": "The sharing server has no room for another song right now. Try again later.",
+    "takesNoSongs": "The sharing server takes no new songs right now. Try again later.",
+    "tooMuchToday": "Too much was sent from your network today. Try again tomorrow.",
+    "linkGone": "This link has ended, or was taken down. Share the song on a new one.",
+    "busy": "{{server}} can't do this right now (it answered {{status}}). Try again in a few minutes.",
+    "notUnderstood": "Phazite doesn't understand what {{server}} answered ({{status}}). Try again later, or check for a newer Phazite.",
+    "keyUnreadable_note": "{{file}} is the full path of the file that holds this copy of Phazite's key.",
+    "keyUnreadable": "Phazite can't read {{file}}, the key to the songs you share. Put back a copy of it, or delete it to start anew: the songs you share now then stay until they end."
+  },
+  "sharedVersions_note": "The version of the song that a mix sent to a share link is (src/services/SharedVersions.cpp).",
+  "sharedVersions": {
+    "saved_note": "The note of a version that Phazite saves as the user shares a song with changes. Its name is the mix's.",
+    "saved": "Saved when Share was clicked."
+  },
   "unpack_note": "Why an archive (a plug-in's or a sound pack's zip) wasn't unpacked, each a whole sentence that follows \"Phazite didn't install …\" or \"Phazite couldn't unpack …\": {{file}} is a path inside the archive, or a full path on the disk where it says so; {{most}} the most it may hold, as a number or a size (\"700 MB\").",
   "unpack": {
     "noName": "A file in the archive has no name, or one with a control character.",

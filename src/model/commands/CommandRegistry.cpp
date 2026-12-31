@@ -130,7 +130,7 @@ bool CommandRegistry::isEnabled (const Command& command)
     return command.isEnabled == nullptr || command.isEnabled();
 }
 
-bool CommandRegistry::invoke (const juce::String& id)
+bool CommandRegistry::invoke (const juce::String& id, std::function<void()> didntRun)
 {
     jassert (isMainThread());
 
@@ -140,7 +140,13 @@ bool CommandRegistry::invoke (const juce::String& id)
 
     if (readsPluginStatesNow (*find (id)) && pluginStatesGate != nullptr)
     {
-        waitForPluginStates ([this, id] { run (id, nullptr); }, {});
+        waitForPluginStates (
+            [this, id, didntRun]
+            {
+                if (! run (id, nullptr).ok && didntRun != nullptr)
+                    didntRun();
+            },
+            didntRun);
         return true;
     }
 

@@ -38,13 +38,14 @@ the version in `CMakeLists.txt`, or if the changelog says nothing of that versio
 (below) and tag again.
 
 Once every build and test has passed, the draft is on the
-[releases page](https://github.com/august-byrne/Phazite/releases), and the run's page links to it. It has three files:
+[releases page](https://github.com/august-byrne/Phazite/releases), and the run's page links to it. It has four files:
 
 | File | Who it is for |
 |---|---|
 | `Phazite-0.1.0-Setup.exe` | Everyone. It is the installer that CI installed, checked and uninstalled. |
 | `Phazite-0.1.0-Setup.exe.sha256` | Anyone who checks the download. |
 | `phazite-update.json` | Phazite's update check and the website's Download page. |
+| `Phazite-0.1.0-places.gz` | You, to [read a crash report](#reading-a-crash-report) of this version. |
 
 ## Publishing it
 
@@ -69,6 +70,28 @@ Then press **Edit** on the draft, change its words if you like, and choose who g
 GitHub can hold you to the second rule: in the repository's **Settings**, under **Releases**, tick **Enable release
 immutability**. It covers the releases published from then on.
 
+## Reading a crash report
+
+A report that somebody sent is on Phazite's server, at `/crashes`. It asks for your password, the server's `OWNER_KEY`.
+One from an issue on GitHub is out of that person's `Phazite.log`.
+
+It says where Phazite stopped in numbers: `Phazite.exe+0x1234`. Save its text as `report.txt`, download the list of that
+version from its release, and run this in Git Bash, or on Linux:
+
+```bash
+perl tools/read-crash.pl Phazite-0.1.0-places.gz report.txt
+```
+
+It prints the report again with the name of a function beside each number. A list fits its own build alone: the script
+says so if the report is of another. An installer that CI made of a branch has its list beside it, under **Artifacts**.
+A crash of the Linux archive has one there too, in `linux-archive`.
+
+Two things in a report mean more than they say:
+
+- **An exception that nothing caught** can also be a call of `abort()` while an exception was being handled.
+- **(in no file)** at the top is a call to where no code is, such as a function of an object that is gone. Further down it is a
+  damaged part of the stack, and the places after it may be left over from earlier calls.
+
 ## Linux
 
 A release has no download for Linux yet. CI makes one at every push, an archive with a script that installs Phazite
@@ -78,9 +101,9 @@ Linux desktop (roadmap S8.3). Until then it is with the run, under **Artifacts**
 ## How it works
 
 The `release` job of [ci.yml](../.github/workflows/ci.yml) runs [release.sh](../tools/release.sh) once every other job has
-passed. The script checks the three files against each other and the version, writes the page, and makes the draft. It
-stops if the version has a release already, or a draft of another build's. [test-release.sh](../tools/test-release.sh)
-tries all of that on made-up files at every push.
+passed. The script checks the files against each other and the version, writes the page, and makes the draft. It stops if
+the version has a release already, or a draft of another build's. [test-release.sh](../tools/test-release.sh) tries all of
+that on made-up files at every push.
 
 A run also keeps its installer for two weeks, under **Artifacts** on the run's page, so you can try a branch without
 building it. Anyone signed in to GitHub can download it there. A pull request's run keeps none.

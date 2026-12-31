@@ -1,0 +1,33 @@
+LAME 4.0, the MP3 encoder that writes what Phazite exports as MP3, used unchanged. Its home is
+https://lame.sourceforge.io, and external/lame in Phazite's source holds the files Phazite is built with.
+
+Copyright (c) 1999-2000 Mark Taylor
+Copyright (c) 1999-2005 Takehiro Tominaga
+Copyright (c) 2000-2019 Robert Hegemann
+Copyright (c) 2000-2008 Gabriel Bouvigne
+Copyright (c) 2000-2005 Alexander Leidinger
+Copyright (c) 2001-2002 Naoki Shibata
+Copyright (c) 1999 Albert L. Faber
+Copyright (c) 2000 Don Melton
+Copyright (c) 2001 John Dahlstrom
+Copyright (c) 2001 Jonathan Dee
+Copyright (c) 2018 Robert Kausch
+
+LAME is free software; you can redistribute it and/or modify it under the terms of the GNU Library General Public
+License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later
+version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Library General Public License, below, for
+more details.
+
+Two parts of it have notices of their own:
+
+gain_analysis.c and gain_analysis.h: Copyright (C) 2001 David Robinson and Glen Sawyer, with improvements and
+optimizations by Frank Klemm and Marcel Muller; under the GNU Lesser General Public License, version 2.1 (below, after
+the Library General Public License) or, at your option, any later version.
+
+fft.c: Copyright 1988, 1993; Ron Mayer. Copyright (c) 1999-2000 Takehiro Tominaga. Its author writes: "If it were up to
+me, I'd say go do whatever you want with it; but it would be polite to give credit to the following people if you use
+this anywhere: Euler - probable inventor of the fourier transform. Gauss - probable inventor of the FFT. Hartley -
+probable inventor of the hartley transform. Buneman - for a really cool trig generator. Mayer(me) - for authoring this
+particular version and including all the optimizations in one package. Thanks, Ron Mayer", and that Mather (the idea of
+using a lookup table) and Takehiro made it faster.

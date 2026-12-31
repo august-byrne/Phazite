@@ -4,16 +4,17 @@
 
 Phazite is free software under the AGPL-3.0-or-later. It works with no account and no network, ships only code and
 fonts under compatible licences, and names other companies' products only in plain text. This page also covers how
-Phazite is installed and updated, because that is the one place it goes online by itself.
+Phazite is installed and updated.
 
 ## Status
 
 | Feature | State | Note |
 | --- | --- | --- |
 | No account | Built | The activity bar has no Account icon until an account does something ([window.md](window.md)) |
-| No telemetry | Built | Phazite sends nothing about its use |
+| Usage numbers, only once the user agreed | Built | Asked once Phazite has its server's address; everyone can see the totals |
+| Crash reports, each sent only if the user says so | Built | Asked once Phazite has its server's address; until then the log gets each, and the last one is kept to ask about |
 | No personal data in project files | Built | |
-| Online only when the user asks | Built | Phazite Sounds, the update check, and the AI Assistant with a provider's model |
+| Online only for what the user asked for or agreed to | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself; usage numbers and a crash's report after a yes |
 | Update check as Phazite opens | Built | Off until the user turns it on |
 | AI Assistant | Built | Off until the user chooses a provider; sends to that provider alone, over HTTPS whenever a key goes with it to another computer |
 | API keys in the system's store for passwords | Built | Windows' Credential Manager; on Linux a file only the user can read |
@@ -25,12 +26,11 @@ Phazite is installed and updated, because that is the one place it goes online b
 | Updating from inside Phazite | Built | Not yet tried by a person: no release is published yet (roadmap step 4.5) |
 | Code signing, and checking an update's publisher | Planned | Roadmap step 4.3 |
 | ASIO® and VST® logos | Declined | They are not under a free licence |
-| Crash reporting | Planned | Opt-in if it is ever built; no roadmap step |
 
 ## Privacy
 
-- **No account and no telemetry.** Projects and their history stay on the user's computer. Any future crash
-  reporting is opt-in.
+- **No account.** Projects and their history stay on the user's computer. How Phazite is used is sent only once the user
+  agreed ([below](#usage-numbers)), and a crash report only when they click **Send** ([below](#crash-reports)).
 - **No personal data in project files.** A project file is the song alone, without the user's name, and the files
   it plays are kept by their paths within the project's folder.
 - **A project's history names no one.** It knows each computer that writes it by an ID made at random, once, and
@@ -59,6 +59,18 @@ Phazite is installed and updated, because that is the one place it goes online b
     setting, project, log or error's text, isn't shown again once saved, and is sent to its own provider alone. A key
     given for a server of the user's own is dropped when its address changes.
   - *The conversation* is kept in memory alone, and forgotten with the project closed.
+- **A song shared by a link** ([sharing.md](sharing.md)) goes to Phazite's own sharing server, only when the user
+  chooses **Share link** in the Export window and then Share: its sound, its title, its version's name, its bars, its
+  sections and how loud each bar is. Never the project, nor the user's name. Whoever has the link can listen, until it
+  ends 30 days after its last mix or the user takes it down. A key made at random, kept in a file only the user's
+  account can read, says whose a song is. Which links a song has is kept in a folder only the user's account can open;
+  its project has an ID made at random and no link. Once a first song was shared, choosing Share link and opening Shared
+  Songs ask the server for the list of them, with that key and nothing else. A listener's note that the user ticks off or
+  deletes is ticked off or deleted there too, with the key, as only whose link it is may do that. By itself Phazite does
+  two things: it asks what listeners wrote on the links of the song that is open, without the key, as its project opens and
+  now and then while Phazite is in front (**View > Listener Notes** ends that); and it sends again, while it is in front,
+  what couldn't be sent when the user did it: a note ticked off or deleted, and a mix to take down that they stopped, or
+  were told didn't get there. What listeners wrote is kept in that same folder, never in a project.
 - **AI Control** (Settings > AI Control) lets an AI app the user chooses read and change their songs through the Model
   Context Protocol. It is the one time Phazite listens on a port, and only while it is turned on, which it is not until
   the user does it. It listens on the computer's own address, 127.0.0.1, which no other computer can reach, and closes
@@ -75,6 +87,83 @@ Phazite is installed and updated, because that is the one place it goes online b
   ([plugin-hosting.md](plugin-hosting.md)).
 - **Settings** are a file in the user's application data. They hold no key or password: the assistant's keys and AI
   Control's token are kept apart from them, as above.
+
+### Usage numbers
+
+Where people spend their time in Phazite, and whether it crashes, is worth knowing and can't be known without asking them.
+So Phazite asks whether it may send that, and counts nothing before the answer is yes.
+
+- **What goes,** once a day that is over: the day, Phazite's version, the system ("Windows 11"), whether Phazite crashed, the
+  whole minutes each part of the window was used, and how often each command ran. No name, no ID, not the key of the songs
+  shared, and nothing of a song, a file or a plug-in: a part is one of thirteen names, and a command's ID comes with Phazite.
+  A command that runs over and over while its key is held down counts once. A day on which Phazite was updated goes with the
+  version it began with.
+- **How a minute counts:** a sign of use is a command that runs, or the pointer, moved or pressed over something of
+  Phazite's while Phazite is in front, for which it looks once a second. The time between two such signs goes to the part used
+  last, unless a minute or more went by, and the part under the pointer is the one from then on; a menu or a divider keeps
+  the one before. So a song that plays while no one touches Phazite counts for no part, and typing a name or turning the
+  wheel with the pointer still counts only with what is done before and after. What the AI Assistant runs, or an app that
+  the user let in with AI Control, counts as the user's own commands do.
+- **Asked once:** on a page of the welcome window ([getting-started.md](getting-started.md)); and who closed that window
+  before the page, or had Phazite before there was one, sees one notice as Phazite opens, which leads there. Not again after
+  that. **Send Usage Numbers**, in Settings > Privacy and the command palette, switches it at any time.
+- **Open to see:** **Show Usage Numbers Sent...** shows the text that went last, word for word, or, before the first, today's
+  so far. The server's page shows everyone's totals to anyone, and the welcome window links to it.
+- **On this computer:** a day's counts are in a file in `Usage Numbers`, in Phazite's own folder on this computer, which only
+  the user's account can open. They are deleted once they were sent, after a week, and as the user switches the numbers off
+  (what another program held then, as Phazite closes or starts with them off); and where they are of a day later than
+  tomorrow, as a clock that was wrong left them. So a computer whose clock is far behind as Phazite opens loses the days that
+  weren't sent yet. The text sent last stays for the user to read. Where the server can't be reached, Phazite tries again an
+  hour later.
+- **Once each:** a day's text is written down before it goes, so that none goes that the user couldn't read; only where they
+  switch the numbers off just as a day goes, its text isn't kept, though the server may have it. The text says which day went
+  last, and none up to that goes any more, also where its file couldn't be deleted or the clock was put back. Only where the
+  server took a day and its answer got lost, the day goes again, and counts as one more person's: without an ID, nobody can
+  tell.
+- **At the server,** a day's numbers are added to that day's totals and not kept by themselves. Everyone sees the totals of
+  30 days together and how many people sent something on each of 90 days, both added up anew once a day at most, and only
+  after a day on which at least ten networks sent something. What only one of them did, such as a command that nobody else
+  used, shows there too, but not whose it was. What has come since, and a single day's totals, which with few users are
+  nearly what each of them sent, only whoever runs the server can see, with a password. It takes ten a day from one network,
+  which it knows by a short name made of its address and a random number: thousands of addresses share it, and it is another
+  one tomorrow. Cloudflare, on whose computers it runs, sees each request with the address it came from, and can show
+  samples of the last 31 days' to whoever runs the server: on a day on which one copy of Phazite alone sent something, those
+  can tell where it came from.
+
+### Crash reports
+
+A crash that nobody hears of stays. So Phazite writes down where it stopped, and asks the next time it opens whether
+that may go to its server.
+
+- **What it says:** Phazite's version and which build it is, the system, the day, how long Phazite had been open, what
+  happened ("access violation reading 0x18"), whether on the message thread, and where: the calls that led there, each
+  as a program's or a library's file and a number ("Phazite.exe+0x1234"). No name, no ID, no folder, and nothing of a
+  song. The file of a driver can be among them, or of another program that works inside Phazite: an overlay, a screen
+  reader, what adds itself to Windows' own window for opening files. A plug-in's can't, as plug-ins run in helpers, whose
+  crashes write no report.
+- **Text, not a dump:** a page that anyone can read before it goes. A dump holds the program's memory, and with it the
+  song.
+- **Asked each time:** the window shows the whole of it, with **Send** and **Don't Send**, two buttons of the same look
+  and neither chosen beforehand. It comes once the project is open, nothing else asks, Phazite is in front and no text is
+  being typed, so that no key meant for something else answers it: Escape never does, and Return only once Tab has led to a
+  button. To close it is not to send it, and Phazite's window can't be closed before, as with every dialog. Where the
+  system ends Phazite first, which the question doesn't hold up, it comes again at the next start, or about the next crash
+  if there was one by then: there is one question at a time.
+- **An answer holds at once:** Send moves the report into a file of its own before anything goes out, and Don't Send
+  deletes it, so that a crash right after neither loses a yes nor asks again after a no.
+- **How it is written:** a program that crashed can trust neither its memory nor its locks, so everything the report
+  needs is made ready as Phazite starts, its file open among it (`src/app/CrashWriter.h`), and a damaged stack is told as far
+  as it can be read. On Windows each thread, unless its stack is small, keeps 32 KB of it for the report that it is used up.
+  Then Phazite ends as it would have without it, with Windows' own dump where the PC keeps those.
+- **On this computer:** in `Crash Reports`, in Phazite's own folder on this computer. It goes from there once it was
+  sent, or as the user says no. Where the server can't be reached, it waits for the next start. Phazite's log has the
+  text of every crash, sent or not.
+- **At the server:** only whoever runs it can read them, with a password, grouped by the first place in Phazite's own
+  code. A report goes after 180 days. The server takes ten a day from one network, which it knows as for the usage
+  numbers.
+- **Reading one:** a released Phazite has no symbols, so its places are numbers. The list of its functions, which is
+  made with the installer and the Linux archive, gives them their names (`tools/read-crash.pl`;
+  [../releasing.md](../releasing.md#reading-a-crash-report)).
 
 ## Licences
 
@@ -181,8 +270,11 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 
 ## Decisions
 
-- No account and no telemetry: a DAW holds people's unreleased work, and nothing about it leaves the computer
-  unasked.
+- No account: a DAW holds people's unreleased work, and nothing about it leaves the computer unasked.
+- Usage numbers are asked for, with nothing chosen beforehand, go to Phazite's own server and to no company that analyses
+  them, and everyone can see the totals (the owner, 2026-12-30).
+- Each crash report is asked for, in a window that shows all of it (the owner, 2026-12-30). There is no switch that sends them
+  all: what one says is the user's to read first.
 - The update check is opt-in and sends nothing but the request.
 - The AI Assistant sends from the user's computer to the provider they chose, with no server of Phazite's between,
   which would see the song and the key.
@@ -203,8 +295,12 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - A download for Linux: an archive that installs Phazite is built and tested by CI
   ([../building.md](../building.md#the-linux-archive)), and joins a release once somebody has used Phazite on a Linux desktop
   (roadmap step S8.3).
-- Crash reporting: Planned, opt-in.
-- An account, and anything kept online: Planned, opt-in.
+- Crash reports: a line of the user's own on what they were doing.
+- Three gaps in the crash reports. Some crashes leave none: on Windows, where the system ends Phazite without telling it, as it
+  does once a compiler's guard finds a damaged stack; on Linux, a stack that ran out on another thread than the message thread.
+  A crash at every start, before the window is up, is in the log alone, as nothing can ask. And a report whose answer from the
+  server got lost goes twice.
+- An account, and anything kept online but a song shared by a link: Planned, opt-in.
 - A trademark lawyer's look at the preset names before a release: not done.
 
 ## In the code
@@ -217,9 +313,17 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `src/services/Settings.h`: every setting, among them `updateCheck` and `computer`.
 - `src/services/SecretStore.h`, `ChatExchange.h`: where the assistant's keys are kept, and the one place that sends
   them.
+- `src/services/UsageNumbers.h`: what is counted of a day, kept and sent; `src/ui/shell/UsageWatch.h`: which part of the
+  window is in use; `src/ui/shell/UsagePanels.h`: the question, and what was sent last.
+- `src/app/CrashWriter.h`: what is written as Phazite crashes; `src/services/CrashReports.h`: what becomes of it;
+  `src/ui/shell/CrashReportPanel.h`: the question; `cmake/MakePlacesList.cmake`, `tools/read-crash.pl`: the names of its places.
+- `src/services/Sharing.h`, `SharingServer.h`: the key to the songs shared, and all that the sharing server is sent;
+  `src/services/ListenerNotes.h`: when it is asked what listeners wrote.
 - `packaging/windows/Phazite.iss`, `tools/test-installer.ps1`: the installer and its check.
 - `tools/release.sh`, `packaging/release-page.md`: a version's release on GitHub and what its page says.
 - `src/app/Main.cpp`: one Phazite at a time, and the `PhaziteRunning` mutex the installer waits for.
 - Tests: `tests/AboutPanelTests.cpp`, `tests/UpdatesTests.cpp`, `tests/SoundPackTests.cpp`, `tests/DownloadTests.cpp`,
-  `tests/ChatSetupTests.cpp` (the keys and the addresses they go to).
+  `tests/ChatSetupTests.cpp` (the keys and the addresses they go to), `tests/UsageNumbersTests.cpp`,
+  `tests/UsageWatchTests.cpp`, `tests/CrashReportsTests.cpp`, and `tests/CrashWriterTests.cpp`, which crashes a program of its
+  own in every way there is.
 - [../third-party.md](../third-party.md): the code from others, and its licences.

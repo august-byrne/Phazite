@@ -104,9 +104,9 @@ struct CurlStream::Transfer
     Transfer (const Transfer&) = delete;
     Transfer& operator= (const Transfer&) = delete;
 
-    bool begin (const juce::URL& url, const juce::String& extraHeaders, int timeout)
+    bool begin (const CurlStream& asked)
     {
-        const auto address = url.toString (true);
+        const auto address = asked.url.toString (true);
 
         // not user text in the block below: addresses' schemes and a request's headers
         if (multi == nullptr || easy == nullptr || isAdded
@@ -115,7 +115,7 @@ struct CurlStream::Transfer
 
         // The body goes at once, rather than once the server has said that it takes one that long.
         const juce::String atOnce ("Expect:"); // not user text: a request's header, taken off
-        for (const auto& line : juce::StringArray::fromLines (extraHeaders + "\n" + atOnce))
+        for (const auto& line : juce::StringArray::fromLines (asked.extraHeaders + "\n" + atOnce))
             if (line.isNotEmpty())
                 requestHeaders = curl.listAppend (requestHeaders, line.toRawUTF8());
 
@@ -125,23 +125,28 @@ struct CurlStream::Transfer
                      && set (CURLOPT_USERAGENT, userAgent) && set (CURLOPT_NOSIGNAL, 1L) && set (CURLOPT_FOLLOWLOCATION, 0L)
                      && set (CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L) && set (CURLOPT_WRITEFUNCTION, &Transfer::takeBody)
                      && set (CURLOPT_WRITEDATA, (void*) this) && set (CURLOPT_HEADERFUNCTION, &Transfer::takeHeader)
-                     && set (CURLOPT_HEADERDATA, (void*) this) && set (CURLOPT_OPENSOCKETFUNCTION, &Transfer::makeSocket);
+                     && set (CURLOPT_HEADERDATA, (void*) this) && set (CURLOPT_OPENSOCKETFUNCTION, &Transfer::makeSocket)
+                     && set (CURLOPT_XFERINFOFUNCTION, &Transfer::takeProgress) && set (CURLOPT_XFERINFODATA, (void*) this)
+                     && set (CURLOPT_NOPROGRESS, 0L);
 
         // A name still being looked up isn't waited for as this goes; a libcurl older than 7.87 waits.
 #if LIBCURL_VERSION_NUM >= 0x075700
         set (CURLOPT_QUICK_EXIT, 1L);
 #endif
 
-        body = url.getPostDataAsMemoryBlock(); // which libcurl reads where it is
+        body = asked.url.getPostDataAsMemoryBlock(); // which libcurl reads where it is
 
         if (! body.isEmpty())
             isSet = isSet && set (CURLOPT_POST, 1L) && set (CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t) body.getSize())
                     && set (CURLOPT_POSTFIELDS, static_cast<const char*> (body.getData()));
 
+        if (asked.method.isNotEmpty())
+            isSet = isSet && set (CURLOPT_CUSTOMREQUEST, asked.method.toRawUTF8()); // which libcurl keeps a copy of
+
         // Then less than a byte a second for as long.
-        if (timeout > 0)
-            isSet = isSet && set (CURLOPT_CONNECTTIMEOUT_MS, (long) timeout) && set (CURLOPT_LOW_SPEED_LIMIT, 1L)
-                    && set (CURLOPT_LOW_SPEED_TIME, ((long) timeout + 999) / 1000);
+        if (const auto wait = (long) asked.timeout; wait > 0)
+            isSet = isSet && set (CURLOPT_CONNECTTIMEOUT_MS, wait) && set (CURLOPT_LOW_SPEED_LIMIT, 1L)
+                    && set (CURLOPT_LOW_SPEED_TIME, (wait + 999) / 1000);
 
         // A server on this computer is asked itself, whatever proxy the environment names.
         if (isOnThisComputer (address))
@@ -172,6 +177,7 @@ struct CurlStream::Transfer
     CURL* const easy;
     curl_slist* requestHeaders = nullptr;
     juce::MemoryBlock body;
+    int numSent = 0; // of the body
     bool isAdded = false, hasEnded = false;
 
     int status = 0;
@@ -192,6 +198,13 @@ private:
     static curl_socket_t makeSocket (void*, curlsocktype, curl_sockaddr* address)
     {
         return ::socket (address->family, address->socktype | SOCK_CLOEXEC, address->protocol);
+    }
+
+    static int takeProgress (void* transfer, curl_off_t, curl_off_t, curl_off_t, curl_off_t sent)
+    {
+        auto& self = *static_cast<Transfer*> (transfer);
+        self.numSent = (int) std::clamp<curl_off_t> (sent, self.numSent, (curl_off_t) self.body.getSize());
+        return 0; // go on
     }
 
     static size_t takeBody (char* bytes, size_t size, size_t count, void* transfer)
@@ -248,6 +261,12 @@ CurlStream& CurlStream::withExtraHeaders (const juce::String& headers)
     return *this;
 }
 
+CurlStream& CurlStream::withCustomRequestCommand (const juce::String& command)
+{
+    method = command;
+    return *this;
+}
+
 CurlStream& CurlStream::withConnectionTimeout (int milliseconds)
 {
     timeout = milliseconds;
@@ -260,13 +279,22 @@ CurlStream& CurlStream::withNumRedirectsToFollow (int none)
     return *this;
 }
 
-bool CurlStream::connect (std::nullptr_t)
+bool CurlStream::connect (Listener* listener)
 {
-    if (transfer == nullptr || cancelled || ! transfer->begin (url, extraHeaders, timeout))
+    if (transfer == nullptr || cancelled || ! transfer->begin (*this))
         return false;
+
+    int numTold = 0;
 
     while (! cancelled && ! transfer->headersIn && transfer->goOn())
     {
+        if (listener == nullptr || transfer->numSent == numTold)
+            continue;
+
+        numTold = transfer->numSent;
+
+        if (! listener->postDataSendProgress (*this, numTold, (int) transfer->body.getSize()))
+            cancel();
     }
 
     return ! cancelled && transfer->headersIn;

@@ -33,6 +33,10 @@ void ignoreXErrors()
 {
 }
 
+void makeWindowStateNames()
+{
+}
+
 bool hasScreen()
 {
     return true;
@@ -216,6 +220,13 @@ void ignoreXErrors()
             set ([] (::Display*, ::XErrorEvent*) { return 0; });
 }
 
+void makeWindowStateNames()
+{
+    if (auto& x = getServer(); x.display != nullptr)
+        for (const auto* name : { "_NET_WM_STATE", "_NET_WM_STATE_HIDDEN", "_NET_WM_STATE_MAXIMIZED_HORZ", "_NET_WM_STATE_MAXIMIZED_VERT" })
+            x.internAtom (x.display, name, False);
+}
+
 bool hasScreen()
 {
     return getServer().display != nullptr;
@@ -274,6 +285,10 @@ void pressSpaceIn (SystemWindow window)
 
 #else // the tests can't look at another process's window there yet
 void ignoreXErrors()
+{
+}
+
+void makeWindowStateNames()
 {
 }
 

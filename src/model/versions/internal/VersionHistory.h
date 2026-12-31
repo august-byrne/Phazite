@@ -656,8 +656,11 @@ public:
     bool copyLeftAgain (Switch&);
     static void keepLeftIn (VersionStore&, const Switch&, SwitchRead&);
 
-    // The name and the note the Versions view holds for the next version, until it is saved with them.
+    // The name and the note the Versions view holds for the next version, until it is saved with them; and whether the version
+    // being saved is that one, the user's own (VersionsModel.h: saveVersion()), and not one saved for them without their typing
+    // (saveVersionWith()): they are the field's again if it isn't saved after all.
     juce::String draftName, draftNote;
+    bool savesDraft = false;
 
     //==============================================================================
     // The song tied to its version (docs/design/versions.md: The song tied to its version; roadmap S4.5). The song says which

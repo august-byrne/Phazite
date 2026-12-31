@@ -466,6 +466,69 @@ void AppShell::setScrollingContinuously (bool on)
     audioClipEditor.setScrollingContinuously (on);
 }
 
+std::optional<UsageNumbers::Part> AppShell::findPart (const juce::Component& component) const
+{
+    using Part = UsageNumbers::Part;
+    const std::pair<const juce::Component*, Part> parts[] {
+        { &titleBar, Part::topBar },       { &topBar, Part::topBar },           { &activityBar, Part::topBar },
+        { &statusBar, Part::topBar },      { &browser, Part::browser },         { &projectView, Part::project },
+        { &versionsView, Part::versions }, { &assistantView, Part::assistant }, { &playlist, Part::playlist },
+        { &inspector, Part::inspector },   { &pianoRoll, Part::pianoRoll },     { &audioClipEditor, Part::audioClipEditor },
+        { &mixer, Part::mixer },           { &devices, Part::devices },         { modal.get(), Part::windows }
+    };
+
+    for (const auto* around = &component; around != nullptr; around = around->getParentComponent())
+        for (const auto& [part, name] : parts)
+            if (around == part)
+                return name;
+
+    return std::nullopt;
+}
+
+void AppShell::setListenerNotes (ListenerNotes* notes)
+{
+    listenerNotes = notes;
+    playlist.setListenerNotes (notes);
+    playlist.onListenerNotesLooked = [this] (const juce::String& problem, int numNew) { showLookResult (problem, numNew); };
+    playlist.onHeardVersionNotOpened = [this] (const juce::String& why)
+    { notices.show ({ .title = words::appShell::listenerNotes::versionNotOpened, .text = why, .isProblem = true }); };
+    projectView.getListenerNotes().setNotes (notes);
+    projectView.getListenerNotes().onPicked = [this] (const ListenerNotes::Name& name)
+    {
+        // Where the playlist can't be seen, another panel filling the window, say, it comes into sight.
+        if (! playlist.isShowing())
+            layout.revealView (View::playlist);
+
+        playlist.goToListenerNote (name);
+    };
+    followListenerNotesSetting();
+}
+
+void AppShell::setListenerNotesShown (bool should)
+{
+    settings.set (Settings::showListenerNotes, should);
+    followListenerNotesSetting();
+}
+
+void AppShell::followListenerNotesSetting()
+{
+    const auto shown = settings.get (Settings::showListenerNotes);
+    playlist.setListenerNotesShown (shown);
+
+    if (listenerNotes != nullptr)
+        listenerNotes->setLooksByItself (shown);
+}
+
+void AppShell::showLookResult (const juce::String& problem, int numNew)
+{
+    namespace says = words::appShell::listenerNotes;
+
+    if (problem.isNotEmpty())
+        notices.show ({ .title = says::failed, .text = problem, .isProblem = true });
+    else
+        notices.show ({ .title = numNew > 0 ? juce::String (says::found (numNew)) : juce::String (says::none) });
+}
+
 TimelineEditor* AppShell::getTimelineEditorInUse()
 {
     // The editor used last, while it shows; or one that shows, the playlist first.
@@ -516,17 +579,11 @@ ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const 
     computerKeyboard.releaseAll();
     shortcutKeys.releaseHeldKeys();
 
-#if JUCE_WINDOWS
-    const auto titleBarHeight = Shell::titleBarHeight; // Phazite's own title bar, which the card dims and keeps clear of
-#else
-    const auto titleBarHeight = 0; // the system draws it, above this
-#endif
-
     modal = std::make_unique<ModalCard> (
         std::move (content),
         ModalCard::Options { .title = title,
                              .icon = icon,
-                             .titleBarHeight = titleBarHeight,
+                             .titleBarHeight = drawsTitleBars (*this) ? Shell::titleBarHeight : 0, // the system's is above this
                              .fitsContent = fitsContent,
                              .passKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressed (key, nullptr); },
                              .keysChanged = [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); },
@@ -1006,6 +1063,15 @@ void AppShell::addCommands (CommandRegistry& registry)
                     .synonyms = phazite::splitSynonyms (words::commands::view::scrollContinuously::synonyms),
                     .perform = [this] { setScrollingContinuously (! settings.get (Settings::scrollContinuously)); },
                     .isTicked = [this] { return settings.get (Settings::scrollContinuously); } });
+
+    if (listenerNotes != nullptr)
+        registry.add ({ .id = "view.listenerNotes",
+                        .name = words::commands::view::listenerNotes::name,
+                        .category = categories::view,
+                        .description = words::commands::view::listenerNotes::description,
+                        .synonyms = phazite::splitSynonyms (words::commands::view::listenerNotes::synonyms),
+                        .perform = [this] { setListenerNotesShown (! settings.get (Settings::showListenerNotes)); },
+                        .isTicked = [this] { return settings.get (Settings::showListenerNotes); } });
 
     layout.addPlaceCommands (registry);
     addTimelineCommands (registry, [this] { return getTimelineEditorInUse(); });

@@ -166,6 +166,9 @@ public:
     // Whether a folder of the tree is being read, its rows still to come (tests).
     bool isReadingFolders() const noexcept { return ! openingRows.empty(); }
 
+    // Whether something is to be listed once the row the mouse holds is let go (tests).
+    bool isHoldingBack() const noexcept { return heldBack.has_value(); }
+
     // How many rows the tree has made since the program started (the gates: a folder looked at again that hasn't changed
     // makes none). And its open folders looked at again, as when it takes the keys again or Phazite comes to the front.
     static juce::int64 countRowsMade() noexcept;
@@ -217,6 +220,20 @@ private:
     // The rows whose folders are being read (Node::openWith()): the listings' state, not the tree's, which the timer asks
     // ten times a second (Node::sayIfLate()) and the index's change lists anew.
     std::set<Node*> openingRows;
+
+    // While the mouse holds a row, pressed or dragged, no rows are made anew, and none come or go above it: JUCE hears the
+    // mouse through that row, so its drag would end with nothing dropped, and a press would drag what came in its place. What
+    // is to be listed meanwhile (the index changed, the places the filters leave or the search's results came in, a place's
+    // list changed, a folder above was read) is noted here, and listed by the timer once the row is let go (listHeldBack()).
+    // JUCE workaround W98 (docs/juce-workarounds.md).
+    struct HeldBack
+    {
+        bool index = false, places = false, search = false;
+        std::set<BrowserPlace::Kind> kinds; // of the places refreshPlace() was asked for
+        std::set<Node*> folders;            // with their rows to come (Node::setRows())
+    };
+
+    std::optional<HeldBack> heldBack;
     std::unique_ptr<Tree> tree;
     std::unique_ptr<RootNode> placesRoot, searchRoot;
     std::unique_ptr<RootNode> swapRoot;      // while a device's presets are swapped, they alone (makeSwapRoot())
@@ -270,6 +287,10 @@ private:
     BrowserModel::FilteredPlaces listedPlaces;
     bool placesPending = false;
     void refreshPlace (BrowserPlace::Kind); // after what places of that kind list changed
+    bool isRowHeld() const;
+    bool movesRowHeld (const Node& folder) const; // with its own rows, as they come or go
+    HeldBack* holdBack();                         // while a row is held, where to note what is to be listed; else none: it is listed now
+    void listHeldBack();
     void saveSelectedDevicePreset();
     void saveSelectedTrackPreset();
     void choosePresetFile (const juce::String& folder, const juce::String& name, std::function<bool (const juce::File&)> save);

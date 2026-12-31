@@ -34,7 +34,7 @@ namespace
     bool holdsOnlyJuceButtons (const juce::Component& c)
     {
         return dynamic_cast<const juce::ScrollBar*> (&c) != nullptr || dynamic_cast<const juce::Slider*> (&c) != nullptr
-               || dynamic_cast<const juce::ComboBox*> (&c) != nullptr || dynamic_cast<const juce::DocumentWindow*> (&c) != nullptr;
+               || dynamic_cast<const juce::ComboBox*> (&c) != nullptr;
     }
 } // namespace
 

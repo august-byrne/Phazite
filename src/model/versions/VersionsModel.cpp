@@ -311,6 +311,12 @@ std::vector<VersionInfo> getVersions (const ProjectContext& context)
     return infos;
 }
 
+bool hasVersion (const ProjectContext& context, const juce::String& versionID)
+{
+    const auto* history = findHistory (context);
+    return history != nullptr && history->findVersion (versionID) != nullptr;
+}
+
 std::vector<BranchInfo> getBranches (const ProjectContext& context)
 {
     std::vector<BranchInfo> infos;
@@ -669,6 +675,7 @@ bool saveVersion (ProjectContext& context, std::function<void (juce::Result)> do
     if (! saveVersionWith (context, name, note, {}, std::move (done)))
         return false;
 
+    history->savesDraft = true; // told later whether it was saved (VersionHistory::saveVersion())
     history->draftName.clear();
     history->draftNote.clear();
     return true;

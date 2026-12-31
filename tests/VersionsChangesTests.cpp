@@ -811,6 +811,47 @@ TEST_CASE ("Save Version writes nothing for a song with no change since its vers
     CHECK (phazite::getVersions (s.context).size() == versions + 1);
 }
 
+TEST_CASE ("A version saved for the user, without their asking, neither fills the field nor says that nothing changed")
+{
+    TestSong s;
+    const auto bass = s.addTrack ("Bass");
+    keepVersion (s.context, "First");
+    const auto versions = phazite::getVersions (s.context);
+    CHECK_FALSE (phazite::hasVersion (s.context, {}));
+    CHECK_FALSE (phazite::hasVersion (s.context, versions.front().id.replaceCharacter ('0', '1') + "0"));
+
+    for (const auto& version : versions)
+        CHECK (phazite::hasVersion (s.context, version.id));
+
+    // One of the user's own that finds nothing first, which says so and gives its name back.
+    const auto changeNothing = [&s, bass]
+    {
+        s.setVolume (bass, -6.0f);
+        phazite::undo (*phazite::findSong (s.context));
+    };
+
+    changeNothing();
+    phazite::setVersionDraft (s.context, "Half time", {});
+    REQUIRE (phazite::saveVersion (s.context));
+    REQUIRE (waitForVersionHistory (s.context));
+    REQUIRE (phazite::getSaveProblem (s.context) == "Nothing changed since the last version.");
+    REQUIRE (phazite::getVersionDraftName (s.context) == "Half time");
+    phazite::setVersionDraft (s.context, {}, {});
+
+    // Then one for them. Who asked for it is told all the same.
+    changeNothing();
+    std::optional<juce::Result> result;
+    REQUIRE (phazite::saveVersionWith (s.context, "Mix", "Its note", {}, [&result] (juce::Result r) { result = r; }));
+    REQUIRE (dispatchMessagesUntil ([&result] { return result.has_value(); }, versionHistoryTimeout));
+    REQUIRE (waitForVersionHistory (s.context));
+    CHECK (result->getErrorMessage() == "Nothing changed since the last version.");
+    CHECK (phazite::didLastSaveFindNothing (s.context));
+    CHECK (phazite::getSaveProblem (s.context).isEmpty());
+    CHECK (phazite::getVersionDraftName (s.context).isEmpty());
+    CHECK (phazite::getVersionDraftNote (s.context).isEmpty());
+    CHECK (phazite::getVersions (s.context).size() == versions.size());
+}
+
 TEST_CASE ("A drag is compared once it is committed, and rounds come at most once a tick, never back to back")
 {
     TestSong s;

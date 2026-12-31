@@ -2,6 +2,7 @@
 // What the project holds, in the left panel (docs/design.md, section 4: the Project view), laid out as VS Code's side bar lays
 // out a view of several panes (SideBar), each folding under its header:
 // - Notes: the song's notes, typed in place, each burst of typing one undo step, "Change Notes";
+// - Listener Notes: what listeners wrote about the song on its share links, while there is or can be any (ListenerNotesPane.h);
 // - Audio Files: each audio file the song plays, then each SFZ instrument its samplers play, with the tracks that play it; a
 //   missing one marked so (and counted in the header's "N missing"), with its Locate... under the pointer, which takes a file
 //   in its place ("Locate Audio File"; another SFZ file for an instrument, "Locate Instrument"); and, while the project's
@@ -21,6 +22,7 @@
 // way) can run now.
 #pragma once
 
+#include "ListenerNotesPane.h"
 #include "model/commands/SongGesture.h"
 #include "model/midi/MidiLinkModel.h"
 #include "model/project/ProjectContents.h"
@@ -75,6 +77,7 @@ public:
     // a crashed plug-in's Reload show on their row under the pointer, or selected; empty while they don't show.
     juce::TextEditor& getNotesField() noexcept;
     juce::Button& getNotesSection() noexcept { return notesSection; }
+    ListenerNotesPane& getListenerNotes() noexcept { return listenerNotes; } // the window's too: whose they are, and the way to one
     juce::Button& getAudioSection() noexcept { return audioSection; }
     juce::Button& getPluginSection() noexcept { return pluginSection; }
     juce::Button& getLinkSection() noexcept { return linkSection; }
@@ -113,6 +116,7 @@ private:
 
     ViewTitle title;
     SectionHeader notesSection, audioSection, pluginSection, linkSection;
+    ListenerNotesPane listenerNotes;
     std::unique_ptr<NotesField> notesField;
     std::unique_ptr<SongGesture> notesTyping; // a burst of typing's one undo step, until a pause or the keys go elsewhere
     juce::uint32 lastTyped = 0;               // when the last key of the burst changed the notes

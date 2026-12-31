@@ -39,10 +39,11 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 ## What it shows
 
 From the top: the overview strip, the time bar (the sections over the bar numbers, with the button that adds a track,
-Shrink Other Tracks and Collapse All beside it), the tempo lane while the song has tempo changes
+Shrink Other Tracks and Collapse All beside it), what listeners wrote about the song while there is some of it to deal
+with ([sharing.md](sharing.md#what-listeners-wrote-in-the-song)), the tempo lane while the song has tempo changes
 ([window.md](window.md#tempo-changes-along-the-song)), the chord lane while the song has chords
-([chords.md](chords.md)), then the tracks, with the sections drawn faintly behind them. Its tools, Snap, the grid and
-Follow Playback are in its area's tab row ([window.md](window.md#tools-in-the-tab-row)).
+([chords.md](chords.md)), then the tracks, with the sections drawn faintly behind them.
+Its tools, Snap, the grid and Follow Playback are in its area's tab row ([window.md](window.md#tools-in-the-tab-row)).
 
 While the song has no tracks, the lanes say how to start: drag an instrument or a sound there from the browser,
 double-click for an empty track, or open an example song from the Help menu.
@@ -81,7 +82,10 @@ loop's start, end and length, where a section or a chord would go, and a tempo c
 
 Dragging anything (clips, edges, ranges, tracks, sections, automation points, the playhead) near or past an edge of the view
 scrolls it along, faster the further out the pointer is, once a frame of the display, what is dragged staying under the
-pointer in each frame.
+pointer in each frame. What is dragged in, a file or an item of the browser's, scrolls it from inside its edges
+([window.md](window.md#design-language)): up and down to any track, and, for what goes in at a beat (a sound, a MIDI
+file), along the song, past its end too. A device or a preset goes on a track, so it scrolls the tracks alone, as
+anything held over the headers does; over the pinned tracks, which stay in view, the song alone scrolls.
 
 **A move keeps an item's offset from the grid.** With Snap on, a clip moves by the grid's steps from where it was, so
 one that is off the grid stays as far off it, and a drag straight up or down changes no time. Alt moves freely, and

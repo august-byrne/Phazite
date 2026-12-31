@@ -14,6 +14,12 @@ namespace phazite::test
 // Nothing on other systems. JUCE workaround T15 (docs/juce-workarounds.md).
 void ignoreXErrors();
 
+// Makes the names of a window's states in the X server, where they aren't there yet: a Linux desktop's window manager has, before
+// any program starts, and a virtual screen has none. JUCE looks them up once, as its window system begins, so this comes before
+// anything of its windows: without them it says of no window that it is maximized. Nothing on other systems. JUCE workaround T20
+// (docs/juce-workarounds.md).
+void makeWindowStateNames();
+
 // Whether a window can show on this machine: everywhere but on a Linux without an X server.
 bool hasScreen();
 

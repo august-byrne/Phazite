@@ -129,7 +129,7 @@ Start it from File Explorer or PowerShell, or with F5 in [VS Code](../CONTRIBUTI
 
 - **Sound:** Phazite opens your default audio output. With an audio interface, choose **ASIO**® under **Audio Settings** (in the menu of the gear at the bottom left) for the lowest delay; without an ASIO driver, [FlexASIO](https://github.com/dechamps/FlexASIO) (MIT) gives you one that plays through Windows' normal audio. Audio inputs are off until you turn them on there.
 - **Plug-ins:** **Scan for Plug-ins** (in the gear's menu) scans the standard VST3 folders. The scan runs in Phazite's helper program (`PhaziteHost`, next to the app), a file at a time with a time limit for each, so a plug-in that crashes or hangs while being scanned doesn't take Phazite down; plug-ins play in helpers too. With no plug-ins installed, `tools\setup-windows.cmd -WithTestPlugin` installs Surge XT to try it with.
-- **Crashes:** a crash leaves `Phazite.exe.<number>.dmp` in `%LOCALAPPDATA%\CrashDumps`. Only `windows-profile` and `windows-debug` builds have the symbols that make one readable. A dump holds Phazite's whole memory, so never attach one to a public issue: describe what you did instead.
+- **Crashes:** a crash leaves `Phazite.exe.<number>.dmp` in `%LOCALAPPDATA%\CrashDumps`. Only `windows-profile` and `windows-debug` builds have the symbols that make one readable. A dump holds Phazite's whole memory, so never attach one to a public issue: describe what you did instead. Every build also writes a crash report, a page of text that says where in the code it stopped: the next start puts it into the log, `%APPDATA%\Phazite\Phazite.log` ([how to read one](releasing.md#reading-a-crash-report)).
 - **Licenses:** the build puts Phazite's license and the notices of the code and fonts it is built with next to the app (`licenses\` and `NOTICES.txt`); **Help > About Phazite** shows them.
 
 ## The installer
@@ -141,15 +141,16 @@ cmake --preset windows-release
 cmake --build --preset windows-release --target installer
 ```
 
-It builds the app first if it needs to, then writes three files into `build\windows-release\installer`:
+It builds the app first if it needs to, then writes four files into `build\windows-release\installer`:
 
 | File | What it is |
 |---|---|
 | `Phazite-<version>-Setup.exe` | The installer. Run it to install Phazite for your Windows user (no administrator rights, in `%LOCALAPPDATA%\Programs\Phazite`), or with `/ALLUSERS` for every user (in Program Files). Its first page shows the licenses. It adds Phazite to the Start menu, opens projects (`.phazite`) with Phazite, and puts Phazite in the Open With menu of DAWproject files. Settings > Apps uninstalls it, leaving your projects and settings. |
 | `Phazite-<version>-Setup.exe.sha256` | The installer's SHA-256, for checking a download: `(Get-FileHash Phazite-<version>-Setup.exe).Hash` must match it (case aside), or `sha256sum -c` on Linux. |
 | `phazite-update.json` | What a release carries for Phazite's update check: its version, and the installer's address in the release `v<version>` on GitHub, its size and its SHA-256. |
+| `Phazite-<version>-places.gz` | Which function is where in that `Phazite.exe`, by which [its crash reports are read](releasing.md#reading-a-crash-report). |
 
-A release carries the three of them, as CI builds them from a version's tag: [releasing.md](releasing.md).
+A release carries all of them, as CI builds them from a version's tag: [releasing.md](releasing.md).
 
 The installer isn't signed yet (roadmap step 4.3), so Windows' SmartScreen warns before it runs: **More info**, then **Run anyway**.
 

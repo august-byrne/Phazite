@@ -1906,11 +1906,24 @@ void TimelineEditor::scrollHeldDrag (double seconds)
         return;
     }
 
-    // As far as the frame's time takes it at the edge's speed, the view as a scroll by hand puts it at a frame (finishScrolls()),
-    // and the rows; then what is dragged, placed again from the mouse's last report in the view this frame shows.
-    const auto pixels = handScrolls.takeEdgeScroll (seconds, editorView.getStep());
+    // As far as the frame's time takes it at the edge's speed; then what is dragged, placed again from the mouse's last report
+    // in the view this frame shows. From copies: what it places may end the drag (Escape's, another project's), which lets go
+    // of what is held; and once it stops itself, nothing more.
+    if (scrollAtEdge (handScrolls.takeEdgeScroll (seconds, editorView.getStep())))
+    {
+        const auto place = placeHeldDrag;
+        const auto report = *heldDrag;
+
+        if (! place (&report))
+            letGoOfHeldDrag();
+    }
+}
+
+bool TimelineEditor::scrollAtEdge (juce::Point<double> pixels)
+{
     auto moved = false;
 
+    // The view as a scroll by hand puts it at a frame (finishScrolls()), and the rows.
     if (! juce::exactlyEqual (pixels.x, 0.0))
     {
         const auto before = getView().start;
@@ -1927,16 +1940,7 @@ void TimelineEditor::scrollHeldDrag (double seconds)
     if (! juce::exactlyEqual (pixels.y, 0.0))
         moved = scrollVerticallyBy ((int) pixels.y) || moved;
 
-    // From copies: what it places may end the drag (Escape's, another project's), which lets go of what is held; and once it
-    // stops itself, nothing more.
-    if (moved)
-    {
-        const auto place = placeHeldDrag;
-        const auto report = *heldDrag;
-
-        if (! place (&report))
-            letGoOfHeldDrag();
-    }
+    return moved;
 }
 
 void TimelineEditor::letGoOfHeldDrag()
@@ -2285,6 +2289,10 @@ void TimelineEditor::showFrame (double seconds)
     // shows, before the song's changes are told (the next paragraph), so that the frame shows both.
     if (handScrolls.isHeldAtEdge())
         scrollHeldDrag (seconds);
+
+    // And so does what is held over the editor to be dropped.
+    if (timelineContext.hasProject() && isShowing())
+        scrollHeldDrop (seconds);
 
     // While the mouse is down in a press or a drag of the editor's own (on any of its parts: the lanes, the strips, the headers,
     // the ruler, which are its children), what changed in the song since the views were told last is told now rather than

@@ -25,6 +25,7 @@
 #include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
+#include "model/engine/AudioFiles.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
@@ -39,6 +40,7 @@
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "player/project/internal/Mp3Writer.h"
 #include "player/transport/PlaybackModel.h"
 #include "player/transport/RecordingModel.h"
 #include "player/transport/internal/Playback.h"
@@ -59,6 +61,7 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <optional>
 #include <set>
 #include <utility>
@@ -4621,6 +4624,74 @@ TEST_CASE ("A sound file dropped on a track's row in the playlist becomes a clip
     REQUIRE (phazite::canUndo (song));
     phazite::undo (song);
     CHECK (phazite::getClips (context, tracks[1]).empty());
+    CHECK_FALSE (phazite::canUndo (song));
+}
+
+TEST_CASE ("WAV, FLAC and MP3 files dropped under the last track each get a track of their own, in one undo step")
+{
+    // As Explorer drops them, chosen together.
+    phazite::test::AppScreen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+    const auto before = phazite::getTrackIDs (song);
+    song.getHistory().clear();
+    auto& playlist = screen.showView<phazite::ui::Playlist> ("view.playlist");
+    auto* lanes = phazite::test::findComponentWithTitle (playlist, "Tracks");
+    REQUIRE (lanes != nullptr);
+
+    // The same second of a sound in each format.
+    const auto wav = phazite::test::writeSound (screen.temp.folder.getChildFile ("Kick.wav"), 1.0);
+    const auto flac = wav.getSiblingFile ("Pad.flac"), mp3 = wav.getSiblingFile ("Voice.mp3");
+    const auto reader = phazite::makeAudioReader (wav);
+    REQUIRE (reader != nullptr);
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (flac);
+    auto flacWriter = juce::FlacAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions {}
+                                                                           .withSampleRate (reader->sampleRate)
+                                                                           .withNumChannels ((int) reader->numChannels)
+                                                                           .withBitsPerSample (24));
+    REQUIRE (flacWriter != nullptr);
+    REQUIRE (flacWriter->writeFromAudioReader (*reader, 0, reader->lengthInSamples));
+    flacWriter.reset();
+    juce::AudioBuffer<float> sound (2, (int) reader->lengthInSamples);
+    REQUIRE (reader->read (&sound, 0, sound.getNumSamples(), 0, true, true));
+    const auto mp3Writer = phazite::Mp3Writer::create (mp3, reader->sampleRate, 192);
+    REQUIRE (mp3Writer != nullptr);
+    REQUIRE (mp3Writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
+    REQUIRE (mp3Writer->finish());
+
+    // Half a beat after beat 4: from beat 4, the grid's line before it.
+    const juce::StringArray paths { wav.getFullPathName(), flac.getFullPathName(), mp3.getFullPathName() };
+    const juce::Point<int> inLanes (juce::roundToInt (playlist.getView().beatToX (beats (4.5))), lanes->getHeight() - 10);
+    const auto at = playlist.getLocalPoint (lanes, inLanes);
+    auto& dropTarget = static_cast<juce::FileDragAndDropTarget&> (playlist);
+    REQUIRE (dropTarget.isInterestedInFileDrag (paths));
+    dropTarget.fileDragMove (paths, at.x, at.y);
+    dropTarget.filesDropped (paths, at.x, at.y);
+    phazite::test::waitForAudioWork (context);
+    phazite::test::dispatchPendingMessages();
+
+    const auto after = phazite::getTrackIDs (song);
+    REQUIRE (after.size() == before.size() + 3);
+    CHECK (std::equal (before.begin(), before.end(), after.begin()));
+
+    for (size_t i = 0; i < 3; ++i)
+    {
+        const auto file = juce::File (paths[(int) i]);
+        INFO (file.getFileName());
+        const auto track = after[before.size() + i];
+        CHECK (phazite::getTrackName (song, track) == file.getFileNameWithoutExtension());
+        const auto clips = phazite::getClips (context, track);
+        REQUIRE (clips.size() == 1);
+        CHECK (phazite::isAudioClip (song, clips[0].id));
+        CHECK (phazite::getClipFile (song, clips[0].id).getFileExtension() == file.getFileExtension());
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (4.0));
+        CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.0)); // a second at 120 BPM
+    }
+
+    phazite::undo (song);
+    CHECK (phazite::getTrackIDs (song) == before);
     CHECK_FALSE (phazite::canUndo (song));
 }
 

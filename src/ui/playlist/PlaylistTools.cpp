@@ -622,7 +622,7 @@ bool Playlist::cancelDrag()
 {
     // Escape: what the press and its drag did goes, leaving nothing to undo or redo, what was selected and the view as they
     // were when the mouse went down; the mouse does nothing more until it goes up. In a lane, or the tempo lane, theirs.
-    if (tempoLane.cancelDrag() || sectionsStrip.cancelDrag() || chordLane.cancelDrag()) // theirs too
+    if (tempoLane.cancelDrag() || sectionsStrip.cancelDrag() || chordLane.cancelDrag() || listenerNotesLane.cancelPress()) // theirs too
         return true;
 
     for (auto [key, lane] : shownLanes)

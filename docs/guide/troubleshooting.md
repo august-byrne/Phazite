@@ -61,6 +61,10 @@ Phazite asks what to do with the project that was open:
 
 Phazite may also have kept changes you hadn't saved. **Restore Changes** brings them back.
 
+## "Send a crash report?"
+
+Phazite asks this when it opens after a crash. The report says where in the code Phazite stopped, and nothing about your song. Read it first if you like, then click **Send** or **Don't Send**. Each one that arrives helps to find the cause. If Phazite's server can't be reached, the report goes by itself the next time Phazite opens. [Privacy](privacy.md) says what is in it and where it goes. The question comes once Phazite's server is online.
+
 ## A project can't be opened or saved
 
 If a project's file can't be read, Phazite offers its newest backup or its last version.
@@ -70,5 +74,7 @@ If the project can't be saved, Phazite says why. The drive may be full or unplug
 ## Report a bug
 
 [Open an issue on GitHub](https://github.com/august-byrne/Phazite/issues). Say what you did, what you expected and what happened instead. **Copy Version** in **Help > About Phazite** copies your version of Phazite and Windows for the report.
+
+If Phazite crashed, add the crash report too. It's near the end of `%APPDATA%\Phazite\Phazite.log`, after "Phazite crashed the last time it ran."
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media Technologies GmbH.

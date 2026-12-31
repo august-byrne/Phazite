@@ -25,6 +25,7 @@
 #include "model/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/SightWatcher.h"
+#include "ui/input/DropScroll.h"
 
 #include <functional>
 #include <map>
@@ -39,6 +40,7 @@ class ToolRow;
 
 class DevicesView : public juce::Component,
                     public juce::DragAndDropContainer,
+                    public FilesPassOver,
                     private ProjectContext::Listener,
                     private juce::ChangeListener,
                     private DisplayTicker::Display,

@@ -38,6 +38,10 @@ text or larger targets. Accessibility is part of every control, not a mode.
   the same way.
 - The mixer and the Devices view take the focus themselves, as the playlist does, so that the arrow keys still run
   commands until Tab reaches a control.
+- **A dialog has the keys as it opens,** none of its controls: Tab leads to the first of them, and a key meant for the song
+  presses none (`src/ui/components/DialogKeys.h`). Two answer sooner. Enter in New Project makes the project. And a question,
+  such as "Stop the export?", is JUCE's own window, whose first button has the keys: Enter presses that one, Escape the last,
+  and a letter the first button that begins with it.
 - **Arrow keys edit what is selected.** They move and transpose selected notes, raise and lower selected automation
   points, and otherwise move through tracks. A held key repeats the commands that take a step.
 - **Values can be typed.** A knob, a fader, an automation point or a tempo point takes a value typed into a field

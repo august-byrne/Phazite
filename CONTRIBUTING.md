@@ -61,7 +61,7 @@ Build Phazite first, as [docs/building.md](docs/building.md) describes: on Windo
 | `tests/` | The unit, golden and real-time tests, and the benchmarks (`phazite_tests`, with doctest), the engine tested with nothing above it (`phazite_engine_tests`), and the song with no player (`phazite_song_tests`) |
 | `docs/` | The design, the plans, the references and the user guide ([docs/README.md](docs/README.md) lists them) |
 | `tools/` | Machine setup, `format.sh`, `check-architecture.sh`, and `soundkit/`, which makes [Phazite Sounds](https://github.com/august-byrne/phazite-sounds) |
-| `external/` | The submodules: JUCE, Rubber Band Library, r8brain-free-src, doctest and WindowsToolchain. Read-only |
+| `external/` | The submodules: JUCE, Rubber Band Library, r8brain-free-src, immer, doctest and WindowsToolchain; and the MP3 encoder LAME, as plain files. Read-only |
 | `.githooks/`, `.github/` | The git hooks, and the continuous integration (CI) on GitHub Actions |
 
 Each folder under `src/`, and `tests/`, `tools/` and `resources/`, has a `README.md` that lists its files and what each holds.

@@ -900,6 +900,29 @@ TEST_CASE ("A device's Swap shows its presets alone, from the top, Down trying e
     CHECK_FALSE (browser.isSwapping());
     CHECK (song.context.getSongHistory()->getUndoName() == juce::String ("Load Preset Warm Pad"));
     CHECK (getRows (browser) == rowsBefore);
+
+    // One that something else ends while the mouse holds a row of it gives the browser back once that is let go.
+    browser.startSwap (synth);
+    phazite::test::dispatchPendingMessages();
+    mouse.pause();
+    mouse.press (getRow (browser, "Saw Lead").getCentre());
+    CHECK (tried() == synthPreset ("Lead/Saw Lead"));
+    song.addTrack ("Another");
+    REQUIRE_FALSE (browser.isSwapping());
+
+    struct Turns final : juce::Timer // as often as the browser's own, which ends the swap
+    {
+        void timerCallback() override { ++count; }
+        int count = 0;
+    } turns;
+
+    turns.startTimerHz (10);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&turns] { return turns.count >= 2; }));
+    CHECK (getRows (browser) == presets);
+    mouse.release();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&browser] { return browser.getFilterBar().isVisible(); }));
+    phazite::test::dispatchPendingMessages();
+    CHECK (getRows (browser) == rowsBefore);
 }
 
 TEST_CASE ("A Swap asked for on another pad while one is kept starts once that keep has copied its sound in, copied once; and the "

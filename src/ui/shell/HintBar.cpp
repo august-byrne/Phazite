@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "HintBar.h"
+#include "ui/input/DropScroll.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -96,8 +97,8 @@ void HintBar::tick()
 
     // While a button is held JUCE keeps as under the pointer the component the press began on, not the one the pointer is over
     // now (it follows the pointer only while no button is down): a drag from the browser is read where its last move left
-    // the pointer (dragWatch). The image a drag shows takes no clicks, so it is never what is found there.
-    auto* atPointer = dragWatch.held && desktop.getMainMouseSource().isDragging() ? desktop.findComponentAt (dragWatch.at) : under;
+    // the pointer (dragWatch), under the image the drag shows.
+    auto* atPointer = dragWatch.held && desktop.getMainMouseSource().isDragging() ? findUnderDrag (dragWatch.at) : under;
 
     // While a drag in an editor moves something, where it is now (TimelineEditor::getDragReadout()), followed more often than
     // the hints, as the drag goes: from the editor the press began in (its own drags), or else the one under the pointer (an

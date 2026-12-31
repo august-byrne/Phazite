@@ -55,6 +55,110 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   basses, 16 leads, chords on one key, keys, winds, plucks, bells and effects, 57 for the Synth, 18 for the FM and one for
   the Sampler ([presets.md](presets.md#the-genres-sounds)). None of the earlier presets changed.
 
+## One title bar for every window, 2026-12-31
+
+Worked on away from the owner's PC. The owner asked for the first; Linux's came of their asking whether it could have the same.
+
+- **Every window of Phazite's has the main window's title bar:** a dialog, a device's or a plug-in's window, a panel in its
+  own window, in the theme's colours with the logo and the same buttons. Each had the system's. What asks something ("Save
+  changes?") has one of Phazite's icons, and an edge, and the plug-ins' list its headings in the theme's colours.
+- **The welcome window shows all that it says of each example song.** Exodus's text was cut after two lines.
+- **Phazite's title bar on Linux,** for the main window and every other. The desktop still moves them with its snapping,
+  sizes, maximizes and minimizes them. A setting, Use the System's Title Bars, brings the desktop's own back from the next
+  start. Phazite's windows have its icon there too, in the taskbar and the window switcher, where they had none; Full Screen
+  (F11) works from a maximized window; and the window can be sized while the settings show.
+- **How the window's buttons will be on macOS is planned** ([the window](design/window.md#the-title-bar-on-macos)): Apple's
+  own, with Phazite's title bar beside them.
+
+## Usage numbers and crash reports, 2026-12-30
+
+Worked on away from the owner's PC, and asked for by the owner. Phazite asks for them once the sharing server is online, as
+they go there too ([the privacy page](design/privacy-licences.md#usage-numbers)).
+
+- **Phazite asks whether to send a crash report,** the next time it opens after a crash, in a window that shows the whole of it.
+  It says where in the code Phazite stopped, and nothing about the song. The question waits until Phazite is in front and
+  nothing is being typed. Phazite's log has the report as well, sent or not.
+- **A crash report can be read** (roadmap step S8.1): a list made with the installer and the Linux archive, which a release
+  carries, names the function at each of its places.
+- **Phazite asks whether it may send usage numbers:** on a page of the Welcome window, with two equal buttons and nothing
+  chosen beforehand. Once a day it then sends how long each part of the window was used, how often each command ran and
+  whether Phazite crashed, with its version and the system: no name, no ID, and nothing of a song, a file or a plug-in.
+  Settings > Privacy shows what was sent last, word for word, and switches them off, and everyone can see the totals.
+- **A key held down on Linux is one press on a busy computer too.** Its command could run again and again, and a note held
+  on the computer keyboard could begin anew.
+- **A dialog hears the keys as soon as it opens.** Tab leads to its first control, which took a click in it before; Escape
+  stops a wait in the progress window; and Enter in New Project makes the project, which on Linux it didn't always.
+- **News on Linux waits until Phazite is in front again,** as on Windows: where one of Phazite's windows had closed just as
+  another program took over, it went by itself unseen.
+- **A notice shows all it says:** its last words could be missing, above all where it named a file or a folder by a long
+  path. So could the last words in a lesson's card and in the Shared Songs window.
+
+## Listener notes, and a shared song's next mix, 2026-12-30
+
+Worked on away from the owner's PC, and asked for by the owner. They show in Phazite once the sharing server is online, as
+the share link does ([the sharing page](design/sharing.md)).
+
+- **What listeners wrote shows in the song:** on a strip above the tracks, each note at the bar it is about. A click goes
+  there and opens it whole, with who wrote it and about which mix; Done ticks it off, which its writer sees too. The Project
+  view lists all of them. Phazite looks for new ones by itself while a song that was shared is open, unless View > Listener
+  Notes is off, and keeps them on this computer, also once the link has ended, never in the project.
+- **A note opens the song as its writer heard it:** Open Version, beside the open note, puts the song in its place as it was
+  in that mix, at the note's bar, and Back to Now brings it back as it is; A/B Compare goes between the two. For that the
+  project keeps the version of the song that is shared, saved for it where the song has changes since the last one.
+- **The next mix goes to the same link:** the Export window's share link starts at the one the song was sent to last, and
+  suggests the next version's name. Its listeners hear the new mix first and switch to the ones before, up to five, with
+  their notes on all of them. Each mix is there for 30 days and the link as long as its newest, and a new mix takes none of
+  the 25 places.
+- **A project never holds its links:** they stay on the computer that shared the song, found again when the project was
+  moved or renamed, so a project can be passed on without them.
+- **A mix that was canceled goes for certain:** where the server can't take it down at once, as the connection broke or
+  Phazite was closed, Phazite remembers it and asks again.
+
+## A song shared by a link, 2026-12-29
+
+Worked on away from the owner's PC, and asked for by the owner. It shows in Phazite once the sharing server is online
+([the sharing page](design/sharing.md)).
+
+- **A link that plays the song to anyone:** Export Song offers a share link beside the song and its stems. Phazite sends the
+  song as Opus at 256 kbps, copies the link and keeps no file. Whoever has the link hears the song in a browser, on a phone
+  too, with its bars and its sections, and leaves notes at exact times.
+- **25 songs at a time, for 30 days each,** and File > Shared Songs... shows them: how many they are, when each ends, how many
+  notes it has, its link to copy or to open, and Stop Sharing.
+- **On Linux a window of Phazite's stays above the main one:** a click beside the Export window, or any other that File, Edit or
+  Help opens, put it behind the main window, which then took no click and no key.
+
+## Dragging things in, 2026-12-28
+
+Worked on away from the owner's PC, and asked for by the owner.
+
+- **What is dragged scrolls at an edge:** a file from the file explorer or an item of the browser's, held at the
+  playlist's edge, scrolls the tracks and the song, so that the room below the last track is in reach. An effect, a
+  modulator, a device or a preset does the same in the mixer, the Devices view, a container's chains and the inspector,
+  as far as there is something that takes it ([the window's page](design/window.md#design-language)).
+- **A track dropped on the browser's list is saved as a preset,** as one dropped beside the list was. The list took the
+  drop and did nothing with it.
+- **A row of the browser's stays under the mouse while it is pressed or dragged:** what is found meanwhile is listed
+  once it is let go. A list made anew under it, in the first minutes after a start or with a filter set above all,
+  ended the drag with nothing dropped and could crash Phazite; and where a file came in above it (added in the file
+  explorer just before the press that brought Phazite to the front), another one than was pressed was dragged.
+- **An effect dragged by its name goes from the Devices view to its strip in the mixer too,** and back, to another place
+  in the same chain. The drop did nothing there.
+- **On Linux the hint bar says what a drop would do** while an item of the browser's is held over the playlist or a
+  device, as on Windows.
+
+## MP3, 2026-12-28
+
+Worked on away from the owner's PC. The owner asked for the best free encoder there is.
+
+- **S5.16 The song or its stems as MP3:** Export Song offers it beside WAV and FLAC, at 320, 256, 192 or 128 kbps, for a
+  song sent to someone: 3:30 takes about 8 MB at 320. LAME writes it, chosen by measuring
+  ([the export's page](design/projects-saving-export.md#mp3)). Normalize and its ceiling hold in the MP3 itself.
+- **An MP3 dropped into a song starts with its sound,** and is as long as it, where the file tells of the silence its
+  encoder put around it, as LAME's and FFmpeg's do. It came in about 25 ms late, so that a loop didn't come round in
+  time. One at 24 kHz or lower was twice as long as its sound, in the browser's waveform too.
+- **An MP3 plays in time from wherever playback starts.** It could be 26 or 52 ms off after a jump, and one at 24 kHz or
+  lower played another place altogether. What is damaged in a file's sound is silent, and the rest stays in its place.
+
 ## Releases, Linux and the guide, 2026-12-26
 
 Worked on away from the owner's PC, on parts that nothing under way there touches.

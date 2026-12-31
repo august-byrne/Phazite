@@ -91,6 +91,19 @@ function(phazite_add_sanitizer_runtime target)
     endif()
 endfunction()
 
+# Has a program say, or its linker, which function is where in its file, by which a report of its crash is read
+# (tools/read-crash.pl), as a release has no symbols: on Windows in a map that the linker writes, in build/<preset>/places; on
+# Linux by the program's own symbols, as long as it isn't stripped, and the number of its build, by which a report and a list
+# find each other. cmake/MakePlacesList.cmake makes the list of either.
+function(phazite_name_places target)
+    if(MSVC)
+        file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/places")
+        target_link_options(${target} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:/MAP:${CMAKE_BINARY_DIR}/places/${target}.map>")
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(${target} PRIVATE -Wl,--build-id)
+    endif()
+endfunction()
+
 # JUCE builds its "juceaide" helper during configure with a second, nested CMake run that is not given
 # our toolchain file. CMake reads the CMAKE_TOOLCHAIN_FILE environment variable when it creates a new
 # build folder, so exporting it lets that nested run find MSVC too. CMakePresets.json sets the same
@@ -736,6 +749,8 @@ target_sources(phazite_model PRIVATE
     src/model/engine/AppInfo.h
     src/model/engine/AudioFiles.cpp
     src/model/engine/AudioFiles.h
+    src/model/engine/Mp3File.cpp
+    src/model/engine/Mp3File.h
     src/model/mixer/Buses.cpp
     src/model/mixer/ContainerModel.cpp
     src/model/mixer/ContainerModel.h
@@ -941,9 +956,16 @@ target_sources(phazite_player PRIVATE
     src/player/project/DawProjectExport.cpp
     src/player/project/Export.cpp
     src/player/project/Export.h
+    src/player/project/Mp3Writer.cpp
+    src/player/project/OpusWriter.cpp
+    src/player/project/SharedSong.cpp
+    src/player/project/SharedSong.h
     src/player/project/internal/ContextPlayer.h
     src/player/project/internal/DawProjectExport.h
     src/player/project/internal/Export.h
+    src/player/project/internal/Mp3Writer.h
+    src/player/project/internal/OpusWriter.h
+    src/player/project/internal/SharedSong.h
     src/player/transport/AudioRecorder.cpp
     src/player/transport/Capture.cpp
     src/player/transport/CountIn.cpp
@@ -983,6 +1005,8 @@ target_sources(phazite_services PRIVATE
     src/services/ChatFormats.h
     src/services/ChatSetup.cpp
     src/services/ChatSetup.h
+    src/services/CrashReports.cpp
+    src/services/CrashReports.h
     src/services/Download.cpp
     src/services/Download.h
     src/services/HttpAnswerReader.cpp
@@ -998,6 +1022,8 @@ target_sources(phazite_services PRIVATE
     src/services/LibraryKeptIndex.cpp
     src/services/LibraryParts.h
     src/services/LibraryTags.cpp
+    src/services/ListenerNotes.cpp
+    src/services/ListenerNotes.h
     src/services/McpServer.cpp
     src/services/McpServer.h
     src/services/RecentProjects.cpp
@@ -1006,12 +1032,22 @@ target_sources(phazite_services PRIVATE
     src/services/SecretStore.h
     src/services/Settings.cpp
     src/services/Settings.h
+    src/services/SharedVersions.cpp
+    src/services/SharedVersions.h
+    src/services/Sharing.cpp
+    src/services/Sharing.h
+    src/services/SharingServer.cpp
+    src/services/SharingServer.h
     src/services/SocketWriter.cpp
     src/services/SocketWriter.h
+    src/services/SongLinks.cpp
+    src/services/SongLinks.h
     src/services/SoundPack.cpp
     src/services/SoundPack.h
     src/services/Updates.cpp
     src/services/Updates.h
+    src/services/UsageNumbers.cpp
+    src/services/UsageNumbers.h
     src/services/WebStream.h)
 
 # The web over libcurl, which JUCE has on the other systems (src/services/WebStream.h).
@@ -1092,6 +1128,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/chevron-right.svg
         resources/icons/lucide/circle.svg
         resources/icons/lucide/clipboard-list.svg
+        resources/icons/lucide/circle-question-mark.svg
         resources/icons/lucide/circle-x.svg
         resources/icons/lucide/clock-arrow-down.svg
         resources/icons/lucide/clock.svg
@@ -1146,6 +1183,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/square-dashed.svg
         resources/icons/lucide/square.svg
         resources/icons/lucide/star.svg
+        resources/icons/lucide/triangle-alert.svg
         resources/icons/lucide/undo-2.svg
         resources/icons/lucide/unfold-vertical.svg
         resources/icons/lucide/volume-2.svg
@@ -1182,6 +1220,61 @@ if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/r8brain-free-src/CDSPResampler.h")
 endif()
 
 target_include_directories(phazite_engine SYSTEM PRIVATE external/r8brain-free-src)
+
+# LAME 4.0 (LGPL-2.0-or-later), which encodes the MP3s an export writes (src/player/project/Mp3Writer.cpp, the one file that
+# includes its header). Its makers keep no git repository to make a submodule of, so its encoder's files are in this one, as
+# they released them (external/lame/README.md). Its own configure script isn't run: what its files ask of a system is said
+# here, the same for every compiler, and its assembler for 32-bit processors is left out. Its code is third-party: its
+# warnings are off.
+add_library(phazite_lame STATIC)
+
+target_sources(phazite_lame PRIVATE
+    external/lame/libmp3lame/VbrTag.c
+    external/lame/libmp3lame/bitstream.c
+    external/lame/libmp3lame/encoder.c
+    external/lame/libmp3lame/fft.c
+    external/lame/libmp3lame/gain_analysis.c
+    external/lame/libmp3lame/id3tag.c
+    external/lame/libmp3lame/lame.c
+    external/lame/libmp3lame/newmdct.c
+    external/lame/libmp3lame/presets.c
+    external/lame/libmp3lame/psymodel.c
+    external/lame/libmp3lame/quantize.c
+    external/lame/libmp3lame/quantize_pvt.c
+    external/lame/libmp3lame/reservoir.c
+    external/lame/libmp3lame/set_get.c
+    external/lame/libmp3lame/tables.c
+    external/lame/libmp3lame/takehiro.c
+    external/lame/libmp3lame/util.c
+    external/lame/libmp3lame/vbrquantize.c
+    external/lame/libmp3lame/version.c
+    external/lame/libmp3lame/vector/xmm_quantize_sub.c)
+
+target_include_directories(phazite_lame SYSTEM PUBLIC external/lame/include)
+target_include_directories(phazite_lame PRIVATE external/lame/libmp3lame)
+
+target_compile_definitions(phazite_lame PRIVATE
+    LAME_LIBRARY_BUILD
+    STDC_HEADERS
+    HAVE_ERRNO_H
+    HAVE_FCNTL_H
+    HAVE_LIMITS_H
+    HAVE_STDINT_H
+    USE_FAST_LOG=1
+    ieee754_float32_t=float)
+
+# Its code for SSE2, which every 64-bit PC's processor has.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+    target_compile_definitions(phazite_lame PRIVATE HAVE_XMMINTRIN_H MIN_ARCH_SSE)
+endif()
+
+target_compile_options(phazite_lame PRIVATE $<IF:$<BOOL:${MSVC}>,/w,-w>)
+
+if(UNIX)
+    target_link_libraries(phazite_lame PUBLIC m)
+endif()
+
+phazite_optimize_in_debug(phazite_lame)
 
 # immer 0.9.1 (BSL-1.0), header-only: the song's values, held in src/model/ (model/base/internal/ValueArea.h; roadmap step
 # S5.20), which tools/check-architecture.sh keeps there (immer-outside-model). The model's headers include it (through
@@ -1314,7 +1407,7 @@ target_link_libraries(phazite_model
 
 target_link_libraries(phazite_player
     PUBLIC phazite_model phazite_engine phazite_sandbox phazite_devices phazite_juce
-    PRIVATE phazite_text)
+    PRIVATE phazite_text phazite_lame)
 
 target_link_libraries(phazite_services
     PUBLIC phazite_player phazite_model phazite_juce
@@ -1326,10 +1419,13 @@ target_link_libraries(phazite_services
 # GCC's, and a build without them shows on every push that every file includes what it uses. Each library's headers are
 # modules its layer may use and its files include, so that one it may not use isn't there unasked; JUCE's library, the
 # text's and the helper's have none, and Rubber Band's unit and r8brain's (which turn warnings off around what they
-# include) compile without. ---
+# include) compile without, as do those that take the X headers with JUCE's own (WindowHints, LinuxWindow and HeldKeys
+# with their tests, AppInFrontTests). ---
 option(PHAZITE_PRECOMPILED_HEADERS "Precompile JUCE's module headers for Phazite's own files" ON)
 
 set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
+    src/ui/components/LinuxWindow.cpp src/ui/input/HeldKeys.cpp src/ui/theme/WindowHints.cpp
+    tests/AppInFrontTests.cpp tests/HeldKeysTests.cpp tests/LinuxWindowTests.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # The layers below the window: no window modules, nor what they draw with (juce_graphics).
@@ -1400,15 +1496,24 @@ target_sources(phazite_ui PRIVATE
     src/ui/browser/TreeState.h
     src/ui/components/ArmButton.cpp
     src/ui/components/ArmButton.h
+    src/ui/components/DayText.cpp
+    src/ui/components/DayText.h
+    src/ui/components/DialogKeys.h
     src/ui/components/FrozenButton.cpp
     src/ui/components/FrozenButton.h
     src/ui/components/Controls.cpp
     src/ui/components/Controls.h
     src/ui/components/DisplayTicker.cpp
     src/ui/components/DisplayTicker.h
+    src/ui/components/EdgeHold.cpp
+    src/ui/components/EdgeHold.h
     src/ui/components/InUse.cpp
     src/ui/components/InUse.h
     src/ui/components/KeptComponents.h
+    src/ui/components/LinuxWindow.cpp
+    src/ui/components/LinuxWindow.h
+    src/ui/components/ListenerNoteText.cpp
+    src/ui/components/ListenerNoteText.h
     src/ui/components/ListRowHover.h
     src/ui/components/ModalCard.cpp
     src/ui/components/ModalCard.h
@@ -1442,8 +1547,12 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/WheelBurst.h
     src/ui/components/WheelLatch.cpp
     src/ui/components/WheelLatch.h
+    src/ui/components/WindowFrame.cpp
+    src/ui/components/WindowFrame.h
     src/ui/components/WindowServices.cpp
     src/ui/components/WindowServices.h
+    src/ui/components/WrappedLabel.cpp
+    src/ui/components/WrappedLabel.h
     src/ui/devices/AgeEditor.cpp
     src/ui/devices/AgeEditor.h
     src/ui/devices/CompressorEditor.cpp
@@ -1518,12 +1627,18 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/VocoderEditor.h
     src/ui/devices/WavePicture.cpp
     src/ui/devices/WavePicture.h
+    src/ui/input/AppInFront.cpp
+    src/ui/input/AppInFront.h
     src/ui/input/CommandBridge.cpp
     src/ui/input/CommandBridge.h
     src/ui/input/CommandUI.cpp
     src/ui/input/CommandUI.h
     src/ui/input/ComputerKeyboard.cpp
     src/ui/input/ComputerKeyboard.h
+    src/ui/input/DropScroll.cpp
+    src/ui/input/DropScroll.h
+    src/ui/input/HeldKeys.cpp
+    src/ui/input/HeldKeys.h
     src/ui/input/InputGate.cpp
     src/ui/input/InputGate.h
     src/ui/input/KeyDispatcher.cpp
@@ -1597,6 +1712,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/playlist/ClipComponent.h
     src/ui/playlist/ClipWaveform.cpp
     src/ui/playlist/ClipWaveform.h
+    src/ui/playlist/ListenerNotesLane.cpp
+    src/ui/playlist/ListenerNotesLane.h
     src/ui/playlist/Playlist.cpp
     src/ui/playlist/Playlist.h
     src/ui/playlist/PlaylistAutomation.cpp
@@ -1616,6 +1733,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/playlist/TrackHeader.h
     src/ui/playlist/TrackHeights.cpp
     src/ui/playlist/TrackHeights.h
+    src/ui/project/ListenerNotesPane.cpp
+    src/ui/project/ListenerNotesPane.h
     src/ui/project/ProjectView.cpp
     src/ui/project/ProjectView.h
     src/ui/shell/AboutPanel.cpp
@@ -1632,6 +1751,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/CleanUpPanel.h
     src/ui/shell/CommandPalette.cpp
     src/ui/shell/CommandPalette.h
+    src/ui/shell/CrashReportPanel.cpp
+    src/ui/shell/CrashReportPanel.h
     src/ui/shell/DeviceNotices.cpp
     src/ui/shell/DeviceNotices.h
     src/ui/shell/ExportPanel.cpp
@@ -1668,6 +1789,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/ProgressPanel.h
     src/ui/shell/SettingsPanel.cpp
     src/ui/shell/SettingsPanel.h
+    src/ui/shell/SharedSongsPanel.cpp
+    src/ui/shell/SharedSongsPanel.h
+    src/ui/shell/ShareForm.cpp
+    src/ui/shell/ShareForm.h
     src/ui/shell/ShellLayout.cpp
     src/ui/shell/ShellLayout.h
     src/ui/shell/ShortcutsEditor.cpp
@@ -1686,6 +1811,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/TransportDisplay.h
     src/ui/shell/UpdatePanel.cpp
     src/ui/shell/UpdatePanel.h
+    src/ui/shell/UsagePanels.cpp
+    src/ui/shell/UsagePanels.h
+    src/ui/shell/UsageWatch.cpp
+    src/ui/shell/UsageWatch.h
     src/ui/shell/Welcome.cpp
     src/ui/shell/Welcome.h
     src/ui/theme/ButtonRole.cpp
@@ -1698,6 +1827,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/KeptText.h
     src/ui/theme/LookAndFeel.cpp
     src/ui/theme/LookAndFeel.h
+    src/ui/theme/LookAndFeelWindows.cpp
     src/ui/theme/Materials.cpp
     src/ui/theme/Materials.h
     src/ui/theme/MaterialsClassic.cpp
@@ -1712,6 +1842,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/ThemeFile.h
     src/ui/theme/TrackHue.cpp
     src/ui/theme/TrackHue.h
+    src/ui/theme/WindowButton.cpp
+    src/ui/theme/WindowButton.h
+    src/ui/theme/WindowHints.cpp
+    src/ui/theme/WindowHints.h
     src/ui/timeline/EditorView.cpp
     src/ui/timeline/EditorView.h
     src/ui/timeline/FrameLog.cpp
@@ -1765,6 +1899,8 @@ target_sources(phazite_app PRIVATE
     src/app/AppCommands.h
     src/app/AppServices.cpp
     src/app/AppServices.h
+    src/app/CrashWriter.cpp
+    src/app/CrashWriter.h
     src/app/GenreGuideWindow.cpp
     src/app/GenreGuideWindow.h
     src/app/InputHold.cpp
@@ -1821,6 +1957,7 @@ phazite_use_design_tokens(Phazite)
 target_link_libraries(Phazite PRIVATE phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_text
     phazite_juce)
 phazite_add_sanitizer_runtime(Phazite)
+phazite_name_places(Phazite)
 
 # --- PhaziteGallery: the design tokens, the base controls and the window's pieces on pages, in each theme and at each
 # scale, for a designer who edits resources/design (docs/designer-guide.md, src/gallery/README.md). It reads the theme files
@@ -1917,7 +2054,8 @@ add_dependencies(Phazite phazite_app_folder)
 # --- The installer, on Windows: Inno Setup 6.6 or newer (tools\setup-windows.cmd installs it) compiles
 # packaging/windows/Phazite.iss into build/<preset>/installer/Phazite-<version>-Setup.exe, from the app's folder and the
 # notices, and writes beside it the installer's SHA-256 and the update file that a release carries for the update check
-# (cmake/WriteUpdateFile.cmake; src/services/Updates.h). Build it from the release preset:
+# (cmake/WriteUpdateFile.cmake; src/services/Updates.h), and the list of Phazite's functions that its crash reports are read
+# with (cmake/MakePlacesList.cmake). Build it from the release preset:
 #   cmake --build --preset windows-release --target installer
 if(WIN32)
     set(_phazite_programs_x86 "ProgramFiles(x86)")
@@ -1945,6 +2083,9 @@ if(WIN32)
             COMMAND "${CMAKE_COMMAND}" "-DINSTALLER=${_phazite_installer_folder}/${_phazite_installer_name}.exe"
                     "-DVERSION=${PROJECT_VERSION}" "-DSOURCE_URL=${PHAZITE_SOURCE_URL}"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriteUpdateFile.cmake"
+            COMMAND "${CMAKE_COMMAND}" "-DMAP=${CMAKE_BINARY_DIR}/places/Phazite.map"
+                    "-DLIST=${_phazite_installer_folder}/Phazite-${PROJECT_VERSION}-places.gz"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakePlacesList.cmake"
             COMMENT "Building Phazite's installer with Inno Setup"
             VERBATIM)
     else()
@@ -2061,6 +2202,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ApplyAlike.h
         tests/ApplyAlikeTests.cpp
         tests/ApplyFromTree.h
+        tests/AppInFrontTests.cpp
         tests/AppScreen.h
         tests/AppShellTests.cpp
         tests/AppTests.cpp
@@ -2127,6 +2269,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/ControlMessages.h
         tests/ControlsTests.cpp
         tests/ConvolutionTests.cpp
+        tests/CrashReportsTests.cpp
+        tests/CrashWriterTests.cpp
         tests/CurlStreamTests.cpp
         tests/CurveValuesTests.cpp
         tests/DawProjectTests.cpp
@@ -2149,6 +2293,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/DevicesViewTests.cpp
         tests/DownloadTests.cpp
         tests/DragPointerTests.cpp
+        tests/DropScrollTests.cpp
         tests/DrumRowTests.cpp
         tests/DrumSamplerEditorTests.cpp
         tests/DrumSamplerTests.cpp
@@ -2200,6 +2345,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/GraphEditingTests.cpp
         tests/HeldFile.cpp
         tests/HeldFile.h
+        tests/HeldKeysTests.cpp
         tests/HelperWindows.cpp
         tests/HelperWindows.h
         tests/HttpAnswerTests.cpp
@@ -2219,6 +2365,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/LimiterEditorTests.cpp
         tests/LimiterTests.cpp
         tests/LessonsTests.cpp
+        tests/LinuxWindowTests.cpp
+        tests/ListenerNotesLaneTests.cpp
+        tests/ListenerNotesTests.cpp
         tests/LiveInputTests.cpp
         tests/LockFreeTests.cpp
         tests/LookFrames.cpp
@@ -2250,6 +2399,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/MotionEffectTests.cpp
         tests/MotionTestHelpers.h
         tests/MotionTests.cpp
+        tests/Mp3FileTests.cpp
         tests/MultibandEditorTests.cpp
         tests/MultibandTests.cpp
         tests/NewProjectTests.cpp
@@ -2258,6 +2408,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/NoticesTests.cpp
         tests/NotesModelTests.cpp
         tests/NumbersTests.cpp
+        tests/OpusWriterTests.cpp
         tests/PackOfferTests.cpp
         tests/PaintCheck.cpp
         tests/PaintCheck.h
@@ -2360,6 +2511,12 @@ if(PHAZITE_BUILD_TESTS)
         tests/SfzReaderTests.cpp
         tests/ShellLayoutTests.cpp
         tests/SharedFileTests.cpp
+        tests/SharedSongTests.cpp
+        tests/SharedNotes.h
+        tests/SharedVersionsTests.cpp
+        tests/SharingStandIn.h
+        tests/SharingTests.cpp
+        tests/SharingWindowsTests.cpp
         tests/ShippedProgramsTests.cpp
         tests/ShortcutTests.cpp
         tests/ShortcutsEditorTests.cpp
@@ -2371,6 +2528,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SongDiffTests.cpp
         tests/SongHistoryTests.cpp
         tests/SongIDs.h
+        tests/SongLinksTests.cpp
         tests/SongOwnAreasTests.cpp
         tests/SongOwnValueTests.cpp
         tests/SongPiecesTests.cpp
@@ -2417,6 +2575,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestEngine.h
         tests/TestInstruments.h
         tests/TestKeyboardLayouts.h
+        tests/TestLabels.cpp
+        tests/TestLabels.h
         tests/TestPacks.h
         tests/TestPlugin.cpp
         tests/TestPlugin.h
@@ -2466,6 +2626,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/UndoCheck.h
         tests/UndoTests.cpp
         tests/UpdatesTests.cpp
+        tests/UsageNumbersTests.cpp
+        tests/UsageWatchTests.cpp
         tests/ValueAreaTests.cpp
         tests/ValueListTests.cpp
         tests/ValueTextTests.cpp
@@ -2493,7 +2655,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/WarpTests.cpp
         tests/WelcomeTests.cpp
         tests/WholeFileTests.cpp
+        tests/WindowFrameTests.cpp
         tests/WindowKeysTests.cpp
+        tests/WrappedLabelTests.cpp
         tests/XmlReaderTests.cpp
         tests/host/SandboxTestHelpers.h
         tests/host/TestPlugins.cpp
@@ -2535,6 +2699,24 @@ if(PHAZITE_BUILD_TESTS)
 
     add_dependencies(phazite_tests phazite_test_host)
     target_compile_definitions(phazite_tests PRIVATE PHAZITE_TEST_HOST="$<TARGET_FILE:phazite_test_host>")
+
+    # The program that the tests crash, to read what Phazite would write of it (tests/CrashWriterTests.cpp). A function's
+    # address is that of the function in it, as in a release: with incremental linking it would be that of a jump to it.
+    juce_add_console_app(phazite_crash_test)
+    target_sources(phazite_crash_test PRIVATE
+        src/app/CrashWriter.cpp
+        src/app/CrashWriter.h
+        tests/CrashProgram.cpp)
+    target_link_libraries(phazite_crash_test PRIVATE phazite_juce)
+    phazite_add_sanitizer_runtime(phazite_crash_test)
+    phazite_name_places(phazite_crash_test)
+
+    if(MSVC)
+        target_link_options(phazite_crash_test PRIVATE /INCREMENTAL:NO)
+    endif()
+
+    add_dependencies(phazite_tests phazite_crash_test)
+    target_compile_definitions(phazite_tests PRIVATE PHAZITE_CRASH_TEST="$<TARGET_FILE:phazite_crash_test>")
 
     # The tests' real VST3s (tests/vst3/TestVst3s.h): a small effect and a small instrument, built by JUCE's own plug-in
     # client, which the tests scan, load and play in the tests' helper as a user's plug-in loads (tests/Vst3PluginTests.cpp),
@@ -2663,8 +2845,10 @@ if(PHAZITE_BUILD_TESTS)
 
     # In linux-asan a file takes about three times a local Debug build's time, and CI's runners differ from run to run: on
     # 2026-12-08 one took 1.8 times as long over every file as the run before it, which ended GoldenRenderTests (5 minutes
-    # there as a rule) at 10 and FactoryPresetTests (11 as a rule) at 20. Twice as long there; a hang still ends there.
-    if(CMAKE_CXX_FLAGS MATCHES "-fsanitize=address")
+    # there as a rule) at 10 and FactoryPresetTests (11 as a rule) at 20. Twice as long there; a hang still ends there. The
+    # same in linux-tsan, where a runner took 1.5 times as long over every file on 2026-12-30, which ended GoldenMixerTests
+    # (6.5 minutes there as a rule) at 10.
+    if(CMAKE_CXX_FLAGS MATCHES "-fsanitize=(address|thread)")
         set_tests_properties(${_phazite_test_names} PROPERTIES TIMEOUT 1200)
         set_tests_properties(FactoryPresetTests PROPERTIES TIMEOUT 2400)
     endif()

@@ -1,9 +1,10 @@
 # UndefinedBehaviorSanitizer suppressions for the linux-asan build. Each entry is undefined behaviour in code Phazite
-# can't change (external/ is read-only), with why it happens and why it harms nothing, and its entry in
-# docs/juce-workarounds.md. Never add Phazite's own code here: fix it.
+# can't change (external/ is read-only), with why it happens and why it harms nothing, and, for JUCE's code, its entry
+# in docs/juce-workarounds.md. Never add Phazite's own code here: fix it.
 #
 # The linux-asan test preset and the nightly workflow pass this file to the tests (UBSAN_OPTIONS). A line is a kind
-# of report, then a function's name as the report's stack gives it (^ and $ are its start and end).
+# of report, then a function's name as the report's stack gives it (^ and $ are its start and end), or a part of its
+# file's path.
 
 # The FLAC decoder JUCE brings (libFLAC, juce_audio_formats/codecs/flac/libFLAC) restores a damaged file's samples
 # with sums that overflow a signed integer. libFLAC says of these five functions, where it turns the report off for
@@ -15,3 +16,15 @@ signed-integer-overflow:^FLAC__fixed_restore_signal_wide_33bit$
 signed-integer-overflow:^FLAC__lpc_restore_signal$
 signed-integer-overflow:^FLAC__lpc_restore_signal_wide_33bit$
 signed-integer-overflow:^undo_channel_coding$
+
+# LAME (external/lame), which encodes the MP3s an export writes, puts together the bits of its file's header, and works
+# out a gain, by shifting signed numbers left that are negative or grow past the sign (VbrTag.c: SHIFT_IN_BITS_VALUE,
+# bitstream.c: putbits2(), quantize.c: inc_subblock_gain()). C leaves the outcome open, but every compiler Phazite is
+# built with shifts the bits, which is what LAME means, and GCC's manual promises it. Its other checks stay on.
+shift-base:external/lame/libmp3lame/
+
+# JUCE's MP3 decoder, on a frame of a damaged file whose sound is coded as intensity stereo though its right channel's own
+# reaches into the highest band, takes the samples after the end of an array: at most 192 of the decoder's next one, which
+# the same frame then writes over. The fuzzer's many rounds meet it.
+# JUCE workaround T17 (docs/juce-workarounds.md).
+bounds:juce::MP3Decoder::Layer3SideInfo::Info::doIStereo

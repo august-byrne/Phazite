@@ -166,8 +166,9 @@ public:
     // in one undo step named after it if it changes a project. One that needs
     // the plug-ins' states runs once the gate below lets it (at once, without one, as in the tests), and is true then for
     // having been taken; meanwhile no other command that changes a project, or needs the states, runs (false for those):
-    // play, stop, zoom and the views' own do.
-    bool invoke (const juce::String& id);
+    // play, stop, zoom and the views' own do. didntRun, where given, is told of one taken so that doesn't run after all: the
+    // wait was cancelled, or it can't run any more.
+    bool invoke (const juce::String& id, std::function<void()> didntRun = {});
     static bool isEnabled (const Command&);
 
     // Runs a command with arguments, for a script or an assistant: a record of them by their parameters' names (none or an

@@ -152,4 +152,18 @@ bool writePrivateFile (const juce::File& file, const juce::String& text)
     return written;
 #endif
 }
+
+bool makePrivateFolder (const juce::File& folder)
+{
+    if (! folder.getParentDirectory().createDirectory())
+        return false;
+
+#if JUCE_WINDOWS
+    return folder.createDirectory().wasOk();
+#else
+    // As a file above. JUCE workaround W79 (docs/juce-workarounds.md).
+    const auto path = folder.getFullPathName();
+    return ::mkdir (path.toRawUTF8(), S_IRWXU) == 0 || (folder.isDirectory() && ::chmod (path.toRawUTF8(), S_IRWXU) == 0);
+#endif
+}
 } // namespace phazite

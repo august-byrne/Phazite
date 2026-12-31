@@ -4,6 +4,7 @@
 #include "AppScreen.h"
 #include "ButtonIntentWalk.h"
 #include "TestEngine.h"
+#include "TestLabels.h"
 #include "TestSong.h"
 #include "devices/synth/Synth.h"
 #include "model/commands/CommandRegistry.h"
@@ -15,6 +16,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <optional>
+#include <utility>
 
 TEST_CASE ("A notice tells news or a problem with a button for what to do next; news goes by itself, a problem stays")
 {
@@ -77,6 +79,46 @@ TEST_CASE ("A notice tells news or a problem with a button for what to do next; 
 
     for (auto* card : notices.getChildren())
         phazite::test::checkChildrenApart (*card);
+}
+
+TEST_CASE ("A notice shows its title and what it says whole, wherever their lines break")
+{
+    const phazite::test::AppFontLook look;
+    phazite::ui::Notices notices;
+    phazite::test::TestWindow window (notices, phazite::ui::NoticeCard::getWidthIn (1000), 600);
+
+    const auto check = [&notices] (const juce::String& title, const juce::String& text)
+    {
+        CAPTURE (title);
+        CAPTURE (text);
+        notices.show ({ .title = title, .text = text });
+        notices.setSize (notices.getWidth(), notices.getHeightFor (notices.getWidth()));
+        const auto labels = phazite::test::findAll<juce::Label> (notices);
+        REQUIRE (labels.size() == 2);
+
+        for (auto* label : labels)
+            CHECK (phazite::test::showsWhole (*label));
+
+        notices.countShown (phazite::ui::NoticeTint::shownSeconds + 1.0); // news, which goes by itself
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (notices.getNumNotices() == 0);
+    };
+
+    // A name a letter longer each time, so that the lines are full to every degree, until it is longer than a line itself:
+    // with more after it, and at the end, where JUCE's label cuts it short.
+    for (const auto& [letter, most] : { std::pair ("i", 120), std::pair ("m", 60) })
+    {
+        for (int letters = 1; letters <= most; ++letters)
+        {
+            const auto name = juce::String::repeatedString (letter, letters);
+            check ("Exported " + name + " and all of its stems into one folder",
+                   "Phazite wrote " + name + " there, with a file for each track.");
+            check ("Exported " + name, "Phazite wrote a file for each track into /home/" + name + "/Renders.");
+        }
+    }
+
+    // What an export for another DAW says on Windows, whose paths have no place for a line to end.
+    check ("Exported Demo", R"(Phazite wrote Demo.dawproject into C:\Users\Me\Documents\Phazite\Projects\Demo\Renders.)");
 }
 
 TEST_CASE ("A notice that lasts while a state holds is never pushed out by others: the oldest news and problems go first")

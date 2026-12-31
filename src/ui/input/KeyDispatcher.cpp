@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "KeyDispatcher.h"
+#include "HeldKeys.h"
 #include "ui/components/WheelBurst.h"
 
 #include <algorithm>
@@ -11,6 +12,7 @@ KeyDispatcher::KeyDispatcher (CommandBridge& bridge, const KeyboardLayout& keybo
       layout (keyboardLayout),
       gate (givenGate)
 {
+    keepHeldKeysDown(); // or a key held on a busy computer would run its command again and again
 }
 
 std::vector<KeyDispatcher::Match> KeyDispatcher::findMatches (const juce::KeyPress& pressed) const
@@ -124,7 +126,10 @@ bool KeyDispatcher::runForKey (const Command& command, const juce::KeyPress& key
                                     [&key, &command] (const auto& entry) { return entry.first == key && entry.second == command.id; });
 
     if (held != heldKeys.end())
+    {
+        const juce::ScopedValueSetter<bool> again (repeating, true);
         return command.repeatsWhileHeld ? commands.invoke (command.id) : true;
+    }
 
     heldKeys.emplace_back (key, command.id);
     return commands.invoke (command.id);

@@ -31,6 +31,7 @@ file that any project can take in.
 | A preset loaded into a device, and Swap | Built | Swap is for Phazite's own devices |
 | The presets that come with Phazite | Built | [presets.md](../presets.md) |
 | A preset dropped on a device; renaming presets in the browser | Planned | |
+| A device that shifts a sound's pitch as it plays | Declined | The notes, the instruments and an audio clip's Pitch do it |
 | Plug-ins from others built into Phazite | Declined | They may be offered as optional downloads |
 
 ## What a device is
@@ -105,8 +106,9 @@ Time's loops and slices lie on the song's grid too while it plays.
   Down (Move Left and Move Right where devices show in a row), Move to Chain for a device in a container, Group into
   Container or Ungroup Container, Save Device Preset... and Remove. The piano roll's instrument button has Replace
   Instrument as the same submenu.
-- **Moving:** an effect's name dragged up or down the Devices view's column, or along a mixer strip's slots, moves it
-  there as one undo step ("Move Device"), with a line where it would go.
+- **Moving:** an effect's name dragged up or down the Devices view's column, along a mixer strip's slots, or from the
+  one to the other, moves it there as one undo step ("Move Device"), with a line where it would go. Held at the end of
+  a list longer than its room, it scrolls the list.
 - **On and off:** every effect has a switch. An instrument has none: its track's mute silences it. The switch is the
   last thing on a device's line, at its right end, as on every element ([window.md](window.md)), so in a list of devices
   the switches stand in one column whatever the names' lengths; a mixer slot's reduction meter goes between the name and

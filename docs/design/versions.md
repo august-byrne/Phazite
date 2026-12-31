@@ -37,7 +37,8 @@ history, a branch, a merge. A version can carry a bounce, so that it can be hear
 | A log of the versions' operations to undo, the undo history kept across a switch, one old version reverted alone | Declined | 2026-12-04: Recover Lost Versions, a switch back and a line's restore do it |
 | A version saved over newer versions only this computer holds, as a line of its own | Declined | 2026-12-04: Create Branch is the one way |
 | Two edits inside one plug-in's state merged | Declined | 2026-12-04: the state is opaque to Phazite, and a merge offers it whole |
-| Backup to another folder, a cloud copy, share links | Planned | Backup and the cloud copy after 1.0 ([roadmap](../roadmap.md#after-10)); share links have no step |
+| Backup to another folder, a cloud copy | Planned | After 1.0 ([roadmap](../roadmap.md#after-10)) |
+| Share links | Partly built | A version's sound, by name, its version known here: [sharing.md](sharing.md). A link that carries the project has no step |
 | Another computer's newer versions noticed while the project is open; exports tied to their versions | Planned | After 1.0 ([roadmap](../roadmap.md#after-10)) |
 
 ## From the start
@@ -77,6 +78,9 @@ shows again; the Versions icon's badge counts the changes from the model meanwhi
 - **Rename Version...** (`version.editMessage`) names any version anew, and its note. A version never changes, so the
   name is kept beside it; its id, its place in the history and its bounce stay.
 - Saving a version is not an undo step: it changes the history, not the song.
+- **Phazite saves one by itself** as the song is about to be another's to judge or to change: as a mix with changes goes to
+  a share link ([sharing.md](sharing.md#which-version-a-mix-is)), and as an AI app starts to edit ([Branches](#branches)).
+  What is in the field stays there.
 
 ### Changes
 
@@ -150,9 +154,10 @@ removals of the song's, nor taken out by the next version.
 - **Nothing saved for no change:** Save Version is there while the song may have changes (an edit since the last list),
   and a version of a song that holds none since the version it grew from (an edit and its Undo, Discard All Changes, the
   version restored) isn't written: the view says "Nothing changed since the last version.", and the name and note typed
-  for it stay in their fields, as they do when a version's write fails. A merge's version is saved
-  however little it changes; one of a version that follows the song's own already, and gave nothing a new ID (Merge the
-  Newer Versions', or a branch merged that was ahead of the song), follows that version alone, as the graph needs no other.
+  for it stay in their fields, as they do when a version's write fails; of one that Phazite was to save by itself it
+  says only that the write failed. A merge's version is saved however little it changes; one of a version that follows
+  the song's own already, and gave nothing a new ID (Merge the Newer Versions', or a branch merged that was ahead of the
+  song), follows that version alone, as the graph needs no other.
 - **A version saved as the project closed** (its write finishes after the close: The store, below), whose names the file
   couldn't take: the project opens growing from that version where the song is that version's as it is, and from the one
   its names say otherwise.

@@ -59,6 +59,8 @@ juce::String getGroupName (SettingsGroup group)
             return said::startup;
         case SettingsGroup::updates:
             return said::updates;
+        case SettingsGroup::privacy:
+            return said::privacy;
         case SettingsGroup::assistant:
             return said::assistant;
         case SettingsGroup::aiControl:
@@ -1103,12 +1105,13 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     addAudioRows();
     addMidiRows();
     addPreferenceRows();
+    addPrivacyRows();
     addAssistantRows();
     addAiControlRows();
 
     // The groups that have rows, in their order.
-    for (const auto* group :
-         { &audio, &midi, &recording, &appearance, &help, &editing, &files, &versions, &startup, &updates, &assistant, &aiControl })
+    for (const auto* group : { &audio, &midi, &recording, &appearance, &help, &editing, &files, &versions, &startup, &updates, &privacy,
+                               &assistant, &aiControl })
     {
         if (std::any_of (rows.begin(), rows.end(), [group] (const auto& row) { return row->group == *group; }))
         {
@@ -1657,10 +1660,13 @@ void SettingsPanel::addPreferenceRows()
         row.setControl (std::move (box), SettingsTint::choiceWidth);
     }
 
+    addSwitch (appearance, "options.systemTitleBars", Settings::systemTitleBars); // on Linux, where there is that command
+
     // Help, editing, files and versions: what the View, File and Help menus switch.
     addSwitch (help, "view.hoverHelp", Settings::hoverHelp);
     addSwitch (help, "help.guide", Settings::guide);
     addSwitch (editing, "view.scrollContinuously", Settings::scrollContinuously);
+    addSwitch (editing, "view.listenerNotes", Settings::showListenerNotes);
 
     {
         constexpr auto range = Settings::undoSteps.range;
@@ -1691,6 +1697,21 @@ void SettingsPanel::addPreferenceRows()
     addSwitch (versions, "version.showAutomatic", Settings::versionShowAutomatic);
     addSwitch (startup, "options.startupSound", Settings::startupSound);
     addSwitch (updates, "options.updateCheck", Settings::updateCheck);
+}
+
+void SettingsPanel::addPrivacyRows()
+{
+    addSwitch (privacy, "options.usageNumbers", Settings::sendUsageNumbers);
+
+    if (const auto* sent = commands.getRegistry().find ("options.sentUsageNumbers"))
+    {
+        auto button = std::make_unique<juce::TextButton> (words::settingsPanel::texts::show);
+        setButtonIntent (*button, ButtonIntent::open);
+        button->changeWidthToFitText (SettingsTint::controlHeight);
+        const auto width = button->getWidth();
+        button->onClick = [this] { commands.invoke ("options.sentUsageNumbers"); };
+        addRow (privacy, words::settingsPanel::rows::usageNumbersSent, sent->description).setControl (std::move (button), width);
+    }
 }
 
 //==============================================================================

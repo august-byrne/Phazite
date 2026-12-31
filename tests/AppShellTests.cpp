@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The main window's content built as the app builds it (Main.cpp and MainWindow), without a screen: the session, the
 // services, AppShell and the commands, in the app's order. Nothing here may open a dialog, popup or window (the palette,
-// the plug-in picker, Detach, New, Open or Save As): Linux CI has no display.
+// the plug-in picker, New, Open or Save As), as a machine may have no display; but for the panels' own windows, whose tests
+// are left out there.
 #include "AppScreen.h"
 #include "ButtonIntentWalk.h"
 #include "GoldenFiles.h"
+#include "HelperWindows.h"
 #include "InstrumentFiles.h"
 #include "PaintCheck.h"
 #include "RepresentativeSong.h"
@@ -642,11 +644,14 @@ TEST_CASE ("The panels are cards, as VS Code's Modern UI's: apart on the window'
     CHECK (overlays[0]->getCards().size() == 4);
 }
 
-#if JUCE_WINDOWS
-// A panel's own window is a real one, which Linux CI can't open without a display.
+// A panel's own window is a real one, on a screen.
 TEST_CASE ("A panel moved to a window of its own fills it at once, and keeps filling it")
 {
     using phazite::ui::Panel;
+
+    if (phazite::test::isScreenMissing())
+        return;
+
     Screen screen;
 
     for (const auto which : { Panel::left, Panel::inspector, Panel::editor })
@@ -671,10 +676,55 @@ TEST_CASE ("A panel moved to a window of its own fills it at once, and keeps fil
     }
 }
 
+TEST_CASE ("A panel's own window wears the main window's title bar, its frame around the panel and not off it")
+{
+    using phazite::ui::Panel;
+
+    if (phazite::test::isScreenMissing())
+        return;
+
+    // The app's look, which draws the title bar (not on macOS), or on Linux leaves it to the system.
+    struct Look
+    {
+        explicit Look (bool drawsTitleBars)
+        {
+            lookAndFeel.setTitleBarsDrawn (drawsTitleBars);
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        }
+
+        ~Look() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); }
+
+        phazite::ui::LookAndFeel lookAndFeel;
+    };
+
+    for (const auto drawsTitleBars : { true, false })
+    {
+        CAPTURE (drawsTitleBars);
+        const Look look (drawsTitleBars);
+        Screen screen;
+        screen.window.setSize (1000, 600); // so that the panel's window fits a small screen, frame and all
+        auto& panel = screen.shell.getPanel (Panel::inspector);
+        const auto width = panel.getWidth(), height = panel.getHeight();
+        screen.shell.setDetached (Panel::inspector, true);
+        const auto* window = dynamic_cast<juce::DocumentWindow*> (panel.getParentComponent());
+        REQUIRE (window != nullptr);
+        CHECK (window->isUsingNativeTitleBar() == ! look.lookAndFeel.drawsTitleBars());
+        CHECK (window->getTitleBarHeight() == (look.lookAndFeel.drawsTitleBars() ? phazite::ui::Shell::titleBarHeight : 0));
+        CHECK (panel.getWidth() == std::max (width, 360)); // as in the main window, or as wide as a window of its own begins
+        CHECK (panel.getHeight() == std::max (height, 400));
+        CHECK (window->getLocalBounds().contains (panel.getBounds()));
+        screen.shell.setDetached (Panel::inspector, false);
+    }
+}
+
 TEST_CASE ("In a panel's own window the computer keyboard plays its letters, and Shift and a letter runs that letter's shortcut")
 {
     // Known bug 111: there the letters ran their single-key shortcuts, and Shift and a letter nothing.
     using phazite::ui::Panel;
+
+    if (phazite::test::isScreenMissing())
+        return;
+
     Screen screen;
     screen.session.openAtStartup();
     phazite::test::dispatchPendingMessages();
@@ -711,6 +761,10 @@ TEST_CASE ("A note held in a panel's own window ends as the panel docks again or
 {
     // The reviewer's finding: the window let go of its keys before it heard that it lost the keyboard, so the note sounded on.
     using phazite::ui::Panel;
+
+    if (phazite::test::isScreenMissing())
+        return;
+
     Screen screen;
     screen.session.openAtStartup();
     phazite::test::dispatchPendingMessages();
@@ -738,7 +792,6 @@ TEST_CASE ("A note held in a panel's own window ends as the panel docks again or
     CHECK (ended());
     screen.keyboard.setEnabled (false);
 }
-#endif
 
 TEST_CASE ("The hint bar shows the guide's next step, which a note on the computer keyboard moves on")
 {
@@ -808,7 +861,7 @@ TEST_CASE ("While an item from the browser is held over a place that says what a
     const auto centreOf = [&screen] (juce::Component& c) { return screen.shell.getLocalPoint (&c, c.getLocalBounds().getCentre()); };
 
     // The press in the browser (its search), as a row's drag begins, and the drag held from there as a row starts it, its
-    // image in the window under the pointer (a row's drag may leave the window: the same image, on the desktop).
+    // image a window of its own under the pointer.
     auto* search = phazite::test::findAll<juce::TextEditor> (browser).getFirst();
     REQUIRE (search != nullptr);
     phazite::LibraryItem item { .kind = phazite::LibraryItem::Kind::instrumentFile,
@@ -819,11 +872,14 @@ TEST_CASE ("While an item from the browser is held over a place that says what a
     const auto tick = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
     const juce::String onlyOnASampler ("An SFZ instrument goes on a Sampler: drop it on a Sampler's line");
 
+    std::optional<phazite::test::DraggedImageWindow> image;
     const auto startDrag = [&]
     {
+        image.emplace();
         mouse.press (centreOf (*search));
         mouse.dragTo (centreOf (*search) + juce::Point<int> (8, 0));
         screen.shell.startDragging (phazite::ui::toDragDescription (item), &browser, juce::ScaledImage(), false); // the button held
+        image->show();
         REQUIRE (screen.shell.isDragAndDropActive());
     };
 

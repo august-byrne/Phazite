@@ -11,5 +11,14 @@
     "couldntNameStems": "Phazite couldn't name the stems' folder {{folder}}.",
     "unnamedStem": "Track",
     "unnamedStem_note": "The name a stem's file takes from a channel without a name, after its number."
+  },
+  "sharing_note": "What the page of a share link shows of the song, and why a song can't have a link.",
+  "sharing": {
+    "unnamedSection": "Section",
+    "unnamedSection_note": "A section of the song without a name that shows.",
+    "tooLong_note": "{{minutes}} is a number of minutes, 45.",
+    "tooLong": "The song is too long to share. A link takes up to {{minutes}} minutes.",
+    "tooManyBars_note": "{{bars}} is a number, 10000.",
+    "tooManyBars": "The song has too many bars to share. A link takes up to {{bars}}."
   }
 }

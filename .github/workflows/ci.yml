@@ -119,6 +119,11 @@ jobs:
       - name: The release script
         run: dash tools/test-release.sh
 
+      # What names the functions in a crash report (tools/read-crash.pl), on made-up files; the jobs that build Phazite for a
+      # release try it on a real crash.
+      - name: The crash reports' reader
+        run: dash tools/test-read-crash.sh
+
       # A reader written from docs/versions-format.md alone, with nothing of Phazite's, lists the test vectors' pack as
       # Phazite's own reader does (tests/GoldenFormatTests.cpp): the specification stays true to what Phazite writes.
       - name: Versions format (an outside reader)
@@ -223,6 +228,12 @@ jobs:
           $tests = Get-ChildItem build\${{ matrix.preset }}\phazite_tests_artefacts -Recurse -Filter phazite_tests.exe | Select-Object -First 1
           & $tests.FullName --source-file=*CompilerProbeTests*
 
+      # The report of a real crash gets its functions' names from the map that this linker writes (tests/CrashProgram.cpp).
+      - name: The crash reports' reader
+        if: matrix.preset == 'windows-release'
+        shell: bash
+        run: sh tools/test-read-crash.sh build/windows-release/phazite_crash_test_artefacts/Release/phazite_crash_test.exe build/windows-release/places/phazite_crash_test.map
+
       # The installer, built with the image's Inno Setup, then installed for the runner's user, checked and uninstalled
       # (tools/test-installer.ps1, whose last line says what it found).
       - name: Installer
@@ -251,6 +262,7 @@ jobs:
             build/windows-release/installer/Phazite-*-Setup.exe
             build/windows-release/installer/Phazite-*-Setup.exe.sha256
             build/windows-release/installer/phazite-update.json
+            build/windows-release/installer/Phazite-*-places.gz
           if-no-files-found: error
           overwrite: true # by a job that is run again
           retention-days: 14
@@ -351,6 +363,11 @@ jobs:
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
           xvfb-run -a -s "-screen 0 1920x1080x24 -dpi 96" ctest --preset ${{ matrix.preset }} ${{ matrix.half && format('-I {0},,2', matrix.half) || '' }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      # As in the Windows job, with what nm finds in the program.
+      - name: The crash reports' reader
+        if: matrix.preset == 'linux-release'
+        run: sh tools/test-read-crash.sh build/linux-release/phazite_crash_test_artefacts/Release/phazite_crash_test
 
       # The archive of Phazite for Linux (cmake/LinuxInstall.cmake), then unpacked, installed, started and uninstalled in a home
       # folder of its own (tools/test-linux-archive.sh). It stays with the run for two weeks, where anyone signed in to GitHub

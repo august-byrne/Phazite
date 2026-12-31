@@ -177,6 +177,10 @@ rows are in. Down, Up or Enter pressed on that folder meanwhile act on its rows 
 moment and nothing else was done first (a click, another key, text typed); else the key is dropped, never run later on
 what is selected then. Nothing else waits for it: the search, the filters, other folders and their keys go on.
 
+**A row held stays.** While the mouse holds a row, pressed or dragged, no rows are made anew and none come or go above
+it: what the index, the filters, the search or a folder brings meanwhile is listed as the row is let go. So what is
+dragged is what was pressed, and it can be dropped.
+
 A drive that doesn't answer (a network drive asleep) takes one read thread and no more: a folder's reads are joined
 (opened again, looked at again, it waits for the read in flight), and each root (Phazite Sounds, each of the user's
 folders, each presets' folder) has one read in flight at a time, until that read has waited on the system for three
@@ -317,6 +321,9 @@ bars, or a one-shot; how long it lasts; its sample rate, bits and channels.
 An instrument dropped on a track that can't hold one (a folder, a track with audio clips) gets a new track
 below it, named and coloured after it. A track dragged from the playlist into the browser is saved as a track
 preset ([devices.md](devices.md)).
+
+Held at an edge of the playlist, the mixer or the device shown, an item scrolls it to what is out of view
+([window.md](window.md#design-language)).
 
 **Enter or a double-click** puts a sound on the selected track at the play start (where Space plays from), or on a
 new track; a device or a preset goes onto the selected track.

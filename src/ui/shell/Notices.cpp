@@ -3,6 +3,8 @@
 #include "model/midi/MidiLinkModel.h"
 #include "model/versions/VersionsModel.h"
 #include "ui/components/Controls.h"
+#include "ui/components/WrappedLabel.h"
+#include "ui/input/AppInFront.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
@@ -53,7 +55,6 @@ public:
         for (auto* label : { &title, &message })
         {
             label->setJustificationType (juce::Justification::topLeft);
-            label->setMinimumHorizontalScale (1.0f);
             label->setInterceptsMouseClicks (false, false);
             addAndMakeVisible (label);
         }
@@ -99,10 +100,10 @@ public:
     int getHeightFor (int width) const
     {
         const auto textWidth = getTextWidth (width);
-        auto height = std::max (closeSize, getTextHeight (notice.title, getTitleFont(), textWidth));
+        auto height = std::max (closeSize, title.getHeightFor (textWidth));
 
         if (notice.text.isNotEmpty())
-            height += Space::xs + getTextHeight (notice.text, getTextFont(), textWidth);
+            height += Space::xs + message.getHeightFor (textWidth);
 
         if (actionButton.isVisible())
             height += Space::s + controlHeight;
@@ -139,7 +140,7 @@ public:
         closeButton.setBounds (area.removeFromRight (closeSize).removeFromTop (closeSize));
         area.removeFromRight (Space::xs);
         const auto textWidth = area.getWidth();
-        title.setBounds (area.removeFromTop (std::max (closeSize, getTextHeight (notice.title, getTitleFont(), textWidth))));
+        title.setBounds (area.removeFromTop (std::max (closeSize, title.getHeightFor (textWidth))));
 
         if (notice.text.isNotEmpty())
         {
@@ -151,7 +152,7 @@ public:
 private:
     Notices& owner;
     TintedIcon icon;
-    juce::Label title, message;
+    WrappedLabel title, message;
     juce::TextButton actionButton;
     IconButton closeButton { words::notices::texts::closeTheNotice, Icon::close };
 
@@ -356,7 +357,7 @@ void Notices::timerCallback()
     const auto seconds = (now - lastTick) / 1000.0;
     lastTick = now;
 
-    countShown (juce::Process::isForegroundProcess() ? seconds : 0.0); // a lasting one goes as its state ends, in front or not
+    countShown (isAppInFront() ? seconds : 0.0); // a lasting one goes as its state ends, in front or not
 }
 
 //==============================================================================

@@ -2,6 +2,9 @@
 #include "Export.h"
 #include "engine/nodes/LoudnessMeter.h"
 #include "internal/Export.h"
+#include "internal/Mp3Writer.h"
+#include "internal/OpusWriter.h"
+#include "internal/SharedSong.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/WholeFile.h"
@@ -27,6 +30,7 @@
 #include <atomic>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 namespace phazite
 {
@@ -41,11 +45,24 @@ namespace
     constexpr int renderPart = 8192;          // samples written at a time
     constexpr double renderedShare = 0.9;     // of an export's progress: playing it, before its file is written
 
+    // Whether a format leaves out what the ear doesn't hear: it has a bit rate, and no bit depth.
+    bool isLossy (ExportSettings::Format format)
+    {
+        return format == ExportSettings::Format::mp3 || format == ExportSettings::Format::opus;
+    }
+
     // A writer of stereo audio into a file, in an export's format, or of 32-bit floats into a WAV file; or nothing if the
     // file can't be written.
     std::unique_ptr<juce::AudioFormatWriter> makeWriter (const juce::File& file, double sampleRate, const ExportSettings* settings)
     {
         file.deleteFile();
+
+        if (settings != nullptr && settings->format == ExportSettings::Format::mp3)
+            return Mp3Writer::create (file, sampleRate, settings->bitRate);
+
+        if (settings != nullptr && settings->format == ExportSettings::Format::opus)
+            return OpusWriter::create (file);
+
         std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
 
         if (! static_cast<juce::FileOutputStream&> (*stream).openedOk())
@@ -64,12 +81,11 @@ namespace
         return juce::WavAudioFormat().createWriterFor (stream, options);
     }
 
-    // A file's integrated loudness and true peak, as Phazite's engine measures them (EBU R128), and its length.
-    ExportReport measure (const juce::File& written, const juce::File& file)
+    // A file's integrated loudness and true peak, as Phazite's engine measures them (EBU R128), and its length; for a render
+    // that wrote it, and stops the measuring as it is cancelled.
+    ExportReport measure (const juce::File& written, const OfflineRender& render)
     {
         ExportReport report;
-        report.file = file;
-
         juce::AudioFormatManager formats;
         formats.registerBasicFormats();
         const auto reader = makeAudioReader (formats, written);
@@ -88,6 +104,12 @@ namespace
 
         for (juce::int64 position = 0; position < reader->lengthInSamples; position += blockSize)
         {
+            if (render.isCancelled())
+            {
+                report.result = juce::Result::fail (writing::cancelled);
+                return report;
+            }
+
             const auto samples = (int) std::min<juce::int64> (blockSize, reader->lengthInSamples - position);
             reader->read (&buffer, 0, samples, position, true, channels > 1);
             meter.process (buffer.getArrayOfReadPointers(), channels, samples);
@@ -95,6 +117,16 @@ namespace
 
         const auto readings = meter.getReadings();
         report.seconds = (double) reader->lengthInSamples / reader->sampleRate;
+        report.integratedLufs = readings.integrated.value_or (-100.0f);
+        report.truePeakDb = readings.truePeak.value_or (-100.0f);
+        return report;
+    }
+
+    // The same of the floats played, as they were measured while they played.
+    ExportReport describePlayed (const juce::AudioFormatReader& floats, const engine::LoudnessMeter::Readings& readings)
+    {
+        ExportReport report;
+        report.seconds = (double) floats.lengthInSamples / floats.sampleRate;
         report.integratedLufs = readings.integrated.value_or (-100.0f);
         report.truePeakDb = readings.truePeak.value_or (-100.0f);
         return report;
@@ -158,12 +190,59 @@ namespace
     }
 
     //==============================================================================
+    // One writing of an export's file: the floats played, at a gain, in the export's format, dithered when 16 bits
+    // (triangular, the same every time). Its progress goes from one share of the export's to another.
+    juce::Result writeAtGain (OfflineRender& render, int job, juce::AudioFormatReader& floats, const juce::File& file,
+                              const ExportSettings& settings, float gain, double firstShare, double lastShare)
+    {
+        const auto failed = juce::Result::fail (writing::couldntWrite (file.getFileName()));
+        const auto writer = makeWriter (file, settings.sampleRate, &settings);
+
+        if (writer == nullptr)
+            return failed;
+
+        const auto dither = ! isLossy (settings.format) && settings.bitDepth == 16;
+        const auto lsb = 1.0f / 32768.0f;
+        juce::Random random (0x5048415a); // "PHAZ"
+        juce::AudioBuffer<float> part (2, renderPart);
+
+        for (juce::int64 position = 0; position < floats.lengthInSamples; position += renderPart)
+        {
+            if (render.isCancelled())
+                return juce::Result::fail (writing::cancelled);
+
+            const auto length = (int) std::min<juce::int64> (renderPart, floats.lengthInSamples - position);
+            floats.read (&part, 0, length, position, true, true);
+            part.applyGain (0, length, gain);
+
+            if (dither)
+                for (int channel = 0; channel < 2; ++channel)
+                    for (auto *sample = part.getWritePointer (channel), *end = sample + length; sample != end; ++sample)
+                        *sample += (random.nextFloat() - random.nextFloat()) * lsb;
+
+            if (! writer->writeFromAudioSampleBuffer (part, 0, length))
+                return failed;
+
+            render.setProgress (job,
+                                firstShare + (lastShare - firstShare) * (double) (position + length) / (double) floats.lengthInSamples);
+        }
+
+        // An MP3's end is written once all of it is in, and all of an Opus file; a WAV or FLAC file's end as its writer goes.
+        if (auto* mp3 = dynamic_cast<Mp3Writer*> (writer.get()); mp3 != nullptr && ! mp3->finish())
+            return failed;
+
+        if (auto* opus = dynamic_cast<OpusWriter*> (writer.get()); opus != nullptr && ! opus->finish())
+            return failed;
+
+        return juce::Result::ok();
+    }
+
     // What an export writes of a render (player/playback/internal/OfflineRender.h), on its thread: the floats played into
-    // its file's format, at one gain, the loudness target's (unless that would push the true peak over the ceiling, which
-    // never limits; none for silence, which nothing passes the gates of), dithered when 16 bits
-    // (triangular, the same every time). The floats go once written.
+    // its file, at one gain, the loudness target's (unless that would push the true peak over the ceiling, which never
+    // limits; none for silence, which nothing passes the gates of), and measured again for the report, if one is asked for
+    // (the song's). The floats go once written.
     juce::Result writeExport (OfflineRender& render, int job, const juce::File& floats, const juce::File& file,
-                              const ExportSettings& settings, const engine::LoudnessMeter::Readings& readings)
+                              const ExportSettings& settings, const engine::LoudnessMeter::Readings& readings, ExportReport* report)
     {
         auto gain = 1.0f;
 
@@ -177,41 +256,50 @@ namespace
             gain = juce::jlimit (0.0f, 100.0f, juce::Decibels::decibelsToGain ((float) gainDb));
         }
 
-        const auto failed = juce::Result::fail (writing::couldntWrite (file.getFileName()));
         juce::WavAudioFormat wav;
         const auto reader = makeAudioReader (wav, std::make_unique<juce::FileInputStream> (floats));
-        auto writer = makeWriter (file, settings.sampleRate, &settings);
 
-        if (reader == nullptr || writer == nullptr)
-            return failed;
+        if (reader == nullptr)
+            return juce::Result::fail (writing::couldntWrite (file.getFileName()));
 
-        const auto dither = settings.bitDepth == 16;
-        const auto lsb = 1.0f / 32768.0f;
-        juce::Random random (0x5048415a); // "PHAZ"
-        juce::AudioBuffer<float> part (2, renderPart);
+        std::vector<unsigned char> waveform;
 
-        for (juce::int64 position = 0; position < reader->lengthInSamples; position += renderPart)
+        if (! settings.waveformBars.empty())
+            waveform = measureWaveform (*reader, settings.waveformBars, [&render] { return render.isCancelled(); });
+
+        // An MP3's peaks aren't quite the song's, as it leaves out what the ear doesn't hear: those of loud music come out over
+        // the ceiling by up to a decibel, the most at the lowest bit rate (docs/design/projects-saving-export.md). So a
+        // normalized one is written again, lower by what it was over and a little more, until the ceiling holds: at the first
+        // or the second writing nearly always, and in a few at most, as the little more doubles each time.
+        const auto mayBeOver = settings.format == ExportSettings::Format::mp3 && settings.loudnessTarget.has_value();
+        auto share = renderedShare;
+
+        for (auto more = 0.05;; more *= 2.0)
         {
-            if (render.isCancelled())
-                return juce::Result::fail (writing::cancelled);
+            const auto firstShare = std::exchange (share, mayBeOver ? (share + 1.0) / 2.0 : 1.0); // half of what is left, for one more
 
-            const auto length = (int) std::min<juce::int64> (renderPart, reader->lengthInSamples - position);
-            reader->read (&part, 0, length, position, true, true);
-            part.applyGain (0, length, gain);
+            if (const auto written = writeAtGain (render, job, *reader, file, settings, gain, firstShare, share); written.failed())
+                return written;
 
-            if (dither)
-                for (int channel = 0; channel < 2; ++channel)
-                    for (auto *sample = part.getWritePointer (channel), *end = sample + length; sample != end; ++sample)
-                        *sample += (random.nextFloat() - random.nextFloat()) * lsb;
+            if (report == nullptr)
+                break;
 
-            if (! writer->writeFromAudioSampleBuffer (part, 0, length))
-                return failed;
+            // Nothing here reads an MP4 file: Opus at so high a bit rate is what was played, near enough.
+            *report = settings.format == ExportSettings::Format::opus ? describePlayed (*reader, readings) : measure (file, render);
 
-            render.setProgress (job,
-                                renderedShare + (1.0 - renderedShare) * (double) (position + length) / (double) reader->lengthInSamples);
+            if (report->result.failed())
+                return report->result;
+
+            report->waveform = waveform;
+
+            const auto over = report->truePeakDb - settings.truePeakCeiling;
+
+            if (! mayBeOver || over <= 0.0 || more > 10.0)
+                break;
+
+            gain *= juce::Decibels::decibelsToGain ((float) -(over + more));
         }
 
-        writer = nullptr;
         floats.deleteFile();
         return juce::Result::ok();
     }
@@ -219,12 +307,20 @@ namespace
 
 bool isValid (const ExportSettings& settings)
 {
-    const auto rateIsOffered = std::any_of (std::begin (exportSampleRates), std::end (exportSampleRates),
-                                            [&settings] (double rate) { return juce::approximatelyEqual (rate, settings.sampleRate); });
-    const auto bitsAreOffered =
-        std::find (std::begin (exportBitDepths), std::end (exportBitDepths), settings.bitDepth) != std::end (exportBitDepths)
-        && (settings.bitDepth != 32 || settings.format == ExportSettings::Format::wav);
     const auto& target = settings.loudnessTarget;
+
+    if (settings.format == ExportSettings::Format::opus)
+        return juce::approximatelyEqual (settings.sampleRate, opusSampleRate) && ! target.has_value() && ! settings.stems;
+
+    const auto isMp3 = settings.format == ExportSettings::Format::mp3;
+    const auto rateIsOffered = std::any_of (std::begin (exportSampleRates), std::end (exportSampleRates),
+                                            [&settings] (double rate) { return juce::approximatelyEqual (rate, settings.sampleRate); })
+                               && (! isMp3 || settings.sampleRate <= maxMp3SampleRate);
+    const auto isOffered = [] (const auto& offered, int value)
+    { return std::find (std::begin (offered), std::end (offered), value) != std::end (offered); };
+    const auto bitsAreOffered = isMp3 ? isOffered (exportBitRates, settings.bitRate)
+                                      : isOffered (exportBitDepths, settings.bitDepth)
+                                            && (settings.bitDepth != 32 || settings.format == ExportSettings::Format::wav);
     const auto targetIsValid = ! target.has_value() || (! settings.stems && *target >= minLoudnessTarget && *target <= maxLoudnessTarget);
     const auto ceilingIsValid = settings.truePeakCeiling >= minTruePeakCeiling && settings.truePeakCeiling <= maxTruePeakCeiling;
 
@@ -233,7 +329,19 @@ bool isValid (const ExportSettings& settings)
 
 juce::String getFileSuffix (ExportSettings::Format format)
 {
-    return format == ExportSettings::Format::flac ? ".flac" : ".wav";
+    switch (format)
+    {
+        case ExportSettings::Format::flac:
+            return ".flac";
+        case ExportSettings::Format::mp3:
+            return ".mp3";
+        case ExportSettings::Format::opus:
+            return ".mp4";
+        case ExportSettings::Format::wav:
+            break;
+    }
+
+    return ".wav";
 }
 
 juce::File getStemsFolder (const juce::File& songFile)
@@ -358,14 +466,18 @@ namespace
         {
             // Played into floats, written into the file, and measured on the render thread before the message thread hears.
             const OfflineRender::Job job { floats.getFile(), toSeconds (song, getExportRange (song).getEnd()), tailSeconds, std::nullopt };
+            const auto report = std::make_shared<ExportReport>(); // the render thread's, until it is told
             renderer = std::make_unique<OfflineRender> (
                 getRenderSetup (song, settings.sampleRate, ownPlugins.get(), describeOwnFailed()), std::vector { job },
-                [settings, floatsFile = floats.getFile(), written = temporary.getFile()] (OfflineRender& render, int index,
-                                                                                          const auto& readings)
-                { return writeExport (render, index, floatsFile, written, settings, readings); },
-                [weakAlive = std::weak_ptr<SongRender*> (alive), rendered = temporary.getFile(),
-                 target = temporary.getTargetFile()] (const juce::Result& result)
-                { deliverTo (weakAlive, result.wasOk() ? measure (rendered, target) : ExportReport { result, target }); });
+                [settings, floatsFile = floats.getFile(), written = temporary.getFile(), report] (OfflineRender& render, int index,
+                                                                                                  const auto& readings)
+                { return writeExport (render, index, floatsFile, written, settings, readings, report.get()); },
+                [weakAlive = std::weak_ptr<SongRender*> (alive), target = temporary.getTargetFile(), report] (const juce::Result& result)
+                {
+                    report->result = result;
+                    report->file = target;
+                    deliverTo (weakAlive, *report);
+                });
         }
 
         ~SongRender() override
@@ -474,7 +586,7 @@ namespace
                 getRenderSetup (song, settings.sampleRate, nullptr,
                                 ownInstruments != nullptr ? ownInstruments->describeFailed() : juce::StringArray()),
                 jobs, [settings, jobs, files] (OfflineRender& render, int index, const auto& readings)
-                { return writeExport (render, index, jobs[(size_t) index].file, files[(size_t) index], settings, readings); },
+                { return writeExport (render, index, jobs[(size_t) index].file, files[(size_t) index], settings, readings, nullptr); },
                 [weakAlive = std::weak_ptr<StemsRender*> (alive),
                  report = ExportReport { juce::Result::ok(), folder, seconds }] (const juce::Result& result) mutable
                 {

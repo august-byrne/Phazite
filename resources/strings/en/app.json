@@ -44,6 +44,12 @@
         "description": "Plays the tracks nobody is playing a little ahead of time, so that a busy song plays without dropouts at a short buffer; the first turn of a knob on such a track comes a moment late, so turn it off on stage, where every knob must answer at once.",
         "synonyms": "performance, cpu, dropouts, crackles, buffer, latency, prerender, anticipative, live, stage"
       },
+      "systemTitleBars_note": "On Linux alone.",
+      "systemTitleBars": {
+        "name": "Use the System's Title Bars",
+        "description": "Gives Phazite's windows the title bar your desktop draws, above Phazite's own bar with its menus, instead of the one Phazite draws in one. From the next time Phazite starts.",
+        "synonyms": "window decorations, window frame, borders, minimize, maximize, close, buttons, native, desktop, window manager"
+      },
       "startupSound": {
         "name": "Startup Sound",
         "description": "Plays Phazite's sound once it has opened: a quick blip with echoes, at the browser's preview volume.",
@@ -58,6 +64,16 @@
         "name": "Check for Updates When Phazite Opens",
         "description": "Off until you turn it on. Each time Phazite opens, it then asks its releases on GitHub for one small file, to see whether a newer version is out.",
         "synonyms": "update, automatic updates, auto update, new version, internet, privacy"
+      },
+      "usageNumbers": {
+        "name": "Send Usage Numbers",
+        "description": "Off unless you agree. Once a day, Phazite then sends the date, its version, your system, how long you used each part of the window, how often each command ran, and whether it crashed: no name, no ID, and nothing from your songs, files or plug-ins.",
+        "synonyms": "telemetry, analytics, statistics, metrics, tracking, privacy, opt in, opt out"
+      },
+      "sentUsageNumbers": {
+        "name": "Show Usage Numbers Sent...",
+        "description": "What Phazite sent last of how you use it, word for word, or today's numbers so far.",
+        "synonyms": "telemetry, analytics, statistics, metrics, tracking, privacy, data"
       },
       "keymap": {
         "name": "Keymap: {{keymap}}",
@@ -209,8 +225,13 @@
       },
       "exportCommand": {
         "name": "Export Song",
-        "description": "Renders the song to a WAV or FLAC file, or its stems to a file for each channel, in the project's Renders folder unless you choose another, and normalizes the song's loudness if you ask.",
-        "synonyms": "render, bounce, mixdown, wav, flac, audio file, loudness, lufs, stems, multitrack"
+        "description": "Renders the song to a WAV, FLAC or MP3 file, or its stems to a file for each channel, in the project's Renders folder unless you choose another, and normalizes the song's loudness if you ask.",
+        "synonyms": "render, bounce, mixdown, wav, flac, mp3, audio file, loudness, lufs, stems, multitrack, share"
+      },
+      "sharedSongs": {
+        "name": "Shared Songs...",
+        "description": "Shows the songs you share by links: how many of those you can share at a time, how many notes listeners left on each, and when it ends. Copies a link, opens its page or stops sharing a song.",
+        "synonyms": "share, link, links, listeners, notes, comments, expire, stop sharing, unshare"
       },
       "cleanUpAudio": {
         "name": "Clean Up Unused Audio...",
@@ -350,8 +371,31 @@
       "couldntInstallUpdate": "Phazite couldn't install the update",
       "exportCancelled": "Export canceled",
       "exportCancelledWhy": "The export stopped as its window closed, before it finished: nothing was written, and a file that was there is as it was.",
+      "sharingCancelled": "Sharing canceled",
+      "sharingCancelledWhy": "The window closed before the song had its link, so the song isn't shared.",
+      "mixCancelledWhy": "The window closed before the new mix was on its link, so the link's listeners don't get it.",
       "wrote": "Phazite wrote {{file}} into {{folder}}.",
-      "showInFolder": "Show in Folder"
+      "showInFolder": "Show in Folder",
+      "titleBars_note": "On Linux: said as the user asks for the system's title bars, or for Phazite's own again (commands.options.systemTitleBars).",
+      "titleBars": {
+        "title": "The title bars change the next time Phazite starts",
+        "message": "The windows open now stay as they are."
+      },
+      "askUsage_note": "Said once, as Phazite opens, to those who saw the welcome window before it asked for the usage numbers: the button opens it at the page that asks.",
+      "askUsage": {
+        "title": "Help make Phazite better?",
+        "message": "Phazite can send usage numbers once a day, with no name and no ID. It sends nothing unless you agree.",
+        "choose": "Choose..."
+      },
+      "crashReport_note": "Said in a card over the window once the user sent the report of a crash: it went; or the server couldn't take it yet; or it won't have it at all.",
+      "crashReport": {
+        "sent": "Crash report sent",
+        "thanks": "Thank you. It helps to make Phazite better.",
+        "waits": "The crash report wasn't sent yet",
+        "waitsWhy": "Phazite tries again the next time it opens.",
+        "refused": "The crash report wasn't sent",
+        "refusedWhy": "Phazite's server didn't take it."
+      }
     }
   }
 }

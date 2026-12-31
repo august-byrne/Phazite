@@ -12,19 +12,18 @@ namespace phazite
 {
 namespace
 {
-    constexpr int systemTitleBar = 32; // about as high as the system's title bar, which is over the window's bounds
+    constexpr int systemTitleBar = 32; // about as high as the system's, which is over the window's bounds; Phazite's is within them
 } // namespace
 
 GenreGuideWindow::GenreGuideWindow (ProjectContext& context, Previewer& previewer, juce::Component& mainWindow,
                                     const juce::Array<juce::Rectangle<int>>& screens, ui::PluginKeys& pluginKeys, MakePeer peerMaker)
-    : juce::DocumentWindow (::phazite::text::ui::shell::genreGuidePanel::titles::genreGuide, {}, juce::DocumentWindow::closeButton,
-                            false), // on the desktop once placed
+    : FramedWindow (::phazite::text::ui::shell::genreGuidePanel::titles::genreGuide, juce::Colour(), juce::DocumentWindow::closeButton,
+                    false), // on the desktop once placed
       keys (pluginKeys),
       makePeer (std::move (peerMaker)),
       panel (context, previewer)
 {
     setBackgroundColour (ui::getPalette (*this).surface);
-    setUsingNativeTitleBar (true);
     setContentNonOwned (&panel, false);
     setResizable (true, false);
     getConstrainer()->setMinimumOnscreenAmounts (0x10000, 50, 30, 50);
@@ -33,12 +32,15 @@ GenreGuideWindow::GenreGuideWindow (ProjectContext& context, Previewer& previewe
     juce::Array<juce::Rectangle<int>> areas;
 
     for (const auto& screen : screens)
-        areas.add (screen.withTrimmedTop (systemTitleBar));
+        areas.add (isUsingNativeTitleBar() ? screen.withTrimmedTop (systemTitleBar) : screen);
 
-    const juce::Rectangle<int> size (ui::GenreGuidePanel::defaultWidth, ui::GenreGuidePanel::defaultHeight);
+    const auto frame = getContentComponentBorder();
+    const auto size =
+        frame.addedTo (juce::Rectangle<int> (ui::GenreGuidePanel::defaultWidth, ui::GenreGuidePanel::defaultHeight)).withZeroOrigin();
     const auto place = placeWindow (size.withCentre (mainWindow.getScreenBounds().getCentre()), areas).value_or (size);
-    setResizeLimits (juce::jmin (ui::GenreGuidePanel::leastWidth, place.getWidth()),
-                     juce::jmin (ui::GenreGuidePanel::leastHeight, place.getHeight()), 8192, 8192);
+    const auto shown = frame.subtractedFrom (place);
+    setContentLimits (juce::jmin (ui::GenreGuidePanel::leastWidth, shown.getWidth()),
+                      juce::jmin (ui::GenreGuidePanel::leastHeight, shown.getHeight()), 8192, 8192);
     setBounds (place);
 
     // Over the main window, minimised and moved with it, and off the taskbar (JUCE's associated component).
@@ -57,7 +59,7 @@ GenreGuideWindow::~GenreGuideWindow()
 
 juce::ComponentPeer* GenreGuideWindow::createNewPeer (const juce::DesktopWindowOptions& options)
 {
-    return makePeer != nullptr ? makePeer (*this, options) : juce::DocumentWindow::createNewPeer (options);
+    return makePeer != nullptr ? makePeer (*this, options) : FramedWindow::createNewPeer (options);
 }
 
 void GenreGuideWindow::show()
@@ -76,18 +78,18 @@ void GenreGuideWindow::hide()
 
 void GenreGuideWindow::lookAndFeelChanged() // the theme changed
 {
-    juce::DocumentWindow::lookAndFeelChanged();
+    FramedWindow::lookAndFeelChanged();
     setBackgroundColour (ui::getPalette (*this).surface);
 }
 
 bool GenreGuideWindow::keyPressed (const juce::KeyPress& key)
 {
-    return keys.keyPressedAfterListeners (*this, key) || juce::DocumentWindow::keyPressed (key);
+    return keys.keyPressedAfterListeners (*this, key) || FramedWindow::keyPressed (key);
 }
 
 void GenreGuideWindow::activeWindowStatusChanged()
 {
-    juce::DocumentWindow::activeWindowStatusChanged();
+    FramedWindow::activeWindowStatusChanged();
 
     // Keys let go in another window would never reach this one.
     if (! isActiveWindow())

@@ -220,7 +220,31 @@ namespace
         // A frame of the display, which a window on a screen gets from it: what follows the frames (a playhead while the
         // song plays) moves to where it is at that time, in seconds.
         void showFrame (double seconds) { callVBlankListeners (seconds); }
-        bool contains (juce::Point<int> p, bool) const override { return bounds.withZeroOrigin().contains (p); }
+
+        // As a window on a Linux screen answers: not where another of the program's windows lies in front of it, though that
+        // one lets the mouse through, as the image of what is dragged does (DraggedImageWindow). That kind alone counts here:
+        // a test's own windows all lie at one place, on no screen.
+        bool contains (juce::Point<int> p, bool) const override
+        {
+            if (! bounds.withZeroOrigin().contains (p))
+                return false;
+
+            const auto& desktop = juce::Desktop::getInstance();
+
+            for (int i = desktop.getNumComponents(); --i >= 0 && desktop.getComponent (i) != &component;)
+            {
+                const auto* front = desktop.getComponent (i);
+                bool takesMouse = true, childrenTakeMouse = true;
+                front->getInterceptsMouseClicks (takesMouse, childrenTakeMouse);
+
+                if (! takesMouse && ! childrenTakeMouse && front->isVisible()
+                    && front->getScreenBounds().contains (p + bounds.getPosition()))
+                    return false;
+            }
+
+            return true;
+        }
+
         OptionalBorderSize getFrameSizeIfPresent() const override { return OptionalBorderSize (juce::BorderSize<int>()); }
 
         // Deprecated on Linux in favour of the one above, but still to be implemented.
@@ -292,6 +316,12 @@ TestWindow::TestWindow (juce::Component& content, int width, int height)
 TestWindow::~TestWindow()
 {
     removeFromDesktop();
+}
+
+DraggedImageWindow::DraggedImageWindow()
+{
+    window.setInterceptsMouseClicks (false, false);
+    window.setVisible (false);
 }
 
 juce::ComponentPeer* createHeadlessPeer (juce::Component& component, const juce::DesktopWindowOptions& options)

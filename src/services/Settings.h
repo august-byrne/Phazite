@@ -104,12 +104,22 @@ public:
     static constexpr ChoiceSetting theme { "phaziteTheme", "dark", SaveTiming::now, themeWords };
     static constexpr const char* lookWords[] { "classic", "porcelain", "slate" };
     static constexpr ChoiceSetting look { "phaziteLook", "porcelain", SaveTiming::now, lookWords };
+    // Whether Phazite's windows wear the system's title bar on Linux, rather than Phazite's (ui::LookAndFeel::drawsTitleBars()): read as
+    // Phazite starts.
+    static constexpr BoolSetting systemTitleBars { "phaziteSystemTitleBars", false, SaveTiming::now };
     static constexpr BoolSetting startupSound { "phaziteStartupSound", true, SaveTiming::now }; // player/engine/StartupSound.h
     static constexpr BoolSetting hoverHelp { "phaziteHoverHelp", true, SaveTiming::now };
     static constexpr BoolSetting scrollContinuously { "phaziteScrollContinuously", false, SaveTiming::now }; // or turn pages
-    static constexpr BoolSetting computerKeyboard { "phaziteComputerKeyboard", false, SaveTiming::now };     // off at first (question 10)
+    // Whether the playlist shows what listeners wrote about the song on its share links, and Phazite looks for more by itself.
+    static constexpr BoolSetting showListenerNotes { "phaziteShowListenerNotes", true, SaveTiming::now };
+    static constexpr BoolSetting computerKeyboard { "phaziteComputerKeyboard", false, SaveTiming::now }; // off at first (question 10)
     static constexpr NumberSetting interfaceScale { "phaziteInterfaceScale", 1.0, SaveTiming::now, { 0.75, 2.0 } };
     static constexpr BoolSetting welcomeShown { "phaziteWelcomeShown", false, SaveTiming::now };
+    // The usage numbers (services/UsageNumbers.h): how far the question got whether they may be sent, and whether they are.
+    static constexpr const char* usageNumbersQuestionWords[] { "notAsked", "asked", "answered" };
+    static constexpr ChoiceSetting usageNumbersQuestion { "phaziteUsageNumbersQuestion", "notAsked", SaveTiming::now,
+                                                          usageNumbersQuestionWords };
+    static constexpr BoolSetting sendUsageNumbers { "phaziteSendUsageNumbers", false, SaveTiming::now };
     // not user text: its key, and the default keymap's name, by which Keymap::findBuiltIn() finds resources/keymaps/phazite.json
     static constexpr TextSetting keymap { "phaziteKeymap", "Phazite", SaveTiming::now };
     // not user text: the start of a keymap's changes' key, then the keymap's name; saved at once
@@ -125,9 +135,9 @@ public:
     // The preview's volume, a fader's position.
     static constexpr NumberSettingWithoutDefault browserPreviewVolume { "phaziteBrowserPreviewVolume", SaveTiming::soon, { 0.0, 1.0 } };
     static constexpr TextSetting browserOpenness { "phaziteBrowserOpenness", "", SaveTiming::soon };
-    // Export's choices, within what it offers (player/project/Export.h): its formats, the least and greatest of its sample rates
-    // and bit depths, and the ranges of its loudness targets (LUFS) and ceilings (dBTP).
-    static constexpr const char* exportFormatWords[] { "wav", "flac" };
+    // Export's choices, within what it offers (player/project/Export.h): its formats, the least and greatest of its sample
+    // rates, bit depths and an MP3's bit rates, and the ranges of its loudness targets (LUFS) and ceilings (dBTP).
+    static constexpr const char* exportFormatWords[] { "wav", "flac", "mp3" };
     static constexpr ChoiceSetting exportFormat { "phaziteExportFormat", "wav", SaveTiming::now, exportFormatWords };
     static constexpr NumberSetting exportSampleRate { "phaziteExportSampleRate",
                                                       44100.0,
@@ -137,6 +147,10 @@ public:
                                                     24.0,
                                                     SaveTiming::now,
                                                     { exportBitDepths[0], exportBitDepths[std::size (exportBitDepths) - 1] } };
+    static constexpr NumberSetting exportBitRate { "phaziteExportBitRate",
+                                                   320.0,
+                                                   SaveTiming::now,
+                                                   { exportBitRates[0], exportBitRates[std::size (exportBitRates) - 1] } };
     static constexpr BoolSetting exportNormalize { "phaziteExportNormalize", false, SaveTiming::now };
     static constexpr NumberSetting exportLoudnessTarget { "phaziteExportLoudnessTarget",
                                                           -14.0,
@@ -235,6 +249,10 @@ public:
     // the last run closed properly).
     static juce::PropertiesFile::Options getFileOptions();
     static juce::File getFolder();
+
+    // The folder for what stays on this computer, as it can be large or is of no use on another. It isn't that of the settings,
+    // which on Windows go along to a network's other computers.
+    static juce::File getLocalFolder();
 
     bool get (const BoolSetting&) const;
     double get (const NumberSetting&) const;                                    // within its range, or its default

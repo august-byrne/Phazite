@@ -54,6 +54,7 @@ TEST_CASE ("Settings have their defaults, and are stored as plain values")
     CHECK (settings.get (Settings::exportFormat) == "wav");
     CHECK (settings.get (Settings::exportSampleRate) == doctest::Approx (44100.0));
     CHECK (settings.get (Settings::exportBitDepth) == doctest::Approx (24.0));
+    CHECK (settings.get (Settings::exportBitRate) == doctest::Approx (320.0));
     CHECK_FALSE (settings.get (Settings::exportNormalize));
     CHECK (settings.get (Settings::exportLoudnessTarget) == doctest::Approx (-14.0));
     CHECK (settings.get (Settings::exportTruePeakCeiling) == doctest::Approx (-1.0));
