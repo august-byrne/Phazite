@@ -98,8 +98,8 @@ namespace
     }
 
     // When a project was last changed, as far as a crash left it: its autosave, or the newest of the files it made or brought
-    // in (recordings, imported audio, renders), which are in its folder only. Nothing if it holds neither: nothing to
-    // restore.
+    // in (recordings, imported audio, renders), which are in its folder only, and of what its takes wrote down. Nothing if it
+    // holds none of them: nothing to restore.
     std::optional<juce::Time> findLastChange (const juce::File& projectFile)
     {
         std::optional<juce::Time> last;
@@ -107,10 +107,18 @@ namespace
         if (Project::hasNewerAutosave (projectFile))
             last = Project::getAutosaveFile (projectFile).getLastModificationTime();
 
+        const auto look = [&last] (const juce::File& file)
+        {
+            if (const auto time = file.getLastModificationTime(); ! last.has_value() || time > *last)
+                last = time;
+        };
+
         for (const auto* name : { "Audio", "Generated", "Renders" }) // not user text: folders' names
             for (const auto& file : projectFile.getSiblingFile (name).findChildFiles (juce::File::findFiles, true))
-                if (const auto time = file.getLastModificationTime(); ! last.has_value() || time > *last)
-                    last = time;
+                look (file);
+
+        for (const auto& journal : Project::findTakeJournals (projectFile))
+            look (journal);
 
         return last;
     }
@@ -223,12 +231,15 @@ UnsavedFolder::~UnsavedFolder()
     getPathsHeldHere().erase (folder.getFullPathName());
 }
 
-int UnsavedFolder::recoverUnusedAudio (Song& song)
+int UnsavedFolder::recoverUnusedAudio (Song& song, const std::vector<juce::File>& leftOut)
 {
     juce::Array<juce::File> played;
 
     for (const auto clip : getAudioClips (song))
         played.add (getClipFile (song, clip)); // the file, not a render of it
+
+    for (const auto& file : leftOut)
+        played.add (file);
 
     // In the order they were made, as they were recorded.
     auto unused = song.getFile().getSiblingFile ("Audio").findChildFiles (juce::File::findFiles, true);

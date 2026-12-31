@@ -42,7 +42,7 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | `Audio/` | Recordings, and imported audio copied in on import |
 | `Generated/` | Sounds made by Phazite's generators |
 | `Renders/` | Exports: the song, its stems and DAWproject files; and the ID that a song shared by a link has ([sharing.md](sharing.md#the-next-mix-on-the-same-link)) |
-| `Backups/` | Earlier saves of the project file, kept by age ([Backups](#backups)), and the autosave |
+| `Backups/` | Earlier saves of the project file, kept by age ([Backups](#backups)), the autosave, and what takes being recorded write down for a crash ([recording.md](recording.md#a-crash-or-a-power-cut)) |
 | `Cache/` | What Phazite can make again: frozen tracks' sound and stretched audio clips' renders |
 | `Versions/` | The project's history ([versions.md](versions.md)) |
 
@@ -103,7 +103,8 @@ says, it can't crash Phazite or make it do anything but open a song.
   channel counts clamped.
 - **The settings file** gives its default for a number that isn't a finite one.
 - **The readers are fuzzed** in every test run: project files, a version's pieces and records, presets, DAWprojects, a
-  VST3's state, the helper's messages, the settings, keymaps and audio files' headers (`tests/FuzzTests.cpp`).
+  VST3's state, the helper's messages, the settings, keymaps, audio files' headers and what takes write down for a
+  crash (`tests/FuzzTests.cpp`).
 
 A preset takes its sounds from its own folder only (a full path in one is not followed), and only the channels handed
 to a helper are read back from shared memory. A DAWproject that would hold 4 GB or more, or more than 65,534 files, is
@@ -200,8 +201,8 @@ history's files (`writeWholeFile()` in `src/model/base/WholeFile.h`).
 - A project with a file of its own saves itself one second after its last change. The song is copied on the message
   thread and written in the background, so the window and what plays don't wait for it.
 - While the song plays, it saves at most every 10 seconds.
-- It never saves while the song records, halfway through a drag, or while something is being tried in place (Swap).
-  It saves at once as a recording ends.
+- It never saves while the song records, halfway through a drag, or while something is being tried in place (Swap). It
+  saves at once as a recording begins, so that the file holds the tracks it records onto, and as it ends.
 - The previous file goes into `Backups/` at most every 10 minutes (the first time at once), so the backups keep the
   project as it was then, not every second of it.
 - Closing the project saves it without asking. If that save fails (a drive gone, a folder that can't be written),
@@ -212,8 +213,8 @@ history's files (`writeWholeFile()` in `src/model/base/WholeFile.h`).
 
 An untitled project, and any project while Auto Save is off, is autosaved into a separate file in `Backups/`.
 
-- It is written in the background 15 seconds after the first change, then once changes have waited two minutes, and
-  at once when a recording ends. It is never written during a recording.
+- It is written in the background 15 seconds after the first change, then once changes have waited two minutes, and at
+  once when a recording begins and when it ends. It is never written during a recording.
 - While the song plays, it waits for the song to stop, for 10 minutes at most.
 - The status bar says how long ago the changes were autosaved: "Unsaved changes · autosaved 2 min ago". A save
   deletes the autosave, and the status bar says "Saved". An untitled project reads "Not saved yet".
@@ -227,8 +228,10 @@ An untitled project, and any project while Auto Save is off, is autosaved into a
 - A project with an autosave newer than its file offers the autosaved changes: **Restore**, or **Open the last
   saved version**. An autosave that can't be read gives way to the project file, with a message that says so.
 - An untitled project with changes saved automatically is offered first, before anything else: **Restore** or
-  **Discard them**. Recordings made after the last autosave come back on tracks of their own. Untitled folders with
-  nothing to restore are deleted.
+  **Discard them**. A sound file recorded after the last autosave that nothing in the song plays comes back on a track
+  of its own. Untitled folders with nothing to restore are deleted.
+- What was being recorded, or was recorded and not saved, comes back in the project that opens, whichever of its files
+  it was, with a notice and no question ([recording.md](recording.md#a-crash-or-a-power-cut)).
 - A project file that can't be read offers the newest backup that reads (**Open the Backup**) or the song of its
   branch's last version (**Open the Last Version**), opened in its place. Both are read in the background before the
   question shows, the window held as for any work (a progress window after a second; its Cancel, or Escape, offers

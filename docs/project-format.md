@@ -22,7 +22,8 @@ starts ([design.md, section 18](design.md#18-projects-saving-and-export)).
   Generated/       sounds Phazite made
   Renders/         exports; and once the song was shared by a link Shared song.id, 32 hexadecimal digits made at random,
                    by which the computer that shared it finds the song's links (the project holds none)
-  Backups/         earlier saves of the project file, kept by age, and the autosave
+  Backups/         earlier saves of the project file, kept by age, and the autosave; while it is open, also what its
+                   takes write down for a crash (Phazite's own, of no fixed form)
   Cache/           what Phazite can make again: frozen tracks, stretched clips' renders; safe to delete
   Versions/        the project's history (versions-format.md)
 ```

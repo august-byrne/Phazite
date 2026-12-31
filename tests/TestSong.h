@@ -186,7 +186,7 @@ bool waitForVersionHistory (ProjectContext&);
 
 // Copies an open project's folder whole into another, for a test that damages or opens a copy of it, file by file: once the
 // project's history has done all its thread was given (VersionHistory::waitForThread()), and once nothing writes the
-// project's file or its autosave on a writer's thread, as Save As waits before it copies. (The names of a test's song's
+// project's file, its autosave or its versions on a thread, as Save As waits before it copies. (The names of a test's song's
 // first commit are written into its file in the background as the song starts: a copy made while that write put the new
 // file in the old one's place failed, twice on CI.) Empty if all of it was copied; else the first file that wasn't, with
 // what is known of it (still there or gone, and whether a second try a moment later copied it).

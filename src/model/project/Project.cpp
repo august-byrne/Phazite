@@ -143,7 +143,8 @@ namespace
 
     //==============================================================================
     // What a copy of a project takes along: the files it plays and made, its frozen tracks' and renders' (Cache), and its
-    // versions (model/versions/), if it keeps any: a copy of a project is a copy with its past. Its backups don't come.
+    // versions (model/versions/), if it keeps any: a copy of a project is a copy with its past. Its backups don't come, but
+    // for what is there of takes that wait for the next opening (Project::setTakesLeft()).
     constexpr const char* foldersCopied[] = { "Audio", "Generated", "Renders", "Cache", "Versions" }; // not user text: folders' names
 
     // Those folders' folders and files, each file with its size and time of change as listed, and how many bytes the files
@@ -153,6 +154,7 @@ namespace
         juce::File file;
         juce::int64 size = 0;
         juce::Time modified;
+        juce::String copiedAs {}; // its path in the copy, where that isn't the one it has in the project (getJournalInCopy())
     };
 
     struct FoldersToCopy
@@ -238,14 +240,25 @@ namespace
         return list;
     }
 
+    // The path that a take's journal has in a copy of its project: the new project's own (Project::findTakeJournals()).
+    juce::String getJournalInCopy (const juce::File& journal, const juce::File& projectFile, const juce::String& newName)
+    {
+        const auto afterName = journal.getFileName().substring (projectFile.getFileNameWithoutExtension().length());
+        return "Backups/" + newName + afterName; // not user text: a folder's name
+    }
+
     // Whether a file the copy couldn't copy may be left behind: a render of an audio clip in the Cache folder, which Phazite
     // renders again from the clip as it plays, or a commit's bounce in the versions' bounces folder, which Phazite bounces
     // again as it is asked for, that went or changed since it was listed (closing the project tidied it up, a clip rendered it
-    // again, or a bounce was being written on a thread of its own). Nothing else: a frozen track's file there may be all that
-    // is left of a plug-in this computer hasn't, so it is never left behind, and any other failure (a full disk, a file
-    // another program holds longer than copyFile() tries) fails the copy.
+    // again, or a bounce was being written on a thread of its own); and a take's journal, whose take waits because another
+    // program holds what is its own, which must not keep the user from saving. Nothing else: a frozen track's file there may
+    // be all that is left of a plug-in this computer hasn't, so it is never left behind, and any other failure (a full disk, a
+    // file another program holds longer than copyFile() tries) fails the copy.
     bool mayLeaveBehind (const ListedFile& listed, const juce::File& projectFolder)
     {
+        if (listed.copiedAs.isNotEmpty())
+            return true;
+
         const auto isRender =
             listed.file.isAChildOf (projectFolder.getChildFile ("Cache")) && listed.file.getFileName().startsWith (renderFilePrefix);
         const auto isBounce = listed.file.getParentDirectory() == projectFolder.getChildFile ("Versions").getChildFile ("bounces")
@@ -417,7 +430,7 @@ namespace
                 return juce::Result::fail (words::files::copyCancelled);
 
             const auto& file = listed.file;
-            const auto target = to.getChildFile (file.getRelativePathFrom (from));
+            const auto target = to.getChildFile (listed.copiedAs.isNotEmpty() ? listed.copiedAs : file.getRelativePathFrom (from));
 
             // Each a piece at a time, a file another program holds a moment tried again; what it made of one it couldn't copy
             // deleted (WholeFile.h: copyWholeFile()).
@@ -782,6 +795,45 @@ juce::File Project::getAutosaveFile (const juce::File& projectFile)
     return projectFile.getSiblingFile ("Backups").getChildFile (projectFile.getFileNameWithoutExtension() + " (autosave)" + fileExtension);
 }
 
+namespace
+{
+    // What a take's journal's name begins with, after the project's, and ends with.
+    constexpr const char *takeJournalMark = " (recording ", *takeJournalEnd = ").jsonl"; // not user text: a file's name
+} // namespace
+
+std::vector<juce::File> Project::findTakeJournals (const juce::File& projectFile)
+{
+    std::vector<juce::File> journals;
+    const auto start = projectFile.getFileNameWithoutExtension() + takeJournalMark;
+
+    // By the whole of their names (getNewTakeJournalFile()): another project's beside this one can begin with this one's. And
+    // none that is a link to another place, whose file is none of Phazite's to write into (JUCE workaround W35:
+    // docs/juce-workarounds.md).
+    for (const auto& file : projectFile.getSiblingFile ("Backups").findChildFiles (juce::File::findFiles, false, "*.jsonl"))
+        if (const auto name = file.getFileName();
+            name.startsWith (start) && name.endsWith (takeJournalEnd)
+            && name.substring (start.length(), name.lastIndexOfChar (')')).containsOnly ("0123456789- ")
+            && ! (file.isSymbolicLink() && isLinkElsewhere (file, true, file.getLinkedTarget())))
+            journals.push_back (file);
+
+    std::sort (journals.begin(), journals.end(),
+               [] (const juce::File& a, const juce::File& b) { return a.getFileName().compare (b.getFileName()) < 0; });
+    return journals;
+}
+
+juce::File Project::getNewTakeJournalFile (const juce::File& projectFile)
+{
+    // Named after when the take began, with a number after it for another within the second.
+    const auto folder = projectFile.getSiblingFile ("Backups");
+    const auto name =
+        projectFile.getFileNameWithoutExtension() + takeJournalMark + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S");
+
+    for (int number = 1;; ++number)
+        if (const auto file = folder.getChildFile ((number == 1 ? name : name + " " + juce::String (number)) + takeJournalEnd);
+            ! file.exists())
+            return file;
+}
+
 //==============================================================================
 namespace
 {
@@ -905,6 +957,7 @@ namespace
 
 Project::Project (Song::Ptr s, const juce::File& f)
     : song (std::move (s)),
+      idCountAsOpened (song->getIDCount()),
       file (f),
       autosaveWriter (std::make_unique<BackgroundWriter>()),
       namesWriter (std::make_unique<BackgroundWriter>())
@@ -1442,6 +1495,18 @@ std::unique_ptr<ProgressItem> Project::startFolderCopy (const juce::File& parent
     // message thread waits neither for the copy nor for the history's writes the versions' copy comes after (a commit being
     // written), and a file another program holds a moment is tried again there, which it can't be on the message thread.
     auto list = listFoldersToCopy (getFolder(), FoldersListed::allButVersions);
+
+    if (hasTakesLeft())
+        list.folders.push_back (getBackupsFolder());
+
+    for (const auto& journal : takesLeft)
+        if (journal.existsAsFile())
+        {
+            list.files.push_back (
+                { journal, journal.getSize(), journal.getLastModificationTime(), getJournalInCopy (journal, file, folder.getFileName()) });
+            list.bytes += list.files.back().size;
+        }
+
     const auto versionsBytes = listFoldersToCopy (getFolder(), FoldersListed::versions).bytes;
     return std::make_unique<FolderCopy> (*this, copy, folder, std::move (list), versionsBytes, std::move (finishing),
                                          std::move (onFinished));
@@ -1473,8 +1538,29 @@ juce::Result Project::finishMoveTo (const juce::File& copy, const juce::File& fo
         return result;
     }
 
-    getAutosaveFile (oldFile).deleteFile(); // what it held is saved now
+    // What they held is saved now: the autosave, and what the takes recorded so far wrote down, or, of those left for the next
+    // opening, copied.
+    getAutosaveFile (oldFile).deleteFile();
+
+    for (const auto& journal : findTakeJournals (oldFile))
+        journal.deleteFile();
+
+    for (auto& journal : takesLeft)
+        journal = folder.getChildFile (getJournalInCopy (journal, oldFile, folder.getFileName()));
+
     return juce::Result::ok();
+}
+
+void Project::setTakesLeft (std::vector<juce::File> journals)
+{
+    jassert (isMainThread());
+    takesLeft = std::move (journals);
+}
+
+bool Project::hasTakesLeft() const
+{
+    jassert (isMainThread());
+    return std::any_of (takesLeft.begin(), takesLeft.end(), [] (const juce::File& journal) { return journal.existsAsFile(); });
 }
 
 void Project::setFile (const juce::File& newFile)
@@ -2563,6 +2649,7 @@ void AutosaveTimer::timerCallback()
 {
     const auto recording = isRecording (project.getSong());
     const auto recordingEnded = wasRecording && ! recording;
+    recordingBegins = recording && (recordingBegins || ! wasRecording);
     wasRecording = recording;
 
     // A write that finished, of the project file (Auto Save) or of the autosave: one that failed counts its changes as not
@@ -2588,7 +2675,8 @@ void AutosaveTimer::timerCallback()
     wasAutosaving = project.isAutosaving();
 
     // Never halfway through a drag, nor while something is tried in place (Swap), which may yet be put back.
-    if (recording || wasAutosaving || Gesture::isInProgress (project.getSong()) || Trial::isInProgress (project.getSong()))
+    if ((recording && ! recordingBegins) || wasAutosaving || Gesture::isInProgress (project.getSong())
+        || Trial::isInProgress (project.getSong()))
         return;
 
     // Auto Save: a moment after the last change, as VS Code's afterDelay; while the song plays, at most every few seconds.
@@ -2603,17 +2691,20 @@ void AutosaveTimer::timerCallback()
         }
 
         if (! project.hasUnsavedChanges())
+        {
+            recordingBegins = false;
             return;
+        }
 
         const auto quiet = now - lastChangeAt >= (juce::uint32) autoSaveDelayMs;
         const auto playingTooSoon = isSongPlaying (project.getSong()) && now - savedAt < (juce::uint32) playingSaveSeconds * 1000;
 
-        if (recordingEnded || (quiet && ! playingTooSoon))
+        if (recordingBegins || recordingEnded || (quiet && ! playingTooSoon))
             saveDue = true;
 
         if (saveDue && havePluginStates())
         {
-            saveDue = false;
+            saveDue = recordingBegins = false;
             project.saveInBackground();
             wasAutosaving = project.isAutosaving();
             savedAt = now;
@@ -2626,6 +2717,7 @@ void AutosaveTimer::timerCallback()
     if (! project.hasChangesToAutosave())
     {
         changedSince = 0;
+        recordingBegins = false;
         return;
     }
 
@@ -2639,13 +2731,15 @@ void AutosaveTimer::timerCallback()
     const auto waited = now - changedSince;
     const auto playing = isSongPlaying (project.getSong());
 
-    if (recordingEnded || (waited >= wait && (! playing || waited >= wait + (juce::uint32) maxWaitWhilePlayingSeconds * 1000)))
+    if (recordingBegins || recordingEnded
+        || (waited >= wait && (! playing || waited >= wait + (juce::uint32) maxWaitWhilePlayingSeconds * 1000)))
     {
         if (! havePluginStates())
             return;
 
         project.autosaveInBackground();
         wasAutosaving = project.isAutosaving();
+        recordingBegins = false;
         autosavedOnce = true;
         changedSince = 0;
         tellOlderPluginStates();

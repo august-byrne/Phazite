@@ -2515,6 +2515,9 @@ TEST_CASE ("An archive's entry named as Windows names a device is unpacked under
     CHECK (phazite::makeUsableFileName ("con.backup") == "con_.backup");
     CHECK (phazite::makeUsableFileName (".. ") == "__"); // Windows drops trailing spaces: ".." there, the folder above
     CHECK (phazite::makeUsableFileName ("Loop. ") == "Loop");
+    CHECK (phazite::makeUsableFileName ("~Lead") == "_Lead"); // the home folder of a user named Lead, elsewhere than on Windows
+    CHECK (phazite::makeUsableFileName ("~") == "_");
+    CHECK (phazite::makeUsableFileName ("Lead ~2") == "Lead ~2");
 
     TemporaryFolder folder;
     const auto archive = folder.folder.getChildFile ("Devices.dawproject");

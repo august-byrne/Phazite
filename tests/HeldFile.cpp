@@ -11,7 +11,10 @@
     #endif
     #include <windows.h>
 #else
+    #include <csignal>
+    #include <sys/resource.h>
     #include <sys/stat.h>
+    #include <unistd.h>
 #endif
 
 namespace phazite::test
@@ -19,9 +22,11 @@ namespace phazite::test
 #if JUCE_WINDOWS
 struct HeldFile::Impl
 {
-    explicit Impl (const juce::File& f)
+    Impl (const juce::File& f, Against a)
         : file (f),
-          handle (CreateFileW (f.getFullPathName().toWideCharPointer(), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+          against (a),
+          handle (CreateFileW (f.getFullPathName().toWideCharPointer(), GENERIC_READ,
+                               a == Against::deletion ? FILE_SHARE_READ | FILE_SHARE_WRITE : 0, nullptr, OPEN_EXISTING,
                                f.isDirectory() ? FILE_FLAG_BACKUP_SEMANTICS : FILE_ATTRIBUTE_NORMAL, nullptr)) // a folder opens so alone
     {
     }
@@ -32,14 +37,18 @@ struct HeldFile::Impl
             CloseHandle (handle);
     }
 
+    bool isKept() const { return handle != INVALID_HANDLE_VALUE; }
+
     const juce::File file;
+    const Against against;
     const HANDLE handle;
 };
 #else
 struct HeldFile::Impl
 {
-    explicit Impl (const juce::File& f)
-        : file (f)
+    Impl (const juce::File& f, Against a)
+        : file (f),
+          against (a)
     {
         struct stat info {};
         struct stat folderInfo {};
@@ -50,7 +59,10 @@ struct HeldFile::Impl
         {
             fileMode = info.st_mode & 07777;
             folderMode = folderInfo.st_mode & 07777;
-            chmod (file.getFullPathName().toRawUTF8(), 0);
+
+            if (against == Against::all)
+                chmod (file.getFullPathName().toRawUTF8(), 0);
+
             chmod (file.getParentDirectory().getFullPathName().toRawUTF8(), folderMode & ~(mode_t) (S_IWUSR | S_IWGRP | S_IWOTH));
         }
     }
@@ -64,14 +76,17 @@ struct HeldFile::Impl
         }
     }
 
+    bool isKept() const { return held && access (file.getParentDirectory().getFullPathName().toRawUTF8(), W_OK) != 0; }
+
     const juce::File file;
+    const Against against;
     bool held = false;
     mode_t fileMode = 0, folderMode = 0;
 };
 #endif
 
-HeldFile::HeldFile (const juce::File& file)
-    : impl (std::make_unique<Impl> (file))
+HeldFile::HeldFile (const juce::File& file, Against against)
+    : impl (std::make_unique<Impl> (file, against))
 {
 }
 
@@ -79,10 +94,62 @@ HeldFile::~HeldFile() = default;
 
 bool HeldFile::works() const
 {
+    if (impl->against == Against::deletion)
+        return impl->isKept();
+
     // Held, if what anyone may do can't read it: a folder, if what is in it can't be listed (a test puts something in it first).
     if (impl->file.isDirectory())
         return impl->file.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty();
 
     return ! juce::FileInputStream (impl->file).openedOk();
+}
+
+//==============================================================================
+#if JUCE_WINDOWS
+struct FullDrive::Impl
+{
+};
+
+FullDrive::FullDrive (juce::int64)
+{
+}
+#else
+struct FullDrive::Impl
+{
+    rlimit before {};
+    void (*handler) (int) = nullptr;
+};
+
+FullDrive::FullDrive (juce::int64 longestFile)
+    : impl (std::make_unique<Impl>())
+{
+    // A write past the limit fails, rather than ends the program, where its signal is ignored.
+    impl->handler = std::signal (SIGXFSZ, SIG_IGN);
+    getrlimit (RLIMIT_FSIZE, &impl->before);
+    auto limit = impl->before;
+    limit.rlim_cur = (rlim_t) longestFile;
+
+    if (setrlimit (RLIMIT_FSIZE, &limit) != 0)
+    {
+        std::signal (SIGXFSZ, impl->handler);
+        impl = nullptr;
+    }
+}
+#endif
+
+bool FullDrive::works() const
+{
+    return impl != nullptr;
+}
+
+FullDrive::~FullDrive()
+{
+#if ! JUCE_WINDOWS
+    if (impl != nullptr)
+    {
+        setrlimit (RLIMIT_FSIZE, &impl->before);
+        std::signal (SIGXFSZ, impl->handler);
+    }
+#endif
 }
 } // namespace phazite::test

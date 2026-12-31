@@ -61,6 +61,8 @@ Phazite asks what to do with the project that was open:
 
 Phazite may also have kept changes you hadn't saved. **Restore Changes** brings them back.
 
+A recording that was cut off comes back by itself, and a message names its tracks. If a message says that a recording may be missing, close the program that uses its files and open the project again (save a new song first). If Phazite stops three times in a row right after it put a recording back, it leaves the recording out. The message then names the folder its sound is in, and you can drag the file into the playlist.
+
 ## "Send a crash report?"
 
 Phazite asks this when it opens after a crash. The report says where in the code Phazite stopped, and nothing about your song. Read it first if you like, then click **Send** or **Don't Send**. Each one that arrives helps to find the cause. If Phazite's server can't be reached, the report goes by itself the next time Phazite opens. [Privacy](privacy.md) says what is in it and where it goes. The question comes once Phazite's server is online.

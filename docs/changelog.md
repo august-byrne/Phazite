@@ -24,6 +24,20 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## Recordings that survive a crash, 2026-12-31
+
+Worked on away from the owner's PC, and asked for by the owner. Part of roadmap step S5.5 ([the recording
+page](design/recording.md#a-crash-or-a-power-cut)).
+
+- **A recording that a crash or a power cut cuts off comes back** as the project opens again: its sound and its notes,
+  on the tracks they were recorded on, where Stop would have put them. A notice names the tracks, and Undo takes it out
+  again. A crash of Phazite loses its last moment, a power cut its last few seconds.
+- **What isn't saved yet is saved as a recording begins,** or autosaved, so that a track made just before it is there
+  too.
+- **What a crash leaves of a recording plays in any program:** its file says how much it holds as it grows, not only
+  once it is closed.
+- **A recording on a track whose name begins with "~" lands in the project's folder** on Linux too.
+
 ## Usage numbers and crash reports, 2026-12-30
 
 Worked on away from the owner's PC, and asked for by the owner. Phazite asks for them once the sharing server is online, as

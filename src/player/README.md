@@ -112,3 +112,5 @@ Plug-ins hosted in helper processes, the only way Phazite hosts them.
 | `RecordingModel.h` | Audio recording, which Phazite does itself: inputs, arming (audio and MIDI) by IDs, what Record records onto, a track for an input, and what is being recorded as it comes in. |
 | `internal/AudioRecorder.h` | The arming, and the device's inputs the tracks need. |
 | `internal/Take.h` | A take recorded through Phazite's engine: its inputs into files, and the notes, controllers, bends and program changes played into clips, each on its MIDI channel. |
+| `internal/TakeJournal.h` | What a take writes down as it records, for a crash or a power cut: where it is in the song, its tracks and files, what is played; and a sound file's header put right from the file's length. |
+| `internal/TakeRecovery.h` | The takes that a crash kept out of a song, put back as its project opens again. |

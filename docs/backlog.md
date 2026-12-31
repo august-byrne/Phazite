@@ -140,7 +140,6 @@ and nothing is listed in both.
 
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
-| Takes that survive a crash or a power cut: the file's header kept up to date, and the take found again | `src/player/transport/Take.cpp` | M | 5 | model-playback 8, product-gaps 10 |
 | Arming a track never stops and reopens the audio device | `src/player/transport/AudioRecorder.cpp` | M | 5 | model-playback 4 |
 | An input meter on the track while it is armed, a clip mark after 0 dBFS, and pre-roll | `src/player/transport/RecordingModel.h` | (M) | 5 | recording audit, product-gaps 10 |
 | Several MIDI tracks armed at once, with a MIDI input for each track (roadmap step S7.6) | `src/player/transport/RecordingModel.h` | (L) | 7 | recording audit |

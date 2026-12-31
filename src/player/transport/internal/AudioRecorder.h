@@ -115,6 +115,10 @@ struct TakePlace
     // The take's own tempo map, as it started, which places its samples in beats, as its notes are (the song's may have
     // changed since: a tempo dragged while the take ended); the song's if none.
     std::optional<engine::TempoMap> tempo;
+
+    // Whether the file stays where nothing of it is kept: a take's that was put back after a crash, whose place is only what
+    // a file in the project says of it (TakeRecovery.h).
+    bool keepsFile = false;
 };
 
 // Makes the clips of a track's take, in the caller's undo step: what was played where it was played; punched in, only
@@ -125,8 +129,9 @@ struct TakePlace
 // own: the take's clips go on a new track right below it, named after it, in the colour it shows (known bug 235). Where
 // madeBefore is given, it names the track an earlier take of the same recording of this track went on so (the take
 // before a jump: Take::followOn()), which this one goes on again while the song has it and it can hold audio; and it is
-// set to a track made here, so that the takes after it go on it too. The file goes if it keeps nothing. Returns what its
-// clips keep of it, in the song's samples as if nothing looped, in order: none if it kept nothing.
+// set to a track made here, so that the takes after it go on it too. The file goes if it keeps nothing (but where the place
+// says that it stays). Returns what its clips keep of it, in the song's samples as if nothing looped, in order: none if it
+// kept nothing.
 std::vector<juce::Range<std::int64_t>> placeTake (Song&, TrackID, const juce::File&, const TakePlace&, TrackID* madeBefore = nullptr);
 
 // The channels of the audio device's inputs that a track's input names ("1" or "1+2"), from 0; none for an id that names

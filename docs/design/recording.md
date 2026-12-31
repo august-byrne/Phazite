@@ -28,6 +28,7 @@ Record having been pressed.
 | Recordings placed where they were played, to the sample | Built | Recording correction for a driver that reports its delays wrongly |
 | Recordings follow the song's tempo | Built | |
 | A drive that stalls leaves silence, and the take stays in time | Built | |
+| A take cut off by a crash or a power cut comes back as its project opens again | Built | |
 | An input meter in the input list, and a clip mark at 0 dBFS | Planned | No roadmap step |
 | Hearing the input only inside the punch range | Planned | No roadmap step |
 | Several MIDI tracks armed at once | Planned | Roadmap step S7.6, with a MIDI input for each track |
@@ -248,6 +249,45 @@ Each input has a buffer of 8 seconds between the audio thread and the thread tha
 - **A take's audio and notes** are placed in beats by the tempo the take was recorded at, both of them, whatever the
   song's tempo is by the time they are placed (a tempo dragged as the take stopped).
 
+## A crash or a power cut
+
+A take that Phazite or the computer went down in the middle of comes back as its project opens again: its sound, its
+notes and its controllers, on the tracks they were recorded on, in the clips Stop would have made of them at that
+moment. Nothing is asked. A notice, "Recordings recovered", names the tracks, one "Record" undo step takes it all out
+again, and the song has unsaved changes, as after any recording.
+
+- **What a take writes down as it records:** its journal, a small text file in the project's `Backups` folder
+  ("*project* (recording 2026-12-31 10-00-00).jsonl"), which says where in the song it started, on which tracks and
+  into which files it records, the tempo map it plays by, what is played live, and how long it has got. The message
+  thread hands on what is new 30 times a second and a thread of its own writes it, so neither the audio thread nor the
+  one that writes the sound has anything to do with it. A journal that can't be written, as the drive is full, costs
+  the recording nothing, and is tried again every few seconds. One that is very long, as after half an hour of a wheel
+  that never rests, has each controller's last value of each thirtieth of a second from then on.
+- **The sound files** say in their headers how much they hold about once a second, so that what a crash leaves plays
+  in any program. As the take comes back its files' headers are put right from how long the files are.
+- **What is lost** when Phazite goes down is the last moment, well under a tenth of a second. When the computer does,
+  it is the last few seconds: the system is told to write the take out to the drive as it starts and every 5 seconds
+  after (on Windows its journal alone: there the system writes the sound files out by itself, within seconds).
+- **The song around it:** what isn't saved yet as a recording begins is saved then, or autosaved, so that a track made
+  just for it is there. A track the song still hasn't comes back as a new one of its name, at the end, with all of its
+  takes; and what a track can't take any more, as it holds the other kind of clips by then, goes on a new one too.
+- **Once.** A take that the project's file holds stays as it is there, and so does one that was undone or deleted
+  before the file was saved. The song's count of its IDs says which: it goes on as a take's clips are made, and no
+  edit or Undo takes it back. A take that was stopped but not saved yet comes back too.
+- **Never in the way.** Where Phazite stops each time it puts a take back, three times in a row, it leaves the take
+  out from then on, and says so once, with the folder its sound is in. A take whose files can't be used as the project
+  opens, as another program holds them or the drive is full, waits for the next time, and Phazite says that a
+  recording may be missing. Its journal says so as soon as it can be written, so that the take comes back though the
+  song was changed and saved without it. The first save of an untitled project and Save As take a waiting take along,
+  and an untitled project that has one isn't closed without a question.
+- **No sound is thrown away.** A sound file that a power cut left empty, or without its header, stays where it is, and
+  its track and folder are named once; the take's notes come back without it. Stop deletes the files of a take it
+  keeps nothing of. After a crash these stay too, as only a file in the project's folder says whose they are, and the
+  project may come from someone else.
+- What isn't back is said in a message that stays until it is closed.
+- The journals go as the project closes, saved or not, but for those of takes that wait or were left out, and a
+  dropped take's goes at once. An untitled project's takes come back as the project is restored.
+
 ## Capture
 
 Phazite keeps the last 30 seconds of what MIDI keyboards and the computer keyboard played, recording or not.
@@ -305,6 +345,8 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
   would lose the rest of the performance.
 - A drive that fills up stops recording, keeping what was written: nothing more could be kept, and playing on would
   only seem to record.
+- A take that a crash cut off is put back without a question: after a crash there are questions enough, nobody wants
+  the recording gone, and Undo takes it out.
 - Any start of the audio device during a take ends the take, rather than going on with delays that may have changed:
   nothing recorded is misplaced (the owner, 2026-11-15).
 - Recording goes on after the playhead is moved, keeping the take so far.
@@ -332,6 +374,8 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
   Punch In (`src/model/transport/internal/Loop.h`), Next and Previous Take
   (`src/model/arrangement/internal/ClipTakes.h`).
 - `src/player/transport/internal/Take.h`: a take recorded through Phazite's engine, and where its clips go.
+- `src/player/transport/internal/TakeJournal.h`: what a take writes down for a crash, and a sound file's header put
+  right; `TakeRecovery.h` beside it: the takes put back as their project opens.
 - `src/player/transport/internal/AudioRecorder.h`: arming, the device's inputs the tracks need, `TakeLoop`.
 - `src/player/transport/internal/Capture.h`, `CountIn.h`; `src/model/transport/internal/Metronome.h`, `Playhead.h`
   (`movePlayhead()`).
@@ -341,7 +385,7 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
 - `src/engine/core/Recording.h`: what the engine records of a take; `src/engine/transport/Click.h`: the click.
 - `src/ui/components/ArmButton.h`, `src/ui/playlist/PlaylistRecording.cpp`, `src/ui/shell/TopBar.h` (Record and its
   menu).
-- Tests: `tests/RecordingTests.cpp`, `tests/AudioRecordingTests.cpp`, `tests/PlaylistTests.cpp`,
-  `tests/MetronomeTests.cpp`.
+- Tests: `tests/RecordingTests.cpp`, `tests/AudioRecordingTests.cpp`, `tests/TakeRecoveryTests.cpp`,
+  `tests/PlaylistTests.cpp`, `tests/MetronomeTests.cpp`.
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH.

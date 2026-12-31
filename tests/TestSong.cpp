@@ -129,8 +129,14 @@ juce::String copyProjectFolder (ProjectContext& context, const Project& project,
     if (const auto* history = getVersionHistory (context))
         history->waitForThread();
 
+    // A message that comes meanwhile may start another write of the versions, which is waited for too.
     waitForVersionsFinished();
-    REQUIRE (dispatchMessagesUntil ([&project] { return ! project.isAutosaving() && ! project.isWritingVersionsNames(); }));
+    REQUIRE (dispatchMessagesUntil (
+        [&]
+        {
+            const auto* history = getVersionHistory (context);
+            return ! project.isAutosaving() && ! project.isWritingVersionsNames() && (history == nullptr || ! history->isWriting());
+        }));
     return copyFolderSayingWhatFailed (from, to);
 }
 

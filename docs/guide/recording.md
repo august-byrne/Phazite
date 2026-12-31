@@ -48,6 +48,8 @@ The arrow beside Record has its options:
 
 Audio is saved as WAV files in the project's Audio folder. If you add notes or an instrument to a track while it records audio, the recording goes on a new track below it.
 
+If Phazite or your computer crashes during a recording, the recording is back when you open the project again. It can lack its last few seconds. Undo takes it out if you don't want it.
+
 Phazite records your keyboard's pedals, wheels, knobs, aftertouch and program changes with the notes. Each keeps the MIDI channel you played it on. Plug-ins hear all of them. Phazite's own instruments don't use aftertouch yet.
 
 **Recording Correction** in the settings shifts audio recordings by a few milliseconds. Use it if they always land early or late.

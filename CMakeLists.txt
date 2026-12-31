@@ -976,12 +976,16 @@ target_sources(phazite_player PRIVATE
     src/player/transport/RecordingModel.cpp
     src/player/transport/RecordingModel.h
     src/player/transport/Take.cpp
+    src/player/transport/TakeJournal.cpp
+    src/player/transport/TakeRecovery.cpp
     src/player/transport/internal/AudioRecorder.h
     src/player/transport/internal/Capture.h
     src/player/transport/internal/CountIn.h
     src/player/transport/internal/Playback.h
     src/player/transport/internal/Recording.h
-    src/player/transport/internal/Take.h)
+    src/player/transport/internal/Take.h
+    src/player/transport/internal/TakeJournal.h
+    src/player/transport/internal/TakeRecovery.h)
 
 # What the whole app shares (they use the player and the model, which never use them).
 add_library(phazite_services STATIC)
@@ -2535,6 +2539,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestPlugin.cpp
         tests/TestPlugin.h
         tests/TestProgramTests.cpp
+        tests/TakeRecoveryTests.cpp
         tests/TempoLaneTests.cpp
         tests/TempoMapValueTests.cpp
         tests/TempoTests.cpp

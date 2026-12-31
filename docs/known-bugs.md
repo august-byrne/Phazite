@@ -24,7 +24,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303, 304, 307 and 308.
+  271, 284, 285, 288, 289, 302, 303, 304, 307, 308 and 313.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -180,6 +180,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   renamed since the export always did the same. An Undo puts all of it back, and an import against the version it was
   exported from is safe. To fix it: match what a name leaves by the tracks' order and what they hold, or write a name of
   each track's own that both files keep.
+- **313. A project file renamed to begin with "~" has its autosave and backups written elsewhere on Linux and macOS**
+  (2026-12-31, found by reading). There `juce::File::getChildFile()` takes a name that begins with "~" for the path of a
+  user's home folder, whatever folder it is asked of. Phazite gives no file such a name (`makeUsableFileName()`,
+  `src/model/base/WholeFile.h`), but a user can rename `Song.phazite` to `~Song.phazite`. Its autosave
+  (`Project::getAutosaveFile()`), its backups and what its takes write down for a crash
+  (`Project::getNewTakeJournalFile()`, all in `src/model/project/Project.cpp`) then go into the folder Phazite was
+  started in, not into the project's `Backups`, where another project of that name finds them too. To fix it: make a
+  file of a folder and a name in one function of the model's, which joins the two as text, and use it wherever the name
+  comes from a file's; with a test of a project renamed so.
 
 ## Versions
 

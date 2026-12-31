@@ -223,12 +223,16 @@ std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, con
                                                   TrackID* madeBefore)
 {
     const auto rate = take.sampleRate;
+    const auto keepNothing = [&]() -> std::vector<juce::Range<std::int64_t>>
+    {
+        if (! take.keepsFile)
+            file.deleteFile();
+
+        return {};
+    };
 
     if (! hasInputs (song, track))
-    {
-        file.deleteFile();
-        return {};
-    }
+        return keepNothing();
 
     // What the file holds of the recording, in the song's samples as if nothing looped: from where recording started (what
     // came in first was played earlier, which the input brought in late, after the file's lead of silence) to where it
@@ -239,10 +243,7 @@ std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, con
     const auto seconds = [rate] (std::int64_t samples) { return (double) samples / rate; };
 
     if (take.frames <= take.lead || seconds (last - first) < shortestRecording)
-    {
-        file.deleteFile();
-        return {};
-    }
+        return keepNothing();
 
     const auto name = getTrackName (song, track);
 
@@ -316,10 +317,7 @@ std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, con
         const auto out = std::min (to, seconds (take.punch->getEnd()));
 
         if (out - in < shortestRecording)
-        {
-            file.deleteFile();
-            return {};
-        }
+            return keepNothing();
 
         const auto half = crossfadeSeconds / 2.0;
         const auto clipStart = std::max (from, in - half), clipEnd = std::min (to, out + half);

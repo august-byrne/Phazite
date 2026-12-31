@@ -39,6 +39,7 @@ class AudioRecorder;
 class PlaybackHost;
 class ProjectContext;
 class Take;
+class TakeJournals;
 
 class PlaybackSession : private Song::ParameterListener,
                         private Song::HistoryListener,
@@ -119,6 +120,11 @@ public:
     // records, if any.
     std::vector<Take*> getTakesShown();
 
+    // What its takes write down as they record, for a crash (player/transport/internal/TakeJournal.h): the session's timer has
+    // the one it records do so, a few dozen times a second. For tests: that done now, and all of it in the file.
+    TakeJournals& getJournals() noexcept { return *journals; }
+    void writeJournalNow();
+
     // The playhead put elsewhere while it records, as locate() puts it: recording goes on from there, as Ableton Live's does
     // after a jump. Another take starts where the playhead lands, to the sample, if anything would still record: given to
     // the engine before the take ends, so that nothing after the jump is missed while the message thread finishes it
@@ -149,6 +155,7 @@ public:
     int getInputLatency() const noexcept;
     int getOutputLatency() const noexcept;
     const std::deque<engine::Engine::PlayedEvent>& getPlayedEvents();
+    std::uint64_t countPlayedEvents() const noexcept; // in all, those the last of them (PlaybackHost.h)
     void keepPlayedFrom (std::optional<std::int64_t> clock);
 
     // Live MIDI (the computer keyboard and the MIDI inputs, player/engine/internal/AudioIO.h) plays the track it goes to
@@ -257,6 +264,7 @@ private:
 
     std::vector<GuideNote> guideNotes; // each track's sounding
 
+    std::unique_ptr<TakeJournals> journals; // which the takes write into: they go first
     std::unique_ptr<Take> take;
     std::vector<std::unique_ptr<Take>> takesToPlace; // ended during a drag (placeTake())
     void tellDeviceStarted (double recordedAt);      // that recording stopped as the device started again

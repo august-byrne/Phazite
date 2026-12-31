@@ -15,6 +15,7 @@
 #include "player/transport/internal/AudioRecorder.h"
 #include "player/transport/internal/Playback.h"
 #include "player/transport/internal/Take.h"
+#include "player/transport/internal/TakeJournal.h"
 
 #include <PhaziteText/player-playback.h>
 #include <PhaziteText/player-transport.h>
@@ -54,6 +55,7 @@ PlaybackSession::PlaybackSession (Song& s, PlaybackHost& h)
                   onProblem (title, message);
           })
 {
+    journals = std::make_unique<TakeJournals> (s);
     recorder = std::make_unique<AudioRecorder> (*this);
     plugins.setListener (this);
     player.readLive (host.getFileReader(), host.getEngine().getBlocksPlayed());
@@ -393,6 +395,14 @@ void PlaybackSession::placeTakesNow()
     }
 }
 
+void PlaybackSession::writeJournalNow()
+{
+    if (take != nullptr)
+        take->keepJournal();
+
+    journals->waitUntilWritten();
+}
+
 std::vector<Take*> PlaybackSession::getTakesShown()
 {
     std::vector<Take*> shown;
@@ -471,6 +481,11 @@ int PlaybackSession::getOutputLatency() const noexcept
 const std::deque<engine::Engine::PlayedEvent>& PlaybackSession::getPlayedEvents()
 {
     return host.getPlayedEvents();
+}
+
+std::uint64_t PlaybackSession::countPlayedEvents() const noexcept
+{
+    return host.countPlayedEvents();
 }
 
 void PlaybackSession::keepPlayedFrom (std::optional<std::int64_t> clock)
@@ -586,6 +601,9 @@ void PlaybackSession::timerCallback()
         stopPlaying (*song);
         return;
     }
+
+    if (take != nullptr)
+        take->keepJournal();
 
     // What the song's devices let go of on the audio thread (a sound swapped out), freed without waiting for the next given.
     player.releaseUnused();

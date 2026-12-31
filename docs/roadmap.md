@@ -136,7 +136,7 @@ in [performance.md](performance.md); and the speed gates pass.
 | Step | Size | What | Done when |
 |---|---|---|---|
 | S5.1 | L | Stretched, pitched and reversed clips heard at once; then stretch modes and a formant switch | A warp marker dragged is heard on the next play, before any render finishes |
-| S5.5 | M | Recording keeps a note played just before the take starts; an input meter; pre-roll; a key that drops the take being recorded and records it again from where it began; takes that survive a full disk and a crash | A take cut off by ending Phazite is offered when the project reopens |
+| S5.5 | M | Recording: an input meter; pre-roll; a key that drops the take being recorded and records it again from where it began (built: a note played just before the take starts is kept, and takes survive a full disk, a crash and a power cut) | The key leaves no clip and no file of the take it dropped |
 | S5.6 | M | Arming never reopens the audio device; automation written where it is heard (held live notes end when the track changes: built in S1.1) | Arming a track during playback makes no gap in the sound |
 | S5.8 | M | MIDI import of every track of a file; MIDI export; range and loop export; project templates; warp markers written into and read from DAWproject files | A clip exported as a MIDI file and imported again holds the same notes |
 | S5.9 | M | Devices moved, copied, duplicated and deleted between tracks, by commands and by dragging | A device dragged to another strip keeps its automation and modulation |

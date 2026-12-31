@@ -20,11 +20,14 @@
 // (a downbeat played a little early after the count-in), and the sustain pedal, the mod wheel and every other controller,
 // the pitch bend, the keys' pressure (the channel's, and each note's: aftertouch) and program changes played on the track
 // go into its clips beside them, as a MIDI file's import makes them: each on the MIDI channel it was played on, and what a
-// take keeps and lets go of for each controller, for each channel.
+// take keeps and lets go of for each controller, for each channel. As it records it writes down what a crash would lose of
+// it (TakeJournal.h), which makes it again when the project opens (recover()).
 #pragma once
 
 #include "AudioRecorder.h"
+#include "TakeJournal.h"
 #include "devices/core/Processor.h"
+#include "engine/core/Engine.h"
 #include "engine/core/TempoMap.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
@@ -34,6 +37,8 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -71,6 +76,15 @@ public:
     // isn't open to record. It keeps the notes played (keepPlayed()) once the one before is finished.
     static std::unique_ptr<Take> start (PlaybackSession&, Take* goesOnFrom = nullptr);
 
+    // One that a crash cut off, made again of what it wrote down (TakeRecovery.h), once it had started: ended where its
+    // journal and its sound files end, of which it is told how many frames each input's plays (mendWavFile()), 0 for one that
+    // can't be used; to be placed, on the tracks that the function given names for those it was recorded on (for notes, or for
+    // audio), asked only for those that something goes on. The journal, by its file, is the song's own from then on. Nothing
+    // if nothing was recorded. None of its sound files goes, whatever is kept of it.
+    using FindTrack = std::function<TrackID (const TakeJournal::Track&, bool midi)>;
+    static std::unique_ptr<Take> recover (PlaybackSession&, const juce::File& journalFile, const TakeJournal&,
+                                          const std::vector<std::int64_t>& frames, const FindTrack&);
+
     // The armed tracks whose inputs it records.
     std::vector<TrackID> getInputTracks() const;
 
@@ -89,6 +103,14 @@ public:
     // 175), as nothing lets go between the parts of one take. And the tracks the one before's audio went on where its armed
     // tracks could no longer hold it, which this one's goes on too (placeTake()).
     void followOn (const Take& before);
+
+    // The tracks it was recorded on that something of it was put into the song from, once it was placed (what went on a new
+    // track beside one that could no longer hold it counts for that one).
+    std::vector<TrackID> getTracksPlaced() const;
+
+    // Writes down what has come in since the last time (TakeJournal.h): what was played, and how long it is, about once a
+    // second. The session's timer calls it while it records, and so does its end.
+    void keepJournal();
 
     // Whether a write of one of its files failed (a full drive), after which nothing more is written into any of them: the
     // session stops recording (any thread).
@@ -187,9 +209,22 @@ private:
     std::optional<TakeLoop> looped;             // the loop in the song's samples, as the engine plays it
     std::int64_t audioShift = 0, midiShift = 0; // how late an input's sound and a note come in, in samples
     bool finished = false;
+    bool isRecovered = false; // recover()'s
+
+    // The journal, none for a song without a file; how many of the notes played were looked at for it
+    // (PlaybackSession::countPlayedEvents()); and how long the take was as that was written down last, and as the journal was
+    // last written out to the drive: -1 before it started.
+    std::unique_ptr<TakeJournalWriter> journal;
+    std::uint64_t playedInJournal = 0;
+    std::int64_t lengthInJournal = -1, lengthOnDrive = -1;
+    void beginJournal();
+    void keepJournal (bool isWhole);
 
     // A sample of the song, as the engine places a beat.
     std::int64_t toSample (BeatPosition) const;
+
+    // The loop in samples, as the engine plays it (Engine::process() rounds its ends to samples by the plan's tempo).
+    std::optional<TakeLoop> getLoopInSamples() const;
 
     // The time round a looped range that the take has got to, once so many samples have been heard of it: that of the last
     // one (TakeLoop::getRound()); 0 without a loop.
@@ -246,6 +281,8 @@ private:
         bool looped = false;
         std::vector<PlayedControl> controls {}, carried {}, released {};
         std::array<ChannelEnd, 16> ends {}; // each MIDI channel's, by its number less 1
+
+        bool isPlayed() const noexcept { return ! notes.empty() || ! controls.empty(); }
     };
 
     // Whether a control carried into a part (or a take) that starts where another ends carries on what that one let go of at
@@ -259,7 +296,8 @@ private:
     // earlyNoteSeconds before the start (or the punched range's) starts there, but not for a take that goes on after a jump,
     // whose take before kept it. The controls go the same way, a controller's value that repeats the one before it left
     // out.
-    std::vector<PlayedNotes> collectNotes (std::int64_t startSample, std::int64_t startClock, std::int64_t length);
+    using PlayedEvents = std::deque<engine::Engine::PlayedEvent>;
+    std::vector<PlayedNotes> collectNotes (const PlayedEvents&, std::int64_t startSample, std::int64_t startClock, std::int64_t length);
     static constexpr double earlyNoteSeconds = 0.1;
     bool afterJump = false; // it goes on from another after a jump
 

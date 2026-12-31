@@ -572,6 +572,10 @@ juce::String makeUsableFileName (const juce::String& name)
     if (legal.containsChar ('.') && legal.containsOnly (". "))
         legal = legal.replaceCharacter ('.', '_');
 
+    // On Linux and macOS a path that begins with "~" starts at a user's home folder, for juce::File too.
+    if (legal.startsWithChar ('~'))
+        legal = "_" + legal.substring (1);
+
     // A name's trailing dots and spaces left out on every system, as Windows leaves them out (but of spaces alone).
     if (const auto trimmed = legal.trimCharactersAtEnd (". "); trimmed.isNotEmpty())
         legal = trimmed;

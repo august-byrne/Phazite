@@ -134,8 +134,8 @@ jobs:
   windows:
     name: Windows (${{ matrix.preset }})
     runs-on: windows-2025-vs2026 # Visual Studio 2026, which cmake/toolchains/windows-msvc.cmake requires
-    # A build without the compiler cache and the tests take about an hour at most; a hang ends here.
-    timeout-minutes: 120
+    # A build without the compiler cache and the tests take almost two hours (windows-profile); a hang ends here.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:

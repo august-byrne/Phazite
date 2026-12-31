@@ -112,6 +112,9 @@ public:
     const std::deque<engine::Engine::PlayedEvent>& getPlayedEvents();
     void keepPlayedFrom (std::optional<std::int64_t> clock) { keepFrom = clock; } // older ones too, while a take records
 
+    // How many there have been in all as they were last asked for, the last of them those kept: what tells the new ones.
+    std::uint64_t countPlayedEvents() const noexcept { return playedCount; }
+
     // Where the instruments the songs' samplers name load (player/devices/internal/SamplerInstruments.h), two at a time, for
     // every project: a load nothing holds any more stops between two pieces of what it reads, and those still running as
     // Phazite closes are asked to stop and waited for (a piece each at most).
@@ -146,6 +149,7 @@ private:
     std::vector<int> openInputs;                                       // each open input's channel, as the device hands them
     std::array<const float*, engine::Engine::maximumInputs> inputs {}; // the audio thread's: by their channels
     std::deque<engine::Engine::PlayedEvent> played;
+    std::uint64_t playedCount = 0;
     std::optional<std::int64_t> keepFrom;
     std::vector<engine::Engine::PlayedEvent> taking;
 

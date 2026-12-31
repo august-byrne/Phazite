@@ -324,7 +324,10 @@ void PlaybackHost::timerCallback()
 const std::deque<engine::Engine::PlayedEvent>& PlaybackHost::getPlayedEvents()
 {
     for (auto taken = engine.takePlayed (taking); taken > 0; taken = engine.takePlayed (taking))
+    {
         played.insert (played.end(), taking.begin(), taking.begin() + taken);
+        playedCount += (std::uint64_t) taken;
+    }
 
     // The last 30 seconds by the engine's clock.
     auto oldest = engine.getClock() - (std::int64_t) (30.0 * engine.getSampleRate());

@@ -2,10 +2,12 @@
 #include "internal/Take.h"
 #include "internal/AudioRecorder.h"
 #include "internal/Recording.h"
+#include "internal/TakeJournal.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Numbers.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/TempoMapValue.h"
 #include "model/notes/internal/Notes.h"
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Loop.h"
@@ -44,6 +46,9 @@ namespace
     constexpr int writeEveryMilliseconds = 20;
 
     constexpr double sixteenthInBeats = 0.25; // as Capture quantizes (Capture.h)
+
+    // How often a take is written out to the drive as it records, in seconds: the most of it that a power cut takes.
+    constexpr double secondsBetweenDriveWrites = 5.0;
 
     // Whether a take's notes can go on a track: not a folder (nor the master), by its kind.
     bool holdsTakes (const Song& song, TrackID track)
@@ -219,6 +224,7 @@ struct Take::AudioTake
     // that came in and silence for those lost.
     std::int64_t lead = -1; // until it is written
     std::int64_t written = 0;
+    std::int64_t inHeader = 0; // how many of them the file's header says there are
 
     // Each stretch of frames of the file that was lost, and written as silence: the writing thread's, then the message
     // thread's at the end.
@@ -258,6 +264,17 @@ struct Take::AudioTake
         }
 
         written += count;
+
+        // About once a second its header says how much it holds, which is otherwise written as the file is closed: a crash
+        // leaves a file that plays, but for its last second (which mendWavFile() finds again: TakeJournal.h).
+        if ((double) (written - inHeader) >= writer->getSampleRate())
+        {
+            inHeader = written;
+
+            if (! writer->flush())
+                failed->store (true);
+        }
+
         return true;
     }
 
@@ -451,11 +468,7 @@ std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
     else if (isLoopOn (song) && ! doesLoopFollowSong (song))
         take->loop = getLoopBeats (song);
 
-    // The loop in samples, as the engine plays it (Engine::process() rounds its ends to samples by the plan's tempo).
-    if (take->loop.has_value())
-        if (const TakeLoop range { take->toSample (take->loop->getStart()), take->toSample (take->loop->getEnd()) }; range.getLength() > 0)
-            take->looped = range;
-
+    take->looped = take->getLoopInSamples();
     take->midiTrack = session.recordsLiveTrack() ? getLiveMidiTrack (song) : TrackID();
 
     // The controllers and the bend as they are now on live MIDI's track: the take before's state (after a jump), then what
@@ -564,7 +577,150 @@ std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
     if (! take->audio.empty())
         take->writer = std::make_unique<Writer> (*take);
 
+    take->beginJournal();
     return take;
+}
+
+std::unique_ptr<Take> Take::recover (PlaybackSession& session, const juce::File& journalFile, const TakeJournal& left,
+                                     const std::vector<std::int64_t>& frames, const FindTrack& findTrack)
+{
+    jassert (left.start.has_value() && frames.size() == left.inputs.size());
+    const auto recordings = getRecordingsFolder (session.getSong());
+
+    std::unique_ptr<Take> take (new Take (session));
+    take->finished = true; // the engine records nothing of it, and nothing more is written into its files
+    take->isRecovered = true;
+    take->rate = left.rate;
+    take->tempo.emplace (left.tempos, left.signatures, left.rate);
+    take->afterJump = left.afterJump;
+    take->punch = left.punch;
+    take->loop = left.loop;
+    take->looped = take->getLoopInSamples();
+    take->audioShift = left.audioShift;
+    take->midiShift = left.midiShift;
+    take->heldAtStart.fill (-1);
+
+    for (const auto& control : left.held)
+        take->heldAtStart[getKey (control.kind, control.number, control.channel)] = control.value;
+
+    // As long as the longest of what it says: how long it had got, what was played last, that too, and what its files hold.
+    const auto [startSample, startClock] = *left.start;
+    const auto lead = take->getLead (startSample);
+    auto length = left.played.empty() ? left.length : std::max (left.length, left.played.back().clock - startClock + 1);
+
+    for (std::size_t i = 0; i < frames.size(); ++i)
+    {
+        if (frames[i] <= lead)
+            continue; // nothing had come in, or nothing can be used
+
+        const auto& input = left.inputs[i];
+        auto audio = std::make_unique<AudioTake>();
+        audio->track = findTrack (input.track, false);
+        audio->file = recordings.getChildFile (input.file);
+        audio->failed = &take->writeFailed;
+        audio->lead = lead;
+        audio->written = frames[i];
+        length = std::max (length, frames[i] - lead);
+        take->audio.push_back (std::move (audio));
+    }
+
+    // One past the longest song there is: numbers no take wrote.
+    if (take->tempo->toBeats ((double) (startSample + length)) > schema::maxBeats)
+        return nullptr;
+
+    // What was played, collected by the track it names, then put on the one found for it.
+    take->midiTrack = left.midi.has_value() ? left.midi->id : TrackID();
+    auto parts = length > 0 ? take->collectNotes (left.played, startSample, startClock, length) : std::vector<PlayedNotes>();
+    const auto wasPlayed = std::any_of (parts.begin(), parts.end(), [] (const PlayedNotes& part) { return part.isPlayed(); });
+    take->midiTrack = wasPlayed ? findTrack (*left.midi, true) : TrackID();
+
+    if (take->audio.empty() && ! wasPlayed)
+        return nullptr;
+
+    take->ended = Ended { startSample, length, std::move (parts) };
+    take->journal = session.getJournals().goOnWith (journalFile, left);
+    return take;
+}
+
+void Take::beginJournal()
+{
+    const auto& song = session.getSong();
+    const auto describe = [&song] (TrackID track) { return TakeJournal::Track { track, getTrackName (song, track) }; };
+
+    TakeJournal begun;
+    begun.made = juce::Time::currentTimeMillis();
+    begun.rate = rate;
+    begun.punch = punch;
+    begun.loop = loop;
+    begun.audioShift = audioShift;
+    begun.midiShift = midiShift;
+    begun.afterJump = afterJump;
+
+    for (const auto& entry : getTempoMapValue (song).tempos)
+        begun.tempos.push_back ({ entry.beat.inBeats(), entry.bpm, entry.curve });
+
+    for (const auto& entry : getTempoMapValue (song).signatures)
+        begun.signatures.push_back ({ entry.beat.inBeats(), entry.numerator, entry.denominator });
+
+    if (midiTrack.isValid())
+    {
+        begun.midi = describe (midiTrack);
+
+        for (int channel = 1; channel <= 16; ++channel)
+            for (const auto kind : { ControlKind::controller, ControlKind::pitchWheel, ControlKind::channelPressure,
+                                     ControlKind::aftertouch, ControlKind::programChange })
+                for (int number = 0; number < (hasNumber (kind) ? 128 : 1); ++number)
+                    if (const auto value = heldAtStart[getKey (kind, number, channel)]; value >= 0)
+                        begun.held.push_back ({ {}, kind, number, value, channel });
+    }
+
+    for (const auto& take : audio)
+        begun.inputs.push_back ({ describe (take->track), take->file.getFileName() });
+
+    journal = session.getJournals().begin (begun);
+}
+
+void Take::keepJournal()
+{
+    keepJournal (false);
+}
+
+void Take::keepJournal (bool isWhole)
+{
+    if (journal == nullptr || finished || recording == nullptr || ! recording->hasStarted())
+        return;
+
+    if (lengthInJournal < 0)
+    {
+        journal->addStart (recording->getStartSample(), recording->getStartClock());
+        lengthInJournal = 0;
+    }
+
+    // What was played since the last time; the first time, from just before the take's start on (keepFrom).
+    const auto length = recording->getLength(); // before what was played by then, which is never later so
+    const auto& played = session.getPlayedEvents();
+    const auto count = session.countPlayedEvents(), first = count - played.size();
+
+    for (auto i = std::max (first, playedInJournal); i < count; ++i)
+        if (const auto& event = played[(size_t) (i - first)];
+            midiTrack.isValid() && event.track == (std::int64_t) midiTrack.getRaw() && event.clock >= keepFrom)
+            journal->addPlayed (event.event, event.clock);
+
+    playedInJournal = count;
+
+    if (isWhole || (double) (length - lengthInJournal) >= rate)
+    {
+        journal->addLength (length);
+        lengthInJournal = length;
+    }
+
+    // Out to the drive at its start, then every few seconds: what a power cut keeps.
+    const auto toDrive = isWhole || lengthOnDrive < 0 || (double) (length - lengthOnDrive) >= secondsBetweenDriveWrites * rate;
+
+    if (toDrive)
+        lengthOnDrive = length;
+
+    journal->write (toDrive);
 }
 
 void Take::keepPlayed()
@@ -617,6 +773,9 @@ void Take::close (bool keep)
             take->file.deleteFile();
     }
 
+    if (! keep && journal != nullptr)
+        journal->drop();
+
     // The engine records nothing more, and the notes played go after 30 seconds again; unless a take that goes on from this
     // one after a jump has the engine already (start()), which keeps them.
     const auto stillRecorded = session.getEngine().getRecording() == recording;
@@ -653,8 +812,10 @@ void Take::end()
         return;
     }
 
-    // The notes, before the engine's notes played are let go of.
-    ended = Ended { startSample, length, collectNotes (startSample, startClock, length) };
+    // The notes, before the engine's notes played are let go of; and the last of them written down, for a crash before a
+    // take that waits for a drag's end is placed.
+    keepJournal (true);
+    ended = Ended { startSample, length, collectNotes (session.getPlayedEvents(), startSample, startClock, length) };
     close (true);
 }
 
@@ -663,6 +824,8 @@ void Take::place()
     if (! ended.has_value() || std::exchange (clipsPlaced, true))
         return;
 
+    auto& song = session.getSong();
+    const auto idCountBefore = song.getIDCount();
     const auto startSample = ended->startSample, length = ended->length;
     placeNotes (ended->parts);
 
@@ -680,11 +843,26 @@ void Take::place()
         place.stop = startSample + length;
         place.loop = looped;
         place.tempo = tempo; // the map its notes are placed by too
+        place.keepsFile = isRecovered;
 
         if (punch.has_value())
             place.punch = juce::Range (toSample (punch->getStart()), toSample (punch->getEnd()));
 
-        take->kept = placeTake (session.getSong(), take->track, take->file, place, &(*madeTracks)[take->track]);
+        take->kept = placeTake (song, take->track, take->file, place, &(*madeTracks)[take->track]);
+    }
+
+    // That the song has it, for a crash that comes after a save or before (TakeRecovery.h): what is saved from now on counts
+    // further than this, also where its clips needed no ID.
+    if (journal != nullptr && ! getTracksPlaced().empty())
+    {
+        if (song.getIDCount() == idCountBefore)
+            song.makeID();
+
+        journal->addPlaced (idCountBefore);
+    }
+    else if (journal != nullptr)
+    {
+        journal->drop();
     }
 
     if (const auto lost = describeLost (startSample); lost.isNotEmpty() && session.onProblem != nullptr)
@@ -692,6 +870,24 @@ void Take::place()
 
     if (const auto failed = describeFailedWrite (startSample); failed.isNotEmpty() && session.onProblem != nullptr)
         session.onProblem (words::recording::stopped, failed);
+}
+
+std::vector<TrackID> Take::getTracksPlaced() const
+{
+    std::vector<TrackID> tracks;
+
+    if (! clipsPlaced)
+        return tracks;
+
+    if (holdsTakes (session.getSong(), midiTrack)
+        && std::any_of (ended->parts.begin(), ended->parts.end(), [] (const PlayedNotes& part) { return part.isPlayed(); }))
+        tracks.push_back (midiTrack);
+
+    for (const auto& take : audio)
+        if (! take->kept.empty())
+            tracks.push_back (take->track);
+
+    return tracks;
 }
 
 juce::String Take::describeFailedWrite (std::int64_t startSample) const
@@ -770,12 +966,22 @@ std::int64_t Take::toSample (BeatPosition beat) const
     return (std::int64_t) std::llround (tempo->toSamples (beat.inBeats()));
 }
 
+std::optional<TakeLoop> Take::getLoopInSamples() const
+{
+    if (loop.has_value())
+        if (const TakeLoop range { toSample (loop->getStart()), toSample (loop->getEnd()) }; range.getLength() > 0)
+            return range;
+
+    return std::nullopt;
+}
+
 int Take::getRoundHeard (std::int64_t heard) const
 {
     return looped.has_value() ? looped->getRound (heard - 1) : 0;
 }
 
-std::vector<Take::PlayedNotes> Take::collectNotes (std::int64_t startSample, std::int64_t startClock, std::int64_t length)
+std::vector<Take::PlayedNotes> Take::collectNotes (const PlayedEvents& events, std::int64_t startSample, std::int64_t startClock,
+                                                   std::int64_t length)
 {
     std::vector<Played> notes;
     std::vector<PlayedControl> controls;               // every one played, before the take's start too
@@ -800,7 +1006,7 @@ std::vector<Take::PlayedNotes> Take::collectNotes (std::int64_t startSample, std
         }
     };
 
-    for (const auto& event : session.getPlayedEvents())
+    for (const auto& event : events)
     {
         const auto at = startSample + (event.clock - startClock) - midiShift;
 
@@ -1390,7 +1596,8 @@ std::vector<RecordingInProgress> Take::getInProgress()
     if (holdsTakes (session.getSong(), midiTrack))
     {
         // (Once it has ended, the engine's notes played may be gone: the notes it kept.)
-        const auto parts = ended.has_value() ? ended->parts : collectNotes (startSample, recording->getStartClock(), length);
+        const auto parts =
+            ended.has_value() ? ended->parts : collectNotes (session.getPlayedEvents(), startSample, recording->getStartClock(), length);
         const auto now = getRoundHeard (startSample + length - midiShift);
 
         for (const auto& part : parts)

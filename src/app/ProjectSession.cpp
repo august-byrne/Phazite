@@ -21,7 +21,9 @@
 #include "player/plugins/internal/PluginHost.h"
 #include "player/plugins/internal/PluginInstances.h"
 #include "player/project/internal/Export.h"
+#include "player/transport/internal/AudioRecorder.h"
 #include "player/transport/internal/Recording.h"
+#include "player/transport/internal/TakeRecovery.h"
 #include "services/Library.h"
 #include "text/Text.h"
 #include "ui/components/DialogKeys.h"
@@ -416,8 +418,9 @@ void ProjectSession::restoreUntitled (const juce::File& file, bool restore, cons
             if (notRestored.isNotEmpty())
                 showError (words::session::titles::couldntRestoreChanges, notRestored);
 
-            // Recordings made after the last autosave, which a crash left out of the song, come back on tracks of their own.
-            const auto recovered = UnsavedFolder::recoverUnusedAudio (restored->getSong());
+            // Sound files that came in after the last autosave, which a crash left out of the song, come back on tracks of
+            // their own; takes where they were recorded (putBackTakes()).
+            const auto recovered = UnsavedFolder::recoverUnusedAudio (restored->getSong(), findFilesOfJournals (restored->getSong()));
             setProject (std::move (restored), std::move (folder));
 
             if (recovered > 0)
@@ -1143,8 +1146,9 @@ void ProjectSession::setSessionEnding (bool ending)
 
 void ProjectSession::closeWithPluginStates (const Ticket& closing, std::function<void (bool)> callback)
 {
-    // Its plug-ins' settings as they gave them, compared with the file's (Project::checkUnsavedChanges()).
-    if (project == nullptr || ! project->checkUnsavedChanges())
+    // Its plug-ins' settings as they gave them, compared with the file's (Project::checkUnsavedChanges()). An untitled song goes
+    // with its folder, so that one is asked about too, though nothing changed, while a recording of it still waits there.
+    if (project == nullptr || ! (project->checkUnsavedChanges() || (isUntitled() && project->hasTakesLeft())))
     {
         SessionState::end (closing);
         callback (true);
@@ -1581,6 +1585,40 @@ void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::uniqu
 
     if (onProjectChanged != nullptr)
         onProjectChanged();
+
+    putBackTakes();
+}
+
+void ProjectSession::putBackTakes()
+{
+    auto* session = getSession (context);
+
+    if (project == nullptr || session == nullptr)
+        return;
+
+    const auto takes = recoverTakes (*session, project->getIDCountAsOpened());
+    const auto folder = getRecordingsFolder (project->getSong()).getFullPathName();
+    project->setTakesLeft (takes.journalsLeft);
+
+    if (! takes.tracks.isEmpty())
+        showNotice (words::session::titles::recordingsRecovered, words::session::messages::takesBack (text::joinList (takes.tracks)));
+
+    // What isn't back stays on the screen until it is closed.
+    if (takes.isOneWaiting)
+        showError (words::session::titles::recordingWaits,
+                   isUntitled() ? words::session::messages::takeWaitsUntitled : words::session::messages::takeWaits);
+
+    if (! takes.lostSound.isEmpty())
+        showError (words::session::titles::soundNotRecovered,
+                   words::session::messages::soundLost (text::joinList (takes.lostSound), folder));
+
+    if (! takes.setAside.isEmpty())
+        showError (words::session::titles::recordingLeftOut,
+                   words::session::messages::takesLeftOut (mostRecoveries, text::joinList (takes.setAside), folder));
+
+    if (! takes.notesSetAside.isEmpty())
+        showError (words::session::titles::recordingLeftOut,
+                   words::session::messages::notesLeftOut (mostRecoveries, text::joinList (takes.notesSetAside)));
 }
 
 void ProjectSession::showNotice (const juce::String& title, const juce::String& message)

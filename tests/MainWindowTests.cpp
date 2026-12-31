@@ -2785,6 +2785,15 @@ juce::String makeBranches (phazite::ProjectContext& context)
 }
 
 const auto noSave = [] (std::function<void (bool)> then) { then (true); };
+
+// The versions' reads held where they start while it lives, or until they are let go.
+struct HeldReads
+{
+    HeldReads() { phazite::VersionHistory::holdReadsForTests = true; }
+    ~HeldReads() { letGo(); }
+
+    void letGo() { phazite::VersionHistory::holdReadsForTests = false; }
+};
 } // namespace
 
 TEST_CASE ("A read of the versions holds the window with the one hold: Space plays and stops, and Escape before its window cancels it")
@@ -2798,7 +2807,7 @@ TEST_CASE ("A read of the versions holds the window with the one hold: Space pla
     auto* peer = screen.window->getPeer();
     REQUIRE (peer != nullptr);
     const juce::KeyPress space (juce::KeyPress::spaceKey);
-    phazite::VersionHistory::holdReadsForTests = true; // the read held where it starts
+    HeldReads reads;
 
     REQUIRE (phazite::switchBranch (context, main, noSave));
     REQUIRE (phazite::InputHold::isHold (juce::Component::getCurrentlyModalComponent()));
@@ -2814,7 +2823,7 @@ TEST_CASE ("A read of the versions holds the window with the one hold: Space pla
     // Escape, before a progress window shows: the read's Cancel, the song and the branch as they were.
     peer->handleKeyPress (juce::KeyPress (juce::KeyPress::escapeKey));
     CHECK (juce::Component::getCurrentlyModalComponent() == nullptr);
-    phazite::VersionHistory::holdReadsForTests = false;
+    reads.letGo();
     REQUIRE (phazite::test::waitForVersionHistory (context));
     CHECK (phazite::getCurrentBranch (context)->id == idea);
 }
@@ -2834,7 +2843,7 @@ TEST_CASE ("A read of the versions and audio work, one after the other: each win
     const auto track = phazite::getAllPlaylistTracks (context).back();
     const auto sound = phazite::test::writeSound (screen.temp.folder.getChildFile ("Take.wav"), 2.0);
     ReadGate gate (work);
-    phazite::VersionHistory::holdReadsForTests = true;
+    HeldReads reads;
     const auto readsWindow = "Reading branch 'main'";
 
     SUBCASE ("The import's window first: the read's waits for it")
@@ -2863,7 +2872,7 @@ TEST_CASE ("A read of the versions and audio work, one after the other: each win
     CHECK_FALSE (isShowing (screen, readsWindow));
     CHECK_FALSE (isShowing (screen, "Importing Take.wav"));
     CHECK (juce::Component::getCurrentlyModalComponent() == nullptr);
-    phazite::VersionHistory::holdReadsForTests = false;
+    reads.letGo();
     gate.letGo = true;
     phazite::test::waitForAudioWork (context);
     REQUIRE (phazite::test::waitForVersionHistory (context));

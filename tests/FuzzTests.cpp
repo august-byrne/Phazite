@@ -7,6 +7,7 @@
 #include "CatalogueTestHelpers.h"
 #include "ChatStreams.h"
 #include "ControlMessages.h"
+#include "EnginePlayback.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
 #include "RealPaths.h"
@@ -50,6 +51,8 @@
 #include "model/project/internal/DawProject.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/TransportModel.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/PieceStore.h"
@@ -58,9 +61,17 @@
 #include "model/versions/internal/VersionStore.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "player/engine/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
 #include "player/engine/internal/PluginScanner.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
 #include "player/playback/internal/SongPlayer.h"
 #include "player/project/internal/Mp3Writer.h"
+#include "player/transport/RecordingModel.h"
+#include "player/transport/internal/Playback.h"
+#include "player/transport/internal/Recording.h"
+#include "player/transport/internal/TakeJournal.h"
+#include "player/transport/internal/TakeRecovery.h"
 #include "sandbox/core/BlockChannel.h"
 #include "sandbox/core/PluginInfo.h"
 #include "sandbox/core/Protocol.h"
@@ -2797,6 +2808,147 @@ TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a le
                    for (size_t i = 0; i < hits->size(); ++i)
                        if (! std::isfinite ((*hits)[i]) || (*hits)[i] < 0.0 || (i > 0 && (*hits)[i] < (*hits)[i - 1]))
                            return "hits out of time or order";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: what a take wrote down before a crash, and its sound files, come back as a song that holds together, or not at all")
+{
+    // A take of a track's notes and of an input, round a looped range from before it, as a crash leaves it: its journal and its
+    // sound file, whose header says less than it holds.
+    using phazite::test::EnginePlayback;
+    phazite::test::TestSong song;
+    const auto voice = song.addTrack ("Voice");
+    song.setTempo (120.0);
+    song.setSwitch ("transport.metronome", true);
+    song.setSwitch ("transport.countIn", false);
+    song.setInstrument (song.firstTrack, phazite::devices::Synth::typeID);
+    phazite::setTrackInput (song.context, voice, "1");
+    phazite::setArmed (song.context, voice, true);
+    phazite::loopBeatRange (*phazite::findSong (song.context), 0.5, 1.0);
+    song.context.getSongHistory()->clear();
+
+    const auto& project = song.getProject();
+    const auto audio = project.getAudioFolder();
+    auto& session = *phazite::getSession (song.context);
+    juce::MemoryBlock journal, sound;
+    juce::File journalFile, soundFile;
+
+    {
+        EnginePlayback playback { EnginePlayback::Input::loopback };
+        auto& host = phazite::getPlaybackHost (phazite::test::getEngineContext());
+        const auto send = [&] (const juce::MidiMessage& message)
+        { host.getEngine().playLive ((std::int64_t) song.firstTrack.getRaw(), *phazite::engine::toNoteEvent (message, 0)); };
+        phazite::routeLiveMidiInput (*phazite::findSong (song.context)); // onto the track with an instrument
+        playback.play (0.01);
+        phazite::startRecording (*phazite::findSong (song.context));
+
+        for (const auto pitch : { 60, 64 })
+        {
+            playback.play (0.1);
+            send (juce::MidiMessage::noteOn (1, pitch, 0.8f));
+            send (juce::MidiMessage::controllerEvent (1, 64, 127));
+            playback.play (0.1);
+            send (juce::MidiMessage::noteOff (1, pitch));
+            send (juce::MidiMessage::pitchWheel (1, 9000 + pitch));
+        }
+
+        REQUIRE (phazite::isRecording (song.context));
+        session.writeJournalNow();
+        const auto journals = phazite::Project::findTakeJournals (project.getFile());
+        const auto sounds = audio.findChildFiles (juce::File::findFiles, false);
+        REQUIRE (journals.size() == 1);
+        REQUIRE (sounds.size() == 1);
+        journalFile = journals.front();
+        soundFile = sounds.getFirst();
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&] { return soundFile.getSize() >= 104 + 3 * host.getEngine().getRecording()->getLength(); }));
+        journal = readBytes (journalFile);
+        sound = readBytes (soundFile);
+        phazite::stopPlaying (*phazite::findSong (song.context));
+        phazite::undo (*phazite::findSong (song.context));
+    }
+
+    // Its files as they are given, and what comes back of them; then all of it gone again.
+    const auto recover = [&] (const juce::MemoryBlock& journalBytes, const juce::MemoryBlock& soundBytes)
+    {
+        const auto written = journalFile.replaceWithData (journalBytes.getData(), journalBytes.getSize())
+                             && soundFile.replaceWithData (soundBytes.getData(), soundBytes.getSize());
+        auto& opened = *phazite::findSong (song.context);
+        const auto back = phazite::recoverTakes (session, opened.getIDCount());
+        auto problems = fuzz::joinProblems (findSongProblems (opened));
+
+        // Whatever the journal says, a sound file that holds any stays: this one, whose journal may name another.
+        if (problems.empty() && written && (! soundFile.existsAsFile() || soundFile.getSize() < (juce::int64) soundBytes.getSize()))
+            problems = "the sound file gone, or shorter";
+
+        if (problems.empty() && back.tracks.isEmpty() == song.context.getSongHistory()->canUndo())
+            problems = "tracks named without a step, or a step without them";
+
+        while (song.context.getSongHistory()->canUndo())
+            phazite::undo (opened);
+
+        song.context.getSongHistory()->clear();
+        soundFile.deleteFile();
+
+        for (const auto& left : phazite::Project::findTakeJournals (project.getFile()))
+            left.deleteFile();
+
+        return std::pair (written ? back.tracks.size() : -1, problems);
+    };
+
+    const auto [tracks, problems] = recover (journal, sound);
+    CHECK (tracks == 2);
+    CHECK (problems == std::string());
+
+    fuzz::runRounds ("takes cut off", 300,
+                     [&] (fuzz::Mutator& mutator, juce::MemoryBlock& fed) -> std::string
+                     {
+                         // Mostly the journal: as its lines say other things, or as bytes. Else the sound's first ones.
+                         const auto what = mutator.random.nextInt (8);
+
+                         if (what > 0)
+                         {
+                             fed = mutator.mutate (journal, what > 2 ? fuzz::Shape::json : fuzz::Shape::bytes);
+                             return recover (fed, sound).second;
+                         }
+
+                         juce::MemoryBlock header (sound.getData(), 200);
+                         fed = mutator.mutateBytes (header);
+                         auto whole = fed;
+                         whole.append (juce::addBytesToPointer (sound.getData(), 200), sound.getSize() - 200);
+                         return recover (journal, whole).second;
+                     });
+
+    // The header alone: what is put right is its two lengths and a byte at the end, once.
+    TemporaryFolder temporary;
+    const auto file = temporary.folder.getChildFile ("Fuzzed.wav");
+    fuzz::run ("takes' sound files", { juce::MemoryBlock (sound.getData(), 1001) }, fuzz::Shape::bytes, 400,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! file.replaceWithData (input.getData(), input.getSize()))
+                       return {};
+
+                   const auto told = phazite::mendWavFile (file);
+                   const auto mended = readBytes (file);
+                   const auto same = std::min (input.getSize(), mended.getSize());
+                   auto changed = 0;
+
+                   for (std::size_t i = 0; i < same; ++i)
+                       changed += input[i] != mended[i] ? 1 : 0;
+
+                   if (mended.getSize() < input.getSize() || mended.getSize() > input.getSize() + 1 || changed > 16)
+                       return "more changed than its lengths: " + std::to_string (changed) + " bytes";
+
+                   if (told.state != phazite::TakeSound::State::plays && (told.frames != 0 || ! (mended == input)))
+                       return "a file that isn't a take's changed, or plays";
+
+                   if (told.frames < 0 || told.frames * 3 > (std::int64_t) input.getSize())
+                       return "frames it can't hold: " + std::to_string (told.frames);
+
+                   if (phazite::mendWavFile (file) != told || ! (readBytes (file) == mended))
+                       return "mended twice, it changed again";
 
                    return {};
                });

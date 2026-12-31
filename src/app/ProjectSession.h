@@ -260,6 +260,10 @@ private:
 
     // The project, and the folder it was made in if it was untitled, deleted once the project has closed.
     void setProject (std::unique_ptr<Project>, std::unique_ptr<UnsavedFolder> = {});
+
+    // Puts back into the song just opened what a crash or a power cut kept out of it of its recordings, and says so
+    // (player/transport/internal/TakeRecovery.h).
+    void putBackTakes();
     juce::Result createUntitled (const juce::String& name, const std::function<void (Song&)>& addContent);
 
     // Opening's steps, each given the opening's ticket at the step it is (SessionState::Doing::opening), which ends where

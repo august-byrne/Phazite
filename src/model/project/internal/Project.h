@@ -87,8 +87,8 @@ void setLeftoverCopyRemoval (std::function<bool (const juce::File&)> removal);
 //   Audio/           recordings and imported audio
 //   Generated/       sounds made by Phazite's generators
 //   Renders/         exports: the song, and its stems
-//   Backups/         earlier versions of the project file, kept by age (a backup: below, before tellBackupOutcome()), and
-//                    the autosave
+//   Backups/         earlier versions of the project file, kept by age (a backup: below, before tellBackupOutcome()), the
+//                    autosave, and while a take records, its journal (findTakeJournals())
 //   Cache/           frozen tracks' files (model/mixer/internal/Freeze.h) and renders of stretched audio clips (the song's
 //                    cache folder). Closing the project deletes what nothing in it uses any more. Only the clips' renders
 //                    can always be made again: a frozen track's file may be all that is left of a plug-in this computer
@@ -132,12 +132,32 @@ public:
     static bool hasNewerAutosave (const juce::File& projectFile);
 
     static juce::File getAutosaveFile (const juce::File& projectFile);
+
+    // What the takes recorded in the project write down as they record, for a crash (player/transport/internal/TakeJournal.h):
+    // a file each, beside the autosave and named after the project's file as it is ("<name> (recording <when>).jsonl"), so
+    // that each project's file finds its own. Those there, by name, but for links to other places; and one that isn't there
+    // yet, for the next. Any thread.
+    static std::vector<juce::File> findTakeJournals (const juce::File& projectFile);
+    static juce::File getNewTakeJournalFile (const juce::File& projectFile);
+
+    // Which of them stay for the project's next opening, as what plays the song says once it has put back the takes that it can
+    // (player/transport/internal/TakeRecovery.h: RecoveredTakes::journalsLeft): a first save and Save As copy those along, as
+    // the takes' sound files are; and whether one is there, so that an untitled song isn't let go of with a recording that
+    // still waits. Message thread.
+    void setTakesLeft (std::vector<juce::File> journals);
+    bool hasTakesLeft() const;
+
     static juce::File getCacheFolder (const juce::File& projectFile) { return projectFile.getSiblingFile ("Cache"); }
 
     // Closing a project discards its autosave: the user has saved, or chosen not to.
     ~Project() override;
 
     Song& getSong() const noexcept { return *song; }
+
+    // The song's count of its IDs as it was opened (Song::getIDCount()), what the file it was read from holds: whatever was
+    // added to the song since has a later one.
+    std::uint64_t getIDCountAsOpened() const noexcept { return idCountAsOpened; }
+
     const juce::File& getFile() const noexcept { return file; }
     juce::File getFolder() const { return file.getParentDirectory(); }
     juce::File getAudioFolder() const { return getFolder().getChildFile ("Audio"); }
@@ -210,8 +230,9 @@ public:
     std::optional<juce::Time> getLastAutosave() const;
 
     // Save As: saves the project as it is now, unsaved changes included, as a new project <parentFolder>/<name> with copies
-    // of its Audio, Generated, Renders and Cache folders and its versions, copied as moveTo() copies them (below: in the
-    // background, its versions last by what writes them, into "<name> (saving)" until it is whole, Cancel leaving nothing);
+    // of its Audio, Generated, Renders and Cache folders, of the takes left for its next opening (setTakesLeft()) and its
+    // versions, copied as moveTo() copies them (below: in the background, its versions last by what writes them, into
+    // "<name> (saving)" until it is whole, Cancel leaving nothing);
     // then, once that folder has its name, the song (its plug-ins' own states stored first) written into the new project's
     // file there. This project and its file stay as they are. Calls back on the message thread, once, with what came of it
     // and the new project's file (none for a failure, which leaves nothing at the new place: the folder exists, a file
@@ -269,6 +290,8 @@ private:
     Project (Song::Ptr, const juce::File&);
 
     Song::Ptr song;
+    const std::uint64_t idCountAsOpened;
+    std::vector<juce::File> takesLeft; // setTakesLeft()
     juce::File file;
     int changesOutsideHistory = 0; // the song's count of them as it was last compared (a plug-in's own changes)
 
@@ -551,9 +574,10 @@ public:
 
 //==============================================================================
 // Autosaves a project while it has unsaved changes, on a background thread (Project::autosaveInBackground()): the first
-// time soon after the first change, then once changes have waited a few minutes, and at once when a recording ends (what
-// a crash would lose most of). Never while recording: the recording isn't in the song until it ends. While the song
-// plays, it waits for it to stop, for at most maxWaitWhilePlayingSeconds.
+// time soon after the first change, then once changes have waited a few minutes, and at once when a recording begins, so
+// that what it records comes back after a crash on the tracks it was recorded on (player/transport/internal/
+// TakeRecovery.h), and when it ends (what a crash would lose most of). Never else while recording: the recording isn't in
+// the song until it ends. While the song plays, it waits for it to stop, for at most maxWaitWhilePlayingSeconds.
 class AutosaveTimer : private juce::Timer
 {
 public:
@@ -570,7 +594,7 @@ public:
     // Auto Save, as VS Code's files.autoSave "afterDelay": while on (for a project with a file of its own), the project saves
     // itself autoSaveDelayMs after its last change (Project::saveInBackground()), in place of autosaving for a crash; while
     // the song plays, at most every playingSaveSeconds; never while it records, halfway through a drag (a Gesture) or while
-    // something is tried in place (a Trial: model/commands/internal/Undo.h), and at once as a recording ends.
+    // something is tried in place (a Trial: model/commands/internal/Undo.h), and at once as a recording begins and as it ends.
     void setAutoSave (bool);
     bool isAutoSaving() const noexcept { return autoSave; }
     static constexpr int autoSaveDelayMs = 1000, playingSaveSeconds = 10;
@@ -591,7 +615,8 @@ private:
     juce::uint32 changedSince = 0; // when the timer first saw a change not yet autosaved (devices::Clock's millisecond counter), or 0
     bool autosavedOnce = false;
     bool wasRecording = false, wasAutosaving = false;
-    int failures = 0; // in a row
+    bool recordingBegins = false; // until what was unsaved as it began is written
+    int failures = 0;             // in a row
     bool autoSave = false;
     juce::int64 lastChangeCount = 0;
     juce::uint32 lastChangeAt = 0, savedAt = 0; // devices::Clock's millisecond counter
