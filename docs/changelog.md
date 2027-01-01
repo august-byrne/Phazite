@@ -11,6 +11,19 @@ entries that are new in that version, and the text under it, up to the next head
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Stems on a share link, 2027-01-01
+
+Worked on away from the owner's PC, and asked for by the owner. It shows in Phazite once the sharing server is online,
+as the share link does ([the sharing page](design/sharing.md#its-stems)).
+
+- **A song's stems can go along with it** (**Include Stems** in the Export window). Its listeners then switch each of
+  them off and on, or hear it alone, as the song plays. They go only where the user ticks the box, as whoever has the
+  link can save them; for the next mix it is ticked already where the link's listeners have some now.
+- **Together they sound like the song,** rather than like an export's stems, which are without the master's effects:
+  each has its part of what the master does to all of them.
+- **A note written while one stem is heard alone** says which, "Bar 17 · Bass", and a click on it in the song selects
+  that stem's track.
+
 ## The Genre Guide, 2026-12-31
 
 - **The Genre Guide** (**Add > Genre Guide**): a window that stays open beside the song and says how the songs of 33 genres

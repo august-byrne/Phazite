@@ -8,14 +8,15 @@
 
 namespace phazite::ui
 {
-// Where a note is in the song as it is now, who wrote it, what the mix was called that they heard, and how many replies there
-// are: "Bar 17 · Mia · Louder drums · 2 replies". And with when it was written: "... · 27 Dec 2026, 14:05".
+// Where a note is in the song as it is now, with the stem it is about if it is about one alone, who wrote it, what the mix was
+// called that they heard, and how many replies there are: "Bar 17 · Bass · Mia · Louder drums · 2 replies". And with when it was
+// written: "... · 27 Dec 2026, 14:05".
 juce::String describeListenerNote (const ListenerNote&);
 juce::String describeListenerNoteWithTime (const ListenerNote&);
 
-// The first of those alone; who wrote a note, or a reply, as "No name" where they didn't say, as on the link's page, and "You"
-// where a reply is the user's; and when: "27 Dec 2026, 14:05".
-juce::String describeBar (const ListenerNote&);
+// The first of those alone, "Bar 17 · Bass" or "Bar 17"; who wrote a note, or a reply, as "No name" where they didn't say, as
+// on the link's page, and "You" where a reply is the user's; and when: "27 Dec 2026, 14:05".
+juce::String describePlace (const ListenerNote&);
 juce::String describeWriter (const ListenerNote&);
 juce::String describeWriter (const ListenerReply&);
 juce::String describeWhen (juce::Time);

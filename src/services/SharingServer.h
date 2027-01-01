@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What Phazite asks the sharing server, whose code is the website's (its repository's server/README.md, "What a program asks
-// for", says how each is asked and answered): a mix of a song put on a link, a new one or one that is there, and its sound sent
-// there; the links this copy of Phazite has, and one taken down, or a mix of it; and what listeners wrote on one, replied to,
-// ticked off or deleted, and heard of as it changes. With each but the reading of notes and the listening for them, which
-// whoever has a link can, goes the copy's key, which says whose a link is. And what goes there without it, as its user agreed:
-// how Phazite is used, and where it stopped.
-// Over the system's own HTTPS (WebStream.h), following no redirect. Each blocks its caller's thread and starts none; another
-// thread may cancel it.
+// What Phazite asks the sharing server, whose code is the website's (its repository's server/README.md, "What a program
+// asks for", says how each is asked and answered): a mix of a song put on a link, a new one or one that is there, and its
+// sound sent there, with its stems or without; the links this copy of Phazite has, and one taken down, or a mix of it; and
+// what listeners wrote on one, replied to, ticked off or deleted, and heard of as it changes. With each but the reading of
+// notes and the listening for them, which whoever has a link can, goes the copy's key, which says whose a link is. And
+// what goes there without it, as its user agreed: how Phazite is used, and where it stopped.
+// Over the system's own HTTPS (WebStream.h), following no redirect. Each blocks its caller's thread and starts none;
+// another thread may cancel it.
 #pragma once
 
 #include "player/project/SharedSong.h"
@@ -32,6 +32,7 @@ struct SharedMix
     int number = 0; // its own on its link, from 1: a newer one has a higher
     juce::String title {}, version {};
     juce::Time made {}, ends {};
+    int stems = 0;       // how many its listeners can switch on and off: only the newest that is heard has any
     bool isReady = true; // false while its sound hasn't arrived
 
     bool operator== (const SharedMix&) const = default;
@@ -70,6 +71,20 @@ struct SharedLinks
     bool operator== (const SharedLinks&) const = default;
 };
 
+// What is sent of a mix's sound: the file with the song, and the one with its stems (player/project/internal/SharedStems.h),
+// which goes along where SharedSong::stems names any.
+struct SharedFiles
+{
+    juce::File song {}, stems {};
+};
+
+// What the server is told of a file before it comes.
+struct SentFile
+{
+    juce::int64 bytes = 0;
+    juce::String hash {}; // their SHA-256
+};
+
 // What someone wrote under a listener's note: the song's maker, or whoever else has the link.
 struct ListenerReply
 {
@@ -90,6 +105,7 @@ struct ListenerNote
     juce::String version {}; // and what that was called, which the note keeps once the mix has gone
     double seconds = 0.0;    // where in the mix,
     double bar = 1.0;        // and in its song: the bar, from 1, and how far into it
+    juce::String stem {};    // the one of the mix's stems that it is about, by its name there, or nothing: about all of it
     juce::String text {};    // one line or several
     juce::String name {};    // whoever wrote it, if they said
     juce::Time made {};
@@ -106,11 +122,11 @@ public:
     SharingServer (juce::String serverAddress, juce::String ownKey);
 
     // Puts a mix of a song on a link, by its ID, or on a new one where that is empty, and sends its sound there, telling from 0
-    // to 1 how much of it has gone; one whose answer got lost is sent again, unless the server has it. `made` is the link then,
-    // with that mix alone. If that fails or is cancelled, `made` still has a mix that was made before: it takes a place until
-    // it is taken down, or for an hour.
-    juce::Result share (const SharedSong&, const juce::File& sound, const juce::String& onLink,
-                        const std::function<void (double)>& onProgress, SharedLink& made);
+    // to 1 how much of it has gone; a file whose answer got lost is sent again, unless the server has it. Listeners get the mix
+    // once all of it is there. `made` is the link then, with that mix alone. If that fails or is cancelled, `made` still has a
+    // mix that was made before: it takes a place until it is taken down, or for an hour.
+    juce::Result share (const SharedSong&, const SharedFiles&, const juce::String& onLink, const std::function<void (double)>& onProgress,
+                        SharedLink& made);
 
     // The links there are; and one taken down, with its mixes and its notes, or one mix of it, by its number, with which the
     // link goes if it was the last. That is done too if there is none such.
@@ -183,9 +199,9 @@ public:
     int waitBetween = 2000;
 
     //==============================================================================
-    // What is said of a song as it is put on a link, and what the server answers, read: a link or a list of them, or none where
-    // it isn't one of this address, as anything may answer there.
-    static std::string writeSong (const SharedSong&, juce::Time today, juce::int64 soundBytes, const juce::String& soundHash);
+    // What is said of a song as it is put on a link, with what its file is, and that of its stems where it has any. And what the
+    // server answers, read: a link or a list of them, or none where it isn't one of this address, as anything may answer there.
+    static std::string writeSong (const SharedSong&, juce::Time today, const SentFile& sound, const SentFile& stems = {});
     static std::optional<SharedLink> readLink (std::string_view json, const juce::String& serverAddress);
     static std::optional<SharedLinks> readLinks (std::string_view json, const juce::String& serverAddress);
 
@@ -213,12 +229,12 @@ public:
     static std::optional<Heard> readHeard (std::string_view line);
     static std::optional<std::int64_t> countChanges (const juce::String& tag);
 
-    // A mix just made, whose sound is still to come: its link with it alone, and where its sound goes, which is the server's to
-    // choose; nothing where that is another server's, as the key goes there too.
+    // A mix just made, whose sound is still to come: its link with it alone, and where its sound goes, and its stems', which is
+    // the server's to choose; nothing where that is another server's, as the key goes there too, or where it says none.
     struct MadeMix
     {
         SharedLink link {};
-        juce::String soundAddress {};
+        juce::String soundAddress {}, stemsAddress {};
     };
 
     static std::optional<MadeMix> readMade (std::string_view json, const juce::String& serverAddress);
@@ -238,7 +254,7 @@ private:
     juce::Result refuse (const Answer&) const;
     Outcome tellOf (const Answer&) const;
     Outcome sendText (const juce::String& place, const juce::String& text, const juce::String& type);
-    juce::Result sendSound (const MadeMix&, juce::MemoryBlock sound, const std::function<void (double)>& onProgress);
+    juce::Result sendFile (const MadeMix&, bool isStems, juce::MemoryBlock, const std::function<void (double)>& onProgress);
     void waitToAskAgain() const;
 
     JUCE_DECLARE_NON_COPYABLE (SharingServer)

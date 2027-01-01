@@ -19,9 +19,9 @@ namespace words = ::phazite::text::ui::shell;
 namespace
 {
     constexpr int labelWidth = 112, fieldWidth = 288; // the Export window's: its labels, and its Export box
-    constexpr int hintHeight = 56;
-    constexpr int maxOldestLetters = 48; // of the name of a mix that goes, in a sentence
-    constexpr int maxChoiceLetters = 38; // of a link's names, in its box
+    constexpr int hintHeight = 72;                    // four lines
+    constexpr int maxOldestLetters = 48;              // of the name of a mix that goes, in a sentence
+    constexpr int maxChoiceLetters = 38;              // of a link's names, in its box
 
     // The box's items: a new link, and after it each link that was ever a choice, by its place among those.
     constexpr int newLinkItem = 1, firstLinkItem = 2;
@@ -125,13 +125,14 @@ juce::String proposeVersion (const juce::String& given, const SharedLink& link)
 }
 
 ShareForm::ShareForm (Sharing& s, const juce::String& title, const juce::String& version, const SharedLinks& links,
-                      const juce::String& listName, bool keepsVersion)
+                      const juce::String& listName, bool keeps)
     : copyText (&juce::SystemClipboard::copyTextToClipboard),
       openPage ([] (const juce::String& address) { juce::URL (address).launchInDefaultBrowser(); }),
       sharing (s),
       givenTitle (toSharedText (title, maxSharedTitle)),
       givenVersion (
           toSharedText (version.trim().isNotEmpty() ? version : juce::String (words::exportPanel::share::unnamedVersion), maxSharedName)),
+      keepsVersion (keeps),
       songLinks (links),
       proposedTitle (givenTitle),
       proposedVersion (givenVersion),
@@ -143,9 +144,9 @@ ShareForm::ShareForm (Sharing& s, const juce::String& title, const juce::String&
     linkBoxLabel.setText (said::sendTo, juce::dontSendNotification);
     titleLabel.setText (said::songTitle, juce::dontSendNotification);
     versionLabel.setText (said::version, juce::dontSendNotification);
+    stemsLabel.setText (said::stems, juce::dontSendNotification);
     countLabel.setText (said::sharedNow, juce::dontSendNotification);
     linkLabel.setText (said::link, juce::dontSendNotification);
-    hint.setText (keepsVersion ? said::hintWithVersion : said::hint, juce::dontSendNotification);
 
     for (auto* label : { &hint, &problem })
     {
@@ -195,6 +196,18 @@ ShareForm::ShareForm (Sharing& s, const juce::String& title, const juce::String&
             onChange();
     };
 
+    stemsBox.setButtonText (said::includeStems);
+    stemsBox.setTitle (said::includeStems);
+    setButtonIntent (stemsBox, ButtonIntent::toggle);
+    stemsBox.onClick = [this]
+    {
+        hasTicked = true;
+        showHint();
+
+        if (onChange != nullptr)
+            onChange();
+    };
+
     setButtonIntent (listButton, ButtonIntent::open);
     listButton.onClick = [this]
     {
@@ -206,8 +219,9 @@ ShareForm::ShareForm (Sharing& s, const juce::String& title, const juce::String&
     setButtonIntent (openButton, ButtonIntent::open);
     openButton.onClick = [this] { openPage (linkField.getText()); };
 
-    for (auto* component : std::initializer_list<juce::Component*> { &linkBoxLabel, &linkBox, &titleLabel, &titleField, &versionLabel,
-                                                                     &versionField, &hint, &countLabel, &count, &listButton, &problem })
+    for (auto* component :
+         std::initializer_list<juce::Component*> { &linkBoxLabel, &linkBox, &titleLabel, &titleField, &versionLabel, &versionField,
+                                                   &stemsLabel, &stemsBox, &hint, &countLabel, &count, &listButton, &problem })
         addAndMakeVisible (component);
 
     for (auto* component : std::initializer_list<juce::Component*> { &linkLabel, &linkField, &copyButton, &openButton })
@@ -221,7 +235,7 @@ ShareForm::ShareForm (Sharing& s, const juce::String& title, const juce::String&
                        return link.mixes.empty();
                    });
 
-    lookAndFeelChanged();
+    stemsBox.setEnabled (false); // until setStems()
     sharing.addChangeListener (this);
     refresh();
 }
@@ -241,6 +255,23 @@ juce::String ShareForm::getVersionName() const
 {
     const auto written = toSharedText (versionField.getText(), maxSharedName);
     return written.isNotEmpty() ? written : proposedVersion;
+}
+
+void ShareForm::setStems (int howMany, const juce::String& whyNot)
+{
+    numStems = whyNot.isEmpty() ? howMany : 0;
+
+    if (numStems == 0)
+        stemsBox.setToggleState (false, juce::dontSendNotification);
+
+    stemsBox.setTooltip (whyNot.isEmpty() ? juce::String (words::exportPanel::share::includeStemsHelp (howMany)) : whyNot);
+    stemsBox.setEnabled (! busy && numStems > 0);
+    propose();
+}
+
+bool ShareForm::includesStems() const
+{
+    return numStems > 0 && stemsBox.getToggleState();
 }
 
 juce::String ShareForm::getChosenLink() const
@@ -294,7 +325,8 @@ juce::String ShareForm::findWhyNot() const
     const auto link = getChosenLink();
 
     if (shared.has_value() && link == shared->id && getSongTitle() == sharedTitle && getVersionName() == sharedVersion)
-        return words::exportPanel::share::alreadyShared;
+        return includesStems() && shared->findHeard()->stems == 0 ? words::exportPanel::share::alreadySharedWithoutStems
+                                                                  : words::exportPanel::share::alreadyShared;
 
     return sharing.getProblem (link.isEmpty());
 }
@@ -318,6 +350,7 @@ void ShareForm::setBusy (bool isBusy)
         component->setEnabled (! busy);
 
     linkBox.setEnabled (! busy && ! choices.empty());
+    stemsBox.setEnabled (! busy && numStems > 0);
     refresh(); // with what the server has said meanwhile
 }
 
@@ -456,7 +489,23 @@ void ShareForm::propose()
         *proposed = now;
     }
 
+    // A link's listeners have the stems of its newest mix alone, so that one sent without any takes them away.
+    if (const auto* link = findChosen(); ! hasTicked)
+        stemsBox.setToggleState (numStems > 0 && link != nullptr && link->findHeard()->stems > 0, juce::dontSendNotification);
+
+    showHint();
     lookAndFeelChanged();
+}
+
+void ShareForm::showHint()
+{
+    namespace said = words::exportPanel::share;
+    juce::String text = keepsVersion ? said::hintWithVersion : said::hint;
+
+    if (includesStems())
+        text = keepsVersion ? said::hintStemsWithVersion (numStems) : said::hintStems (numStems);
+
+    hint.setText (text, juce::dontSendNotification);
 }
 
 void ShareForm::showProblem()
@@ -465,7 +514,8 @@ void ShareForm::showProblem()
     // on its way, as it may be the last there is a place for.
     const auto why = sharing.getProblem (getChosenLink().isEmpty());
     problem.setText (why.isNotEmpty() ? why : sharing.getLinksProblem(), juce::dontSendNotification);
-    problem.setVisible (! busy && ! shared.has_value() && problem.getText() != saidElsewhere);
+    problem.setVisible (! busy && ! shared.has_value() && problem.getText().isNotEmpty() && problem.getText() != saidElsewhere);
+    hint.setVisible (! problem.isVisible()); // whose place that takes
 }
 
 void ShareForm::lookAndFeelChanged()
@@ -489,6 +539,8 @@ void ShareForm::resized()
     linkBox.setBounds (row (linkBoxLabel).withWidth (fieldWidth));
     titleField.setBounds (row (titleLabel).withWidth (fieldWidth));
     versionField.setBounds (row (versionLabel).withWidth (fieldWidth));
+    stemsBox.setBounds (row (stemsLabel).withWidth (fieldWidth));
+    problem.setBounds (area.withHeight (hintHeight + Space::s)); // in the hint's place, as it may name a file by its whole path
     hint.setBounds (area.removeFromTop (hintHeight));
     area.removeFromTop (Space::s);
 
@@ -496,7 +548,6 @@ void ShareForm::resized()
     listButton.setBounds (countRow.removeFromRight (getWidthOf (listButton)));
     count.setBounds (countRow.withTrimmedRight (Space::s));
 
-    problem.setBounds (area); // all there is, as it may name a file by its whole path
     auto linkRow = row (linkLabel);
     openButton.setBounds (linkRow.removeFromRight (getWidthOf (openButton)));
     linkRow.removeFromRight (Space::s);

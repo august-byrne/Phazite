@@ -9,6 +9,10 @@
 // so that together they add up to the mix without the master's devices, all from the song's start so that they line up,
 // in the same format and never normalized. They go into a folder, written next to it and swapped in only when every
 // stem is complete; the folder they replace goes to the recycle bin.
+//
+// Or the song and its stems for a share link, whose page switches them on and off: the song as ever, and beside it all of
+// the stems in one file, each with the sound that the master gives the song, so that together they are the song as it was
+// played (internal/SharedStems.h).
 #pragma once
 
 #include "model/base/Progress.h"
@@ -38,7 +42,7 @@ struct ExportSettings
     int bitRate = 320;                    // an MP3's, in kbit/s
     std::optional<double> loudnessTarget; // integrated LUFS; none leaves the mix as it is; never for stems
     double truePeakCeiling = -1.0;        // dBTP, which normalizing never pushes the true peak over
-    bool stems = false;                   // the stems, into a folder, rather than the song into a file
+    bool stems = false;                   // the stems, into a folder, rather than the song into a file; for Opus, beside it
     std::vector<double> waveformBars {};  // the bars to report the waveform of (SharedSong::bars); none for no waveform
 };
 
@@ -53,18 +57,20 @@ inline constexpr double minLoudnessTarget = -30.0, maxLoudnessTarget = -5.0;
 inline constexpr double minTruePeakCeiling = -6.0, maxTruePeakCeiling = 0.0;
 
 // Whether the settings can be written: a sample rate offered for the format, a bit depth offered (32 bits for WAV only) or,
-// for an MP3, a bit rate, a loudness target and a ceiling in their ranges, and no loudness target for stems nor for Opus,
-// which has no stems either.
+// for an MP3, a bit rate, a loudness target and a ceiling in their ranges, and no loudness target for stems nor for Opus.
 bool isValid (const ExportSettings&);
 
 // ".wav", ".flac", ".mp3" or, for Opus, ".mp4".
 juce::String getFileSuffix (ExportSettings::Format);
 
-// The folder an export of stems writes next to the song's file: "<song> Stems".
+// The folder an export of stems writes next to the song's file: "<song> Stems". And the one file that has all of them beside
+// a song written as Opus: "<song> Stems.mp4".
 juce::File getStemsFolder (const juce::File& songFile);
+juce::File getStemsFile (const juce::File& songFile);
 
 // What an export wrote: its file, measured again (or for Opus, which nothing here reads back, as it was played), or why there
-// is none. For stems, file is their folder, and stems the files in it, in the mixer's order; they aren't measured.
+// is none. For stems, file is their folder, and stems the files in it, in the mixer's order; they aren't measured. For the
+// song as Opus with its stems, file is the song's, and stems the one they are in.
 struct ExportReport
 {
     juce::Result result = juce::Result::ok();

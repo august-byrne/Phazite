@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What a share link says of a song (src/player/project/SharedSong.h): its bars, its sections and its waveform, as the page
-// that plays it takes them; and the song exported as the link's file, with them. What that file holds is in
-// OpusWriterTests.cpp; how both are sent, in SharingTests.cpp.
+// What a share link says of a song (src/player/project/SharedSong.h): its bars, its sections, its waveform and its stems, as
+// the page that plays it takes them; and the song exported as the link's file, with them, and its stems in theirs. What those
+// files hold is in OpusWriterTests.cpp and SharedStemsTests.cpp; how all of it is sent, in SharingTests.cpp.
+#include "DspProbe.h"
+#include "OpusFiles.h"
 #include "TestClips.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
@@ -10,7 +12,10 @@
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/engine/AudioFiles.h"
+#include "model/mixer/internal/Mixer.h"
+#include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
+#include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 #include "player/project/Export.h"
 #include "player/project/SharedSong.h"
@@ -201,6 +206,16 @@ TEST_CASE ("A name for a link is one line, and no longer than its page counts")
 
     for (const auto* shown : { "\xe2\x9d\xa4\xef\xb8\x8f", "e\xcc\x81", "\xe3\x85\xa4 A \xe3\x85\xa4", "\xea\xb0\x80" })
         CHECK (phazite::toSharedText (juce::String::fromUTF8 (shown), 100) == juce::String::fromUTF8 (shown));
+
+    // Nor has one other white space at its ends than the server takes off them: a space that keeps a line together, say, or as
+    // wide as a Japanese letter. Two names that differ by it alone would be one there.
+    for (const juce::juce_wchar space : { 0xa0, 0x1680, 0x2000, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff })
+    {
+        CAPTURE ((int) space);
+        const auto blank = juce::String::charToString (space);
+        CHECK (phazite::toSharedText (blank, 100).isEmpty());
+        CHECK (phazite::toSharedText (blank + "Bass " + blank, 100) == "Bass");
+    }
 }
 
 TEST_CASE ("A link's waveform says how loud each slice of each bar is, next to the loudest")
@@ -272,9 +287,6 @@ TEST_CASE ("A song exports as a link's file, at its own level, with its waveform
     CHECK (phazite::getFileSuffix (settings.format) == ".mp4");
 
     auto wrong = settings;
-    wrong.stems = true;
-    CHECK_FALSE (phazite::isValid (wrong));
-    wrong = settings;
     wrong.loudnessTarget = -14.0;
     CHECK_FALSE (phazite::isValid (wrong));
 
@@ -306,4 +318,206 @@ TEST_CASE ("A song exports as a link's file, at its own level, with its waveform
     // A steady tone, each slice as loud as the next but where one clip follows another.
     REQUIRE (report.waveform.size() == 3 * phazite::waveformSlices);
     CHECK (std::count_if (report.waveform.begin(), report.waveform.end(), [] (unsigned char level) { return level > 245; }) > 90);
+}
+
+TEST_CASE ("A link has the song's stems in the mixer's order, each by a name of its own and in its track's colour")
+{
+    // Two of one name, one that is called as the second of them is then, one whose name shows nothing, and two whose long
+    // names are the same as far as a link takes them; then one that plays nothing, and one that is muted.
+    LongSong song (1);
+    const auto tracks = phazite::ensureTracks (*song.song, 8);
+    const auto letters = juce::String::repeatedString ("x", phazite::maxSharedName);
+    const juce::StringArray names { "Bass",        "Bass",        "Bass 2", juce::String::fromUTF8 ("\xe2\x80\x8b"),
+                                    letters + "1", letters + "2", "Empty",  "Muted" };
+
+    for (int i = 0; i < names.size(); ++i)
+    {
+        phazite::setTrackName (*song.song, tracks[(size_t) i], names[i]);
+
+        if (i > 0 && names[i] != "Empty")
+            REQUIRE (phazite::test::addAudioClip (*song.song, tracks[(size_t) i], "A", song.sound, 0.0, 1.0).isValid());
+    }
+
+    phazite::setTrackMuted (*song.song, tracks[7], true);
+    phazite::setTrackColour (*song.song, tracks[1], phazite::TrackColourKey::vermilion);
+
+    const auto stems = phazite::describeForLink (*song.song).stems;
+    REQUIRE (stems.size() == 6);
+    const juce::StringArray expected { "Bass", "Bass 2", "Bass 2 2", "Track", letters, letters.dropLastCharacters (2) + " 2" };
+
+    for (size_t i = 0; i < stems.size(); ++i)
+    {
+        CAPTURE (i);
+        CHECK (stems[i].name == expected[(int) i]);
+        CHECK (stems[i].track == tracks[i]);
+        CHECK (stems[i].colour == phazite::getTrackColour (*song.song, tracks[i], (int) i));
+    }
+
+    CHECK (stems[1].colour == phazite::TrackColourKey::vermilion);
+    CHECK (phazite::describeForLink (*phazite::createSong()).stems.empty());
+}
+
+TEST_CASE ("The track whose stem a link made now would call so is found by that name")
+{
+    LongSong song (1);
+    const auto tracks = phazite::ensureTracks (*song.song, 3);
+
+    for (const auto track : tracks)
+        phazite::setTrackName (*song.song, track, "Bass");
+
+    REQUIRE (phazite::test::addAudioClip (*song.song, tracks[1], "A", song.sound, 0.0, 1.0).isValid());
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    CHECK_FALSE (phazite::findTrackOfStem (context, "Bass").isValid()); // no project is open
+    phazite::setSong (context, song.song.get());
+    CHECK (phazite::findTrackOfStem (context, "Bass") == tracks[0]);
+    CHECK (phazite::findTrackOfStem (context, "Bass 2") == tracks[1]);
+    CHECK_FALSE (phazite::findTrackOfStem (context, "Bass 3").isValid()); // it plays nothing, and so makes no stem
+    CHECK_FALSE (phazite::findTrackOfStem (context, {}).isValid());
+    phazite::setSong (context, nullptr);
+}
+
+TEST_CASE ("A link has a song's stems where there are two or more, and no more than it takes")
+{
+    SharedSong song;
+    song.bars = { 0.0, 60.0 };
+    song.stems.resize (1);
+    CHECK (phazite::findWhyNoStems (song).contains ("at least two tracks"));
+    song.stems.resize (2);
+    CHECK (phazite::findWhyNoStems (song).isEmpty());
+    song.stems.resize ((size_t) phazite::maxSharedStems);
+    CHECK (phazite::findWhyNoStems (song).isEmpty());
+    song.stems.resize ((size_t) phazite::maxSharedStems + 1);
+    CHECK (phazite::findWhyNoStems (song).contains ("up to 32 stems, and this song has 33."));
+
+    // Five hours of sound in all.
+    song.stems.resize (10);
+    song.bars.back() = 30.0 * 60.0;
+    CHECK (phazite::findWhyNoStems (song).isEmpty());
+    song.bars.back() += 1.0;
+    CHECK (phazite::findWhyNoStems (song).contains ("too large"));
+}
+
+namespace
+{
+// A song for a link of two bars, with an A throughout and a higher note in the second, and a master that turns them down; and
+// where it goes, and its stems.
+struct SongWithStems : LongSong
+{
+    SongWithStems()
+        : LongSong (2)
+    {
+        const auto high = phazite::test::writeSound (temp.folder.getChildFile ("E.wav"), 2.0, 1320.0);
+        REQUIRE (phazite::test::addAudioClip (*song, phazite::ensureTracks (*song, 2)[1], "E", high, 2.0, 2.0).isValid());
+        phazite::setChannelVolume (*song, phazite::getMasterID (*song), -12.0f);
+        settings.format = ExportSettings::Format::opus;
+        settings.sampleRate = phazite::opusSampleRate;
+        settings.stems = true;
+        REQUIRE (phazite::isValid (settings));
+    }
+
+    int countFiles() const { return folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles); }
+
+    const juce::File folder = temp.folder.getChildFile ("Shared"), file = folder.getChildFile ("My 1. Song.mp4"),
+                     stemsFile = folder.getChildFile ("My 1. Song Stems.mp4");
+    ExportSettings settings;
+};
+} // namespace
+
+TEST_CASE ("A song exports for a link with its stems in one file beside it, each as the song has it")
+{
+    SongWithStems made;
+    CHECK (phazite::getStemsFile (made.file) == made.stemsFile);
+
+    std::optional<ExportReport> report;
+    const auto running = phazite::startExport (*made.song, made.file, made.settings, [&report] (const ExportReport& r) { report = r; });
+    auto progress = 0.0f;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            const auto now = report.has_value() ? 1.0f : running->getProgress();
+            CHECK (now >= progress);
+            CHECK (now <= 1.0f);
+            progress = now;
+
+            // The song and its two stems are played first, each into a file, which takes four fifths; then their file is written.
+            const auto numPlayed = made.folder.getNumberOfChildFiles (juce::File::findFiles, "*.wav");
+
+            if (numPlayed < 3 && made.folder.getNumberOfChildFiles (juce::File::findFiles, "*Stems*") == 0)
+                CHECK (now < 0.8 * numPlayed / 3.0 + 0.001);
+
+            return report.has_value();
+        }));
+    REQUIRE_MESSAGE (report->result.wasOk(), report->result.getErrorMessage());
+    CHECK (report->file == made.file);
+    CHECK (report->stems == juce::Array<juce::File> { made.stemsFile });
+    CHECK (made.countFiles() == 2);
+
+    const auto stemsBytes = phazite::test::readBytes (made.stemsFile);
+    REQUIRE (phazite::test::Boxes (stemsBytes).numTracks == 2);
+    const auto song = phazite::test::playTrack (phazite::test::readBytes (made.file));
+    CHECK (song.getNumSamples() >= 4 * 48000);
+
+    // Each note is in its own stem alone, as loud as in the song.
+    for (int track = 1; track <= 2; ++track)
+    {
+        const auto stem = phazite::test::playTrack (stemsBytes, track);
+        CHECK (stem.getNumSamples() == song.getNumSamples());
+
+        for (const auto hertz : { 220.0, 1320.0 })
+        {
+            CAPTURE (track);
+            CAPTURE (hertz);
+            const auto getLevel = [hertz] (const juce::AudioBuffer<float>& sound)
+            { return phazite::test::probe::getToneLevel (sound, 0, hertz, phazite::opusSampleRate, 3 * 48000, 24000); };
+            const auto expected = (hertz < 1000.0) == (track == 1) ? getLevel (song) : 0.0;
+            CHECK (std::abs (getLevel (stem) - expected) < 0.001);
+            CHECK (getLevel (song) > 0.03);
+        }
+    }
+}
+
+TEST_CASE ("A song for a link whose export with stems is canceled leaves nothing")
+{
+    SongWithStems made;
+
+    for (const auto until : { 0.0f, 0.4f, 0.8f, 0.9f })
+    {
+        CAPTURE (until);
+        auto isFinished = false;
+
+        {
+            const auto running =
+                phazite::startExport (*made.song, made.file, made.settings, [&isFinished] (const ExportReport&) { isFinished = true; });
+            REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return isFinished || running->getProgress() >= until; }));
+        }
+
+        // Unless it was quicker than this test.
+        CHECK (made.countFiles() == (isFinished ? 2 : 0));
+        made.file.deleteFile();
+        made.stemsFile.deleteFile();
+    }
+}
+
+TEST_CASE ("A song for a link isn't there without its stems where theirs can't be, nor they without it")
+{
+    SongWithStems made;
+
+    // A folder with something in it in the place of either.
+    for (const auto& taken : { made.stemsFile, made.file })
+    {
+        CAPTURE (taken.getFileName().toStdString());
+        REQUIRE (taken.getChildFile ("Something").createDirectory().wasOk());
+        const auto report = exportAndWait (*made.song, made.file, made.settings);
+        CHECK (report.result.getErrorMessage().contains (taken.getFileName()));
+        CHECK (report.stems.isEmpty());
+        CHECK (made.countFiles() == 1);
+        REQUIRE (taken.deleteRecursively());
+    }
+
+    // And the song alone is as it was.
+    made.settings.stems = false;
+    const auto report = exportAndWait (*made.song, made.file, made.settings);
+    CHECK (report.result.wasOk());
+    CHECK (report.stems.isEmpty());
+    CHECK (made.countFiles() == 1);
 }

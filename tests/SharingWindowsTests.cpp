@@ -32,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using phazite::ExportReport;
@@ -121,17 +122,18 @@ struct Service
     }
 };
 
-// The Export window of a song of two bars (4 s), with Share link chosen where there is a server.
+// The Export window of a song of two bars (4 s), with Share link chosen where there is a server. Its one track makes no stems;
+// each of two or more is one.
 struct ShareWindow
 {
-    explicit ShareWindow (bool hasShared = false, std::function<void (Service&)> prepare = {})
+    explicit ShareWindow (bool hasShared = false, std::function<void (Service&)> prepare = {}, int numTracks = 1)
         : service (hasShared)
     {
         phazite::askFileIdentity (sound); // as it is now, not as the test before left it (model/engine/AudioFiles.h)
-        const auto track = phazite::ensureTracks (*song, 1)[0];
 
-        for (const auto start : { 0.0, 2.0 })
-            REQUIRE (phazite::test::addAudioClip (*song, track, "A", sound, start, 2.0).isValid());
+        for (const auto track : phazite::ensureTracks (*song, numTracks))
+            for (const auto start : { 0.0, 2.0 })
+                REQUIRE (phazite::test::addAudioClip (*song, track, "A", sound, start, 2.0).isValid());
 
         if (prepare != nullptr)
             prepare (service);
@@ -183,9 +185,10 @@ struct ShareWindow
                                  .listName = "Shared Songs...",
                                  .links = songLinks,
                                  .onShared =
-                                     [this] (const SharedLink& link)
+                                     [this] (const SharedLink& link, const SharedSong& sent)
                                  {
                                      told.push_back (link);
+                                     toldOf = sent;
                                      songLinks.addMix (link);
                                  },
                                  .takeVersion =
@@ -225,6 +228,7 @@ struct ShareWindow
     bool holdsExport = false; // the window hears that the sound is made only with tellHeld()
     std::function<void()> tellHeld;
     std::vector<SharedLink> told; // the links the project was told of
+    SharedSong toldOf;            // and what is said of the song on the last
     SharedLinks songLinks;        // what it knows of them
     juce::StringArray copied, opened;
     std::unique_ptr<ExportPanel> panel;
@@ -234,6 +238,9 @@ struct ShareWindow
     phazite::ui::ShareForm& form() { return *panel->getShareForm(); }
     void click (juce::Component& c) { mouse->click (panel->getLocalPoint (&c, c.getLocalBounds().getCentre())); }
     void clickShare() { click (panel->getExportButton()); }
+
+    // The sounds made to be sent, or what was played of them, which nobody else would delete.
+    int countSounds() const { return service.sounds.getNumberOfChildFiles (juce::File::findFiles); }
 
     // In place of all that the field had, as typed or pasted: JUCE's field makes a space of a line break pasted into it.
     void type (juce::TextEditor& field, const juce::String& text)
@@ -267,9 +274,9 @@ struct ShareWindow
         service.waitForList();
     }
 
-    void waitUntilSent()
+    void waitUntilSent (size_t howMany = 1) // files so far
     {
-        REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return ! service.server.getRequests ("PUT").empty(); }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return service.server.getRequests ("PUT").size() >= howMany; }));
     }
 };
 
@@ -630,6 +637,219 @@ TEST_CASE ("The song's next mix goes to the link it has, as the newest there, un
     REQUIRE (w.told.size() == 2);
     CHECK (w.told[1].id == "link-1");
     CHECK (form.getChosenLink() == "link-1"); // where the next goes
+}
+
+TEST_CASE ("A song's stems go to its link only where the user says so, beside it, and nothing of them stays here")
+{
+    const phazite::test::AppFontLook look; // whose letters' widths decide what fits
+    ShareWindow w (false, {}, 2);
+    auto& form = w.form();
+    auto& box = form.getStemsBox();
+    CHECK (box.isEnabled());
+    CHECK_FALSE (box.getToggleState());
+    CHECK (box.getTooltip() == "Listeners can switch each of the 2 stems on and off, or hear it alone, in the newest mix on the link");
+    CHECK (form.getHint().startsWith ("The song goes as sound, Opus at 256 kbps, "));
+    phazite::test::checkButtonIntents (*w.panel, "the export window, for a share link that can have stems");
+
+    // Left as it is, no word of them goes.
+    w.clickShare();
+    CHECK (w.panel->getStatus() == "Making the song's sound...");
+    w.waitUntilDone();
+    CHECK (w.service.server.getMixes ("link-1") == juce::StringArray { "Mix" });
+    CHECK (w.service.server.getRequests ("POST")[0].readBody().find ("stems") == nullptr);
+    CHECK (w.toldOf.title == "Night Drive");
+    CHECK (w.toldOf.stems.empty());
+
+    // Ticked, the window says what goes then, what listeners can do with it, and all of it can be read. The mix that is there
+    // doesn't get them: why not, and what would, it says too.
+    auto& share = w.panel->getExportButton();
+    CHECK (share.getTooltip() == "Shared under this title and version already: change one of them to share the song again");
+    CHECK_FALSE (box.getToggleState());
+    w.click (box);
+    CHECK (box.getToggleState());
+    CHECK_FALSE (share.isEnabled());
+    CHECK (share.getTooltip() == "Shared without its stems under this title and version: change one of them to share it with the stems");
+    w.type (form.getVersionField(), "Louder");
+    CHECK (share.isEnabled());
+
+    for (const auto* said : { "The song and its 2 stems go as sound, ", "the stems' names and colors",
+                              "Nothing else of the project is sent.", "Listeners can switch each stem on and off, and save it too." })
+    {
+        CAPTURE (std::string (said));
+        CHECK (form.getHint().contains (said));
+    }
+
+    CHECK (showsWhole (form, form.getHint()));
+    phazite::test::checkChildrenApart (*w.panel);
+    phazite::test::checkChildrenApart (form);
+    phazite::test::checkPaints (*w.panel, "the export window, for a share link with stems");
+
+    w.service.server.holdsSound = true;
+    w.clickShare();
+    CHECK (w.panel->getStatus() == "Making the sound of the song and its 2 stems...");
+    CHECK_FALSE (box.isEnabled());
+    w.waitUntilSent (2);
+
+    // Both files' size is said, and how much of both has gone.
+    juce::int64 size = 0;
+
+    for (const auto& file : w.service.sounds.findChildFiles (juce::File::findFiles, false))
+        size += file.getSize();
+
+    CHECK (w.countSounds() == 2);
+    CHECK (w.panel->getStatus() == "Sending it (" + juce::File::descriptionOfSizeInBytes (size) + ")...");
+    w.service.server.holdsSound = false;
+    w.service.server.server.release();
+    w.waitUntilDone();
+
+    const auto sent = w.service.server.getRequests ("PUT");
+    REQUIRE (sent.size() == 3);
+    CHECK (sent[1].path.endsWith ("/link-1/mixes/2/sound"));
+    CHECK (sent[2].path.endsWith ("/link-1/mixes/2/stems"));
+    CHECK ((juce::int64) (sent[1].body.size() + sent[2].body.size()) == size);
+
+    for (const auto& file : { sent[1], sent[2] })
+        CHECK (file.body.substr (4, 4) == "ftyp"); // MP4 files
+
+    CHECK (w.service.server.getMixes ("link-1") == juce::StringArray { "Louder with 2 stems", "Mix" });
+    CHECK (share.getTooltip().startsWith ("Shared under this title and version already"));
+    CHECK (w.countSounds() == 0);
+    CHECK_FALSE (w.file.getParentDirectory().exists());
+
+    // The project is told which track each of them is, which the server isn't.
+    REQUIRE (w.toldOf.stems.size() == 2);
+    REQUIRE (w.told.size() == 2);
+    CHECK (w.told[1].mixes.front().stems == 2);
+
+    for (size_t i = 0; i < 2; ++i)
+    {
+        const auto track = phazite::ensureTracks (*w.song, 2)[i];
+        CHECK (w.toldOf.stems[i].track == track);
+        CHECK (w.toldOf.stems[i].name == phazite::getTrackName (*w.song, track));
+    }
+
+    // The next mix has them too, as its listeners have them now; and a further link, as the user ticked the box.
+    CHECK (box.isEnabled());
+    CHECK (box.getToggleState());
+    w.choose ("A new link");
+    CHECK (box.getToggleState());
+}
+
+TEST_CASE ("The next mix for a link whose listeners have stems is offered with them, until the user says otherwise")
+{
+    const auto prepare = [] (Service& s)
+    {
+        s.server.add ("night", "Night Drive", -3.0, 4, true, 8);
+        s.server.add ("slow", "Slow Burn", -12.0, 2);
+        s.server.add ("old", "First Light", -20.0, 0, true, 3);
+        s.server.addMix ("old", "Without them", -19.0); // for its newest mix has none
+        s.remembered = { makeLink (s.server.getAddress(), "night", "Night Drive", { "Mix" }) };
+    };
+    ShareWindow w (true, prepare, 2);
+    auto& form = w.form();
+    auto& box = form.getStemsBox();
+    REQUIRE (form.getChosenLink() == "night");
+    CHECK (box.getToggleState()); // though what is remembered of the link says nothing of them
+    CHECK (form.getHint().startsWith ("The song and its 2 stems go as sound"));
+
+    for (const auto& [link, hasThem] : std::vector<std::pair<juce::String, bool>> { { "Slow Burn (Mix)", false },
+                                                                                    { "Night Drive (Mix)", true },
+                                                                                    { "First Light (Without them)", false },
+                                                                                    { "Night Drive (Mix)", true },
+                                                                                    { "A new link", false } })
+    {
+        CAPTURE (link.toStdString());
+        w.choose (link);
+        CHECK (box.getToggleState() == hasThem);
+        CHECK (form.getHint().contains ("stems") == hasThem);
+    }
+
+    // What the user said holds for every link from then on.
+    w.choose ("Night Drive (Mix)");
+    w.click (box);
+    CHECK_FALSE (box.getToggleState());
+    w.choose ("Slow Burn (Mix)");
+    w.choose ("Night Drive (Mix)");
+    CHECK_FALSE (box.getToggleState());
+    w.clickShare();
+    w.waitUntilDone();
+    CHECK (w.service.server.getMixes ("night") == juce::StringArray { "Mix 2", "Mix" });
+    CHECK (w.service.server.getRequests ("PUT").size() == 1);
+}
+
+TEST_CASE ("A song that a link can't have the stems of says why, and is shared without them")
+{
+    struct Songs
+    {
+        int numTracks;
+        juce::String why;
+    };
+
+    for (const auto& songs : { Songs { 1, "Stems need at least two tracks that play something." },
+                               Songs { 33, "A link takes up to 32 stems, and this song has 33. Put some of its tracks into a bus." } })
+    {
+        CAPTURE (songs.numTracks);
+        ShareWindow w (
+            true,
+            [] (Service& s)
+            {
+                s.server.add ("night", "Night Drive", -3.0, 0, true, 8);
+                s.remembered = { makeLink (s.server.getAddress(), "night", "Night Drive", { "Mix" }) };
+            },
+            songs.numTracks);
+        auto& box = w.form().getStemsBox();
+        CHECK_FALSE (box.isEnabled());
+        CHECK_FALSE (box.getToggleState()); // though the link's listeners have some now
+        CHECK (box.getTooltip() == songs.why);
+        CHECK (w.form().getHint().startsWith ("The song goes as sound"));
+        w.click (box);
+        CHECK_FALSE (w.form().includesStems());
+    }
+
+    // One whose tracks changed since the window opened, by the AI Assistant, say: it isn't shared without them unasked.
+    ShareWindow w (false, {}, 2);
+    auto& box = w.form().getStemsBox();
+    w.click (box);
+    REQUIRE (w.form().includesStems());
+    phazite::setTrackMuted (*w.song, phazite::ensureTracks (*w.song, 2)[1], true);
+    w.clickShare();
+    CHECK_FALSE (w.panel->isExporting());
+    CHECK (w.panel->getStatus() == "The song wasn't shared. Stems need at least two tracks that play something.");
+    CHECK (w.exportsEnded == 0);
+    CHECK_FALSE (box.isEnabled()); // from then on it says so
+    CHECK_FALSE (box.getToggleState());
+    CHECK (box.getTooltip() == "Stems need at least two tracks that play something.");
+    CHECK (w.form().getHint().startsWith ("The song goes as sound"));
+    w.clickShare();
+    w.waitUntilDone();
+    CHECK (w.service.server.getMixes ("link-1") == juce::StringArray { "Mix" });
+}
+
+TEST_CASE ("A song with more stems than it had as its window opened is shared with those it has, and the window says how many")
+{
+    ShareWindow w (false, {}, 2);
+    w.click (w.form().getStemsBox());
+    REQUIRE (w.form().getHint().startsWith ("The song and its 2 stems go as sound"));
+    REQUIRE (phazite::test::addAudioClip (*w.song, phazite::ensureTracks (*w.song, 3)[2], "A", w.sound, 0.0, 2.0).isValid());
+    w.clickShare();
+    CHECK (w.panel->getStatus() == "Making the sound of the song and its 3 stems...");
+    CHECK (w.form().getHint().startsWith ("The song and its 3 stems go as sound"));
+    w.waitUntilDone();
+    CHECK (w.service.server.getMixes ("link-1") == juce::StringArray { "Mix with 3 stems" });
+}
+
+TEST_CASE ("What goes with a song to its link can be read whole with its version and as many stems as there can be")
+{
+    const phazite::test::AppFontLook look;
+    ShareWindow w (false, {}, phazite::maxSharedStems);
+    w.keepsVersion = true;
+    w.open();
+    CHECK (showsWhole (w.form(), w.form().getHint()));
+    w.click (w.form().getStemsBox());
+    CHECK (w.form().getHint().startsWith ("The song and its 32 stems go as sound"));
+    CHECK (w.form().getHint().contains ("The project keeps this version"));
+    CHECK (showsWhole (w.form(), w.form().getHint()));
+    phazite::test::checkChildrenApart (w.form());
 }
 
 TEST_CASE ("A mix for a link takes no place of the songs that can be shared")
@@ -1202,6 +1422,28 @@ TEST_CASE ("A song being shared is cancelled wherever it is, and nothing of it s
         CHECK (w.panel->getExportButton().isEnabled());
     }
 
+    SUBCASE ("As its stems are made and as they are sent, of which nothing stays here either")
+    {
+        ShareWindow s (false, {}, 2);
+        s.click (s.form().getStemsBox());
+        s.clickShare();
+        REQUIRE (s.panel->getStatus() == "Making the sound of the song and its 2 stems...");
+        s.click (s.panel->getCloseButton());
+        CHECK_FALSE (s.panel->isExporting());
+        CHECK (s.countSounds() == 0);
+        CHECK (s.service.server.server.countRequests() == 0);
+
+        s.service.server.holdsSound = true;
+        s.clickShare();
+        s.waitUntilSent();
+        CHECK (s.countSounds() == 2);
+        s.click (s.panel->getCloseButton());
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return s.service.server.getSharedIDs().isEmpty(); }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return s.countSounds() == 0; }));
+        CHECK (s.service.server.getRequests ("PUT", "/stems").empty());
+        CHECK (s.copied.isEmpty());
+    }
+
     SUBCASE ("As its window closes")
     {
         w.service.server.holdsSound = true;
@@ -1524,7 +1766,7 @@ TEST_CASE ("The Shared Songs window lists the songs shared: how many of those th
                        s.server.add ("old", "Slow Burn", -20.0, 1);
                        s.server.add ("silent", "Third", 0.0, 0, false);
                        s.server.add ("last", "First Light", -29.0, 0);
-                       s.server.add ("new", "Night Drive", -0.25, 4);
+                       s.server.add ("new", "Night Drive", -0.25, 4, true, 8);
                    });
     CHECK (w.panel->getSummary() == "Looking up the songs you share...");
     CHECK (w.panel->getNumSongs() == 0);
@@ -1536,7 +1778,7 @@ TEST_CASE ("The Shared Songs window lists the songs shared: how many of those th
               "ends.");
     REQUIRE (w.panel->getNumSongs() == 4);
     CHECK (w.panel->describeSong (0) == "Third, Mix, Its sound hasn't arrived");
-    CHECK (w.panel->describeSong (1) == "Night Drive, Mix, Shared on 14 Jan 2027, 4 notes, Ends in 30 days");
+    CHECK (w.panel->describeSong (1) == "Night Drive, Mix, Shared on 14 Jan 2027, 8 stems, 4 notes, Ends in 30 days");
     CHECK (w.panel->describeSong (2) == "Slow Burn, Mix, Shared on 25 Dec 2026, 1 note, Ends in 10 days");
     CHECK (w.panel->describeSong (3) == "First Light, Mix, Shared on 16 Dec 2026, 0 notes, Ends tomorrow at 12:00");
     CHECK (w.panel->describeSong (4).isEmpty());
@@ -1582,9 +1824,9 @@ TEST_CASE ("A song shared with several mixes is listed by the newest one there, 
                    [&] (Service& s)
                    {
                        s.server.now = now.toMilliseconds();
-                       s.server.add ("night", "Night Drive", -20.0, 3);
-                       s.server.addMix ("night", "Softer drums", -2.0);
-                       s.server.addMix ("night", "Still on its way", 0.0, false);
+                       s.server.add ("night", "Night Drive", -20.0, 3, true, 4);
+                       s.server.addMix ("night", "Softer drums", -2.0, true, 2);
+                       s.server.addMix ("night", "Still on its way", 0.0, false, 3); // its stems can't be heard either
                        tick (s, "night", 2);
                        s.server.add ("slow", "Slow Burn", -25.0, 2);
                        tick (s, "slow", 2);
@@ -1594,7 +1836,7 @@ TEST_CASE ("A song shared with several mixes is listed by the newest one there, 
     w.service.waitForList();
     REQUIRE (w.panel->getNumSongs() == 3);
     CHECK (w.panel->describeSong (0)
-           == "Night Drive, Softer drums, 2 mixes, the newest shared on 12 Jan 2027, 3 notes, 2 done, Ends in 28 days");
+           == "Night Drive, Softer drums, 2 mixes, the newest shared on 12 Jan 2027, 2 stems, 3 notes, 2 done, Ends in 28 days");
     CHECK (w.panel->describeSong (1) == "Slow Burn, Mix, Shared on 20 Dec 2026, 2 notes, all done, Ends in 5 days");
     CHECK (w.panel->describeSong (2) == "First Light, Mix, Shared on 19 Dec 2026, 1 note, done, Ends in 4 days");
     CHECK (w.panel->getCopyButton().isEnabled());

@@ -61,17 +61,18 @@ Phazite is installed and updated.
   - *The conversation* is kept in memory alone, and forgotten with the project closed.
 - **A song shared by a link** ([sharing.md](sharing.md)) goes to Phazite's own sharing server, only when the user
   chooses **Share link** in the Export window and then Share: its sound, its title, its version's name, its bars, its
-  sections and how loud each bar is. Never the project, nor the user's name. Whoever has the link can listen, until it
-  ends 30 days after its last mix or the user takes it down. A key made at random, kept in a file only the user's
-  account can read, says whose a song is. Which links a song has is kept in a folder only the user's account can open;
-  its project has an ID made at random and no link. Once a first song was shared, choosing Share link and opening Shared
-  Songs ask the server for the list of them, with that key and nothing else. A listener's note that the user ticks off
-  or deletes is ticked off or deleted there too, with the key, as only whose link it is may do that; and a reply goes
-  there with what the user wrote and the name they typed, if any. By itself Phazite does two things: while a project is
-  open whose song was shared, it stays connected to the server, without the key, to get what listeners write on its
-  links as they write it (**View > Listener Notes** ends that); and it sends again what couldn't be sent when the user
-  did it: a reply, a note ticked off or deleted, and a mix to take down that they stopped, or were told didn't get
-  there. What listeners wrote is kept in that same folder, never in a project.
+  sections and how loud each bar is; and its stems with their names and colours, where the user ticked **Include
+  Stems** there. Never the project, nor the user's name. Whoever has the link can listen, until it ends 30 days after
+  its last mix or the user takes it down. A key made at random, kept in a file only the user's account can read, says
+  whose a song is. Which links a song has is kept in a folder only the user's account can open; its project has an ID
+  made at random and no link. Once a first song was shared, choosing Share link and opening Shared Songs ask the
+  server for the list of them, with that key and nothing else. A listener's note that the user ticks off or deletes is
+  ticked off or deleted there too, with the key, as only whose link it is may do that; and a reply goes there with
+  what the user wrote and the name they typed, if any. By itself Phazite does two things: while a project is open
+  whose song was shared, it stays connected to the server, without the key, to get what listeners write on its links
+  as they write it (**View > Listener Notes** ends that); and it sends again what couldn't be sent when the user did
+  it: a reply, a note ticked off or deleted, and a mix to take down that they stopped, or were told didn't get there.
+  What listeners wrote is kept in that same folder, never in a project.
 - **AI Control** (Settings > AI Control) lets an AI app the user chooses read and change their songs through the Model
   Context Protocol. It is the one time Phazite listens on a port, and only while it is turned on, which it is not until
   the user does it. It listens on the computer's own address, 127.0.0.1, which no other computer can reach, and closes

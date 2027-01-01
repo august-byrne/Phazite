@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <string_view>
 #include <utility>
@@ -16,9 +17,9 @@ namespace phazite
 {
 namespace
 {
-    // The most links kept for a song, and of how many mixes there the version; and the most that is read of the file that keeps
-    // them.
-    constexpr size_t maxLinks = 10, maxVersions = 200;
+    // The most links kept for a song, and mixes there, and of how many of those the stems, whose names are most of the file that
+    // keeps them: as many as there can be on so many links. And the most that is read of that file.
+    constexpr size_t maxLinks = 10, maxMixes = 200, maxWithStems = 50;
     constexpr juce::int64 maxFileBytes = 1024 * 1024;
 
     // Whether a text is the ID of a song here, or of a version of one (model/base/internal/Schema.h: versionsBaseDigits), by how
@@ -93,7 +94,7 @@ void SongLinks::setProjectFile (const juce::File& file)
     }
 
     links = {};
-    versions.clear();
+    mixes.clear();
     songID = project != juce::File() ? readID (getIDFile (project)) : juce::String();
     hasID = songID.isNotEmpty();
 
@@ -129,8 +130,8 @@ void SongLinks::read()
     const auto record = readJson (json).value.value_or (CommandValue());
     const auto* place = record.find ("project"); // not user text: changed()'s name
 
-    if (const auto* mixes = record.find ("versions"); mixes != nullptr && mixes->isList()) // not user text: the same
-        readVersions (*mixes);
+    if (const auto* sent = record.find ("mixes"); sent != nullptr && sent->isList()) // not user text: the same
+        readMixes (*sent);
 
     if (place != nullptr && isPathOf (project, place->asText().value_or (juce::String())))
         return;
@@ -145,31 +146,75 @@ void SongLinks::read()
 
 // Those that read, each on its own.
 // not user text in the block below: changed()'s names
-void SongLinks::readVersions (const CommandValue& kept)
+void SongLinks::readMixes (const CommandValue& kept)
 {
     for (int i = 0; i < kept.size(); ++i)
     {
-        const auto *link = kept[i].find ("link"), *mix = kept[i].find ("mix"), *version = kept[i].find ("version");
+        const auto *link = kept[i].find ("link"), *number = kept[i].find ("mix");
+        const auto *version = kept[i].find ("version"), *stems = kept[i].find ("stems");
+        const auto read = number != nullptr ? number->asInteger().value_or (0) : 0;
 
-        if (link == nullptr || mix == nullptr || version == nullptr)
+        if (link == nullptr || read < 1 || read > std::numeric_limits<int>::max())
             continue;
 
-        const auto number = mix->asInteger().value_or (0);
-        const auto id = version->asText().value_or (juce::String());
+        Mix mix { .link = link->asText().value_or (juce::String()), .number = (int) read };
 
-        if (number > 0 && number <= std::numeric_limits<int>::max() && isID (id, versionDigits))
-            versions.push_back ({ .link = link->asText().value_or (juce::String()), .mix = (int) number, .version = id });
+        if (const auto id = version != nullptr ? version->asText().value_or (juce::String()) : juce::String(); isID (id, versionDigits))
+            mix.version = id;
+
+        for (int place = 0; stems != nullptr && stems->isList() && place < std::min (stems->size(), maxSharedStems); ++place)
+        {
+            const auto *name = (*stems)[place].find ("name"), *track = (*stems)[place].find ("track");
+            const auto shown = name != nullptr ? toSharedText (name->asText().value_or (juce::String()), maxSharedName) : juce::String();
+            const auto id = track != nullptr ? track->asInteger().value_or (0) : 0;
+
+            if (shown.isNotEmpty() && id > 0)
+                mix.stems.push_back ({ .name = shown, .track = TrackID::fromRaw ((std::uint64_t) id) });
+        }
+
+        if (mix.version.isNotEmpty() || ! mix.stems.empty())
+            mixes.push_back (std::move (mix));
     }
 
-    dropVersions();
+    dropMixes();
 }
 
-void SongLinks::dropVersions()
+const SongLinks::Mix* SongLinks::findMix (const juce::String& link, int number) const
 {
-    std::erase_if (versions, [this] (const MixVersion& one) { return ! hasLink (one.link); });
+    const auto found = std::ranges::find_if (mixes, [&] (const Mix& mix) { return mix.link == link && mix.number == number; });
+    return found != mixes.end() ? &*found : nullptr;
+}
 
-    if (versions.size() > maxVersions)
-        versions.erase (versions.begin(), versions.end() - (std::ptrdiff_t) maxVersions);
+SongLinks::Mix& SongLinks::tellOf (const juce::String& link, int number)
+{
+    auto told = Mix { .link = link, .number = number };
+
+    if (const auto* known = findMix (link, number))
+    {
+        told = *known;
+        mixes.erase (mixes.begin() + (known - mixes.data()));
+    }
+
+    return mixes.emplace_back (std::move (told));
+}
+
+void SongLinks::dropMixes()
+{
+    std::erase_if (mixes, [this] (const Mix& mix) { return ! hasLink (mix.link); });
+
+    if (mixes.size() > maxMixes)
+        mixes.erase (mixes.begin(), mixes.end() - (std::ptrdiff_t) maxMixes);
+
+    auto numWithStems = (size_t) std::ranges::count_if (mixes, [] (const Mix& mix) { return ! mix.stems.empty(); });
+
+    for (auto& mix : mixes)
+        if (numWithStems > maxWithStems && ! mix.stems.empty())
+        {
+            mix.stems.clear();
+            --numWithStems;
+        }
+
+    std::erase_if (mixes, [] (const Mix& mix) { return mix.version.isEmpty() && mix.stems.empty(); });
 }
 
 bool SongLinks::hasLink (const juce::String& id) const
@@ -191,7 +236,7 @@ void SongLinks::giveID()
 }
 
 //==============================================================================
-void SongLinks::addMix (const SharedLink& sent)
+void SongLinks::addMix (const SharedLink& sent, const std::vector<SharedSong::Stem>& stems)
 {
     if (project == juce::File())
         return;
@@ -204,7 +249,10 @@ void SongLinks::addMix (const SharedLink& sent)
     if (links.links.size() > maxLinks)
         links.links.resize (maxLinks);
 
-    dropVersions();
+    for (const auto& mix : sent.mixes)
+        tellOf (sent.id, mix.number).stems = stems;
+
+    dropMixes();
     giveID();
     changed();
 }
@@ -214,16 +262,24 @@ void SongLinks::setVersion (const juce::String& link, int mix, const juce::Strin
     if (! hasLink (link) || mix < 1 || ! isID (version, versionDigits) || findVersion (link, mix) == version)
         return;
 
-    std::erase_if (versions, [&link, mix] (const MixVersion& one) { return one.link == link && one.mix == mix; });
-    versions.push_back ({ .link = link, .mix = mix, .version = version });
-    dropVersions();
+    tellOf (link, mix).version = version;
+    dropMixes();
     changed();
 }
 
 juce::String SongLinks::findVersion (const juce::String& link, int mix) const
 {
-    const auto found = std::ranges::find_if (versions, [&link, mix] (const MixVersion& one) { return one.link == link && one.mix == mix; });
-    return found != versions.end() ? found->version : juce::String();
+    const auto* known = findMix (link, mix);
+    return known != nullptr ? known->version : juce::String();
+}
+
+TrackID SongLinks::findTrack (const juce::String& link, int mix, const juce::String& stem) const
+{
+    if (const auto* known = findMix (link, mix))
+        if (const auto found = std::ranges::find (known->stems, stem, &SharedSong::Stem::name); found != known->stems.end())
+            return found->track;
+
+    return {};
 }
 
 void SongLinks::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -253,18 +309,28 @@ void SongLinks::changeListenerCallback (juce::ChangeBroadcaster*)
 void SongLinks::changed()
 {
     const auto file = getKeptFile();
-    auto kept = SharingServer::writeLinks (links), mixes = CommandValue::makeList();
+    auto kept = SharingServer::writeLinks (links), sent = CommandValue::makeList();
 
-    for (const auto& one : versions)
+    for (const auto& mix : mixes)
     {
-        auto written = CommandValue::makeRecord();
-        written.set ("link", one.link);
-        written.set ("mix", one.mix);
-        written.set ("version", one.version);
-        mixes.add (std::move (written));
+        auto written = CommandValue::makeRecord(), stems = CommandValue::makeList();
+
+        for (const auto& stem : mix.stems)
+        {
+            auto one = CommandValue::makeRecord();
+            one.set ("name", stem.name);
+            one.set ("track", (std::int64_t) stem.track.getRaw());
+            stems.add (std::move (one));
+        }
+
+        written.set ("link", mix.link);
+        written.set ("mix", mix.number);
+        written.set ("version", mix.version);
+        written.set ("stems", std::move (stems));
+        sent.add (std::move (written));
     }
 
-    kept.set ("versions", std::move (mixes));
+    kept.set ("mixes", std::move (sent));
     kept.set ("project", project.getFullPathName());
 
     // Nobody else on this computer reads them. What can't be written is known until the project closes, as is what the project

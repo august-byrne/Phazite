@@ -1139,9 +1139,9 @@ void MainWindow::showExport()
                                                 .listName = ui::getCommandName (commands, "project.sharedSongs"),
                                                 .links = services.songLinks.getLinks(),
                                                 .onShared =
-                                                    [this] (const SharedLink& link)
+                                                    [this] (const SharedLink& link, const SharedSong& sent)
                                                 {
-                                                    services.songLinks.addMix (link);
+                                                    services.songLinks.addMix (link, sent.stems);
                                                     sharedVersions.sent (link);
                                                 },
                                                 .takeVersion = [this] (const juce::String& mix, std::function<void (bool go)> then)

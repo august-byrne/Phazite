@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The links the open project's song was shared on (services/Sharing.h; docs/design/sharing.md), the one its last mix went to
 // first, as the sharing server said them last: so that the song's next mix can go to the same link. And which version of the
-// song each mix there was made of, so that what a listener wrote about one leads back to it. None of it is the song's own: no
-// Undo, no version and no unsaved change has to do with it. Nor does the project hold it, as whoever has a link can hear the
-// song, and a project's folder is passed on: this computer keeps it, and the project an ID made at random alone, by which it is
-// found again once it was moved or renamed. Message thread.
+// song each mix there was made of, and which track each of its stems was, so that what a listener wrote about one leads back
+// there. None of it is the song's own: no Undo, no version and no unsaved change has to do with it. Nor does the project hold
+// it, as whoever has a link can hear the song, and a project's folder is passed on: this computer keeps it, and the project an
+// ID made at random alone, by which it is found again once it was moved or renamed. Message thread.
 #pragma once
 
+#include "model/base/IDs.h"
+#include "player/project/SharedSong.h"
 #include "services/SharingServer.h"
 
 #include <juce_events/juce_events.h>
@@ -33,8 +35,11 @@ public:
     const SharedLinks& getLinks() const noexcept { return links; }
 
     // A mix of the open project's song was sent, to a link of its own or to one that is there: what Sharing::send() told, the
-    // link with that mix alone.
-    void addMix (const SharedLink& sent);
+    // link with that mix alone, and the stems that went with it.
+    void addMix (const SharedLink& sent, const std::vector<SharedSong::Stem>& stems = {});
+
+    // The track that a stem of a mix was, by the name it has there; or none, as for a mix that another computer sent.
+    TrackID findTrack (const juce::String& link, int mix, const juce::String& stem) const;
 
     // The version of the song that a mix was made of (model/versions/VersionsModel.h), by its link and its number there, once
     // that is known (SharedVersions.h): nothing the server is told, and none of a link that isn't the song's. Nothing for a mix
@@ -52,20 +57,24 @@ private:
     bool hasID = false;  // whether its project's folder holds that
     SharedLinks links;
 
-    struct MixVersion
+    // What is known of a mix that was sent from here.
+    struct Mix
     {
         juce::String link;
-        int mix = 0;
-        juce::String version;
+        int number = 0;
+        juce::String version {};                // none while it isn't known
+        std::vector<SharedSong::Stem> stems {}; // their names there, and the tracks they were
     };
 
-    std::vector<MixVersion> versions; // the last told last
+    std::vector<Mix> mixes; // the last told last
 
     juce::File getKeptFile() const;
     bool hasLink (const juce::String& id) const;
     void read();
-    void readVersions (const CommandValue& kept);
-    void dropVersions(); // of the links that went, and the oldest of too many
+    void readMixes (const CommandValue& kept);
+    const Mix* findMix (const juce::String& link, int number) const;
+    Mix& tellOf (const juce::String& link, int number); // what is known of it, which goes last
+    void dropMixes();                                   // of the links that went, and the oldest of too many
     void giveID();
     void changed();
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the server said how the links are

@@ -3490,14 +3490,15 @@ TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are i
             R"({"most":25,"mostMixes":5,"links":[)"
             R"({"id":"Zk3-_xY7pQ2mN8bV5cT1wA","page":"https://share.example.com/s/Zk3-_xY7pQ2mN8bV5cT1wA","ends":1801092000000,)"
             R"("notes":4,"openNotes":1,"mixes":[{"number":3,"title":"Night Drive","version":"Louder drums","bytes":4021447,)"
-            R"("made":1798500000000,"ends":1801092000000,"isReady":true},{"number":1,"title":"Night Drive","version":"Mix",)"
-            R"("made":1798400000000,"ends":1800992000000,"isReady":true}]},)"
+            R"("made":1798500000000,"ends":1801092000000,"stems":8,"isReady":true},{"number":1,"title":"Night Drive",)"
+            R"("version":"Mix","made":1798400000000,"ends":1800992000000,"stems":0,"isReady":true,"missing":[]}]},)"
             R"({"id":"a","page":"https://share.example.com/s/a","ends":2,"mixes":[{"number":1,"title":")"
             "\xc5\xbdlu\xc5\xa5 \xf0\x9f\x8e\xb9"
             R"(","version":"Mix","bytes":9,"made":1,"ends":2}]}]})")),
         fuzz::toBlock (R"({"id":"b","page":"https://share.example.com/s/b","ends":1801092000000,"mix":2,)"
-                       R"("mixes":[{"number":2,"ends":3,"isReady":false}],)"
-                       R"("upload":{"method":"PUT","url":"https://share.example.com/api/v1/links/b/mixes/2/sound"}})"),
+                       R"("mixes":[{"number":2,"ends":3,"stems":2,"isReady":false,"missing":["sound","stems"]}],)"
+                       R"("upload":{"method":"PUT","url":"https://share.example.com/api/v1/links/b/mixes/2/sound"},)"
+                       R"("stemsUpload":{"method":"PUT","url":"https://share.example.com/api/v1/links/b/mixes/2/stems"}})"),
         fuzz::toBlock (R"({"most":25,"links":[]})")
     };
 
@@ -3545,6 +3546,9 @@ TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are i
                            if (mix.number < 1)
                                return "a mix without its number";
 
+                           if (mix.stems < 0 || mix.stems > phazite::maxSharedStems)
+                               return "a mix with a number of stems that none has";
+
                            if (mix.title != phazite::toSharedText (mix.title, phazite::maxSharedTitle)
                                || mix.version != phazite::toSharedText (mix.version, phazite::maxSharedName))
                                return "a title or a version's name that isn't one line, or too long";
@@ -3557,8 +3561,9 @@ TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are i
                    // Where a mix's sound goes, with the key to all the songs shared.
                    if (const auto made = phazite::SharingServer::readMade (json, address); made.has_value())
                    {
-                       if (made->soundAddress.isNotEmpty() && ! made->soundAddress.startsWith (address + "/"))
-                           return "a sound sent elsewhere";
+                       for (const auto& place : { made->soundAddress, made->stemsAddress })
+                           if (place.isNotEmpty() && ! place.startsWith (address + "/"))
+                               return "a sound sent elsewhere";
 
                        if (made->link.id.isEmpty() || made->link.mixes.size() != 1 || made->link.mixes[0].number < 1)
                            return "a mix made that nobody could take down";
@@ -3574,6 +3579,7 @@ TEST_CASE ("Fuzz: what listeners wrote, as the sharing server tells it, is read 
         fuzz::toBlock (juce::String::fromUTF8 (
             R"({"notes":[{"id":"6f1b7c1e-9d04-4e57-8c53-2f0a4a1f7b10","mix":2,"version":"Louder drums","at":34.5,"bar":17.25,)"
             R"("text":"Too loud here\r\n\r\n\r\nand the hats","name":"Mia","made":1798500000000,"isDone":true,"isMine":false,)"
+            R"("stem":"Drums",)"
             R"("replies":[{"id":"8c1f","text":"Which drum?","name":"August","made":1798500100000,"isMine":true,"isFromOwner":true},)"
             R"({"id":"reply-2","text":"The snare\r\n\u202ein the verse","name":"","made":1798500200000,"isFromOwner":false}]},)"
             R"({"id":"note-2","mix":1,"version":"Mix","at":0,"bar":1,"text":")"
@@ -3623,7 +3629,8 @@ TEST_CASE ("Fuzz: what listeners wrote, as the sharing server tells it, is read 
                            return "a note's words that the server wouldn't keep as they are";
 
                        if (note.text.length() > 2000 || note.name.length() > 60
-                           || note.version != phazite::toSharedText (note.version, phazite::maxSharedName))
+                           || note.version != phazite::toSharedText (note.version, phazite::maxSharedName)
+                           || note.stem != phazite::toSharedText (note.stem, phazite::maxSharedName))
                            return "words longer than there can be, or a name that isn't one line";
 
                        if (note.made.getYear() < 1969 || note.made.getYear() > 3000)

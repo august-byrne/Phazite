@@ -16,7 +16,7 @@ namespace
 {
     juce::StringArray getParts (const ListenerNote& note)
     {
-        juce::StringArray parts { describeBar (note), describeWriter (note) };
+        juce::StringArray parts { describePlace (note), describeWriter (note) };
 
         if (note.version.isNotEmpty())
             parts.add (note.version);
@@ -43,10 +43,11 @@ juce::String describeListenerNoteWithTime (const ListenerNote& note)
     return parts.joinIntoString (juce::String (words::separator));
 }
 
-juce::String describeBar (const ListenerNote& note)
+juce::String describePlace (const ListenerNote& note)
 {
     // A bar's start as the server works it out may be a little before it.
-    return words::atBar ((int) std::floor (note.bar + 1.0e-6));
+    const juce::String bar = words::atBar ((int) std::floor (note.bar + 1.0e-6));
+    return note.stem.isNotEmpty() ? bar + juce::String (words::separator) + note.stem : bar;
 }
 
 juce::String describeWriter (const ListenerNote& note)

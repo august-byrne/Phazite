@@ -24,7 +24,7 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | Format versions and upgrades of older projects | Planned | When compatibility starts; no roadmap step |
 | Export Song to WAV, FLAC or MP3, with Normalize | Built | |
 | Stems | Built | |
-| A link to a page that plays the song | Built | [sharing.md](sharing.md); shown once its server is online |
+| A link to a page that plays the song, with its stems to switch on and off | Built | [sharing.md](sharing.md); shown once its server is online |
 | Export of a range or of sections | Planned | A range or the loop: roadmap step S5.8; sections have no step |
 | Freeze Track | Built | |
 | Bounce in Place | Built | |
@@ -310,6 +310,8 @@ tracks send to as well. Together they add up to the mix without the master's dev
 - They go into a folder named "*project* Stems" in the `Renders` folder, each file named after its channel and
   numbered in the mixer's order ("01 Kick.wav"). The folder is written beside the old one and swapped in only when
   every stem is complete. Exporting again replaces the folder, after asking, and the old one goes to the recycle bin.
+
+A share link can have them too, with the master's sound in each ([sharing.md](sharing.md#its-stems)).
 
 ### MP3
 

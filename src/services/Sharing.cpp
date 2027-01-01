@@ -43,19 +43,24 @@ namespace
         return text.length() == 43 && text.containsOnly ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
     }
 
-    // A file that goes with this, whatever became of the job that held it.
-    struct PassingFile
+    // Files that go with this, whatever became of the job that held it.
+    struct PassingFiles
     {
-        explicit PassingFile (juce::File f)
-            : file (std::move (f))
+        explicit PassingFiles (SharedFiles f)
+            : files (std::move (f))
         {
         }
 
-        ~PassingFile() { file.deleteFile(); }
+        ~PassingFiles()
+        {
+            for (const auto& file : { files.song, files.stems })
+                if (file != juce::File())
+                    file.deleteFile();
+        }
 
-        const juce::File file;
+        const SharedFiles files;
 
-        JUCE_DECLARE_NON_COPYABLE (PassingFile)
+        JUCE_DECLARE_NON_COPYABLE (PassingFiles)
     };
 
     // Why nothing here reaches the web, or nothing where it does.
@@ -199,6 +204,9 @@ Sharing::Sharing (Options o)
     : options (std::move (o)),
       leftovers (std::make_unique<Leftovers> (getLinksFolder().getChildFile ("To take down.json"), options.server)) // not user text: a file
 {
+    if (hasServer())
+        deleteOldSounds(); // those of a song with many stems can be gigabytes, which nobody would find
+
     timerCallback();
 }
 
@@ -415,7 +423,8 @@ void Sharing::takeLinks (const Listing& answered)
 }
 
 //==============================================================================
-std::unique_ptr<Sharing::Sending> Sharing::send (const SharedSong& song, const juce::File& sound, const juce::String& onLink, OnSent onSent)
+std::unique_ptr<Sharing::Sending> Sharing::send (const SharedSong& song, const SharedFiles& files, const juce::String& onLink,
+                                                 OnSent onSent)
 {
     dropListing(); // asked for again once this one is there or not
 
@@ -426,11 +435,11 @@ std::unique_ptr<Sharing::Sending> Sharing::send (const SharedSong& song, const j
 
     jobs.add (
         [this, self = juce::WeakReference<Sharing> (this), work, song, onLink, remover = makeServer (true),
-         passing = std::make_shared<PassingFile> (sound)] (const BackgroundJobs::ShouldStop&)
+         passing = std::make_shared<PassingFiles> (files)] (const BackgroundJobs::ShouldStop&)
         {
             if (work->result.wasOk())
                 work->result =
-                    work->server->share (song, passing->file, onLink, [&work] (double done) { work->progress = done; }, work->made);
+                    work->server->share (song, passing->files, onLink, [&work] (double done) { work->progress = done; }, work->made);
 
             // Cancelled before this, it is left over here, though the server had all of it; after it, by its owner (~Sending()).
             work->isOver = true;
@@ -476,17 +485,20 @@ void Sharing::sendingEnded (const std::weak_ptr<Sending::Work>& ended)
         tell (work->result, work->made);
 }
 
-juce::File Sharing::makeSoundFile() const
+// Those of a Phazite that ended as it was sending, or before: a day old, as another may be at it now.
+void Sharing::deleteOldSounds() const
 {
-    makePrivateFolder (options.soundsFolder); // where that fails, the export says that it couldn't write there
-
-    // One of a Phazite that ended as it was sending: a day old, as another may be at it now.
     const auto yesterday = juce::Time::getCurrentTime() - juce::RelativeTime::days (1.0);
 
     for (const auto& entry : juce::RangedDirectoryIterator (options.soundsFolder, false, "*", juce::File::findFiles))
         if (entry.getModificationTime() < yesterday)
             entry.getFile().deleteFile();
+}
 
+juce::File Sharing::makeSoundFile() const
+{
+    makePrivateFolder (options.soundsFolder); // where that fails, the export says that it couldn't write there
+    deleteOldSounds();
     return options.soundsFolder.getNonexistentChildFile ("Song", ".mp4"); // not user text: a file's name
 }
 

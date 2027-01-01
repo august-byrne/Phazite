@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The songs shared by links (src/services/Sharing.h, SharingServer.h), against a stand-in for the sharing server at a port of
-// this computer: what goes to it, a song's first mix and further ones, how its answers and refusals are read, what happens to
-// a mix whose sound doesn't get there or is cancelled, the list, and the key. The server itself has its tests where its code
-// is (the website's repository); what a link says of a song is in SharedSongTests.cpp.
+// this computer: what goes to it, a song's first mix and further ones, with their stems or without, how its answers and
+// refusals are read, what happens to a mix whose sound doesn't get there or is cancelled, the list, and the key. The server
+// itself has its tests where its code is (the website's repository); what a link says of a song is in SharedSongTests.cpp.
 #include "SharingStandIn.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
@@ -84,14 +84,16 @@ struct Setup
         REQUIRE_FALSE (sound.exists());
     }
 
-    // A song's sound, as an export leaves it.
-    juce::File makeSound (size_t bytes = 200'000) const
+    // A song's sound, as an export leaves it, or that of its stems.
+    juce::File makeSound (int bytes = 200'000, const char* of = "s") const
     {
         const auto file = sharing->makeSoundFile();
         REQUIRE (file.create().wasOk());
-        REQUIRE (file.replaceWithText (juce::String::repeatedString ("s", (int) bytes)));
+        REQUIRE (file.replaceWithText (juce::String::repeatedString (of, bytes)));
         return file;
     }
+
+    juce::File makeStems (int bytes = 300'000) const { return makeSound (bytes, "t"); }
 
     struct Told
     {
@@ -103,8 +105,8 @@ struct Setup
     Told send (const SharedSong& song, const juce::String& onLink = {})
     {
         Told told;
-        const auto sound = makeSound();
-        const auto sending = sharing->send (song, sound, onLink,
+        const auto sound = makeSound(), stems = song.stems.empty() ? juce::File() : makeStems();
+        const auto sending = sharing->send (song, { sound, stems }, onLink,
                                             [&told] (const juce::Result& result, const SharedLink& link)
                                             {
                                                 told.result = result;
@@ -112,7 +114,7 @@ struct Setup
                                             });
         REQUIRE (dispatchMessagesUntil ([&told] { return told.result.has_value(); }));
         waitForList();
-        CHECK (dispatchMessagesUntil ([&sound] { return ! sound.exists(); })); // which goes just after that is told
+        CHECK (dispatchMessagesUntil ([&] { return ! sound.exists() && ! stems.exists(); })); // which go just after that is told
         return told;
     }
 
@@ -143,6 +145,17 @@ SharedSong makeSong (const juce::String& version = "First mix")
     for (const auto& colour : phazite::getTrackColours())
         song.sections.push_back ({ colour.word, (int) song.sections.size() + 1, colour.key });
 
+    return song;
+}
+
+// With two stems, one of a name that no file could have.
+SharedSong withStems (SharedSong song)
+{
+    song.stems = { { .name = "Drums", .colour = phazite::TrackColourKey::orange, .track = phazite::TrackID::fromRaw (7) },
+                   { .name = juce::String::fromUTF8 ("K\xc3\xbc"
+                                                     "che \"2/3\""),
+                     .colour = phazite::TrackColourKey::bluishGreen,
+                     .track = phazite::TrackID::fromRaw (9) } };
     return song;
 }
 
@@ -245,6 +258,81 @@ TEST_CASE ("A song goes to the sharing server as it takes one, and its link come
     CHECK (setup.sharing->getLinks()->links.size() == 1);
 }
 
+TEST_CASE ("A song's stems go beside it, in one file, and the server is told their names and colours")
+{
+    Setup setup;
+    setup.server.stemsPath = "/its/stems"; // as the server says, wherever it is
+    const auto song = withStems (makeSong());
+    const auto told = setup.send (song);
+    REQUIRE (told.result->wasOk());
+    REQUIRE (told.link.mixes.size() == 1);
+    CHECK (told.link.mixes[0].stems == 2);
+    CHECK (told.link.mixes[0].isReady);
+
+    // Nothing else of them, such as which tracks they are.
+    const auto made = setup.server.getRequests ("POST");
+    REQUIRE (made.size() == 1);
+    const auto said = made[0].readBody();
+    REQUIRE (said.find ("stems") != nullptr);
+    const auto hash = juce::SHA256 (juce::String::repeatedString ("t", 300'000).toRawUTF8(), 300'000).toHexString();
+    CHECK (*said.find ("stems")
+           == makeRecordOf ({ { "tracks", makeListOf ({ makeRecordOf ({ { "name", "Drums" }, { "colour", "orange" } }),
+                                                        makeRecordOf ({ { "name", song.stems[1].name }, { "colour", "bluishGreen" } }) }) },
+                              { "sound", makeRecordOf ({ { "bytes", 300'000 }, { "sha256", hash } }) } }));
+    CHECK (said.find ("sound")->find ("bytes")->asInteger() == 200'000);
+
+    // Both files, whole, the song's first.
+    const auto sent = setup.server.getRequests ("PUT");
+    REQUIRE (sent.size() == 2);
+    CHECK (sent[0].path == juce::String (linksPath) + "/link-1/mixes/1/sound");
+    CHECK (sent[0].body == std::string (200'000, 's'));
+    CHECK (sent[1].path == juce::String (linksPath) + "/link-1/its/stems");
+    CHECK (sent[1].getHeader ("Content-Type") == "audio/mp4");
+    CHECK (sent[1].getHeader ("Content-Length") == "300000");
+    CHECK (sent[1].body == std::string (300'000, 't'));
+    CHECK (setup.server.getMixes ("link-1") == juce::StringArray { "First mix with 2 stems" });
+    REQUIRE (setup.sharing->getLinks()->links.size() == 1);
+    CHECK (setup.sharing->getLinks()->links[0].mixes[0].stems == 2);
+
+    // A mix without any says nothing of them.
+    REQUIRE (setup.send (makeSong ("Second mix"), "link-1").result->wasOk());
+    CHECK (setup.server.getRequests ("POST").back().readBody().find ("stems") == nullptr);
+    CHECK (setup.server.getRequests ("PUT").size() == 2 + 1);
+    REQUIRE (setup.sharing->getLinks()->links[0].mixes.size() == 2);
+
+    for (const auto& mix : setup.sharing->getLinks()->links[0].mixes) // the one before has them no more
+        CHECK (mix.stems == 0);
+}
+
+TEST_CASE ("How much of a song and its stems has gone is told by their bytes, and a cancel between them sends no more")
+{
+    Setup setup;
+    const phazite::SharedFiles files { .song = setup.makeSound (1'000'000), .stems = setup.makeStems (3'000'000) };
+    const auto song = withStems (makeSong());
+    SharedLink made;
+    std::vector<double> told;
+    SharingServer first (setup.server.getAddress(), "key");
+    REQUIRE (first.share (song, files, {}, [&told] (double done) { told.push_back (done); }, made).wasOk());
+    CHECK (std::is_sorted (told.begin(), told.end()));
+    CHECK (std::ranges::any_of (told, [] (double done) { return juce::exactlyEqual (done, 0.25); })); // all of the song
+    CHECK (std::ranges::any_of (told, [] (double done) { return done > 0.25 && done < 1.0; }));
+    CHECK (told.back() == 1.0);
+    CHECK (made.mixes[0].isReady);
+
+    SharingServer second (setup.server.getAddress(), "key");
+    const auto cancelOnceThere = [&second] (double done)
+    {
+        if (done >= 0.25)
+            second.cancel();
+    };
+    CHECK (second.share (song, files, {}, cancelOnceThere, made).failed());
+    CHECK (made.id == "link-2"); // to be taken down
+    REQUIRE (made.mixes.size() == 1);
+    CHECK_FALSE (made.mixes[0].isReady);
+    CHECK (setup.server.getRequests ("PUT", "/stems").size() == 1); // the first one's
+    CHECK (setup.server.getMixes ("link-2") == juce::StringArray { "(First mix with 2 stems)" });
+}
+
 TEST_CASE ("How much of a song has gone is told as it goes, and a cancel ends it wherever it is")
 {
     Setup setup;
@@ -254,7 +342,7 @@ TEST_CASE ("How much of a song has gone is told as it goes, and a cancel ends it
     {
         std::vector<double> told;
         SharingServer server (setup.server.getAddress(), "key");
-        REQUIRE (server.share (makeSong(), sound, {}, [&told] (double done) { told.push_back (done); }, made).wasOk());
+        REQUIRE (server.share (makeSong(), { sound }, {}, [&told] (double done) { told.push_back (done); }, made).wasOk());
         REQUIRE (told.size() > 1);
         CHECK (std::is_sorted (told.begin(), told.end()));
         CHECK (told.front() > 0.0);
@@ -264,7 +352,7 @@ TEST_CASE ("How much of a song has gone is told as it goes, and a cancel ends it
     // As it goes, on the thread that sends; nothing is asked after.
     SharingServer server (setup.server.getAddress(), "key");
     const auto numAsked = setup.server.server.countRequests();
-    const auto result = server.share (makeSong(), sound, {}, [&server] (double) { server.cancel(); }, made);
+    const auto result = server.share (makeSong(), { sound }, {}, [&server] (double) { server.cancel(); }, made);
     CHECK (result.failed());
     CHECK (made.id == "link-2"); // which was made, for whoever asked to take it down
     REQUIRE (made.mixes.size() == 1);
@@ -319,7 +407,8 @@ TEST_CASE ("Why a song isn't shared is said in words that help")
     const ChatServer other ([] (const ChatServer::Request&) { return ChatServer::Answer { .pieces = { "<html>Welcome</html>" } }; });
     SharedLink made;
     const auto sound = setup.makeSound();
-    CHECK (SharingServer (other.getAddress(), "key").share (makeSong(), sound, {}, {}, made).getErrorMessage().contains ("newer Phazite"));
+    CHECK (
+        SharingServer (other.getAddress(), "key").share (makeSong(), { sound }, {}, {}, made).getErrorMessage().contains ("newer Phazite"));
     CHECK (made.id.isEmpty());
 
     // One that says to go elsewhere, where neither the song nor its key goes.
@@ -330,7 +419,7 @@ TEST_CASE ("Why a song isn't shared is said in words that help")
             [&elsewhere, status] (const ChatServer::Request& request)
             { return ChatServer::Answer { .status = status, .headers = "Location: " + elsewhere.getAddress() + request.path + "\r\n" }; });
         CAPTURE (status);
-        CHECK (SharingServer (leading.getAddress(), "key").share (makeSong(), sound, {}, {}, made).failed());
+        CHECK (SharingServer (leading.getAddress(), "key").share (makeSong(), { sound }, {}, {}, made).failed());
         CHECK (leading.countRequests() == 1);
         CHECK (elsewhere.countRequests() == 0);
     }
@@ -350,7 +439,7 @@ TEST_CASE ("Why a song isn't shared is said in words that help")
                                                             { "upload", makeRecordOf ({ { "url", another.getAddress() + "/a" } }) } })) } };
         });
     ownAddress = sendingOff.getAddress();
-    CHECK (SharingServer (ownAddress, "key").share (makeSong(), sound, {}, {}, made).getErrorMessage().contains ("newer Phazite"));
+    CHECK (SharingServer (ownAddress, "key").share (makeSong(), { sound }, {}, {}, made).getErrorMessage().contains ("newer Phazite"));
     CHECK (another.countRequests() == 0);
     CHECK (made.id == "a");
     CHECK (made.mixes.size() == 1);
@@ -362,9 +451,11 @@ TEST_CASE ("Why a song isn't shared is said in words that help")
         gone = closed.getAddress();
     }
 
-    CHECK (
-        SharingServer (gone, "key").share (makeSong(), sound, {}, {}, made).getErrorMessage().contains ("couldn't connect to 127.0.0.1"));
-    CHECK (SharingServer (gone, "key").share (makeSong(), setup.temp.folder.getChildFile ("None.mp4"), {}, {}, made).failed());
+    CHECK (SharingServer (gone, "key")
+               .share (makeSong(), { sound }, {}, {}, made)
+               .getErrorMessage()
+               .contains ("couldn't connect to 127.0.0.1"));
+    CHECK (SharingServer (gone, "key").share (makeSong(), { setup.temp.folder.getChildFile ("None.mp4") }, {}, {}, made).failed());
 }
 
 TEST_CASE ("A sound that got no good answer is sent again, unless the server has it")
@@ -394,6 +485,85 @@ TEST_CASE ("A sound that got no good answer is sent again, unless the server has
     CHECK (setup.send (makeSong()).result->failed());
     CHECK (setup.server.getRequests ("PUT").size() == 1 + 3 + 3 + 1);
     CHECK (setup.server.getSharedIDs() == juce::StringArray { "link-1", "link-2" });
+}
+
+TEST_CASE ("The one of a mix's two files that got no good answer is sent again, unless the server has it, and not the other")
+{
+    struct Lost
+    {
+        juce::String file;
+        bool isThere;     // only the answer got lost
+        int songs, stems; // how often each is sent
+    };
+
+    for (const auto& lost : std::vector<Lost> { { "/sound", false, 2, 1 },
+                                                { "/stems", false, 1, 2 }, // not there
+                                                { "/sound", true, 1, 1 },
+                                                { "/stems", true, 1, 1 } })
+    {
+        CAPTURE (lost.file.toStdString());
+        CAPTURE (lost.isThere);
+        Setup setup;
+        setup.server.refusals = { { .method = "PUT", .pathEnd = lost.file, .status = 500, .takesItFirst = lost.isThere } };
+        REQUIRE (setup.send (withStems (makeSong())).result->wasOk());
+        CHECK ((int) setup.server.getRequests ("PUT", "/sound").size() == lost.songs);
+        CHECK ((int) setup.server.getRequests ("PUT", "/stems").size() == lost.stems);
+        CHECK (setup.server.getRequests ("GET", "/link-1").size() == 1);
+        CHECK (setup.server.getMixes ("link-1") == juce::StringArray { "First mix with 2 stems" });
+    }
+
+    // Stems that never get there: nobody would hear the mix, which goes.
+    Setup setup;
+    setup.server.refusals = { { .method = "PUT", .pathEnd = "/stems", .status = 500, .times = 100 } };
+    CHECK (setup.send (withStems (makeSong())).result->failed());
+    CHECK (setup.server.getRequests ("PUT", "/sound").size() == 1);
+    CHECK (setup.server.getRequests ("PUT", "/stems").size() == 3);
+    CHECK (setup.server.getRequests ("DELETE").size() == 1);
+    CHECK (setup.server.getSharedIDs().isEmpty());
+}
+
+TEST_CASE ("Stems that can't go aren't left out in silence: the song isn't shared")
+{
+    const auto song = withStems (makeSong());
+
+    SUBCASE ("The server says nothing of where they go")
+    {
+        Setup setup;
+        setup.server.stemsPath = {};
+        const auto told = setup.send (song);
+        REQUIRE (told.result->failed());
+        CHECK (told.result->getErrorMessage().contains ("newer Phazite"));
+        CHECK (setup.server.getRequests ("PUT").empty()); // not the song alone either
+        CHECK (setup.server.getSharedIDs().isEmpty());
+    }
+
+    SUBCASE ("Their file isn't there, or is too large")
+    {
+        const Setup setup;
+        SharingServer server (setup.server.getAddress(), "key");
+        SharedLink made;
+        CHECK (server.share (song, { setup.makeSound() }, {}, {}, made).failed());
+        const auto large = setup.sharing->makeSoundFile();
+
+        {
+            juce::FileOutputStream out (large);
+            REQUIRE (out.setPosition (phazite::maxSharedStemsBytes));
+            REQUIRE (out.writeByte (1));
+        }
+
+        CHECK (server.share (song, { setup.makeSound(), large }, {}, {}, made).getErrorMessage().contains ("too large for a link"));
+        CHECK (setup.server.server.countRequests() == 0);
+    }
+
+    SUBCASE ("The server finds them too large, and not the song")
+    {
+        Setup setup;
+        setup.server.refusals = { { .method = "PUT", .pathEnd = "/stems", .status = 413, .error = "too_big" } };
+        const auto told = setup.send (song);
+        REQUIRE (told.result->failed());
+        CHECK (told.result->getErrorMessage().startsWith ("The stems are too large for a link."));
+        CHECK (setup.server.getSharedIDs().isEmpty());
+    }
 }
 
 TEST_CASE ("A new mix goes to the link its song has, with the ones before and the notes")
@@ -493,7 +663,7 @@ TEST_CASE ("A further mix that doesn't get there, or is cancelled, is taken down
     setup.server.refusals = { { .method = "PUT", .status = 500, .times = 100 } };
     setup.sharing = setup.makeService (phazite::test::hangTimeout); // before the sound is sent again: cancelled as it waits
     const auto numSent = setup.server.getRequests ("PUT").size(), numGone = setup.server.getRequests ("DELETE").size();
-    auto sending = setup.sharing->send (makeSong ("Fourth mix"), setup.makeSound(), "link-1", {});
+    auto sending = setup.sharing->send (makeSong ("Fourth mix"), { setup.makeSound() }, "link-1", {});
     REQUIRE (dispatchMessagesUntil ([&] { return setup.server.getRequests ("PUT").size() > numSent; }));
     sending = nullptr;
     REQUIRE (dispatchMessagesUntil ([&] { return setup.server.getRequests ("DELETE").size() > numGone; }));
@@ -540,7 +710,7 @@ TEST_CASE ("A mix for a link that has ended isn't sent, and that is said")
     SharingServer server (address, "key");
     server.waitBetween = 1;
     SharedLink made;
-    CHECK (server.share (makeSong ("Second mix"), setup.makeSound(), "a", {}, made).getErrorMessage() == said);
+    CHECK (server.share (makeSong ("Second mix"), { setup.makeSound() }, "a", {}, made).getErrorMessage() == said);
     CHECK (without.countRequests() == 3); // for a mix, its sound, and how the link stands
 }
 
@@ -552,7 +722,7 @@ TEST_CASE ("A song cancelled as it is sent is taken down again, and nobody hears
     setup.sharing = setup.makeService (phazite::test::hangTimeout); // before the sound is sent again: cancelled as it waits
     auto isTold = false;
     const auto sound = setup.makeSound();
-    auto sending = setup.sharing->send (makeSong(), sound, {}, [&isTold] (const juce::Result&, const SharedLink&) { isTold = true; });
+    auto sending = setup.sharing->send (makeSong(), { sound }, {}, [&isTold] (const juce::Result&, const SharedLink&) { isTold = true; });
     CHECK (sending->getProgress() >= 0.0);
     REQUIRE (dispatchMessagesUntil ([&setup] { return ! setup.server.getRequests ("PUT").empty(); }));
     sending = nullptr;
@@ -565,9 +735,9 @@ TEST_CASE ("A song cancelled as it is sent is taken down again, and nobody hears
     CHECK_FALSE (isTold);
 
     // And the service can go with one under way, which it takes down first, and one waiting.
-    sending = setup.sharing->send (makeSong(), setup.makeSound(), {}, {});
+    sending = setup.sharing->send (makeSong(), { setup.makeSound() }, {}, {});
     const auto waiting = setup.makeSound();
-    const auto another = setup.sharing->send (makeSong(), waiting, {}, {});
+    const auto another = setup.sharing->send (makeSong(), { waiting }, {}, {});
     REQUIRE (dispatchMessagesUntil ([&setup] { return setup.server.getRequests ("PUT").size() == 2; }));
     setup.sharing = nullptr;
     CHECK (setup.server.getSharedIDs().isEmpty());
@@ -581,7 +751,7 @@ TEST_CASE ("A song cancelled just as the server had all of it is taken down agai
     setup.server.now = juce::Time::currentTimeMillis();
     const auto sound = setup.makeSound();
     auto told = false;
-    auto sending = setup.sharing->send (makeSong(), sound, {}, [&told] (const juce::Result&, const SharedLink&) { told = true; });
+    auto sending = setup.sharing->send (makeSong(), { sound }, {}, [&told] (const juce::Result&, const SharedLink&) { told = true; });
     Setup::waitUntilOver (sound);
     REQUIRE (setup.server.getSharedIDs().size() == 1);
     sending = nullptr;
@@ -592,7 +762,7 @@ TEST_CASE ("A song cancelled just as the server had all of it is taken down agai
 
     // Also where Phazite quits right then.
     const auto last = setup.makeSound();
-    sending = setup.sharing->send (makeSong(), last, {}, {});
+    sending = setup.sharing->send (makeSong(), { last }, {}, {});
     Setup::waitUntilOver (last);
     REQUIRE (setup.server.getSharedIDs().size() == 1);
     sending = nullptr;
@@ -814,19 +984,24 @@ TEST_CASE ("A mix that was sent is known on its link before the server lists it,
 
 TEST_CASE ("A mix sent joins what is known of its link as it does on the server")
 {
-    const auto makeMix = [] (int number, bool isReady = true)
-    { return phazite::SharedMix { .number = number, .version = "Mix " + juce::String (number), .isReady = isReady }; };
-    SharedLinks known {
-        .most = 25,
-        .mostMixes = 3,
-        .links = { { .id = "a", .mixes = { makeMix (1) } },
-                   { .id = "b", .page = "before", .notes = 4, .openNotes = 1, .mixes = { makeMix (4, false), makeMix (3), makeMix (2) } } }
-    };
+    const auto makeMix = [] (int number, bool isReady = true, int stems = 0)
+    { return phazite::SharedMix { .number = number, .version = "Mix " + juce::String (number), .stems = stems, .isReady = isReady }; };
+    SharedLinks known { .most = 25,
+                        .mostMixes = 3,
+                        .links = { { .id = "a", .mixes = { makeMix (1) } },
+                                   { .id = "b",
+                                     .page = "before",
+                                     .notes = 4,
+                                     .openNotes = 1,
+                                     .mixes = { makeMix (4, false), makeMix (3, true, 8), makeMix (2) } } } };
 
-    // Of its link's others those that are heard: one that waited for its sound went as this one was sent.
-    known.addMix ({ .id = "b", .page = "now", .mixes = { makeMix (5) } });
+    // Of its link's others those that are heard: one that waited for its sound went as this one was sent. And only this one has
+    // its stems.
+    known.addMix ({ .id = "b", .page = "now", .mixes = { makeMix (5, true, 2) } });
     CHECK (getIDs (known) == juce::StringArray { "b", "a" });
     CHECK (getVersions (known.links[0]) == juce::StringArray { "Mix 5", "Mix 3", "Mix 2" });
+    CHECK (known.links[0].mixes[0].stems == 2);
+    CHECK (known.links[0].mixes[1].stems == 0);
     CHECK (known.links[0].page == "now");
     CHECK (known.links[0].notes == 4);
     CHECK (known.links[0].openNotes == 1);
@@ -958,17 +1133,22 @@ TEST_CASE ("What the server answers is read only where it is a link of its own")
     CHECK_FALSE (link->openNotes.has_value());
     REQUIRE (link->mixes.size() == 1);
     CHECK (link->mixes[0].isReady);
+    CHECK (link->mixes[0].stems == 0);
 
     const auto full =
-        readRest (R"("ends":1,"notes":3,"openNotes":2,"mixes":[{"number":2,"ends":1,"isReady":false,"title":" A\u0007\nB "}])");
+        readRest (R"("ends":1,"notes":3,"openNotes":2,"mixes":[{"number":2,"ends":1,"stems":8,"isReady":false,"title":" A\u0007\nB "}])");
     REQUIRE (full.has_value());
     CHECK (full->mixes[0].title == "A B");
+    CHECK (full->mixes[0].stems == 8);
     CHECK_FALSE (full->mixes[0].isReady);
     CHECK (full->notes == 3);
     CHECK (full->openNotes == 2);
     const auto odd = readRest (R"("ends":1,"notes":4294967299,"openNotes":-3,"mixes":[)" + mix + "]");
     CHECK (odd->notes == 1'000'000);
     CHECK (odd->openNotes == 0);
+    CHECK (readRest (R"("ends":1,"mixes":[{"number":1,"ends":1,"stems":4294967299}])")->mixes[0].stems == phazite::maxSharedStems);
+    CHECK (readRest (R"("ends":1,"mixes":[{"number":1,"ends":1,"stems":-3}])")->mixes[0].stems == 0);
+    CHECK (readRest (R"("ends":1,"mixes":[{"number":1,"ends":1,"stems":[{}]}])")->mixes[0].stems == 0);
 
     // Its mixes come the newest first, whatever order they were said in, and it is called as the one its listeners hear first.
     const std::string first = R"({"number":1,"ends":1,"title":"Slow Burn"})", second = R"({"number":2,"ends":1,"title":"Night Drive"})",
@@ -1036,6 +1216,7 @@ TEST_CASE ("What the server answers is read only where it is a link of its own")
                                                                    .version = "Mix 4",
                                                                    .made = juce::Time (8),
                                                                    .ends = juce::Time (10),
+                                                                   .stems = 8,
                                                                    .isReady = false },
                                                                  { .number = 2, .made = juce::Time (7), .ends = juce::Time (9) } } },
                                                     { .id = "b",
@@ -1048,7 +1229,7 @@ TEST_CASE ("What the server answers is read only where it is a link of its own")
     CHECK (readBack->mostMixes == 5);
     CHECK (readBack->links == written.links);
 
-    // A mix just made: its number, and where its sound goes, with the key to all the songs shared.
+    // A mix just made: its number, and where its sound goes, and its stems', with the key to all the songs shared.
     const auto readMade = [&address] (const std::string& rest)
     { return SharingServer::readMade (R"({"id":"a","page":"https://share.example.com/s/a","ends":7)" + rest + "}", address); };
     const auto made = readMade (R"(,"mix":3,"upload":{"method":"PUT","url":"https://share.example.com/api/v1/links/a/mixes/3/sound"})");
@@ -1061,6 +1242,13 @@ TEST_CASE ("What the server answers is read only where it is a link of its own")
     CHECK_FALSE (made->link.mixes[0].isReady);
     CHECK (readMade (R"(,"mix":3,"upload":{"url":"https://elsewhere.example.com/a"})")->soundAddress.isEmpty());
     CHECK (readMade (R"(,"mix":3)")->soundAddress.isEmpty());
+    CHECK (made->stemsAddress.isEmpty());
+    const auto parts =
+        readMade (R"(,"mix":3,"stemsUpload":{"method":"PUT","url":"https://share.example.com/api/v1/links/a/mixes/3/stems"})");
+    REQUIRE (parts.has_value());
+    CHECK (parts->soundAddress.isEmpty());
+    CHECK (parts->stemsAddress == "https://share.example.com/api/v1/links/a/mixes/3/stems");
+    CHECK (readMade (R"(,"mix":3,"stemsUpload":{"url":"https://elsewhere.example.com/a"})")->stemsAddress.isEmpty());
     CHECK_FALSE (readMade (R"(,"upload":{"url":"https://share.example.com/a"})").has_value());
     CHECK_FALSE (readMade (R"(,"mix":0)").has_value());
 
@@ -1449,8 +1637,9 @@ TEST_CASE ("What a listener wrote is read as words that can be shown, at a place
     // text around it; who wrote it, and what its mix was called, are one line.
     const auto full =
         read (placed + R"(,"text":"  Too\tloud \r\n\n\r\n here\u0007\u202e!\n\n","name":" Mia\n\u200fK. ","version":"Mix\n2",)"
-              + R"("made":1798500000000,"isDone":true)");
+              + R"("made":1798500000000,"isDone":true,"stem":" Slap\n\u202ebass ")");
     REQUIRE (full.has_value());
+    CHECK (full->stem == "Slap bass");
     CHECK (full->text == "Too loud\n\nhere!");
     CHECK (full->name == "Mia K.");
     CHECK (full->version == "Mix 2");
@@ -1458,6 +1647,8 @@ TEST_CASE ("What a listener wrote is read as words that can be shown, at a place
     CHECK (full->isDone);
     CHECK (read (placed + R"(,"text":")" + std::string (3000, 'a') + "\"")->text.length() == 2000);
     CHECK (read (placed + R"(,"name":")" + std::string (3000, 'a') + "\"")->name.length() == 60);
+    CHECK (read (placed + R"(,"stem":")" + std::string (3000, 'a') + "\"")->stem.length() == phazite::maxSharedName);
+    CHECK (*read (placed + R"(,"stem":"Bass")") != *plain); // about a part of the song, it is another
 
     // A place that no song has is the nearest that one can.
     const auto far = read (R"(,"mix":1,"at":1e300,"bar":1e300)"), before = read (R"(,"mix":1,"at":-3,"bar":0.2)");
@@ -1683,6 +1874,15 @@ TEST_CASE ("Sounds that an earlier Phazite left as it was sending them go")
     CHECK (next != second);
     CHECK_FALSE (next.exists());
     CHECK (next.hasFileExtension ("mp4"));
+
+    // And as Phazite starts, whatever they are called: what is played of a song with many stems, until it is coded, is gigabytes.
+    const auto played = second.getSiblingFile ("Song_temp7a.wav"), now = second.getSiblingFile ("Song_temp7b.wav");
+    REQUIRE (second.copyFileTo (played));
+    REQUIRE (second.copyFileTo (now));
+    REQUIRE (played.setLastModificationTime (juce::Time::getCurrentTime() - juce::RelativeTime::days (2.0)));
+    setup.sharing = setup.makeService();
+    CHECK_FALSE (played.exists());
+    CHECK (now.exists());
 }
 
 TEST_CASE ("The sound of a song to share is made where nobody else on the computer can hear it")

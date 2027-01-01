@@ -93,10 +93,13 @@ Plug-ins hosted in helper processes, the only way Phazite hosts them.
 
 | File | What it holds |
 |---|---|
-| `Export.h`, `internal/Export.h` | Exporting the song and its stems. |
+| `Export.h`, `internal/Export.h` | Exporting the song, its stems, or both for a share link. |
 | `internal/Mp3Writer.h` | An MP3 file written with LAME, for an export. |
-| `internal/OpusWriter.h` | An MP4 file of Opus sound, for a share link: libopus codes it, and the file around it is Phazite's own. |
-| `SharedSong.h`, `internal/SharedSong.h` | What a share link says of a song besides its sound ([docs/design/sharing.md](../../docs/design/sharing.md)): its title, its version, where its bars are, its sections and its waveform; and what a link takes. |
+| `internal/OpusFile.h` | Opus sound in an MP4 file, one track or several, for a share link: libopus codes it, and the file around it is Phazite's own. |
+| `internal/OpusWriter.h` | The song as such a file, for an export. |
+| `internal/SharedStems.h` | The song's stems as one such file, a track for each, made from what an export played of them. |
+| `internal/StemMastering.h` | The sound the master gives the song, in each of its stems, so that together they are the song ([docs/design/sharing.md](../../docs/design/sharing.md)). |
+| `SharedSong.h`, `internal/SharedSong.h` | What a share link says of a song besides its sound ([docs/design/sharing.md](../../docs/design/sharing.md)): its title, its version, where its bars are, its sections, its waveform and its stems; and what a link takes. |
 | `internal/DawProjectExport.h` | A song's export as a DAWproject, as a job with its progress: its bounces rendered, then the zip written. It alone of the DAWproject's parts needs what plays the song. |
 | `internal/ContextPlayer.h` | The engine context's player: the open song's playback session, made as the context takes the song and gone as it lets go of it. |
 

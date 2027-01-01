@@ -55,7 +55,7 @@ namespace
     // end it would have had.
     struct Row
     {
-        juce::String title {}, version {}, made {}, notes {}, ends {};
+        juce::String title {}, version {}, made {}, stems {}, notes {}, ends {};
     };
 
     Row describeRow (const SharedLink& song, juce::Time now)
@@ -73,6 +73,7 @@ namespace
         return { .title = heard->title,
                  .version = heard->version,
                  .made = numMixes > 1 ? juce::String (said::mixes (numMixes, day)) : juce::String (said::made (day)),
+                 .stems = heard->stems > 0 ? juce::String (said::stems (heard->stems)) : juce::String(),
                  .notes = describeNotes (song),
                  .ends = describeEnd (song.ends, now) };
     }
@@ -284,8 +285,8 @@ juce::String SharedSongsPanel::describeSong (int row) const
     if (! juce::isPositiveAndBelow (row, getNumSongs()))
         return {};
 
-    const auto [name, version, made, notes, ends] = describeRow (songs[(size_t) row], getNow());
-    juce::StringArray parts { name, version, made, notes, ends };
+    const auto [name, version, made, stems, notes, ends] = describeRow (songs[(size_t) row], getNow());
+    juce::StringArray parts { name, version, made, stems, notes, ends };
     parts.removeEmptyStrings();
     return parts.joinIntoString (", ");
 }
@@ -326,13 +327,14 @@ void SharedSongsPanel::paintListBoxItem (int row, juce::Graphics& g, int rowWidt
     const auto drawRight = [&] (const juce::String& text, juce::Rectangle<int>& line)
     {
         g.drawText (text, line.removeFromRight (getWidth (small, text)), juce::Justification::centredRight, false);
-        line.removeFromRight (Space::m);
+        line.removeFromRight (text.isNotEmpty() ? Space::m : 0);
     };
 
     g.setFont (small);
     g.setColour (p.textMuted);
     drawRight (said.ends, upper);
     drawRight (said.notes, area);
+    drawRight (said.stems, area);
     g.drawText (said.made, area, juce::Justification::centredLeft, true);
     const auto titleWidth = juce::jmin (upper.getWidth(), getWidth (body, said.title));
     g.drawText (said.version, upper.withTrimmedLeft (titleWidth + Space::s), juce::Justification::centredLeft, true);

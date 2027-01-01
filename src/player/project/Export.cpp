@@ -5,6 +5,7 @@
 #include "internal/Mp3Writer.h"
 #include "internal/OpusWriter.h"
 #include "internal/SharedSong.h"
+#include "internal/SharedStems.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/WholeFile.h"
@@ -44,6 +45,7 @@ namespace
     constexpr int renderBlockSize = 512;      // samples; the tails end after one this long falls silent
     constexpr int renderPart = 8192;          // samples written at a time
     constexpr double renderedShare = 0.9;     // of an export's progress: playing it, before its file is written
+    constexpr float stemsFileShare = 0.2f;    // of a song's with its stems: writing their one file, after all were played
 
     // Whether a format leaves out what the ear doesn't hear: it has a bit rate, and no bit depth.
     bool isLossy (ExportSettings::Format format)
@@ -240,7 +242,7 @@ namespace
     // What an export writes of a render (player/playback/internal/OfflineRender.h), on its thread: the floats played into
     // its file, at one gain, the loudness target's (unless that would push the true peak over the ceiling, which never
     // limits; none for silence, which nothing passes the gates of), and measured again for the report, if one is asked for
-    // (the song's). The floats go once written.
+    // (the song's).
     juce::Result writeExport (OfflineRender& render, int job, const juce::File& floats, const juce::File& file,
                               const ExportSettings& settings, const engine::LoudnessMeter::Readings& readings, ExportReport* report)
     {
@@ -300,7 +302,6 @@ namespace
             gain *= juce::Decibels::decibelsToGain ((float) -(over + more));
         }
 
-        floats.deleteFile();
         return juce::Result::ok();
     }
 } // namespace
@@ -310,7 +311,7 @@ bool isValid (const ExportSettings& settings)
     const auto& target = settings.loudnessTarget;
 
     if (settings.format == ExportSettings::Format::opus)
-        return juce::approximatelyEqual (settings.sampleRate, opusSampleRate) && ! target.has_value() && ! settings.stems;
+        return juce::approximatelyEqual (settings.sampleRate, opusSampleRate) && ! target.has_value();
 
     const auto isMp3 = settings.format == ExportSettings::Format::mp3;
     const auto rateIsOffered = std::any_of (std::begin (exportSampleRates), std::end (exportSampleRates),
@@ -347,6 +348,12 @@ juce::String getFileSuffix (ExportSettings::Format format)
 juce::File getStemsFolder (const juce::File& songFile)
 {
     return songFile.getSiblingFile (songFile.getFileNameWithoutExtension() + " Stems");
+}
+
+juce::File getStemsFile (const juce::File& songFile)
+{
+    const auto folder = getStemsFolder (songFile);
+    return folder.getSiblingFile (folder.getFileName() + getFileSuffix (ExportSettings::Format::opus));
 }
 
 double getLoudnessShortfall (const ExportSettings& settings, const ExportReport& report)
@@ -407,7 +414,8 @@ struct SongExport::Impl
 namespace
 {
     // The song, through the master's devices, into one file, written next to it and taking its place once complete; then
-    // measured again.
+    // measured again. As Opus with its stems beside it, each of them is played after it, its channel alone as it reaches the
+    // master, and all go into one file with what the master makes of the song.
     struct SongRender final : SongExport::Impl
     {
         SongRender (Song& song, const juce::File& file, const ExportSettings& settings, std::function<void (const ExportReport&)> callback,
@@ -465,13 +473,51 @@ namespace
         void start (Song& song, const ExportSettings& settings)
         {
             // Played into floats, written into the file, and measured on the render thread before the message thread hears.
-            const OfflineRender::Job job { floats.getFile(), toSeconds (song, getExportRange (song).getEnd()), tailSeconds, std::nullopt };
+            const auto end = toSeconds (song, getExportRange (song).getEnd());
+            std::vector<OfflineRender::Job> jobs { { floats.getFile(), end, tailSeconds, std::nullopt } };
+            std::vector<juce::File> played;
+
+            if (settings.stems)
+            {
+                stemsFile.emplace (getStemsFile (temporary.getTargetFile()));
+
+                for (const auto channel : getStemChannels (song))
+                {
+                    stemFloats.push_back (std::make_unique<juce::TemporaryFile> (floats.getFile()));
+                    played.push_back (stemFloats.back()->getFile());
+                    jobs.push_back ({ played.back(), end, tailSeconds, SongPlayer::RenderOf { (std::int64_t) channel.getRaw() } });
+                }
+            }
+
+            const auto setup = getRenderSetup (song, settings.sampleRate, ownPlugins.get(), describeOwnFailed());
             const auto report = std::make_shared<ExportReport>(); // the render thread's, until it is told
             renderer = std::make_unique<OfflineRender> (
-                getRenderSetup (song, settings.sampleRate, ownPlugins.get(), describeOwnFailed()), std::vector { job },
-                [settings, floatsFile = floats.getFile(), written = temporary.getFile(), report] (OfflineRender& render, int index,
-                                                                                                  const auto& readings)
-                { return writeExport (render, index, floatsFile, written, settings, readings, report.get()); },
+                setup, jobs,
+                [this, settings, songPlayed = floats.getFile(), played, written = temporary.getFile(),
+                 stemsWrittenTo = stemsFile.has_value() ? stemsFile->getFile() : juce::File(), report,
+                 numThreads = setup.numThreads] (OfflineRender& render, int index, const auto& readings)
+                {
+                    auto result = juce::Result::ok();
+
+                    if (index == 0)
+                        result = writeExport (render, index, songPlayed, written, settings, readings, report.get());
+
+                    if (result.failed() || index < (int) played.size())
+                        return result;
+
+                    if (! played.empty())
+                        result = writeSharedStems (
+                            songPlayed, played, stemsWrittenTo, numThreads, [&render] { return render.isCancelled(); },
+                            [this] (double done) { stemsWritten = (float) done; });
+
+                    // What was played is needed no more, and a minute of each is 23 MB.
+                    songPlayed.deleteFile();
+
+                    for (const auto& file : played)
+                        file.deleteFile();
+
+                    return result;
+                },
                 [weakAlive = std::weak_ptr<SongRender*> (alive), target = temporary.getTargetFile(), report] (const juce::Result& result)
                 {
                     report->result = result;
@@ -486,7 +532,11 @@ namespace
             renderer = nullptr; // cancels the render, if it is still going
         }
 
-        float getProgress() const override { return renderer != nullptr ? renderer->getProgress() : 0.0f; }
+        float getProgress() const override
+        {
+            const auto rendered = renderer != nullptr ? renderer->getProgress() : 0.0f;
+            return stemFloats.empty() ? rendered : rendered + stemsFileShare * (stemsWritten - rendered);
+        }
         std::optional<RenderWait> getWait() const override { return renderer != nullptr ? renderer->findWait() : std::nullopt; }
 
         void finish (const ExportReport& rendered)
@@ -498,8 +548,22 @@ namespace
 
             renderer = nullptr; // the project plays its plug-ins again
 
+            // The song with its stems, or neither.
+            if (report.result.wasOk() && stemsFile.has_value())
+            {
+                if (stemsFile->overwriteTargetFileWithTemporary())
+                    report.stems.add (stemsFile->getTargetFile());
+                else
+                    report.result = juce::Result::fail (writing::couldntReplace (stemsFile->getTargetFile().getFileName()));
+            }
+
             if (report.result.wasOk() && ! temporary.overwriteTargetFileWithTemporary())
+            {
                 report.result = juce::Result::fail (writing::couldntReplace (report.file.getFileName()));
+
+                for (const auto& file : std::exchange (report.stems, {}))
+                    file.deleteFile();
+            }
 
             if (const auto callback = onFinished; callback != nullptr)
                 callback (report); // last: it may delete this
@@ -507,6 +571,9 @@ namespace
 
         juce::TemporaryFile temporary; // the render, until it replaces the chosen file; deleted if it never does
         juce::TemporaryFile floats { temporary.getFile().withFileExtension ("wav") }; // what is played, before it is written
+        std::optional<juce::TemporaryFile> stemsFile;                                 // the same two of its stems, where it has them
+        std::vector<std::unique_ptr<juce::TemporaryFile>> stemFloats;
+        std::atomic<float> stemsWritten { 0.0f }; // how much of their file, from 0 to 1
         const std::function<void (const ExportReport&)> onFinished;
         std::shared_ptr<SongRender*> alive;                 // what the render thread's report holds on to
         std::unique_ptr<OwnInstrumentLoads> ownInstruments; // a song no session plays: what it loads, which goes after the render
@@ -585,8 +652,14 @@ namespace
             renderer = std::make_unique<OfflineRender> (
                 getRenderSetup (song, settings.sampleRate, nullptr,
                                 ownInstruments != nullptr ? ownInstruments->describeFailed() : juce::StringArray()),
-                jobs, [settings, jobs, files] (OfflineRender& render, int index, const auto& readings)
-                { return writeExport (render, index, jobs[(size_t) index].file, files[(size_t) index], settings, readings, nullptr); },
+                jobs,
+                [settings, jobs, files] (OfflineRender& render, int index, const auto& readings)
+                {
+                    const auto& played = jobs[(size_t) index].file;
+                    const auto written = writeExport (render, index, played, files[(size_t) index], settings, readings, nullptr);
+                    played.deleteFile();
+                    return written;
+                },
                 [weakAlive = std::weak_ptr<StemsRender*> (alive),
                  report = ExportReport { juce::Result::ok(), folder, seconds }] (const juce::Result& result) mutable
                 {
@@ -655,7 +728,7 @@ std::unique_ptr<SongExport> startExport (Song& song, const juce::File& file, con
     [[maybe_unused]] const auto own = Trial::putBackShowing (song);
     jassert (own);
 
-    if (settings.stems)
+    if (settings.stems && settings.format != ExportSettings::Format::opus)
         return std::make_unique<SongExport> (std::make_unique<StemsRender> (song, file, settings, std::move (onFinished)));
 
     return std::make_unique<SongExport> (std::make_unique<SongRender> (song, file, settings, std::move (onFinished)));

@@ -36,8 +36,10 @@
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/Outlines.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/SongSelection.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/Sections.h"
+#include "model/arrangement/internal/Tracks.h"
 #include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
@@ -1659,7 +1661,8 @@ TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in 
     CHECK_FALSE (pane.isVisible());
 }
 
-TEST_CASE ("A listener's note brings back the song as it was shared: the version of it that was taken as Share was clicked")
+TEST_CASE ("A listener's note brings back the song as it was shared: the version of it that was taken as Share was clicked, and the "
+           "track whose stem it is about")
 {
     const phazite::test::WithWeb web;
     phazite::test::SharingStandIn server;
@@ -1669,7 +1672,7 @@ TEST_CASE ("A listener's note brings back the song as it was shared: the version
     auto& playlist = *phazite::test::findAll<phazite::ui::Playlist> (screen.window->getShell()).getFirst();
     const auto countTracks = [&context] { return phazite::getAllPlaylistTracks (context).size(); };
 
-    const auto share = [&]
+    const auto share = [&] (bool withStems)
     {
         auto* dialog = openDialog (screen, "project.export");
         auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
@@ -1677,6 +1680,8 @@ TEST_CASE ("A listener's note brings back the song as it was shared: the version
         panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.sharing.isAsking(); }));
         panel->getShareForm()->copyText = [] (const juce::String&) {};
+        CHECK (panel->getShareForm()->getStemsBox().isEnabled() == withStems); // as there are two that play something, or one
+        panel->getShareForm()->getStemsBox().setToggleState (withStems, juce::sendNotificationSync);
         panel->getExportButton().onClick();
         REQUIRE (phazite::test::dispatchMessagesUntil ([panel] { return ! panel->isExporting(); }));
         closeDialog (screen, dialog);
@@ -1688,11 +1693,12 @@ TEST_CASE ("A listener's note brings back the song as it was shared: the version
     REQUIRE (phazite::test::waitForVersionHistory (context));
     const auto numTracks = countTracks();
     const auto numVersions = phazite::getVersions (context).size();
-    share();
+    share (false);
     screen.addNotes();
-    share();
+    const auto last = phazite::getAllPlaylistTracks (context).back(); // the second that plays something
+    share (true);
     screen.addNotes();
-    REQUIRE (server.getMixes ("link-1").joinIntoString (", ") == "Mix 2, Mix");
+    REQUIRE (server.getMixes ("link-1").joinIntoString (", ") == "Mix 2 with 2 stems, Mix");
     const auto versions = phazite::getVersions (context);
     REQUIRE (versions.size() == numVersions + 2);
     CHECK (versions[0].name == "Mix 2");
@@ -1701,7 +1707,12 @@ TEST_CASE ("A listener's note brings back the song as it was shared: the version
 
     // Each note opens the one its writer heard, at its bar.
     server.setNotes ("link-1", { { .id = "early", .mix = 1, .at = 0.5, .bar = 1.25, .text = "Softer here" },
-                                 { .id = "later", .mix = 2, .at = 1.0, .bar = 1.5, .text = "Louder drums" } });
+                                 { .id = "later",
+                                   .mix = 2,
+                                   .at = 1.0,
+                                   .bar = 1.5,
+                                   .text = "Louder drums",
+                                   .stem = phazite::getTrackName (*phazite::findSong (context), last) } });
     screen.services.listenerNotes.look();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
     const auto goTo = [&] (const juce::String& text)
@@ -1721,6 +1732,11 @@ TEST_CASE ("A listener's note brings back the song as it was shared: the version
         dispatchPendingMessages();
         return phazite::getOpenVersion (context);
     };
+
+    // Its stem's track, though it is called otherwise by now.
+    phazite::setTrackName (*phazite::findSong (context), last, "Kit");
+    goTo ("Louder drums");
+    CHECK (context.getSongSelection().getTracks() == std::vector { last });
 
     const auto getPlayhead = [&context] { return phazite::getPlayheadBeat (*phazite::findSong (context)).inBeats(); };
     CHECK (open ("Softer here") == versions[1].id);

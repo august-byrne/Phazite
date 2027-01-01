@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The file a share link has of a song (src/player/project/internal/OpusWriter.h): Opus in an MP4 file, whose index says where
-// in the file each packet of sound is, and where in the packets the song begins and ends. The packets are those of JUCE's own
-// file of the same sound, which JUCE's reader plays. An export of a song as one is in ExportTests.cpp.
+// in the file each packet of sound is, and where in the packets the song begins and ends; and one with several tracks, as it
+// has the song's stems (OpusFile.h). The packets are those of JUCE's own file of the same sound, which JUCE's reader plays.
+// An export of a song as one is in SharedSongTests.cpp.
+#include "OpusFiles.h"
 #include "TestHelpers.h"
 #include "player/project/Export.h"
+#include "player/project/internal/OpusFile.h"
 #include "player/project/internal/OpusWriter.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -12,11 +15,16 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <map>
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
+
+using phazite::OpusTrack;
+using phazite::test::Boxes;
+using phazite::test::read16;
+using phazite::test::read32;
+using phazite::test::readPackets;
+using phazite::test::readTable;
 
 namespace
 {
@@ -53,18 +61,16 @@ std::string writeFile (const juce::AudioBuffer<float>& sound)
         REQUIRE (writer->writeFromAudioSampleBuffer (sound, start, std::min (8192, sound.getNumSamples() - start)));
 
     REQUIRE (writer->finish());
-    juce::MemoryBlock bytes;
-    REQUIRE (file.loadFileAsData (bytes));
-    return { bytes.begin(), bytes.end() };
+    return phazite::test::readBytes (file);
 }
 
-// The sound as JUCE's own Opus file, an Ogg one, at the same bit rate.
-juce::MemoryBlock writeOgg (const juce::AudioBuffer<float>& sound)
+// The sound as JUCE's own Opus file, an Ogg one, at the same bit rate, or at another of those JUCE has (256 kbit/s).
+juce::MemoryBlock writeOgg (const juce::AudioBuffer<float>& sound, int quality = 9)
 {
     juce::MemoryBlock ogg;
     std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (ogg, false);
     const auto options = juce::AudioFormatWriterOptions {}.withSampleRate (testRate).withNumChannels (2).withBitsPerSample (32);
-    const auto writer = juce::OpusAudioFormat().createWriterFor (stream, options.withQualityOptionIndex (9)); // 256 kbps
+    const auto writer = juce::OpusAudioFormat().createWriterFor (stream, options.withQualityOptionIndex (quality));
     REQUIRE (writer != nullptr);
     REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
     return ogg; // whole once the writer has gone, before this is given back
@@ -98,99 +104,6 @@ std::vector<std::string> readOggPackets (const juce::MemoryBlock& ogg)
     REQUIRE (packets.back().empty());
     packets.pop_back();
     REQUIRE (packets.size() > 2);
-    return packets;
-}
-
-int read16 (const std::string& bytes, size_t at)
-{
-    REQUIRE (at + 2 <= bytes.size());
-    return ((unsigned char) bytes[at] << 8) + (unsigned char) bytes[at + 1];
-}
-
-juce::int64 read32 (const std::string& bytes, size_t at)
-{
-    return (juce::int64) read16 (bytes, at) * 65536 + read16 (bytes, at + 2);
-}
-
-// The numbers of a table, after how many rows it has.
-std::vector<juce::int64> readTable (const std::string& table, int columns)
-{
-    std::vector<juce::int64> numbers;
-    REQUIRE ((juce::int64) table.size() == 8 + 4 * columns * read32 (table, 4));
-
-    for (size_t at = 8; at < table.size(); at += 4)
-        numbers.push_back (read32 (table, at));
-
-    return numbers;
-}
-
-// What is in each box of an MP4 file, by the names of the boxes on the way to it ("moov/trak/tkhd"), and the names in their
-// order.
-struct Boxes
-{
-    explicit Boxes (const std::string& bytes) { read (bytes, 0, {}); }
-
-    void read (const std::string& bytes, size_t at, const std::string& path)
-    {
-        // Those with others in them, and how much comes before these.
-        static const std::map<std::string, size_t> outer { { "moov", 0 }, { "trak", 0 }, { "edts", 0 }, { "mdia", 0 },  { "minf", 0 },
-                                                           { "dinf", 0 }, { "stbl", 0 }, { "stsd", 8 }, { "Opus", 28 }, { "dref", 8 } };
-
-        while (at < bytes.size())
-        {
-            const auto size = (size_t) read32 (bytes, at);
-            const auto name = bytes.substr (at + 4, 4);
-            REQUIRE (size >= 8);
-            REQUIRE (at + size <= bytes.size());
-            const auto inside = bytes.substr (at + 8, size - 8);
-            CHECK (contents.count (path + name) == 0);
-            contents[path + name] = inside;
-            order << juce::String (path + name) << " ";
-
-            if (const auto found = outer.find (name); found != outer.end())
-                read (inside, found->second, path + name + "/");
-
-            at += size;
-        }
-    }
-
-    const std::string& operator[] (const std::string& path) const
-    {
-        const auto found = contents.find (path);
-        REQUIRE_MESSAGE (found != contents.end(), path);
-        return found->second;
-    }
-
-    std::map<std::string, std::string> contents;
-    juce::String order;
-};
-
-// The packets of an MP4 file's sound, as its index leads to them.
-std::vector<std::string> readPackets (const std::string& bytes, const Boxes& boxes)
-{
-    const std::string tables ("moov/trak/mdia/minf/stbl/");
-    const auto perChunk = readTable (boxes[tables + "stsc"], 3), chunks = readTable (boxes[tables + "stco"], 1);
-    const auto& sizes = boxes[tables + "stsz"];
-    std::vector<std::string> packets;
-
-    for (size_t chunk = 0, row = 0; chunk < chunks.size(); ++chunk)
-    {
-        // A row holds from its chunk to the next row's.
-        if (3 * (row + 1) < perChunk.size() && perChunk[3 * (row + 1)] == (juce::int64) chunk + 1)
-            ++row;
-
-        auto at = (size_t) chunks[chunk];
-
-        for (juce::int64 i = 0; i < perChunk[3 * row + 1]; ++i)
-        {
-            const auto size = (size_t) read32 (sizes, 12 + 4 * packets.size());
-            REQUIRE (at + size <= bytes.size());
-            packets.push_back (bytes.substr (at, size));
-            at += size;
-        }
-    }
-
-    CHECK ((juce::int64) packets.size() == read32 (sizes, 8));
     return packets;
 }
 } // namespace
@@ -365,4 +278,148 @@ TEST_CASE ("A song for a link that couldn't be written isn't said to be")
         CHECK_FALSE (lost->finish());
     }
 #endif
+}
+
+namespace
+{
+// Tracks as a file of them has them, or nothing if it couldn't be written.
+std::string writeTracks (const std::vector<const OpusTrack*>& tracks)
+{
+    const phazite::test::TemporaryFolder temp;
+    const auto file = temp.folder.getChildFile ("Stems.mp4");
+    juce::FileOutputStream stream (file, 0);
+    REQUIRE (stream.openedOk());
+    return phazite::writeOpusFile (stream, tracks) ? phazite::test::readBytes (file) : std::string();
+}
+
+void code (OpusTrack& track, const juce::AudioBuffer<float>& sound)
+{
+    REQUIRE (track.write (sound, 0, sound.getNumSamples()));
+    REQUIRE (track.finish());
+}
+} // namespace
+
+TEST_CASE ("The stems of a link are tracks of one file, a second of each after the other, each with its own packets")
+{
+    constexpr int skipped = 312, length = 150000;
+    const auto tones = makeTones (length);
+    juce::AudioBuffer<float> softer (tones), silence (2, length);
+    softer.applyGain (0.1f);
+    silence.clear();
+
+    // Each at a bit rate of its own, which JUCE has by its place among them: 160, 96 and 256 kbit/s.
+    OpusTrack first (160), second (96), third (256);
+    code (first, tones);
+    code (second, softer);
+    code (third, silence);
+    const std::vector<const OpusTrack*> tracks { &first, &second, &third };
+    const auto bytes = writeTracks (tracks);
+    REQUIRE_FALSE (bytes.empty());
+    CHECK (phazite::measureOpusFile (tracks) == (juce::int64) bytes.size());
+
+    const Boxes boxes (bytes);
+    REQUIRE (boxes.numTracks == 3);
+    CHECK (boxes.order.startsWith ("ftyp moov moov/mvhd moov/trak "));
+    CHECK (boxes.order.endsWith ("mdat "));
+    const auto& file = boxes["moov/mvhd"];
+    CHECK (read32 (file, 16) == length);
+    CHECK (read32 (file, file.size() - 4) == 4); // the number that one more track would have
+
+    constexpr int numPackets = (skipped + length + packetSamples - 1) / packetSamples,
+                  numChunks = (numPackets + chunkPackets - 1) / chunkPackets;
+    std::vector<std::vector<juce::int64>> chunks;
+
+    for (int track = 1; track <= 3; ++track)
+    {
+        CAPTURE (track);
+        CHECK (read32 (boxes.ofTrack (track, "tkhd"), 12) == track);
+        CHECK (read32 (boxes.ofTrack (track, "tkhd"), 20) == length);
+        CHECK (readTable (boxes.ofTrack (track, "edts/elst"), 3) == std::vector<juce::int64> { length, skipped, 0x10000 });
+        chunks.push_back (readTable (boxes.ofTrack (track, "mdia/minf/stbl/stco"), 1));
+        REQUIRE ((int) chunks.back().size() == numChunks);
+
+        // What JUCE's writer makes of its sound alone.
+        const auto packets = readPackets (bytes, boxes, track);
+        const auto made = readOggPackets (writeOgg (track == 1   ? tones
+                                                    : track == 2 ? softer
+                                                                 : silence,
+                                                    track == 1   ? 6
+                                                    : track == 2 ? 3
+                                                                 : 9));
+        REQUIRE ((int) packets.size() == numPackets);
+        REQUIRE (made.size() >= packets.size() + 2);
+        CHECK (std::equal (packets.begin(), packets.end(), made.begin() + 2));
+    }
+
+    // The chunks take turns, one right after the other, from the sound's start to the file's end.
+    auto at = (juce::int64) (bytes.size() - boxes["mdat"].size());
+
+    for (size_t chunk = 0; chunk < (size_t) numChunks; ++chunk)
+    {
+        for (size_t track = 0; track < 3; ++track)
+        {
+            CHECK (chunks[track][chunk] == at);
+            const auto& sizes = tracks[track]->getSizes();
+
+            for (auto i = chunk * chunkPackets; i < std::min (sizes.size(), (chunk + 1) * chunkPackets); ++i)
+                at += sizes[i];
+        }
+    }
+
+    CHECK (at == (juce::int64) bytes.size());
+
+    // And each plays, in its place.
+    const auto played = phazite::test::playTrack (bytes, 2);
+    REQUIRE (played.getNumSamples() == length);
+    auto apart = played;
+
+    for (int channel = 0; channel < 2; ++channel)
+        apart.addFrom (channel, 0, softer, channel, 0, length, -1.0f);
+
+    CHECK (apart.getRMSLevel (0, 0, length) < 0.2f * softer.getRMSLevel (0, 0, length));
+}
+
+TEST_CASE ("A file of so many stems that a second of each would be more places than a link takes has two seconds in each")
+{
+    juce::AudioBuffer<float> silence (2, 480000);
+    silence.clear();
+    OpusTrack track (96);
+    code (track, silence);
+
+    // 1100 times 11 chunks, as what comes before the sound reaches into an eleventh second.
+    const std::vector<const OpusTrack*> few (1090, &track), many (1100, &track);
+    const auto countChunks = [] (const std::vector<const OpusTrack*>& tracks, int packets)
+    {
+        const auto bytes = writeTracks (tracks);
+        const Boxes boxes (bytes);
+        CHECK ((int) tracks.size() == boxes.numTracks);
+        CHECK (readPackets (bytes, boxes, 2) == readPackets (bytes, boxes, 1));
+        CHECK (readTable (boxes.ofTrack (1, "mdia/minf/stbl/stsc"), 3)[1] == packets);
+        return tracks.size() * readTable (boxes.ofTrack (1, "mdia/minf/stbl/stco"), 1).size();
+    };
+
+    CHECK (countChunks (few, 50) == 1090 * 11);
+    CHECK (countChunks (many, 100) == 1100 * 6);
+}
+
+TEST_CASE ("Stems that aren't equally long, or have no sound, make no file")
+{
+    const auto sound = makeTones (4800);
+    OpusTrack whole (160), shorter (160), empty (160), going (160);
+    code (whole, sound);
+    REQUIRE (shorter.write (sound, 0, 4799));
+    REQUIRE (shorter.finish());
+    CHECK_FALSE (empty.finish());
+    CHECK (empty.getSizes().empty());
+    REQUIRE (going.write (sound, 0, 4800));
+
+    CHECK_FALSE (writeTracks ({ &whole, &whole }).empty());
+    CHECK (writeTracks ({ &whole, &shorter }).empty());
+    CHECK (writeTracks ({ &whole, &empty }).empty());
+    CHECK (writeTracks ({ &empty }).empty());
+    CHECK (writeTracks ({ &whole, &going }).empty()); // which isn't finished
+    CHECK (writeTracks ({}).empty());
+
+    // Nothing is written to one after its end.
+    CHECK_FALSE (whole.write (sound, 0, 100));
 }

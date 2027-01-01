@@ -88,9 +88,9 @@ juce::String ListenerNoteNotices::describe (const ListenerNotes::News& news) con
     const auto& said = note->said;
 
     if (const auto reply = std::ranges::find (said.replies, news.reply, &ListenerReply::id); reply != said.replies.end())
-        return words::replied (describeBar (said), describeWriter (*reply), getWordsOnOneLine (reply->text, mostLetters));
+        return words::replied (describePlace (said), describeWriter (*reply), getWordsOnOneLine (reply->text, mostLetters));
 
-    return words::wrote (describeBar (said), describeWriter (said), getWordsOnOneLine (said.text, mostLetters));
+    return words::wrote (describePlace (said), describeWriter (said), getWordsOnOneLine (said.text, mostLetters));
 }
 
 void ListenerNoteNotices::tellLost (const juce::String& text)

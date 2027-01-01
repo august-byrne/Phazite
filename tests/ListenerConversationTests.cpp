@@ -1252,11 +1252,11 @@ TEST_CASE ("What listeners write is told in one notice as it comes: how much, th
     CHECK (screen.picked == juce::StringArray { "Note 2", "Softer\n\nhere" }); // the first of them
     shared.addReply ("friends", 2, "bens-fourth", juce::String::repeatedString ("Very long ", 20).trim());
     auto notes = shared.server.getNotes ("band");
-    notes.push_back ({ .id = "another", .at = 20.0, .bar = 11.0, .text = "Nice", .name = "Ana" });
+    notes.push_back ({ .id = "another", .at = 20.0, .bar = 11.0, .text = "Nice", .name = "Ana", .stem = "Bass" });
     shared.server.setNotes ("band", notes);
     CHECK (screen.look()
            == withDots ("2 new listener notes and replies\nBar 3 * Ben replied: " + juce::String::repeatedString ("Very long ", 8).trim()
-                        + juce::String::charToString (0x2026) + "\nBar 11 * Ana: Nice"));
+                        + juce::String::charToString (0x2026) + "\nBar 11 * Bass * Ana: Nice"));
 
     // What the user themselves writes and does isn't news, nor is what others take away.
     screen.shared.run->reply ("Nice", "Thanks");

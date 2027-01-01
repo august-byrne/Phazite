@@ -36,9 +36,10 @@ std::vector<TrackID> getStemChannels (const Song&);
 // getFileSuffix()): "01 Kick.wav".
 juce::String getStemFileName (int index, const juce::String& channelName, const juce::String& suffix);
 
-// Starts rendering the song to a file, or with settings.stems its stems into a folder (Export.h's SongExport says how),
-// through Phazite's engine with the plug-ins of the song's session (player/playback/internal/PlaybackSession.h), which it
-// lends them while it renders. Make it on the message thread; the song must outlive it.
+// Starts rendering the song to a file, or with settings.stems its stems into a folder, or for Opus both, the stems into one
+// file beside the song's (Export.h's SongExport says how), through Phazite's engine with the plug-ins of the song's session
+// (player/playback/internal/PlaybackSession.h), which it lends them while it renders. Make it on the message thread; the song
+// must outlive it.
 std::unique_ptr<SongExport> startExport (Song&, const juce::File&, const ExportSettings&,
                                          std::function<void (const ExportReport&)> onFinished);
 

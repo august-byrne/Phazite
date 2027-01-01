@@ -957,15 +957,21 @@ target_sources(phazite_player PRIVATE
     src/player/project/Export.cpp
     src/player/project/Export.h
     src/player/project/Mp3Writer.cpp
+    src/player/project/OpusFile.cpp
     src/player/project/OpusWriter.cpp
     src/player/project/SharedSong.cpp
     src/player/project/SharedSong.h
+    src/player/project/SharedStems.cpp
+    src/player/project/StemMastering.cpp
     src/player/project/internal/ContextPlayer.h
     src/player/project/internal/DawProjectExport.h
     src/player/project/internal/Export.h
     src/player/project/internal/Mp3Writer.h
+    src/player/project/internal/OpusFile.h
     src/player/project/internal/OpusWriter.h
     src/player/project/internal/SharedSong.h
+    src/player/project/internal/SharedStems.h
+    src/player/project/internal/StemMastering.h
     src/player/transport/AudioRecorder.cpp
     src/player/transport/Capture.cpp
     src/player/transport/CountIn.cpp
@@ -2420,6 +2426,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/NotesModelTests.cpp
         tests/NotesScreen.h
         tests/NumbersTests.cpp
+        tests/OpusFiles.cpp
+        tests/OpusFiles.h
         tests/OpusWriterTests.cpp
         tests/PackOfferTests.cpp
         tests/PaintCheck.cpp
@@ -2524,6 +2532,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ShellLayoutTests.cpp
         tests/SharedFileTests.cpp
         tests/SharedSongTests.cpp
+        tests/SharedStemsTests.cpp
         tests/SharedNotes.h
         tests/SharedVersionsTests.cpp
         tests/SharingStandIn.h
@@ -2568,6 +2577,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SpectralLoopTests.cpp
         tests/StartupSoundTests.cpp
         tests/StatusBarTests.cpp
+        tests/StemMasteringTests.cpp
         tests/StereoTests.cpp
         tests/StretchTests.cpp
         tests/StringsGeneratorTests.cpp

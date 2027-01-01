@@ -63,21 +63,34 @@ A share link opens a page that plays your song in any web browser, on a phone to
 
 1. Open the Export window and choose **Share link: a page that plays it** under **Export**.
 2. Check the title and the version, such as "Louder drums". Phazite fills in the project's name, and the name you gave the version you're on, or "Mix".
-3. Click **Share**. Phazite makes the sound, sends it and copies the link.
+3. To let your listeners hear parts of the song on their own, tick [**Include Stems**](#let-your-listeners-switch-the-stems).
+4. Click **Share**. Phazite makes the sound, sends it and copies the link.
 
 Then paste the link where your listeners get it.
 
 - Anyone who has the link can listen. There's no passcode yet.
-- Only the sound goes, with the title, the version, the bars and the sections. Nothing else of the project is sent.
+- Only the sound goes, with the title, the version, the bars and the sections, and the stems if you include them. Nothing else of the project is sent.
 - The project keeps the [version](versions.md) of the song you shared. If you've changed the song since its last version, Phazite saves a new one, named as the mix is. That's how you get back to it from [a listener's note](#your-listeners-notes-in-the-song).
 - A link ends 30 days after you last sent something to it. Its notes go from the page with it.
 - You can share 25 songs at a time, each up to 45 minutes long.
+
+### Let your listeners switch the stems
+
+With **Include Stems** ticked, the page has a **Stems** button. There your listeners switch each stem off and on, or hear it alone, in time with the song: to check the bass, say, or to sing along without the voice. While all of them are on, they hear the finished mix.
+
+- There's one for each track or bus, as in [an export of stems](#stems). On the page they also have the sound of the master's effects, so together they sound like the song.
+- Anyone who has the link can save the stems too. So Phazite only sends them if you tick the box.
+- Sending takes longer, as the stems together are larger than the song.
+- Only the newest mix on a link has stems. If your listeners have some now, Phazite ticks the box for the next mix.
+- A song needs at least two stems and can have up to 32. Together they can play for about two hours, such as 30 stems of four minutes. If a song has more, put some tracks into a bus.
+- They play in Chrome and Edge, in Firefox on a computer, and in Safari from version 26 (on an iPhone, from iOS 26). Other browsers play the song without them.
 
 ### Your listeners' notes in the song
 
 What your listeners write shows in the song too, on a strip above the tracks, at the bar it's about. While the project is open, a new note shows up moments after someone writes it, and a notice tells you.
 
 - **Click a note** to go there and read all of it, with who wrote it and about which mix. Notes close together share one mark. Click it again to get to the next. A dot marks what you haven't read yet.
+- **A note about one stem** says which: your listener heard that one alone when they wrote it. Clicking the note selects its track too.
 - **Reply** answers it. Press **Enter** to send, or **Shift+Enter** for a new line. Everyone with the link sees your reply under the note, marked as the creator's, and can write back. If you type your name, the next reply starts with it.
 - To change or delete your reply, click the **...** beside it. You can delete anyone's reply there.
 - **Open Version** brings back the song as that listener heard it, at the note's bar. The button is then **Back to Now**, which returns to your song as it is. **A/B** (**N**) switches between the two. If the version can't be opened, hold the pointer over the button to see why.
@@ -105,7 +118,7 @@ Phazite remembers on this computer which link a song has. The project doesn't ho
 
 ### The songs you share
 
-**File > Shared Songs...** lists them, the newest first. It shows how many of the 25 you share. For each song you see when you shared it, how many mixes and notes it has and in how many days it ends.
+**File > Shared Songs...** lists them, the newest first. It shows how many of the 25 you share. For each song you see when you shared it, how many mixes, stems and notes it has and in how many days it ends.
 
 - **Copy Link** copies the chosen song's link again.
 - **Open Page** opens its page. A double-click does the same.

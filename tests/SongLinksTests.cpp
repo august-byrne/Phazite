@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What this computer knows of the links a project's song was shared on (src/services/SongLinks.h), against a stand-in for the
-// sharing server: which there are, what the server says of them, wherever the project goes, and that the project itself holds
-// none. The Export window that offers them is in SharingWindowsTests.cpp, and the whole window in MainWindowTests.cpp.
+// sharing server: which there are, what the server says of them, which version and which tracks their mixes were made of,
+// wherever the project goes, and that the project itself holds none of it. The Export window that offers them is in
+// SharingWindowsTests.cpp, and the whole window in MainWindowTests.cpp.
 #include "SharingStandIn.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
@@ -12,13 +13,16 @@
     #include <sys/stat.h>
 #endif
 
+#include <cstdint>
 #include <memory>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 using phazite::SharedLink;
+using phazite::SharedSong;
 using phazite::SongLinks;
+using phazite::TrackID;
 
 namespace
 {
@@ -165,6 +169,9 @@ TEST_CASE ("The links a project's song was shared on are known again as it opens
     f.send ("friends", 2, "Louder drums");
     CHECK (f.computer.getVersions (0) == juce::StringArray { "Louder drums", "Mix" });
 
+    // Of a mix without stems, whose version isn't told, nothing more is kept.
+    CHECK (f.computer.sharing->getLinksFolder().getChildFile (readID (f.project) + ".json").loadFileAsString().contains (R"("mixes":[])"));
+
     // Another project has none of them, nor has none; this one has them again as it opens again, all that they were, also in
     // the next run of Phazite.
     const auto before = f.computer.links->getLinks();
@@ -242,6 +249,89 @@ TEST_CASE ("The version of the song that a mix was made of is known by the mix's
     const auto kept = f.computer.sharing->getLinksFolder().getChildFile (readID (f.project) + ".json").loadFileAsString();
     CHECK_FALSE (kept.contains (third));
     CHECK_FALSE (kept.contains (second));
+}
+
+TEST_CASE ("The track that a stem of a mix was is known by the stem's name there, for as long as the link is")
+{
+    Fixture f;
+    auto& links = *f.computer.links;
+    const auto drums = TrackID::fromRaw (7), bass = TrackID::fromRaw ((std::uint64_t (1) << 62) - 1), other = TrackID::fromRaw (11);
+
+    // Told before the version, which the mix has then too.
+    links.addMix (f.makeSent ("friends", 1, "Mix"), { { .name = "Drums", .track = drums }, { .name = "Bass", .track = bass } });
+    links.setVersion ("friends", 1, makeVersion ('1'));
+    links.addMix (f.makeSent ("friends", 2, "Louder"), { { .name = "Bass", .track = other } });
+    f.send ("friends", 3, "Without stems");
+    f.send ("band");
+    const auto check = [&] (const SongLinks& known)
+    {
+        CHECK (known.findTrack ("friends", 1, "Drums") == drums);
+        CHECK (known.findTrack ("friends", 1, "Bass") == bass);
+        CHECK (known.findTrack ("friends", 2, "Bass") == other); // each mix's own
+        CHECK (known.findVersion ("friends", 1) == makeVersion ('1'));
+
+        for (const auto& [link, mix, stem] :
+             { std::tuple ("friends", 1, "bass"), std::tuple ("friends", 1, ""), std::tuple ("friends", 2, "Drums"),
+               std::tuple ("friends", 3, "Bass"), std::tuple ("band", 1, "Bass"), std::tuple ("family", 1, "Bass") })
+        {
+            CAPTURE (juce::String (link));
+            CAPTURE (mix);
+            CHECK_FALSE (known.findTrack (link, mix, stem).isValid());
+        }
+    };
+
+    check (links);
+
+    // Not in another project; but in this one as it opens again, also in the next run of Phazite.
+    f.computer.open (f.makeProject ("Slow Burn"));
+    f.send ("friends");
+    CHECK_FALSE (links.findTrack ("friends", 1, "Bass").isValid());
+    f.computer.open (f.project);
+    check (links);
+    const Computer again { f.server.getAddress(), f.computer.folder };
+    again.open (f.project);
+    check (*again.links);
+
+    // A mix told of anew has its stems anew, and keeps its version.
+    links.addMix (f.makeSent ("friends", 1, "Mix"), { { .name = "Bass", .track = drums } });
+    CHECK (links.findTrack ("friends", 1, "Bass") == drums);
+    CHECK_FALSE (links.findTrack ("friends", 1, "Drums").isValid());
+    CHECK (links.findVersion ("friends", 1) == makeVersion ('1'));
+
+    // Those of a link that isn't kept any more go with it.
+    for (int i = 1; i <= 10; ++i)
+        f.send ("link-" + juce::String (i));
+
+    CHECK_FALSE (links.findTrack ("friends", 1, "Bass").isValid());
+    CHECK_FALSE (f.computer.sharing->getLinksFolder().getChildFile (readID (f.project) + ".json").loadFileAsString().contains ("Bass"));
+}
+
+TEST_CASE ("Of the many mixes that a song's links had over time, the last ones' stems are kept, however many and long their names")
+{
+    Fixture f;
+    auto& links = *f.computer.links;
+    f.send ("friends");
+
+    for (int i = 1; i <= 3; ++i)
+        links.setVersion ("friends", i, makeVersion ('a'));
+
+    // As many as a link takes, each named with as many letters as it takes, three bytes each.
+    std::vector<SharedSong::Stem> stems;
+    const auto letters = juce::String::repeatedString (juce::String::fromUTF8 ("\xe3\x81\x82"), phazite::maxSharedName - 3);
+
+    for (int i = 0; i < phazite::maxSharedStems; ++i)
+        stems.push_back ({ .name = letters + juce::String (100 + i), .track = TrackID::fromRaw ((std::uint64_t) i + 1) });
+
+    for (int i = 1; i <= 52; ++i)
+        links.addMix (f.makeSent ("friends", i, "Mix"), stems);
+
+    f.computer.open ({});
+    f.computer.open (f.project);
+    const auto& last = stems.back();
+    CHECK (links.findTrack ("friends", 52, last.name) == last.track);
+    CHECK (links.findTrack ("friends", 3, last.name) == last.track);
+    CHECK_FALSE (links.findTrack ("friends", 2, last.name).isValid());
+    CHECK (links.findVersion ("friends", 1) == makeVersion ('a')); // which takes less room
 }
 
 TEST_CASE ("Of the many mixes that a song's links had over time, the last ones' versions are kept")
@@ -526,6 +616,31 @@ TEST_CASE ("Links that lead elsewhere, a file of them that can't be read and an 
         CHECK (f.computer.links->findVersion ("night", 1).isEmpty());
         CHECK (f.computer.links->findVersion ("night", 2) == makeVersion ('2'));
     }
+
+    // And of a mix's stems, each that reads.
+    f.computer.open ({});
+    REQUIRE (kept.replaceWithText (good));
+    f.computer.open (f.project);
+    f.computer.links->addMix (f.makeSent ("night", 2, "Mix 2"),
+                              { { .name = "Bass", .track = TrackID::fromRaw (7) }, { .name = "Drums", .track = TrackID::fromRaw (8) } });
+    const auto withStems = kept.loadFileAsString();
+
+    for (const auto& [now, then] :
+         { std::pair ("\"track\":7", "\"track\":0"), std::pair ("\"track\":7", "\"track\":-7"), std::pair ("\"track\":7", "\"track\":7.5"),
+           std::pair ("\"track\":7", "\"track\":\"7\""), std::pair ("\"Bass\"", "[]"), std::pair ("\"Bass\"", "\"\"") })
+    {
+        CAPTURE (juce::String (then));
+        REQUIRE (withStems.contains (now));
+        CHECK (readAgain (withStems.replace (now, then)) == juce::StringArray { "night" });
+        CHECK_FALSE (f.computer.links->findTrack ("night", 2, "Bass").isValid());
+        CHECK_FALSE (f.computer.links->findTrack ("night", 2, {}).isValid());
+        CHECK (f.computer.links->findTrack ("night", 2, "Drums") == TrackID::fromRaw (8));
+    }
+
+    REQUIRE (withStems.contains ("\"track\":8}]"));
+    CHECK (readAgain (withStems.replace ("\"stems\":[{\"", "\"stems\":{\"any\":[{\"").replace ("\"track\":8}]", "\"track\":8}]}"))
+           == juce::StringArray { "night" });
+    CHECK_FALSE (f.computer.links->findTrack ("night", 2, "Drums").isValid()); // no list of them
 
     // The next mix takes a file's place.
     CHECK (readAgain ("nothing").isEmpty());

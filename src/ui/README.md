@@ -184,7 +184,7 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `TempoLane.*` | The tempo lane under the bar numbers while the song's tempo changes: its points dragged, its lines ramped and bent, with its header. |
 | `ChordLane.*` | The chord lane under the tempo lane, with its header: its chords dragged to another place or longer; a chord too narrow for its name is its block alone. |
 | `ListenerConversation.*` | What is under a listener's note as it is open: its words, the replies to it, each with a menu, and the form in which the user writes one or changes one of theirs, which keeps what was begun until it was sent. |
-| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with the replies to it (`ListenerConversation.*`), Reply, Done, Delete..., the way to those beside it and to the version of the song its writer heard; and their commands. |
+| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with the replies to it (`ListenerConversation.*`), Reply, Done, Delete..., the way to those beside it, to the version of the song its writer heard and to the track of the stem it is about; and their commands. |
 | `TrackHeights.*` | How tall tracks are shown, and the taller and shorter commands. |
 
 ## pianoroll/
@@ -298,8 +298,8 @@ The window's content and everything around the views.
 | `PackCard.*` | The card that offers the sound pack a preset (or a project's missing instrument) needs, with the pack's row and Cancel, which stops the download or install it started, and tells the window once the pack is installed; another card shown over it hides it until that card closes, its work going on (`ownsWork()`). |
 | `NewProjectPanel.*` | The new-project window. |
 | `ExportPanel.*` | The export window, for the song, its stems or a share link; the songs shared show in its place too. |
-| `ShareForm.*` | What the export window shows in the place of a file's choices for a share link: which link the song goes to, a new one or one that is there, the title and the version's name, how many songs are shared, and the link once there is one, to copy or to open. |
-| `SharedSongsPanel.*` | The songs shared by links, how many of those there can be, their mixes, their notes and when each ends, with Copy Link, Open Page and Stop Sharing: the Shared Songs window, and a page of the export window. |
+| `ShareForm.*` | What the export window shows in the place of a file's choices for a share link: which link the song goes to, a new one or one that is there, the title and the version's name, whether its stems go along, how many songs are shared, and the link once there is one, to copy or to open. |
+| `SharedSongsPanel.*` | The songs shared by links, how many of those there can be, their mixes, their stems, their notes and when each ends, with Copy Link, Open Page and Stop Sharing: the Shared Songs window, and a page of the export window. |
 | `ProgressPanel.*` | The progress window: what is in progress (a render such as a freeze or a bounce, or a wait), naming a plug-in a render has waited for as long as a hang takes. |
 | `CleanUpPanel.*` | The window of Clean Up Unused Audio. |
 | `ProgressionsPanel.*` | The Chord Progressions window. |

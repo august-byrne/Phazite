@@ -276,6 +276,8 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
                 setStatus ({}, &Palette::textMuted);
         };
         shareForm->onShowSharedSongs = [this] { showSongs(); };
+        const auto song = share->describe();
+        shareForm->setStems ((int) song.stems.size(), findWhyNoStems (song));
         addChildComponent (*shareForm);
     }
 
@@ -380,6 +382,7 @@ ExportSettings ExportPanel::getSettings() const
     {
         chosen.format = ExportSettings::Format::opus;
         chosen.sampleRate = opusSampleRate;
+        chosen.stems = shareForm->includesStems(); // beside the song, not in its place
         return chosen;
     }
 
@@ -628,8 +631,19 @@ std::optional<SharedSong> ExportPanel::describeSong()
     auto song = share->describe();
     song.title = shareForm->getSongTitle();
     song.version = shareForm->getVersionName();
+    auto why = findWhyNotShared (song);
 
-    if (const auto why = findWhyNotShared (song); why.isNotEmpty())
+    // Its stems may have changed since the window opened, by the AI Assistant, say: from now on it says what there is.
+    const auto withStems = shareForm->includesStems();
+    const auto whyNoStems = findWhyNoStems (song);
+    shareForm->setStems ((int) song.stems.size(), whyNoStems);
+
+    if (! withStems)
+        song.stems.clear();
+    else if (why.isEmpty())
+        why = whyNoStems;
+
+    if (why.isNotEmpty())
     {
         shared (juce::Result::fail (why), {});
         return std::nullopt;
@@ -672,7 +686,9 @@ void ExportPanel::makeSound()
     auto chosen = getSettings();
     chosen.waveformBars = song->bars;
     progress = 0.0;
-    setStatus (words::exportPanel::share::makingSound, &Palette::textMuted);
+    namespace said = words::exportPanel::share;
+    setStatus (song->stems.empty() ? juce::String (said::makingSound) : juce::String (said::makingSoundOfStems ((int) song->stems.size())),
+               &Palette::textMuted);
     running = startExport (chosen, share->sharing.makeSoundFile(),
                            [safeThis = juce::Component::SafePointer<ExportPanel> (this), song = *song] (const ExportReport& report)
                            {
@@ -694,10 +710,13 @@ void ExportPanel::soundExported (SharedSong song, const ExportReport& report)
 
     song.seconds = report.seconds;
     song.waveform = report.waveform;
+    sentSong = std::move (song);
+    const SharedFiles files { .song = report.file, .stems = report.stems.getFirst() };
+    const auto size = files.song.getSize() + (sentSong.stems.empty() ? 0 : files.stems.getSize());
     ProgressPanel::showWait (progressBar, shownWait, std::nullopt); // for a plug-in, if its export ended in one
-    setStatus (words::exportPanel::share::sending (juce::File::descriptionOfSizeInBytes (report.file.getSize())), &Palette::textMuted);
+    setStatus (words::exportPanel::share::sending (juce::File::descriptionOfSizeInBytes (size)), &Palette::textMuted);
     sending = share->sharing.send (
-        song, report.file, shareForm->getChosenLink(),
+        sentSong, files, shareForm->getChosenLink(),
         [safeThis = juce::Component::SafePointer<ExportPanel> (this)] (const juce::Result& result, const SharedLink& link)
         {
             if (safeThis != nullptr)
@@ -732,7 +751,7 @@ void ExportPanel::shared (const juce::Result& result, const SharedLink& link)
         setStatus (saidOfLink, &Palette::text);
 
         if (share->onShared != nullptr)
-            share->onShared (link);
+            share->onShared (link, sentSong);
     }
 
     updateControls();

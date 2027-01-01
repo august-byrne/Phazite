@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ListenerNotesLane.h"
 
+#include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/SongSelection.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/project/ProjectContext.h"
 #include "model/transport/TransportModel.h"
 #include "model/versions/VersionsModel.h"
+#include "player/project/SharedSong.h"
 #include "player/transport/RecordingModel.h"
 #include "text/Text.h"
 #include "ui/components/ListenerNoteText.h"
@@ -543,12 +546,32 @@ void ListenerNotesLane::goTo (const ListenerNotes::Name& name)
 
     notes->choose (name);
 
+    // Not under a take, which a MIDI keyboard would play another track in: it plays the selected one.
     if (! isRecording (context))
+    {
         editor.movePlayheadTo (getBeat (note->said));
+        selectTrackOf (*note);
+    }
 
     change();
     juce::AccessibilityHandler::postAnnouncement (describe (note->said, mostLettersInTip),
                                                   juce::AccessibilityHandler::AnnouncementPriority::medium);
+}
+
+// The track that the stem was as its mix was sent from here; else, where it has gone or another computer sent the mix, the one
+// that would be called so now. Not as the pointer's choice, so that the playlist brings it into view.
+void ListenerNotesLane::selectTrackOf (const ListenerNotes::Note& note)
+{
+    if (note.said.stem.isEmpty())
+        return;
+
+    auto track = notes->findTrack (note);
+
+    if (! getTrackRow (context, track).has_value())
+        track = findTrackOfStem (context, note.said.stem);
+
+    if (track.isValid())
+        context.getSongSelection().selectOnly (track);
 }
 
 const ListenerNotes::Note* ListenerNotesLane::findNext (bool forward) const
@@ -734,6 +757,7 @@ void ListenerNotesLane::goToHeard (const ListenerNotes::Name& name)
     {
         editor.movePlayheadTo (getBeat (chosen->said));
         editor.turnPageToPlayhead();
+        selectTrackOf (*chosen); // which may be gone from the song as it is now
     }
 
     if (const auto open = describeOpenVersion (context); open.isNotEmpty())

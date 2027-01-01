@@ -29,6 +29,7 @@
 #include "ui/input/KeyDispatcher.h"
 #include "ui/playlist/ListenerNotesLane.h"
 #include "ui/playlist/Playlist.h"
+#include "ui/playlist/TrackHeader.h"
 #include "ui/project/ListenerNotesPane.h"
 #include "ui/project/ProjectView.h"
 
@@ -635,6 +636,81 @@ TEST_CASE ("A note opened from elsewhere brings its bar into view")
     }
 }
 
+TEST_CASE ("A note about one stem says which, and opening it selects that stem's track, which comes into view")
+{
+    NotesScreen screen;
+    const auto& selection = screen.context.getSongSelection();
+    const auto tracks = phazite::ensureTracks (*screen.song, 40);
+    const auto bass = tracks[30];
+    screen.shared.run->links.addMix (screen.shared.makeLink ("friends"), { { .name = "Bass", .track = bass } });
+    screen.shared.change ("friends", 2, [] (SharingStandIn::Note& note) { note.stem = "Bass"; });
+    screen.look();
+    const auto isInView = [&screen] (phazite::TrackID track)
+    {
+        const auto headers = findAll<phazite::ui::TrackHeader> (screen.playlist);
+        return std::ranges::any_of (headers, [track] (const phazite::ui::TrackHeader* header) { return header->getTrack() == track; });
+    };
+
+    // Who wrote it follows, as where one is about all of the song.
+    const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+    Mouse mouse (screen.lane);
+    mouse.moveTo (screen.lane.getMarkArea (3).getCentre());
+    CHECK (screen.lane.getTooltip().startsWith ("Bar 3" + dot + "Bass" + dot + "No name" + dot));
+    mouse.moveTo (screen.lane.getMarkArea (0).getCentre());
+    CHECK (screen.lane.getTooltip().startsWith ("Bar 1" + dot + "No name" + dot));
+
+    REQUIRE_FALSE (isInView (bass));
+    const auto steps = screen.song->getHistory().getUndoNames();
+    screen.click (3);
+    CHECK (screen.getOpen() == "Note 3");
+    CHECK (selection.getTracks() == std::vector { bass });
+    CHECK (isInView (bass));
+    CHECK (screen.song->getHistory().getUndoNames() == steps); // nothing of the song's
+
+    // One about all of the song leaves the selection as it is.
+    screen.context.getSongSelection().selectOnly (tracks[1]);
+    screen.run ("transport.previousListenerNote");
+    CHECK (screen.getOpen() == "Bass?");
+    CHECK (selection.getTracks() == std::vector { tracks[1] });
+
+    SUBCASE ("Whatever the track is called now")
+    {
+        phazite::setTrackName (*screen.song, bass, "Synth");
+        phazite::setTrackName (*screen.song, tracks[0], "Bass");
+        screen.run ("transport.nextListenerNote");
+        CHECK (screen.getOpen() == "Note 3");
+        CHECK (selection.getTracks() == std::vector { bass });
+    }
+
+    SUBCASE ("The one that has its name now, where it has gone: none that plays nothing, as that makes no stem")
+    {
+        phazite::deleteTracks (*screen.song, { bass }, nullptr);
+        phazite::setTrackName (*screen.song, tracks[2], "Bass");
+        screen.run ("transport.nextListenerNote");
+        CHECK (selection.getTracks() == std::vector { tracks[1] });
+        phazite::setTrackName (*screen.song, tracks[0], "Bass"); // which has a clip
+        screen.run ("transport.previousListenerNote");
+        screen.run ("transport.nextListenerNote");
+        CHECK (screen.getOpen() == "Note 3");
+        CHECK (selection.getTracks() == std::vector { tracks[0] });
+    }
+
+    SUBCASE ("Not while a take is recorded, which would go on in another track")
+    {
+        EnginePlayback playback (EnginePlayback::Input::loopback);
+        phazite::setTrackInput (screen.context, tracks[1], "1");
+        phazite::setInputMonitoring (screen.context, tracks[1], phazite::InputMonitoring::never);
+        phazite::setArmed (screen.context, tracks[1], true);
+        phazite::startRecording (*screen.song);
+        REQUIRE (phazite::isRecording (*screen.song));
+        playback.play (0.25);
+        screen.run ("transport.nextListenerNote");
+        CHECK (screen.getOpen() == "Note 3");
+        CHECK (selection.getTracks() == std::vector { tracks[1] });
+        phazite::stopRecording (*screen.song);
+    }
+}
+
 TEST_CASE ("While a take is recorded a note opens, and the playhead records on")
 {
     NotesScreen screen;
@@ -987,6 +1063,27 @@ TEST_CASE ("The open note's button opens the version its writer heard, at its ba
     CHECK (screen.getOpenVersion() == screen.mix);
     CHECK (screen.getPlayhead() == doctest::Approx (1.0));
     CHECK (screen.getButton().getButtonText() == "Back to Now");
+}
+
+TEST_CASE ("The version that a note about one stem was heard in opens with that stem's track selected, which the song may not have now")
+{
+    VersionScreen screen;
+    const auto& selection = screen.context.getSongSelection();
+    const auto bass = screen.song.addTrack ("Bass");
+    const auto withBass = screen.save ("With bass");
+    phazite::deleteTracks (screen.getSong(), { bass }, nullptr);
+    screen.context.getSongSelection().selectOnly (screen.song.firstTrack);
+    auto& links = screen.shared.run->links;
+    links.addMix (screen.shared.makeLink ("friends"), { { .name = "Bass", .track = bass } });
+    links.setVersion ("friends", 1, withBass);
+    screen.shared.change ("friends", 2, [] (SharingStandIn::Note& note) { note.stem = "Bass"; });
+    screen.shared.run->look();
+
+    screen.goTo ("Note 3");
+    CHECK (selection.getTracks() == std::vector { screen.song.firstTrack });
+    screen.press();
+    REQUIRE (screen.getOpenVersion() == withBass);
+    CHECK (selection.getTracks() == std::vector { bass });
 }
 
 TEST_CASE ("While the song plays, the version a note's writer heard plays on from the note's bar, out of the view or not")

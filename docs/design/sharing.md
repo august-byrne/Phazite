@@ -6,7 +6,8 @@ A producer sends a mix to someone and wants to know what they think, and where. 
 sharing server and gets a link. Whoever has the link hears the song in a browser, on a phone too, and leaves notes at
 exact times, which everyone with the link sees. The notes show in the song too, moments after they were written, at the
 bars they are about, and are answered and ticked off there. The song's next mix can go to the same link, whose listeners
-then switch between the two. A link lasts 30 days from its newest mix, and one person can share 25 songs at a time.
+then switch between the two. Its stems can go along, for listeners to switch on and off. A link lasts 30 days from its
+newest mix, and one person can share 25 songs at a time.
 
 Phazite makes the song's sound, sends it and lists what is shared. The page that plays it and the server are the
 website's (its repository, `phazite-site`: `src/listen/` and `server/`, whose README says how the server is asked, what
@@ -18,11 +19,13 @@ it keeps and what it costs).
 | --- | --- | --- |
 | Share link, in Export Song | Built | Shown once Phazite has its server's address, as the server isn't online yet |
 | The next mix on the same link, which holds five | Built | Shown as the share link is |
+| The song's stems with it, each to be switched off or heard alone on the page | Built | Shown as the share link is; in Safari from version 26 |
 | Shared Songs: how many, their notes, when each ends, and a way to stop sharing one | Built | Shown as the share link is |
 | The page that plays a song, with its bars, its sections and the listeners' notes | Built | In the website's repository |
 | 25 songs at a time for one person, for 30 days | Built | The server's rule; until people can sign in, a person is one copy of Phazite |
 | The listeners' notes in the song, at their bars, to go to and to tick off | Built | Shown as the share link is |
 | The version of the song that a note was left on, opened from the note | Built | Shown as the share link is |
+| A note about one stem, which leads to its track | Built | Shown as the share link is |
 | Replies to a note, written in the song and on the page | Built | Shown as the share link is |
 | Notes and replies that show moments after they were written, in the song and on the page | Built | Shown as the share link is |
 | The whole project on the same link, for someone who works on the song too | Planned | No roadmap step yet |
@@ -38,9 +41,11 @@ and no loudness: where to send it, a title and a version's name, and **Share**.
 - **Send to** offers a new link and those that are there ([the next mix](#the-next-mix-on-the-same-link)).
 - **The title** is the project's name. **The version** is the name given to the version the song is now, or "Mix" where it
   has none or something changed since. Both can be typed over, and one left empty is what it was.
+- **Include Stems** sends the song's stems too ([below](#its-stems)). Nothing ticks it but the user, unless the link's
+  listeners have some now.
 - **Its sound** is the song through the master, from its start until its tails are over, as an export has it, at the
   level it plays at. It is a file in a folder of Phazite's that only the user's account can open, gone as soon as it was
-  sent or not. One that a crash left there goes a day later, when the next song is shared.
+  sent or not. One that a crash left there goes once it is a day old, as Phazite starts or as the next song is shared.
 - **It runs in the background,** as every export does: its bar is half the sound's making and half its sending. Cancel,
   Escape (which asks first) and closing the window stop it, and what had reached the server is taken down again
   ([below](#what-was-stopped)). A song that is there before the question is answered waits for the answer: its link is
@@ -50,7 +55,9 @@ and no loudness: where to send it, a title and a version's name, and **Share**.
   nothing twice.
 - What was chosen is not kept: the next Export window opens with the file last exported, not with a share link.
 
-A link takes a song of up to 45 minutes and 10,000 bars. Phazite says so before it makes the sound.
+A link takes a song of up to 45 minutes and 10,000 bars, with 2 to 32 stems, five hours of them in all. Phazite says so
+before it makes the sound. A song with many stems may meet another limit first: the 95 MB of their file, about two hours
+of stems that sound. How large they come out is known only once they are made, so that one is said then.
 
 ### The next mix on the same link
 
@@ -118,10 +125,11 @@ itself after an hour.
 - **The song's sound,** which is all of it that can be heard.
 - **What the page draws:** the title, the version's name, the day, where each bar starts, the sections with their names and
   colours, and how loud each bar is, in 32 slices.
+- **With Include Stems ticked, the stems:** the sound of each, its name and its colour. Nothing of them otherwise.
 - **A key,** which says whose the song is ([below](#the-key)).
 - Later, **what the user writes under a listener's note** ([replies](#replies)), with the name they typed there, if any.
 
-Never the project, its tracks, clips, notes or devices, nor the user's name, unless they type it.
+Never the project, its clips, notes or devices, nor the user's name, unless they type it.
 
 Nothing is asked of the server before the user shares a first song. After that Phazite asks it for the list, with the
 key and nothing else, when **Share link** is chosen in the Export window and when Shared Songs opens; an export to a
@@ -149,17 +157,74 @@ What is Phazite's own about it:
 - **Its first sound is where the song's is,** and it is exactly as long: what the coder puts before the sound is skipped as
   the format says, and checked with the server's own reader.
 - libopus, which JUCE brings for reading, writes it. The file around it is Phazite's own
-  (`src/player/project/internal/OpusWriter.h`), as no library in Phazite writes one.
+  (`src/player/project/internal/OpusFile.h`), as no library in Phazite writes one.
+
+### Its stems
+
+A listener who finds the bass too loud wants to hear it alone, and a singer wants the song without the voice. With
+**Include Stems** ticked, the stems go along that an export makes of the song, one for each track or bus that plays
+something, and the link's page has a switch for each, and a way to hear it alone.
+
+- **With all of them on, the page plays the song itself.** They load only once a listener opens their switches, and play
+  only while one is off, all in time with one another to the sample. So having them changes nothing for who only
+  listens.
+- **They add up to the song,** so that nothing else changes as one is switched off. An export's stems don't: they are
+  without what the master does, as they are to be mixed again, and House Groove's together are 1.5 dB louder than the
+  song, and clip. So each of a link's gets its part of the master's sound ([how](#the-masters-sound-in-each-stem)).
+- **They are in one file,** an MP4 file with a track of Opus for each, in turns of a second: one request gets a moment
+  of all of them. Each has 160 kbit/s, or less where so many or so long ones would take more than 95 MB. House Groove's
+  eight, two minutes long, take 11.3 MB beside the song's 4.2.
+- **The newest mix alone has them.** The older one's go from the server as the next arrives. So where a link's listeners
+  have stems, the box is ticked for its next mix, until the user says otherwise. A mix that went without them can't get
+  them later: the song is shared once more, under another version's name.
+- **All or none.** Listeners hear a mix once all of it is there, its stems too. Where they can't be made or sent, the
+  song isn't shared, and Phazite says why, rather than leave them out.
+- **Where a link can't have them,** the box is gray and says why: there are fewer than two, or more than 32, or too much
+  of them. Tracks that are put into a bus are one stem.
+- **Whoever has the link can save them,** as they can the song. The window says so beside the box.
+
+A browser plays them if it lets a page decode sound piece by piece (WebCodecs): Chrome and Edge from version 94, Firefox
+on a computer from 130, and Safari, on iPhones too, from 26. Any other plays the song, and says at the switches that it
+can't play stems yet.
+
+#### The master's sound in each stem
+
+The master's devices play all of the song at once, so that no stem has a sound of its own behind them. Phazite works it
+out (`src/player/project/internal/StemMastering.h`) from the song and the sum of its stems as they reach the master, in
+pieces of 85 ms, one every 21 ms, at each frequency:
+
+- **What the master made of the sum there,** louder or quieter and turned in its phase, as an equalizer, a compressor or
+  a limiter does, every stem gets alike.
+- **What the song has besides,** a saturation's overtones or a reverb, the stems share by how loud each is there and
+  then.
+
+So they add up to the song, whatever the master does, to 137 dB under it, and a stem that is silent stays silent. As
+files of Opus House Groove's add up to it but for the coding's own noise, 23 dB under it, as loud and to the sample in
+its place. Two cases fall short of that:
+
+- **A master that is pushed hard** can leave a stem louder than full scale where the song isn't, which its file clips.
+  With House Groove driven 6 dB into a limiter that is 34 dB under the song at the worst, less than the coding's noise.
+- **Once all stems have been silent for three seconds,** what the master still plays, the end of a long reverb, is
+  shared out among them alike.
+
+How long a piece is weighs two faults. The shorter, the less it tells frequencies apart, and the more of the others gets
+into a stem; the longer, the more of a note is heard before it begins. On House Groove half of these 85 ms put up to 7
+dB more of the others into a stem's lows. Twice as long was better for some stems and worse for others, and let up to 4
+dB more of a note be heard before its start, which is 38 dB under the note or less as it is.
+
+Against a made-up master whose part in each stem is known, each stem came out with a fault 25 to 33 dB under it for an
+equalizer, a compressor and a light saturation, and 14 to 16 dB under it for a hard one (its overtones 15 dB under the
+song). Following the gain in shorter steps, or other floors under the division, changed that by a decibel or so.
 
 ## The songs shared
 
 **File > Shared Songs...** lists the songs on the server, the newest first: each with its title, its version, the day it
-was shared (of several mixes how many there are, and the newest's day), how many notes listeners left and how many of them
-are done, and in how many days it ends (the tooltip has the hour). Above them stands how many of the 25 they are. **Copy
-Link** and **Open Page** act on the chosen song. **Stop Sharing...** asks first, and says how many notes go with it; then
-the link stops working at once, with every mix on it. What Phazite had read of its notes stays
-[in the song](#what-listeners-wrote-in-the-song). A song that ended is no longer in the list. One whose sound didn't
-arrive, as the connection broke, says so and has no link to copy.
+was shared (of several mixes how many there are, and the newest's day), how many stems its listeners have, how many
+notes they left and how many of them are done, and in how many days it ends (the tooltip has the hour). Above them
+stands how many of the 25 they are. **Copy Link** and **Open Page** act on the chosen song. **Stop Sharing...** asks
+first, and says how many notes go with it; then the link stops working at once, with every mix on it. What Phazite had
+read of its notes stays [in the song](#what-listeners-wrote-in-the-song). A song that ended is no longer in the list.
+One whose sound didn't arrive, as the connection broke, says so and has no link to copy.
 
 The Export window says how many are shared too, and shows the list in its own place; **Back** or Escape returns to the song
 as it was about to be shared. With 25 shared, it says why there can be no more until one is stopped or ends.
@@ -214,6 +279,18 @@ shared ([which version a mix is](#which-version-a-mix-is)), opened as from the V
   computer, or none could be saved for it ([which version a mix is](#which-version-a-mix-is)); the project doesn't have it,
   as in a copy without its versions; the song is that one already; or something keeps every version from opening just then,
   such as a recording. One that turns out not to be readable, as a piece of it is damaged, is told of in a notice.
+
+### A note about one stem
+
+Whoever hears one stem alone on the page, and writes a note then, writes about that one. Its note says which, on the
+page and in the song: "Bar 17 · Bass · Mia".
+
+- **Opening it selects the track** that the stem was, which comes into view with its devices, beside the note's bar. Not
+  while a take is being recorded, as a MIDI keyboard plays the selected track.
+- **This computer keeps which track it was,** beside [the mix's version](#which-version-a-mix-is), for the last 50 mixes
+  with stems, whatever the track is called since. Where it has gone from the song, or another computer shared the mix,
+  it is the track whose stem would have that name now, if there is one.
+- **In the version its writer heard** it is selected too, where the song as it is now may have it no more.
 
 ### Replies
 
@@ -294,6 +371,11 @@ names another server as Phazite starts, to try one on this computer (`http://loc
 - **No copy stays on the user's computer:** the file only exists to be sent (the owner, 2026-12-28).
 - **Opus at 256 kbit/s,** weighed against 320, 192 and MP3 (the owner, 2026-12-28): nothing should come between a listener
   and the mix, and what 192 saves is pennies.
+- **Stems go along where the user asks for them** (the owner, 2026-12-31: listeners switch them on and off, to hear them
+  on their own or together), and never by themselves: whoever has the link can save them, and who only listens has no
+  use for them.
+- **They have the master's sound,** where an export's are without it: here they are heard as the song, there they are
+  mixed again.
 - **25 songs at a time, 30 days each,** in the free mode (the owner, 2026-12-29). The server says how many there can be, so
   another number needs no new Phazite.
 - **A new mix joins the link** (the owner, 2026-12-30) rather than taking the place of the one there: listeners hear what
@@ -323,19 +405,23 @@ links, the server also needs a nightly copy of the notes, and the terms and cont
 
 ## In the code
 
-- `src/player/project/Export.h` (`ExportSettings::Format::opus`), `internal/OpusWriter.h`: the sound and its file.
+- `src/player/project/Export.h` (`ExportSettings::Format::opus`), `internal/OpusWriter.h`: the sound and its file;
+  `internal/SharedStems.h`, `internal/StemMastering.h`: the stems in theirs, with the master's sound;
+  `internal/OpusFile.h`: an MP4 file of one or several tracks of Opus.
 - `src/player/project/SharedSong.h`, `internal/SharedSong.h`: what a link says of a song, and what it takes.
-- `src/services/SharingServer.h`: what the server is asked, and its answers read as anyone's are; `src/services/Sharing.h`:
-  the key, a song being sent and the list, as the windows use them; `src/services/SongLinks.h`: the links of the open
-  project's song; `src/services/SharedVersions.h`: which version of it each mix is; `src/services/ListenerNotes.h`: what
-  was written on them.
+- `src/services/SharingServer.h`: what the server is asked, and its answers read as anyone's are;
+  `src/services/Sharing.h`: the key, a song being sent and the list, as the windows use them;
+  `src/services/SongLinks.h`: the links of the open project's song, and which tracks their mixes' stems were;
+  `src/services/SharedVersions.h`: which version of it each mix is; `src/services/ListenerNotes.h`: what was written on
+  them.
 - `src/ui/shell/ExportPanel.h`, `ShareForm.h`: the Export window with its share link; `SharedSongsPanel.h`: the list.
 - `src/ui/playlist/ListenerNotesLane.h`: the notes above the tracks, their commands and the way from one to its version;
   `ListenerConversation.h` beside it: the replies under the open one, and the form to write one;
   `src/ui/project/ListenerNotesPane.h`: their list; `src/ui/shell/ListenerNoteNotices.h`: the notices of new ones;
   `src/ui/components/ListenerNoteText.h`: how one reads on a line.
 - `src/app/MainWindow.cpp`: the names a link starts with, the command and the notice.
-- Tests: `tests/OpusWriterTests.cpp`, `tests/SharedSongTests.cpp`, `tests/SharingTests.cpp`, `tests/SongLinksTests.cpp`,
-  `tests/SharedVersionsTests.cpp`, `tests/ListenerNotesTests.cpp`, `tests/ListenerNotesLaneTests.cpp`,
-  `tests/ListenerConversationTests.cpp`, `tests/SharingWindowsTests.cpp`, `tests/MainWindowTests.cpp`; the server's
-  answers in `tests/FuzzTests.cpp`, and the strip as the song plays in `tests/ScrollingFrameTests.cpp`.
+- Tests: `tests/OpusWriterTests.cpp`, `tests/SharedStemsTests.cpp`, `tests/StemMasteringTests.cpp`,
+  `tests/SharedSongTests.cpp`, `tests/SharingTests.cpp`, `tests/SongLinksTests.cpp`, `tests/SharedVersionsTests.cpp`,
+  `tests/ListenerNotesTests.cpp`, `tests/ListenerNotesLaneTests.cpp`, `tests/ListenerConversationTests.cpp`,
+  `tests/SharingWindowsTests.cpp`, `tests/MainWindowTests.cpp`; the server's answers in `tests/FuzzTests.cpp`, and the
+  strip as the song plays in `tests/ScrollingFrameTests.cpp`.

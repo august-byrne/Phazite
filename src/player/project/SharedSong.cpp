@@ -3,6 +3,8 @@
 #include "internal/Export.h"
 #include "internal/SharedSong.h"
 #include "model/arrangement/internal/Sections.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
 
@@ -26,6 +28,15 @@ namespace
         return std::round (seconds * 10000.0) / 10000.0;
     }
 
+    // White space, as the server has it, which takes it off both ends of a name: more than JUCE says everywhere, such as the
+    // space that keeps a line together and the one as wide as a Japanese letter.
+    bool isSpace (juce::juce_wchar letter)
+    {
+        const auto code = (std::uint32_t) letter;
+        return code == ' ' || (code >= 0x09 && code <= 0x0d) || code == 0xa0 || code == 0x1680 || (code >= 0x2000 && code <= 0x200a)
+               || code == 0x2028 || code == 0x2029 || code == 0x202f || code == 0x205f || code == 0x3000 || code == 0xfeff;
+    }
+
     // Whether a letter shows nothing by itself, as the server has it, which takes no name of such letters alone: white space,
     // what Unicode calls Default_Ignorable_Code_Point, Braille's blank, and its blocks of marks that go over another letter
     // (a single script's own marks aside, of which no name is made).
@@ -38,30 +49,59 @@ namespace
             { 0xfff0, 0xfff8 }, { 0x1bca0, 0x1bca3 }, { 0x1d173, 0x1d17a }, { 0xe0000, 0xe0fff },
         };
         const auto code = (std::uint32_t) letter;
-        return juce::CharacterFunctions::isWhitespace (letter)
+        return isSpace (letter)
                || std::any_of (std::begin (ranges), std::end (ranges),
                                [code] (const auto& range) { return code >= range.first && code <= range.second; });
+    }
+
+    std::vector<SharedSong::Stem> describeStems (const Song& song)
+    {
+        std::vector<SharedSong::Stem> stems;
+
+        for (const auto track : getStemChannels (song))
+        {
+            const auto isTaken = [&stems] (const juce::String& name)
+            { return std::any_of (stems.begin(), stems.end(), [&name] (const auto& stem) { return stem.name == name; }); };
+            const auto given = toSharedText (getTrackName (song, track), maxSharedName);
+            const auto base = given.isNotEmpty() ? given : juce::String (words::exports::unnamedStem);
+            auto name = base;
+
+            for (int number = 2; isTaken (name); ++number)
+            {
+                const auto ending = " " + juce::String (number);
+                name = toSharedText (base, maxSharedName - ending.length()) + ending;
+            }
+
+            stems.push_back ({ name, getTrackColour (song, track, getTrackPlace (song, track).index), track });
+        }
+
+        return stems;
     }
 } // namespace
 
 juce::String toSharedText (const juce::String& text, int maxLetters)
 {
     juce::String cut;
-    auto letters = 0;
+    auto letters = 0, numCut = 0, numKept = 0; // in the server's letters; and in the text's, with the white space at its end and without
     auto shows = false;
 
     for (const auto c : toOneLineName (text, maxLetters))
     {
+        if (cut.isEmpty() && isSpace (c))
+            continue;
+
         letters += c > 0xffff ? 2 : 1;
 
         if (letters > maxLetters)
             break;
 
         cut << c;
+        ++numCut;
+        numKept = isSpace (c) ? numKept : numCut;
         shows = shows || ! showsNothing (c);
     }
 
-    return shows ? cut.trimEnd() : juce::String();
+    return shows ? cut.substring (0, numKept) : juce::String();
 }
 
 juce::String findWhyNotShared (const SharedSong& song)
@@ -70,6 +110,28 @@ juce::String findWhyNotShared (const SharedSong& song)
         return words::sharing::tooLong ((int) (maxSharedSeconds / 60.0));
 
     return (int) song.bars.size() - 1 > maxSharedBars ? juce::String (words::sharing::tooManyBars (maxSharedBars)) : juce::String();
+}
+
+juce::String findWhyNoStems (const SharedSong& song)
+{
+    const auto numStems = (int) song.stems.size();
+
+    if (numStems < 2)
+        return words::sharing::tooFewStems;
+
+    if (numStems > maxSharedStems)
+        return words::sharing::tooManyStems (maxSharedStems, numStems);
+
+    const auto seconds = song.bars.empty() ? 0.0 : song.bars.back();
+    return numStems * seconds > maxSharedStemSeconds ? juce::String (words::sharing::stemsTooLarge) : juce::String();
+}
+
+TrackID findTrackOfStem (const ProjectContext& context, const juce::String& name)
+{
+    const auto* song = findSong (context);
+    const auto stems = song != nullptr ? describeStems (*song) : std::vector<SharedSong::Stem>();
+    const auto found = std::find_if (stems.begin(), stems.end(), [&name] (const auto& stem) { return stem.name == name; });
+    return found != stems.end() ? found->track : TrackID();
 }
 
 SharedSong describeForLink (const Song& song)
@@ -100,6 +162,7 @@ SharedSong describeForLink (const Song& song)
         sections.push_back ({ name.isNotEmpty() ? name : juce::String (words::sharing::unnamedSection), bar + 1, section.colour });
     }
 
+    described.stems = describeStems (song);
     return described;
 }
 

@@ -68,6 +68,7 @@ public:
         juce::String version { "Mix" };
         std::int64_t made = firstDay;
         std::vector<Reply> replies {};
+        juce::String stem {}; // by its name, or nothing: about all of the mix
     };
 
     // The refusals still to come, which a test may set while a request is on its way.
@@ -121,8 +122,9 @@ public:
     std::atomic<std::int64_t> now { firstDay }; // when a song is shared
     std::atomic<bool> holdsSound { false };     // a sound that came gets its answer whole, whose end waits for server.release()
 
-    // Where a new mix says that its sound goes, after its link's path; % is its number. Set before anything is asked.
-    juce::String soundPath { "/mixes/%/sound" };
+    // Where a new mix says that its sound goes, after its link's path, and its stems; % is its number. Set before anything is
+    // asked.
+    juce::String soundPath { "/mixes/%/sound" }, stemsPath { "/mixes/%/stems" };
 
     juce::String getAddress() const { return server.getAddress(); }
 
@@ -148,15 +150,21 @@ public:
         return ids;
     }
 
-    // The mixes of a link, by their versions, the newest first; one without its sound in brackets.
+    // The mixes of a link, by their versions, the newest first, with how many stems a listener has of one; one without its
+    // sound in brackets.
     juce::StringArray getMixes (const juce::String& id) const
     {
         const std::lock_guard held (lock);
         juce::StringArray mixes;
 
         if (const auto link = links.find (id); link != links.end())
+        {
             for (const auto& mix : link->second.mixes)
-                mixes.add (mix.isReady ? mix.version : "(" + mix.version + ")");
+            {
+                const auto named = mix.version + (mix.stems > 0 ? " with " + juce::String (mix.stems) + " stems" : juce::String());
+                mixes.add (mix.isReady() ? named : "(" + named + ")");
+            }
+        }
 
         return mixes;
     }
@@ -168,12 +176,12 @@ public:
         listAnswer = std::move (given);
     }
 
-    // A song shared so many days after now (or before), with so many notes.
-    void add (const juce::String& id, const juce::String& title, double day, int notes, bool isReady = true)
+    // A song shared so many days after now (or before), with so many notes, and so many stems.
+    void add (const juce::String& id, const juce::String& title, double day, int notes, bool isReady = true, int stems = 0)
     {
         const std::lock_guard held (lock);
         Link link;
-        addMixTo (link, title, "Mix", now + (std::int64_t) (day * (double) (month / 30))).isReady = isReady;
+        addMixTo (link, title, "Mix", now + (std::int64_t) (day * (double) (month / 30)), isReady, stems);
 
         for (int i = 1; i <= notes; ++i)
             link.notes.push_back (
@@ -183,11 +191,11 @@ public:
     }
 
     // One more mix of a song that is there, shared so many days after now.
-    void addMix (const juce::String& id, const juce::String& version, double day, bool isReady = true)
+    void addMix (const juce::String& id, const juce::String& version, double day, bool isReady = true, int stems = 0)
     {
         const std::lock_guard held (lock);
         auto& link = links.at (id);
-        addMixTo (link, link.mixes.front().title, version, now + (std::int64_t) (day * (double) (month / 30))).isReady = isReady;
+        addMixTo (link, link.mixes.front().title, version, now + (std::int64_t) (day * (double) (month / 30)), isReady, stems);
     }
 
     // What the listeners of a link wrote, in the song's order, and what it is changed to.
@@ -235,7 +243,10 @@ private:
         int number = 1;
         juce::String title {}, version {};
         std::int64_t made = firstDay;
-        bool isReady = false;
+        int stems = 0;
+        juce::StringArray missing {}; // which of its files haven't arrived: "sound", "stems"
+
+        bool isReady() const { return missing.isEmpty(); }
     };
 
     struct Link
@@ -256,9 +267,24 @@ private:
     juce::StringArray untold;
     int numMade = 0;
 
-    static Mix& addMixTo (Link& link, const juce::String& title, const juce::String& version, std::int64_t made)
+    // Only the newest mix that is heard keeps its stems.
+    static Mix& addMixTo (Link& link, const juce::String& title, const juce::String& version, std::int64_t made, bool isReady, int stems)
     {
-        return *link.mixes.insert (link.mixes.begin(), Mix { ++link.last, title, version, made });
+        if (isReady)
+            dropStems (link);
+
+        juce::StringArray missing;
+
+        if (! isReady)
+            missing = stems > 0 ? juce::StringArray { "sound", "stems" } : juce::StringArray { "sound" };
+
+        return *link.mixes.insert (link.mixes.begin(), Mix { ++link.last, title, version, made, stems, missing });
+    }
+
+    static void dropStems (Link& link)
+    {
+        for (auto& mix : link.mixes)
+            mix.stems = 0;
     }
 
     ChatServer::Answer say (int status, const CommandValue& value, const juce::String& headers = {}) const
@@ -274,7 +300,7 @@ private:
     // Its end is that of the newest mix that is heard, or of the one that waits where none is.
     static std::int64_t getEnd (const Link& link)
     {
-        const auto heard = std::ranges::find_if (link.mixes, &Mix::isReady);
+        const auto heard = std::ranges::find_if (link.mixes, [] (const Mix& mix) { return mix.isReady(); });
         return (heard != link.mixes.end() ? heard->made : link.mixes.front().made) + month;
     }
 
@@ -300,9 +326,15 @@ private:
 
         for (const auto& mix : link.mixes)
         {
-            auto one = describeMix (mix);
+            auto one = describeMix (mix), missing = CommandValue::makeList();
+
+            for (const auto& name : mix.missing)
+                missing.add (name);
+
             one.set ("bytes", 1000);
-            one.set ("isReady", mix.isReady);
+            one.set ("stems", mix.stems);
+            one.set ("isReady", mix.isReady());
+            one.set ("missing", std::move (missing));
             mixes.add (std::move (one));
         }
 
@@ -327,6 +359,7 @@ private:
                                { "version", note.version },
                                { "at", note.at },
                                { "bar", note.bar },
+                               { "stem", note.stem },
                                { "text", note.text },
                                { "name", note.name },
                                { "made", note.made },
@@ -357,14 +390,24 @@ private:
     {
         const auto song = request.readBody();
         auto& link = links[id];
-        std::erase_if (link.mixes, [] (const Mix& mix) { return ! mix.isReady; });
+        std::erase_if (link.mixes, [] (const Mix& mix) { return ! mix.isReady(); });
         const juce::String title (song.find ("title")->asText().value_or ("")),
             version (song.find ("version")->find ("name")->asText().value_or (""));
-        const auto number = addMixTo (link, title, version, now).number;
-        const auto place = getAddress() + linksPath + "/" + id + soundPath.replace ("%", juce::String (number));
+        const auto* stems = song.find ("stems");
+        const auto numStems = stems != nullptr ? stems->find ("tracks")->size() : 0;
+        const auto number = addMixTo (link, title, version, now, false, numStems).number;
+        const auto describeUpload = [&] (const juce::String& path)
+        {
+            const auto place = getAddress() + linksPath + "/" + id + path.replace ("%", juce::String (number));
+            return makeRecordOf ({ { "method", "PUT" }, { "url", place } });
+        };
         auto described = describe (id, now + month);
         described.set ("mix", number);
-        described.set ("upload", makeRecordOf ({ { "method", "PUT" }, { "url", place } }));
+        described.set ("upload", describeUpload (soundPath));
+
+        if (numStems > 0 && stemsPath.isNotEmpty())
+            described.set ("stemsUpload", describeUpload (stemsPath));
+
         return say (201, described);
     }
 
@@ -382,14 +425,24 @@ private:
         return listAnswer.value_or (say (200, makeRecordOf ({ { "most", 25 }, { "mostMixes", mostMixes }, { "links", listed } })));
     }
 
-    // The sound of the mix that waits for it is here, and the oldest makes room for it.
-    ChatServer::Answer takeSound (const juce::String& id, Link& link)
+    // A file of the mix that waits for it, its sound or its stems. Once all of it is here the oldest makes room for it, and the
+    // others' stems go.
+    ChatServer::Answer takeFile (const juce::String& id, Link& link, bool isStems)
     {
-        for (auto& mix : link.mixes)
-            mix.isReady = true;
+        if (auto& mix = link.mixes.front(); ! mix.isReady())
+        {
+            mix.missing.removeString (isStems ? "stems" : "sound");
 
-        link.mixes.resize (std::min (link.mixes.size(), (std::size_t) mostMixes));
-        ++link.changes;
+            if (mix.isReady())
+            {
+                const auto stems = mix.stems;
+                dropStems (link);
+                mix.stems = stems;
+                link.mixes.resize (std::min (link.mixes.size(), (std::size_t) mostMixes));
+                ++link.changes;
+            }
+        }
+
         auto described = describe (id, getEnd (link));
         described.set ("mix", link.mixes.front().number);
         auto answered = say (200, described);
@@ -411,7 +464,7 @@ private:
             notes.add (describe (note));
 
         for (const auto& mix : link.mixes)
-            if (mix.isReady)
+            if (mix.isReady())
                 mixes.add (describeMix (mix));
 
         return say (200, makeRecordOf ({ { "notes", notes }, { "mixes", mixes } }), headers);
@@ -550,7 +603,7 @@ private:
             return changeNote (request, link->second, rest.fromFirstOccurrenceOf ("/", false, false));
 
         if (request.method == "PUT")
-            return takeSound (id, link->second);
+            return takeFile (id, link->second, rest.endsWith ("/stems"));
 
         if (request.method == "DELETE")
         {

@@ -42,7 +42,8 @@ public:
         int tryAgainEvery = 10 * 60 * 1000; // to take down what couldn't be, in milliseconds
     };
 
-    // What an earlier Phazite couldn't take down is, where there is any: nothing else is asked before the user does.
+    // What an earlier Phazite couldn't take down is, where there is any: nothing else is asked before the user does. And what
+    // one that ended as it was sharing left on the disk goes.
     explicit Sharing (Options);
 
     // What is under way is cancelled, and waited for; a song being taken down still is, unless that takes too long.
@@ -80,7 +81,7 @@ public:
     {
     public:
         ~Sending();
-        double getProgress() const; // how much of its sound has gone, from 0 to 1
+        double getProgress() const; // how much of its sound has gone, its stems' too, from 0 to 1
 
     private:
         friend class Sharing;
@@ -92,15 +93,15 @@ public:
         JUCE_DECLARE_NON_COPYABLE (Sending)
     };
 
-    // Sends a mix of a song with its sound (a file made where makeSoundFile() says, which goes once it was sent or not) to a
+    // Sends a mix of a song with its sound (files made where makeSoundFile() says, which go once they were sent or not) to a
     // link, by its ID, or to a new one where that is empty, and says what came of it: the link with this mix alone, or why it
     // isn't there. One whose sound didn't get there, or was cancelled, is taken down again: at once, or where the server can't
     // be asked then, as soon as it can, also in the next run of Phazite.
     using OnSent = std::function<void (const juce::Result&, const SharedLink&)>;
-    std::unique_ptr<Sending> send (const SharedSong&, const juce::File& sound, const juce::String& onLink, OnSent);
+    std::unique_ptr<Sending> send (const SharedSong&, const SharedFiles&, const juce::String& onLink, OnSent);
 
     // Where the sound of a song to send can be made: a new file's place, in a folder that nobody else on this computer can
-    // open. What an earlier Phazite left there goes.
+    // open, beside which its stems' file goes, and what is played of them until then. What an earlier Phazite left there goes.
     juce::File makeSoundFile() const;
 
     // One to ask the server with on another thread, about the notes on the songs' links (ListenerNotes.h); or none, and why:
@@ -137,6 +138,7 @@ private:
     void takeLinks (const Listing&);
     void sendingEnded (const std::weak_ptr<Sending::Work>&);
     void takeDownLeftovers();
+    void deleteOldSounds() const;
     void timerCallback() override; // while there are leftovers
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Sharing)

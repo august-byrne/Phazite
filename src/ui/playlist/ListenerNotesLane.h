@@ -188,6 +188,7 @@ private:
     juce::String getHeardVersion() const; // by its ID, or nothing where it isn't known
     juce::String describeToggle() const;  // the command's name now
     void goToHeard (const ListenerNotes::Name&);
+    void selectTrackOf (const ListenerNotes::Note&);
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the notes
     void read();                                                     // the notes and where they are, and lays the marks out

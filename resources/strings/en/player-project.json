@@ -10,15 +10,19 @@
     "couldntTrashOld": "Phazite couldn't move the old {{folder}} to the recycle bin. Is a file in it open in another app?",
     "couldntNameStems": "Phazite couldn't name the stems' folder {{folder}}.",
     "unnamedStem": "Track",
-    "unnamedStem_note": "The name a stem's file takes from a channel without a name, after its number."
+    "unnamedStem_note": "The name a stem's file takes from a channel without a name, after its number, and a stem on a share link's page."
   },
-  "sharing_note": "What the page of a share link shows of the song, and why a song can't have a link.",
+  "sharing_note": "What the page of a share link shows of the song, and why a song can't have a link, or a link not its stems.",
   "sharing": {
     "unnamedSection": "Section",
     "unnamedSection_note": "A section of the song without a name that shows.",
     "tooLong_note": "{{minutes}} is a number of minutes, 45.",
     "tooLong": "The song is too long to share. A link takes up to {{minutes}} minutes.",
     "tooManyBars_note": "{{bars}} is a number, 10000.",
-    "tooManyBars": "The song has too many bars to share. A link takes up to {{bars}}."
+    "tooManyBars": "The song has too many bars to share. A link takes up to {{bars}}.",
+    "tooFewStems": "Stems need at least two tracks that play something.",
+    "tooManyStems_note": "{{most}} is a number, 32, and {{stems}} a higher one.",
+    "tooManyStems": "A link takes up to {{most}} stems, and this song has {{stems}}. Put some of its tracks into a bus.",
+    "stemsTooLarge": "The stems are too large for a link. Put some of the song's tracks into a bus, so that there are fewer."
   }
 }

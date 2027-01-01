@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the Export window shows while Share link is chosen (ExportPanel.h): which link the song goes to, a new one or one that
-// is there, whose listeners get it as its newest mix; the title and the version's name that the link's page shows; how many
-// songs are shared of those that can be, with a button for their list (SharedSongsPanel.h); and once the song is shared its
-// link, to copy or open.
+// is there, whose listeners get it as its newest mix; the title and the version's name that the link's page shows; whether the
+// song's stems go along, for its listeners to switch on and off; how many songs are shared of those that can be, with a button
+// for their list (SharedSongsPanel.h); and once the song is shared its link, to copy or open.
 #pragma once
 
 #include "services/Sharing.h"
@@ -38,6 +38,12 @@ public:
     juce::String getSongTitle() const;
     juce::String getVersionName() const;
 
+    // How many stems the song has, and why a link can't have them, or nothing where it can (findWhyNoStems()): told before the
+    // form first shows. And whether they go along: no, but for a link whose listeners have some now, which a mix without any
+    // would take from them; unless the user says otherwise.
+    void setStems (int howMany, const juce::String& whyNot);
+    bool includesStems() const;
+
     // The link chosen, by its ID, or nothing for a new one. Once the server says that it has it no more, another of the song's
     // is chosen in its place, or a new one where the user had chosen it; but not while the song is on its way there, which then
     // fails.
@@ -65,16 +71,19 @@ public:
     juce::TextEditor& getTitleField() noexcept { return titleField; }
     juce::TextEditor& getVersionField() noexcept { return versionField; }
     juce::ComboBox& getLinkBox() noexcept { return linkBox; }
+    juce::ToggleButton& getStemsBox() noexcept { return stemsBox; }
     juce::TextEditor& getLinkField() noexcept { return linkField; }
     juce::Button& getListButton() noexcept { return listButton; }
     juce::Button& getCopyButton() noexcept { return copyButton; }
     juce::Button& getOpenButton() noexcept { return openButton; }
+    juce::String getHint() const { return hint.isVisible() ? hint.getText() : juce::String(); }
     juce::String getCount() const { return count.getText(); }
     juce::String getProblem() const { return problem.isVisible() ? problem.getText() : juce::String(); }
 
 private:
     Sharing& sharing;
     const juce::String givenTitle, givenVersion;
+    const bool keepsVersion;
     SharedLinks songLinks;                       // those the song has, with the mixes sent from here
     juce::String proposedTitle, proposedVersion; // what the fields hold, or show while empty, unless the user writes another
 
@@ -85,12 +94,15 @@ private:
     std::vector<SharedLink> choices;   // the links to choose from, beside a new one
     std::vector<juce::String> linkIDs; // of each link that was ever a choice: its place here gives its item in the box its ID
     bool hasChosen = false;            // the user, or a song that was shared: what is chosen stays, while it is there
+    int numStems = 0;                  // none where a link can't have them
+    bool hasTicked = false;            // the user, their box, or taken its tick away
     juce::String saidElsewhere;
     bool hasAsked = false; // for the songs shared
     bool busy = false;
-    juce::Label titleLabel, versionLabel, linkBoxLabel, hint, countLabel, count, problem, linkLabel;
+    juce::Label titleLabel, versionLabel, linkBoxLabel, stemsLabel, hint, countLabel, count, problem, linkLabel;
     juce::TextEditor titleField, versionField, linkField;
     juce::ComboBox linkBox;
+    juce::ToggleButton stemsBox;
     juce::TextButton listButton, copyButton, openButton;
 
     const SharedLink* findChosen() const;
@@ -98,9 +110,10 @@ private:
     void updateChoices();                            // from the songs shared, as they are now
     juce::String findOwnLink() const;                // the last of the song's that is a choice, or nothing
     void showChoices (const juce::String& chosenID); // and that one chosen, or a new link where it is none of them
-    void propose();                                  // the names for the link chosen
+    void propose();                                  // the names for the link chosen, and its stems
+    void showHint();                                 // what goes
     void refresh();                                  // as the songs shared are now
-    void showProblem();
+    void showProblem();                              // in the place of that
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
 
     JUCE_DECLARE_NON_COPYABLE (ShareForm)
