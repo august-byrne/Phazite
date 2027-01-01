@@ -1482,6 +1482,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/DisplayTicker.h
     src/ui/components/EdgeHold.cpp
     src/ui/components/EdgeHold.h
+    src/ui/components/InputMeter.cpp
+    src/ui/components/InputMeter.h
     src/ui/components/InUse.cpp
     src/ui/components/InUse.h
     src/ui/components/KeptComponents.h

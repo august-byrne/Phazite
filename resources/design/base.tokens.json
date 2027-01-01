@@ -603,6 +603,13 @@
         "trough": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "clipSeconds": { "$type": "duration", "$value": { "value": 2.0, "unit": "s" }, "$extensions": { "phazite": { "cpp": "float", "unit": "s" } } }
     },
+    "InputMeterTint": {
+        "$description": "How loud what comes into an armed track is, beside its input's name in its header (ui/components/InputMeter.h): a level meter this tall, and after a gap of this a light as large, on once the input has clipped; in all as wide as the header leaves it beside the track's volume, from least to most, whether the volume shows or not, so that it stays as it is as the row comes into use.",
+        "height": { "$type": "dimension", "$value": { "value": 7, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "gap": { "$type": "dimension", "$value": { "value": 3, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "leastWidth": { "$type": "dimension", "$value": { "value": 32, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "mostWidth": { "$type": "dimension", "$value": { "value": 96, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
+    },
     "MeterFaderTint": {
         "$description": "A volume fader over its meter in one slim bar, as the mixer's strips have it (ui/components/Controls.h: MeterFader; the owner, 2026-12-22): the bar so wide, the thumb over it so wide across it, and at the bar's left the scale's marks (FaderScaleTint), 0 dB's so long, their numbers beside them on the master's alone, in so much room.",
         "bar": { "$type": "dimension", "$value": { "value": 8, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },

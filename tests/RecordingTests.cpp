@@ -1811,3 +1811,283 @@ TEST_CASE ("Capture while the song plays keeps the notes where they were played"
     CHECK (notes[0].pitch == 60);
     CHECK (notes[0].start.inBeats() == doctest::Approx (2.0).epsilon (withinABlock));
 }
+
+//==============================================================================
+// Record Again with notes (player/transport/internal/Recording.h: recordAgain()): those of the take dropped go with it.
+TEST_CASE ("Record Again drops the notes played, one played just before it too, and the new take has those played since")
+{
+    EngineTake take;
+    auto& context = take.song.context;
+    take.song.run ("transport.record");
+    take.playNote (60, 0.25, 0.25);
+    take.playNote (61, 0.25, 0.04); // let go of a moment before, as early as a note that starts a take may be (0.1 s)
+
+    // And one held as it is asked for, whose end comes in the new take.
+    auto& audio = phazite::getAudioIO (phazite::test::getEngineContext());
+    audio.playLive (juce::MidiMessage::noteOn (1, 62, 0.8f));
+    take.playback.play (0.02);
+    take.song.run ("transport.recordAgain");
+    CHECK (take.isRecording());
+    CHECK (phazite::getClips (context, take.song.firstTrack).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+    take.playback.play (0.1);
+    audio.playLive (juce::MidiMessage::noteOff (1, 62));
+
+    take.playNote (64, 0.4, 0.25); // at beat 1
+    take.playback.play (0.25);     // to beat 2
+    take.song.run ("transport.record");
+
+    const auto clips = phazite::getClips (context, take.song.firstTrack);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+    CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (2.0).epsilon (withinABlock));
+    const auto notes = take.getNotes();
+    REQUIRE (notes.size() == 1);
+    CHECK (notes[0].pitch == 64);
+    CHECK (notes[0].start.inBeats() == doctest::Approx (1.0).epsilon (withinABlock));
+    CHECK (notes[0].length.inBeats() == doctest::Approx (0.5).epsilon (withinABlock));
+
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
+    phazite::undo (*phazite::findSong (context));
+    CHECK (phazite::getClips (context, take.song.firstTrack).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+}
+
+TEST_CASE ("Capture during a take recorded again keeps the notes played since then, none of the take dropped")
+{
+    EngineTake take;
+    take.song.run ("transport.record");
+    take.playNote (60, 0.5, 0.25);
+    take.playback.play (0.25);
+    take.song.run ("transport.recordAgain");
+    take.playNote (64, 0.5, 0.25); // at beat 1
+    take.playback.play (0.25);
+    take.song.run ("transport.capture");
+
+    const auto notes = take.getNotes();
+    REQUIRE (notes.size() == 1);
+    CHECK (notes[0].pitch == 64);
+    CHECK (notes[0].start.inBeats() == doctest::Approx (1.0).epsilon (withinABlock));
+    take.song.run ("transport.record");
+}
+
+TEST_CASE ("A note played a moment before the count-in of a take recorded again ends starts the take")
+{
+    // As one does after Record (the downbeat played early); those of the take dropped are never early ones of the next.
+    EngineTake take;
+    take.song.setSwitch ("transport.countIn", true);
+    take.song.setSwitch ("transport.metronome", false);
+    const juce::ScopeGuard countInOff { [&take] { take.song.setSwitch ("transport.countIn", false); } }; // the app's setting
+    take.song.run ("transport.record");
+    take.playNote (60, 2.25, 0.25);
+    take.song.run ("transport.recordAgain");
+    take.playNote (62, 1.97, 0.25); // 30 ms before the bar of count-in ends
+    take.playNote (64, 0.25, 0.25);
+    take.playback.play (0.25);
+    take.song.run ("transport.record");
+
+    const auto notes = take.getNotes();
+    REQUIRE (notes.size() == 2);
+    CHECK (notes[0].pitch == 62);
+    CHECK (notes[0].start.inBeats() == doctest::Approx (0.0));
+    CHECK (notes[1].pitch == 64);
+    CHECK (notes[1].start.inBeats() == doctest::Approx (0.94).epsilon (withinABlock));
+}
+
+TEST_CASE ("What the pedal holds as a take is dropped, the one recorded again starts with, however long ago it was pressed")
+{
+    // The foot stays down. Pressed before the take dropped, or in it; and longer ago than what is played is kept for otherwise
+    // (30 seconds: PlaybackHost::getPlayedEvents()).
+    for (const auto pressedBefore : { true, false })
+    {
+        for (const auto seconds : { 0.5, 31.0 })
+        {
+            CAPTURE (pressedBefore);
+            CAPTURE (seconds);
+            EngineTake take;
+            auto& song = *phazite::findSong (take.song.context);
+
+            if (pressedBefore)
+                playFromMidiInput (juce::MidiMessage::controllerEvent (1, 64, 127));
+
+            take.playback.play (0.1);
+            take.song.run ("transport.record");
+            take.playback.play (0.1);
+
+            if (! pressedBefore)
+                playFromMidiInput (juce::MidiMessage::controllerEvent (1, 64, 127));
+
+            take.playback.play (seconds);
+            take.song.run ("transport.recordAgain");
+            take.playNote (60, 0.25, 0.25);
+            take.playback.play (0.25);
+            take.song.run ("transport.record");
+            playFromMidiInput (juce::MidiMessage::controllerEvent (1, 64, 0));
+            take.playback.play (0.05); // played, not left in the engine's queue for the next test
+
+            const auto clips = phazite::getClips (take.song.context, take.song.firstTrack);
+            REQUIRE (clips.size() == 1);
+            const auto controls = getControls (song, clips[0].id);
+            REQUIRE (controls.size() == 2); // down from the clip's start, let go of at its end
+            CHECK (controls[0].number == 64);
+            CHECK (controls[0].value == 127);
+            CHECK (controls[0].beat == doctest::Approx (0.0));
+            CHECK (controls[1].value == 0);
+        }
+    }
+}
+
+TEST_CASE ("A take on another track than the one before starts with nothing that one's pedal held")
+{
+    // A track that live MIDI leaves lets go of what was held on it, and the one it goes to never got the pedal, which so holds
+    // nothing there; but the take that goes on there after a jump, or is recorded again, started with it down (2026-12-31).
+    for (const auto jumps : { true, false })
+    {
+        CAPTURE (jumps);
+        EngineTake take;
+        auto& song = *phazite::findSong (take.song.context);
+        const auto second = take.song.addTrack ("Second");
+        take.song.setInstrument (second, phazite::devices::Synth::typeID);
+        REQUIRE (phazite::setLiveMidiTrack (song, take.song.firstTrack));
+        take.song.context.getSongHistory()->clear();
+        playFromMidiInput (juce::MidiMessage::controllerEvent (1, 64, 127));
+        take.playback.play (0.25);
+        take.song.run ("transport.record");
+        take.playback.play (0.25);
+        REQUIRE (phazite::setLiveMidiTrack (song, second));
+        take.playback.play (0.25);
+
+        if (jumps)
+            phazite::movePlayhead (take.song.context, phazite::BeatPosition::fromBeats (8.0));
+        else
+            take.song.run ("transport.recordAgain");
+
+        take.playNote (60, 0.25, 0.25);
+        take.playback.play (0.25);
+        take.song.run ("transport.record");
+        playFromMidiInput (juce::MidiMessage::controllerEvent (1, 64, 0));
+        take.playback.play (0.05);
+
+        const auto clips = phazite::getClips (take.song.context, second);
+        REQUIRE (clips.size() == 1);
+        CHECK (phazite::getNotes (take.song.context, { clips[0].id }).size() == 1);
+        CHECK (getControls (song, clips[0].id).empty());
+    }
+}
+
+//==============================================================================
+// The pre-roll with notes (player/transport/internal/Recording.h: findRecordFrom()): two bars, four seconds at 120 BPM.
+TEST_CASE ("Notes played in the pre-roll aren't kept, but for one a moment before it ends, which starts the take")
+{
+    EngineTake take;
+    auto& context = take.song.context;
+    const juce::ScopeGuard preRollOff { [&take] { take.song.setSwitch ("transport.preRoll", false); } }; // the app's setting
+    take.song.setSwitch ("transport.preRoll", true);
+    phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (8.0));
+    take.song.run ("transport.record");
+    REQUIRE (take.isRecording());
+    take.playNote (60, 1.0, 0.25);
+    CHECK (phazite::getRecordingsInProgress (context).empty());
+    take.playNote (62, 2.72, 0.25); // 30 ms before
+    take.playNote (64, 0.28, 0.25); // at beat 9
+    take.playback.play (0.25);      // to beat 10
+    const auto shown = phazite::getRecordingsInProgress (context);
+    REQUIRE (shown.size() == 1);
+    CHECK (shown[0].range.getStart().inBeats() == doctest::Approx (8.0));
+    take.song.run ("transport.record");
+
+    const auto clips = phazite::getClips (context, take.song.firstTrack);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (8.0));
+    CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (10.0).epsilon (0.005));
+    const auto notes = take.getNotes();
+    REQUIRE (notes.size() == 2);
+    CHECK (notes[0].pitch == 62);
+    CHECK (notes[0].start.inBeats() == doctest::Approx (8.0));
+    CHECK (notes[0].length.inBeats() == doctest::Approx (0.44).epsilon (withinABlock)); // to where it was let go
+    CHECK (notes[1].pitch == 64);
+    CHECK (notes[1].start.inBeats() == doctest::Approx (9.0).epsilon (0.005));
+
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
+    phazite::undo (*phazite::findSong (context));
+    CHECK (phazite::getClips (context, take.song.firstTrack).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+
+    // Stopped before it is over, nothing is left of what was played, nor written down for a crash (the first take's journal stays
+    // until the song is saved).
+    const auto countJournals = [&]
+    {
+        phazite::getSession (context)->writeJournalNow();
+        return phazite::Project::findTakeJournals (take.song.getProject().getFile()).size();
+    };
+    const auto journals = countJournals();
+    take.song.run ("transport.record");
+    take.playNote (60, 1.0, 0.25);
+    take.playNote (62, 2.72, 0.02);
+    take.song.run ("transport.record");
+    CHECK_FALSE (take.isRecording());
+    CHECK (phazite::getClips (context, take.song.firstTrack).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+    CHECK (countJournals() == journals);
+}
+
+TEST_CASE ("With a pre-roll and from before a looped range, the notes before the range go into a clip from where recording was asked for")
+{
+    // Beats 12 to 16 are looped, recording is asked for at beat 10, and the song plays from beat 2.
+    EngineTake take;
+    auto& context = take.song.context;
+    const juce::ScopeGuard preRollOff { [&take] { take.song.setSwitch ("transport.preRoll", false); } }; // the app's setting
+    take.song.setSwitch ("transport.preRoll", true);
+    phazite::loopBeatRange (*phazite::findSong (context), 12.0, 16.0);
+    phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (10.0));
+    take.song.run ("transport.record");
+    take.playNote (59, 1.0, 0.25); // at beat 4, in the pre-roll
+    take.playNote (60, 3.0, 0.25); // at beat 10.5
+    take.playNote (62, 1.0, 0.25); // at beat 13
+    take.playback.play (1.75);     // to beat 13 the second time round
+    take.song.run ("transport.record");
+
+    const auto clips = phazite::getClips (context, take.song.firstTrack);
+    REQUIRE (clips.size() == 2);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (10.0));
+    CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (12.0));
+    CHECK (clips[1].range.getStart().inBeats() == doctest::Approx (12.0));
+    CHECK (clips[1].range.getEnd().inBeats() == doctest::Approx (16.0));
+    const auto notes = take.getNotes();
+    REQUIRE (notes.size() == 2);
+    CHECK (notes[0].pitch == 60);
+    CHECK (notes[0].start.inBeats() == doctest::Approx (10.5).epsilon (0.005));
+    CHECK (notes[1].pitch == 62);
+    CHECK (notes[1].start.inBeats() == doctest::Approx (13.0).epsilon (0.005));
+}
+
+TEST_CASE ("The pedal pressed in the pre-roll and held is down from the take's start, and nothing else played in it is there")
+{
+    EngineTake take;
+    auto& song = *phazite::findSong (take.song.context);
+    const juce::ScopeGuard preRollOff { [&take] { take.song.setSwitch ("transport.preRoll", false); } }; // the app's setting
+    take.song.setSwitch ("transport.preRoll", true);
+    phazite::movePlayhead (take.song.context, phazite::BeatPosition::fromBeats (8.0));
+    take.song.run ("transport.record");
+    take.playback.play (0.5);
+    playFromMidiInput (juce::MidiMessage::controllerEvent (1, 64, 127));
+    playFromMidiInput (juce::MidiMessage::controllerEvent (1, 1, 90)); // the mod wheel, turned up and back
+    take.playback.play (0.5);
+    playFromMidiInput (juce::MidiMessage::controllerEvent (1, 1, 0));
+    take.playNote (60, 3.5, 0.25); // at beat 9
+    take.playback.play (0.25);
+    take.song.run ("transport.record");
+    playFromMidiInput (juce::MidiMessage::controllerEvent (1, 64, 0));
+    take.playback.play (0.05); // played, not left in the engine's queue for the next test
+
+    const auto clips = phazite::getClips (take.song.context, take.song.firstTrack);
+    REQUIRE (clips.size() == 1);
+    auto controls = getControls (song, clips[0].id);
+    std::erase_if (controls, [] (const RecordedControl& control) { return control.number == 1 && control.value == 0; });
+    REQUIRE (controls.size() == 2);
+    CHECK (controls[0].number == 64);
+    CHECK (controls[0].value == 127);
+    CHECK (controls[0].beat == doctest::Approx (8.0));
+    CHECK (controls[1].number == 64);
+    CHECK (controls[1].value == 0);
+}

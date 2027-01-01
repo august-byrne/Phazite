@@ -1730,6 +1730,16 @@ void LevelMeter::setSource (LevelSource newSource)
     source = std::move (newSource);
 }
 
+void LevelMeter::shownAgain()
+{
+    // Neither the loudest that came while nobody looked, nor falling from where the bars were as they went.
+    for (int ch = 0; ch < numChannels; ++ch)
+        juce::ignoreUnused (source.getAndClearLevel (ch));
+
+    levels.fill ((float) silenceDb);
+    peaks.fill ((float) silenceDb);
+}
+
 void LevelMeter::tick()
 {
     source.refresh();

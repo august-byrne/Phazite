@@ -50,6 +50,10 @@ public:
     // the track, a take not there yet.
     juce::File getTakeFile (TrackID) const;
 
+    // The room left on the drive that a take's file is on, in bytes; or for the tests, as much as they say.
+    std::int64_t getFreeSpace (const juce::File& takeFile) const;
+    void setFreeSpaceForTests (std::optional<std::int64_t> bytes) { freeSpaceForTests = bytes; }
+
 private:
     PlaybackSession& session;
     Song& song;
@@ -58,6 +62,7 @@ private:
     juce::BigInteger openedForTracks; // the audio device's inputs opened for the tracks, which close when they no longer need them
     bool updating = false;
     bool closing = false; // as it goes: its tracks need nothing more
+    std::optional<std::int64_t> freeSpaceForTests;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 

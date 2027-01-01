@@ -166,14 +166,15 @@ public:
     static constexpr TextSetting knownPlugins { "phaziteKnownPlugins", "", SaveTiming::soon };              // the scan's list, JUCE's XML
     // The audio device and MIDI inputs (player/engine/internal/AudioIO.h): JUCE's device manager's state, empty until a
     // first run chose one; the MIDI inputs switched off, by their IDs; the recordings' options (MIDI overdub and quantize, a
-    // bar counted in before recording); and the correction of the inputs' delay for recordings, in milliseconds, within 100 ms
-    // either way, saved soon: its field changes it at each step of a drag, and nothing reads the file for it before Phazite
-    // opens again.
+    // bar counted in before recording, and the song played from two bars before); and the correction of the inputs' delay for
+    // recordings, in milliseconds, within 100 ms either way, saved soon: its field changes it at each step of a drag, and
+    // nothing reads the file for it before Phazite opens again.
     static constexpr TextSetting audioSetup { "phaziteAudioSetup", "", SaveTiming::now };
     static constexpr ListSetting midiInputsOff { "phaziteMidiInputsOff", SaveTiming::now };
     static constexpr BoolSetting recordOverdub { "phaziteRecordOverdub", true, SaveTiming::now };
     static constexpr BoolSetting recordQuantize { "phaziteRecordQuantize", false, SaveTiming::now };
     static constexpr BoolSetting recordCountIn { "phaziteRecordCountIn", false, SaveTiming::now };
+    static constexpr BoolSetting recordPreRoll { "phaziteRecordPreRoll", false, SaveTiming::now };
     static constexpr NumberSetting recordingCorrection { "phaziteRecordingCorrection", 0.0, SaveTiming::soon, { -100.0, 100.0 } };
     // Render Ahead, in the Audio group: the engine plays the tracks nobody plays ahead of the audio device (EngineContext.h:
     // setRenderAhead()), on unless it is turned off; the app's engine follows it (app/AppServices.h: followRenderAhead()).

@@ -1037,8 +1037,9 @@ TEST_CASE (
     "The transport raced: asked to play, stop, jump and return on one thread while the audio thread plays, it ends as last asked, the playhead never shows a beat that wasn't asked for, and a return's place is never taken with another jump's")
 {
     // Jumps to whole thousands of beats, from which the blocks played in the race can't take the playhead 60 beats on: locates
-    // to even thousands, returns (returnTo()) to odd ones. What plays holds the place where the song stopped only after a
-    // return taken while it was stopped, and so only while the playhead is exactly at a return's beat.
+    // to even thousands, as starts again (startAgain()) are, returns (returnTo()) to odd ones. What plays holds the place where
+    // the song stopped only after a return taken while it was stopped, and so only while the playhead is exactly at a return's
+    // beat.
     static constexpr double rate = 48000.0, spacing = 1000.0, reach = 60.0;
     static constexpr int blockSize = 64, blocks = 20000, asks = 20000, reads = 20000, asksPerBlock = 4;
     static_assert (blocks * blockSize / rate * 2.0 < reach); // 120 BPM: two beats a second
@@ -1063,10 +1064,11 @@ TEST_CASE (
             std::this_thread::yield();
     };
 
-    // The message thread's part: play, stop, jump and return, drawn from a seed, and last a jump and play. A few asks to
-    // each of the audio thread's blocks, landing wherever in it they land, so that it takes the transport in every state
-    // the asks leave: asked all at once, as on a machine whose blocks are slow beside its asks, they were over before a
-    // handful of blocks had played, and no place was held among those (CI's Linux Debug jobs, 2026-11-20).
+    // The message thread's part: play, stop, jump, return and start again, one in eight of those from a count-in, drawn from a
+    // seed, and last a start again without one, which ends any there is. A few asks to each of the audio thread's blocks,
+    // landing wherever in it they land, so that it takes the transport in every state the asks leave: asked all at once, as
+    // on a machine whose blocks are slow beside its asks, they were over before a handful of blocks had played, and no place
+    // was held among those (CI's Linux Debug jobs, 2026-11-20).
     std::thread asker (
         [&]
         {
@@ -1087,7 +1089,7 @@ TEST_CASE (
                         std::this_thread::yield();
                 }
 
-                switch (random.nextInt (4))
+                switch (random.nextInt (5))
                 {
                     case 0:
                         player.locate (spacing * 2.0 * (1 + random.nextInt (500)));
@@ -1098,14 +1100,16 @@ TEST_CASE (
                     case 2:
                         player.returnTo (spacing * (1.0 + 2.0 * random.nextInt (500)));
                         break;
+                    case 3:
+                        player.startAgain (spacing * 2.0 * (1 + random.nextInt (500)), random.nextInt (8) == 0);
+                        break;
                     default:
                         player.stop();
                         break;
                 }
             }
 
-            player.locate (1000.0 * spacing);
-            player.play();
+            player.startAgain (1000.0 * spacing);
             askerDone = true;
         });
 
@@ -1171,8 +1175,8 @@ TEST_CASE (
     CHECK (heldBlocks > 0); // the race held places
     CHECK (heldElsewhere == 0);
 
-    // As last asked: a jump while it played fades out what sounds and is taken then (in the race, or in the blocks that
-    // follow), and it plays on from there, holding nothing.
+    // As last asked: a start again while it played fades out what sounds and is taken then (in the race, or in the blocks that
+    // follow), and it plays from there, holding nothing.
     REQUIRE (player.isPlaying());
     juce::AudioBuffer<float> buffer (2, blockSize);
 
@@ -1206,6 +1210,67 @@ TEST_CASE (
     CHECK_FALSE (player.isPlaying());
     CHECK (juce::exactlyEqual (player.getPlayheadBeat(), 7.0));
     CHECK_FALSE (player.getHeldPlace().held.has_value());
+}
+
+TEST_CASE ("A take raced: given just before the song is started again, it starts on the sample the song lands on, wherever in a block")
+{
+    // As Record Again gives it. The audio thread looks for the take only once it has taken the transport, so that a block that
+    // takes the jump has the take that waits for it: looked for first, one given in between started a block late. The blocks
+    // are longer than the fade before a jump, which so lands in the block that takes it.
+    static constexpr double rate = 48000.0, samplesPerBeat = 24000.0; // at 120 BPM
+    static constexpr int blockSize = 512, rounds = 40000;
+    engine::Engine player;
+    player.prepare (rate, blockSize);
+    auto plan = std::make_unique<engine::Plan>();
+    plan->tempo = engine::TempoMap ({ { 0.0, 120.0 } }, { { 0.0, 4, 4 } }, rate);
+    player.setPlan (std::move (plan));
+    player.play();
+    std::atomic<bool> done { false };
+
+    std::thread audio (
+        [&]
+        {
+            juce::AudioBuffer<float> buffer (2, blockSize);
+
+            while (! done.load())
+            {
+                player.process (buffer.getArrayOfWritePointers(), 2, blockSize);
+                std::this_thread::yield(); // where the two share a core
+            }
+        });
+
+    // Each asked for as soon as the one before has started, after a while drawn from a seed, wherever in a block that is.
+    juce::Random random (102);
+    std::atomic<int> waited { 0 };
+    int notStarted = 0, elsewhere = 0;
+
+    for (int i = 0; i < rounds; ++i)
+    {
+        auto recording = std::make_unique<engine::Recording> (std::vector<std::unique_ptr<engine::Recording::Input>>());
+        const auto* take = recording.get();
+        const auto beat = 4.0 * (1 + random.nextInt (1000));
+        recording->startAfterLocate (player.getLocatesTaken(), player.getLocatesAsked() + 1);
+
+        for (auto spins = random.nextInt (500); spins > 0; --spins)
+            waited.fetch_add (1);
+
+        player.setRecording (std::move (recording));
+        player.startAgain (beat);
+
+        // It starts within a block or two: many more than that, and it never does.
+        for (const auto asked = player.getBlocksPlayed().load(); ! take->hasStarted() && player.getBlocksPlayed().load() - asked < 100000;)
+            std::this_thread::yield();
+
+        if (! take->hasStarted())
+            ++notStarted;
+        else if (take->getStartSample() != (std::int64_t) (beat * samplesPerBeat))
+            ++elsewhere;
+    }
+
+    done = true;
+    audio.join();
+    CHECK (notStarted == 0);
+    CHECK (elsewhere == 0);
 }
 
 TEST_CASE ("A device's sample tap raced: made as a display first listens while the audio thread pushes, each pair whole and in order")

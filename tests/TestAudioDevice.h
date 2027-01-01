@@ -57,6 +57,9 @@ public:
     // device that doesn't open.
     static inline double refusedSampleRate = 0.0;
 
+    // The sample rate its driver opens at whatever it is asked for, as one that another program has set since (0: as asked).
+    static inline double ownSampleRate = 0.0;
+
     // How late what comes in is, as its driver would report it (for recording through a loopback).
     void setInputLatency (int samples) noexcept { inputLatency = samples; }
 

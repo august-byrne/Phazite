@@ -745,13 +745,15 @@ TEST_CASE ("At every condition a stop, the loop's end and a jump fade what plays
     // sample steps further from the one before than twice the most a sine of its frequency moves.
     // And a stop that comes while the jump fades out (known bug 162): it took the jump at once, cutting its fade short in a
     // step from where the fade had got to (0.24 of full scale at 48 kHz, half way through the fade), as the fade in after it
-    // started from silence; now the stop waits for the fade's end and is taken where the jump lands.
+    // started from silence; now the stop waits for the fade's end and is taken where the jump lands. And the song started
+    // again there, as Record Again starts it.
     enum class Cut
     {
         stop,
         loop,
         jump,
-        stopInJump
+        stopInJump,
+        startAgain
     };
 
     atEveryCondition (
@@ -763,7 +765,7 @@ TEST_CASE ("At every condition a stop, the loop's end and a jump fade what plays
             const auto loopEnd = condition.getNearestSampleTo (3);
             const auto mostASineMoves = (float) (SineReader::amplitude * juce::MathConstants<double>::twoPi * SineReader::frequency / rate);
 
-            for (const auto cut : { Cut::stop, Cut::loop, Cut::jump, Cut::stopInJump })
+            for (const auto cut : { Cut::stop, Cut::loop, Cut::jump, Cut::stopInJump, Cut::startAgain })
             {
                 CAPTURE ((int) cut);
                 engine::Engine player;
@@ -804,6 +806,8 @@ TEST_CASE ("At every condition a stop, the loop's end and a jump fade what plays
                     player.stop();
                 else if (cut == Cut::jump || cut == Cut::stopInJump)
                     player.locate (2.5);
+                else if (cut == Cut::startAgain)
+                    player.startAgain (2.5);
 
                 // Half way through the jump's fade, in a block of its own, the stop.
                 juce::AudioBuffer<float> inFade (2, 0);
@@ -831,7 +835,7 @@ TEST_CASE ("At every condition a stop, the loop's end and a jump fade what plays
                 CAPTURE (step);
                 CHECK (step <= 2.0f * mostASineMoves);
 
-                // A stop ends it once it has faded out; the loop and the jump play on.
+                // A stop ends it once it has faded out; the loop, the jump and the start again play on.
                 if (cut == Cut::stop || cut == Cut::stopInJump)
                     CHECK (after.getMagnitude (0, after.getNumSamples() / 2, after.getNumSamples() / 2) < 1.0e-6f);
                 else

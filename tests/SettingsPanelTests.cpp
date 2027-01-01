@@ -6,6 +6,7 @@
 #include "AppScreen.h"
 #include "ChatServer.h"
 #include "PaintCheck.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/base/Song.h"
@@ -212,7 +213,8 @@ TEST_CASE ("A search filters the settings by their names, descriptions and group
     s.panel.search ("recording");
     CHECK (s.getShownTitles().contains ("Overdub"));
     CHECK (s.getShownTitles().contains ("Count-In"));
-    CHECK (s.panel.getCount (SettingsPanel::recording) == 4);
+    CHECK (s.getShownTitles().contains ("Pre-Roll"));
+    CHECK (s.panel.getCount (SettingsPanel::recording) == 5);
     CHECK (s.panel.getCountText() == juce::String (s.getShownTitles().size()) + " Settings Found");
 
     s.panel.search ("zebra harmonica");
@@ -673,6 +675,29 @@ TEST_CASE ("A switch's row is greyed while its command can't run, and follows it
     mouse.click (button->getLocalBounds().getCentre());
     CHECK (button->getToggleState() != wasOn);
     CHECK (s.screen.registry.find ("transport.countIn")->isTicked() != wasOn);
+}
+
+TEST_CASE ("The pre-roll's row switches its command, and Reset Setting switches it off, without a song too")
+{
+    SettingsScreen s;
+    auto& audio = phazite::getAudioIO (phazite::test::getEngineContext());
+    const juce::ScopeGuard off { [&audio] { audio.setPreRollOn (false); } }; // the app's setting
+    auto& row = s.row ("Pre-Roll");
+    auto* button = dynamic_cast<juce::Button*> (row.getControl());
+    REQUIRE (button != nullptr);
+    CHECK (row.isEnabled());
+    CHECK_FALSE (button->getToggleState());
+
+    s.panel.showGroup (SettingsPanel::recording);
+    phazite::test::Mouse mouse (*button);
+    mouse.click (button->getLocalBounds().getCentre());
+    CHECK (button->getToggleState());
+    CHECK (audio.isPreRollOn());
+    CHECK (s.screen.registry.find ("transport.preRoll")->isTicked());
+
+    REQUIRE (phazite::test::runMenuItem (row.getMenu(), { "Reset Setting" }));
+    CHECK_FALSE (button->getToggleState());
+    CHECK_FALSE (audio.isPreRollOn());
 }
 
 TEST_CASE ("Tab goes through the search, its buttons as one stop, the contents and the rows' controls, each with its setting's name "

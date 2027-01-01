@@ -29,6 +29,7 @@ ctrl+e | as it is | edit.split, note.chop
 r 'r' | as it is | transport.record
 ctrl+r | as it is | edit.rename
 ctrl+shift+r | as it is | project.export
+alt+r | as it is | transport.recordAgain
 t 't' | as it is | tool.mute
 ctrl+t | as it is | track.add
 ctrl+y | as it is | edit.redo
@@ -142,6 +143,7 @@ ctrl+e | as it is | edit.split, note.chop
 r 'r' | as it is | transport.record
 ctrl+r | as it is | edit.rename
 ctrl+shift+r | as it is | project.export
+alt+r 'r' | as it is | transport.recordAgain
 t 't' | as it is | tool.mute
 ctrl+t | as it is | track.add
 ctrl+y | as it is | edit.redo

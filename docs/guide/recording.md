@@ -1,6 +1,6 @@
 ---
 title: Recording
-description: Recording MIDI and audio, the count-in, takes, punching in and Capture.
+description: Recording MIDI and audio, input levels, the count-in, takes, punching in and Capture.
 sidebar:
   order: 8
 ---
@@ -32,21 +32,31 @@ The round arm switch is beside a track's power switch. It shows on the selected 
 
 An armed track shows its input under its name. **Arm Track** in the command search arms all the selected tracks. Projects open with nothing armed.
 
+## Set the input level
+
+Beside the input's name, a meter shows how loud the sound comes in. Play or sing as loud as you will in the song. Then turn the gain on your microphone or audio interface until the loudest moments stay clear of the meter's right end. The track's volume doesn't change what is recorded.
+
+A red dot at the meter's end means that the input clipped. The distortion is in the recording then, so turn the gain down and record again. Click the dot to put it out. It also goes out when the song starts playing.
+
 ## Record
 
 Press **Record** (**R**) to start and again to stop. Recording begins where playback starts. Undo takes back a whole recording. If you move the playhead, Phazite keeps what you have so far and goes on recording from the new place.
 
-The arrow beside Record has its options:
+If a take goes wrong, press **Record Again** (**Alt+R**). Phazite throws the take away and records it again from where it began. You can't get back what it threw away.
 
-| Option | Does |
+The arrow beside Record opens its menu:
+
+| Item | Does |
 |---|---|
+| **Record Again** | Throws away the take you're recording and starts it over |
 | **Count-In** | Plays a bar of clicks before recording starts |
+| **Pre-Roll** | Plays the song from two bars before, so that you come in with the music. Phazite keeps what you play from where recording begins |
 | **Punch In** | Records only inside the loop ([Punching in](#punching-in)) |
 | **Overdub** | Adds the notes you record to the clip already there. Turn it off to replace what you record over |
 | **Quantize Recordings** | Moves the notes you record to the nearest sixteenth |
 | **Record an Input on a New Track** | Adds an armed track for the input you choose |
 
-Audio is saved as WAV files in the project's Audio folder. If you add notes or an instrument to a track while it records audio, the recording goes on a new track below it.
+Audio is saved as WAV files in the project's Audio folder. With **Pre-Roll**, the file also holds what came in before the clip starts. If you came in early, drag the clip's left edge out. If you add notes or an instrument to a track while it records audio, the recording goes on a new track below it.
 
 If Phazite or your computer crashes during a recording, the recording is back when you open the project again. It can lack its last few seconds. Undo takes it out if you don't want it.
 
@@ -88,7 +98,6 @@ Phazite keeps the last 30 seconds of notes you played even when you weren't reco
 
 - Take lanes and comping
 - Capture for audio
-- An input meter in the input list
 - Several MIDI tracks armed at once
 - Hearing the input only inside the punch range
 - A metronome in dotted quarters for 6/8 and similar time signatures

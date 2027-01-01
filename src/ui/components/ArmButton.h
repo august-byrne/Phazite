@@ -78,8 +78,8 @@ private:
 // (ui/mixer/RoutingMenus.h).
 void addInputItems (juce::PopupMenu&, ProjectContext&, TrackID, std::function<void()> done = {});
 
-// What a track records from while it is armed, for its header and its strip: "In 1", "In 1+2" or "MIDI", and "Recording In 1"
-// while Record records onto it; empty while it isn't armed.
+// What a track records from while it is armed, for its header: "In 1", "In 1+2" or "MIDI", and "Rec In 1" while Record records
+// onto it; empty while it isn't armed.
 juce::String describeArmedInput (const ProjectContext&, TrackID);
 
 // An arm switch as ArmButton draws it, over the component's bounds, which the gallery (src/gallery) calls too: a lamp

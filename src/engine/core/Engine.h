@@ -23,6 +23,7 @@
 #include "Recording.h"
 #include "RenderAhead.h"
 #include "Workers.h"
+#include "engine/nodes/LevelMeter.h"
 #include "engine/nodes/LoudnessMeter.h"
 #include "engine/transport/Metronome.h"
 #include "engine/transport/TransportRequests.h"
@@ -96,6 +97,12 @@ public:
     // and modulators are given), so that what rings on rings on as it was, until the song starts or a locate() puts the
     // playhead elsewhere. Asked while the song plays, with no stop before it, it is a locate().
     void returnTo (double beat);
+
+    // The song started again from there, as a stop, a locate() there and a play() would start it (what rang on stops, and
+    // the count-in comes first), but with what sounds fading out first, as before a jump: asked one after the other, the
+    // three may be taken at once, and what sounds would end in a step. One locate asked for, as locate()'s is; one asked
+    // before it is taken takes its place, and a stop meanwhile stops the song.
+    void startAgain (double beat, bool countIn = false);
 
     // A count-in: a bar of clicks on the song's beats before the playhead, as long as a bar there, which the song waits
     // for; live notes and the inputs play meanwhile, and a take starts after it. Its clicks and the metronome's come out as
@@ -195,6 +202,14 @@ public:
     void process (float* const* outputs, int numOutputs, int numSamples) noexcept { process (nullptr, 0, outputs, numOutputs, numSamples); }
     static constexpr int maximumInputs = 64;
 
+    // How loud what comes into one of the inputs is (by its channel, from 0), as it comes in, before any track's devices and
+    // fader (any thread reads it): silence while it is closed, and its highest peak since the song started playing, as the
+    // channels' are, or since the device started. Nothing past the first 64.
+    LevelMeter* getInputMeter (int channel) noexcept
+    {
+        return channel >= 0 && channel < maximumInputs ? &inputMeters[(size_t) channel] : nullptr;
+    }
+
     // A render (on the thread that calls it, not in real time): plays numSamples, from where the playhead is, playing,
     // into a stereo buffer that it makes, in blocks of the prepared size. The plan must have been given.
     juce::AudioBuffer<float> render (int numSamples);
@@ -250,9 +265,9 @@ private:
     Handover<Plan> plans;
 
     // What the message thread asks of the transport, as the state last asked (TransportRequests.h); and a jump asked,
-    // whose audio files are read where it lands first: locate() and returnTo().
+    // whose audio files are read where it lands first: locate(), returnTo() and startAgain().
     TransportRequests requests;
-    void askJump (double beat, bool keepsPlace);
+    void askJump (double beat, TransportRequests::Jump kind);
 
     // The audio thread's transport: where the playhead is, in samples from the song's start, and in beats (to stay on its
     // beat when a plan with another tempo comes); and the plan it last played.
@@ -284,9 +299,11 @@ private:
     juce::AudioBuffer<float> renderBlock;            // the render's last block, of which the next part takes what is left
     int renderSkip = 0, renderTaken = 0, renderFilled = 0;
 
-    // What comes into the audio device's inputs for the part of the block played, by their channels.
+    // What comes into the audio device's inputs for the part of the block played, by their channels; and the meters of it.
     std::array<const float*, maximumInputs> partInputs {};
     int numPartInputs = 0;
+    std::array<LevelMeter, maximumInputs> inputMeters;
+    void forgetHighestInputs() noexcept;
 
     // The take recorded, which ends as playback stops or jumps (brokeTake: since the last part).
     Handover<Recording> recordings;
@@ -300,11 +317,10 @@ private:
     struct Jump
     {
         bool pending = false;
-        double beat = 0.0;
-        std::uint32_t count = 0; // of locates asked, when it is taken
+        TransportRequests::Locate to {};
         int left = 0;
-        bool thenStop = false;   // a stop asked meanwhile, taken where the jump lands
-        bool keepsPlace = false; // a returnTo()'s
+        bool thenStop = false; // a stop asked meanwhile, taken where the jump lands
+        bool countsIn = false; // a startAgain()'s, from a count-in
     } jump;
 
     int fadingIn = 0;
@@ -315,8 +331,8 @@ private:
     // as it would have at once, later by those blocks: 20 ms at most, and never waiting for the disk (one whose file isn't
     // read there plays as silence and fades in once it is). Known bug 85's review: forty clips made ready all at once in a
     // jump's fade took 46 % of a block more on four threads. Never held: the loop's wrap (made ready ahead), a jump during a
-    // count-in (which makes them ready itself), while stopped, in a render, or a jump in a run: one asked for while it is
-    // held, taken at once, or within a tenth of a second of the jump before (the playhead dragged while the song plays),
+    // count-in or to one (which makes them ready itself), while stopped, in a render, or a jump in a run: one asked for while
+    // it is held, taken at once, or within a tenth of a second of the jump before (the playhead dragged while the song plays),
     // which plays from there at once, from what is ready, each not ready started from nothing; so a run of jumps is silent
     // for 20 ms at most, at its first. Live notes that come while it is held wait, and play as it lands, after those the
     // part it started in took from where it started (LiveInput::keepForLanding()).
@@ -376,8 +392,8 @@ private:
     void takeTransport (const Plan&) noexcept;           // the state asked for, as each part with a plan starts
     void stopTransport (bool fadedOut) noexcept;         // a stop (one asked while a jump fades out waits for it to end)
     void startTransport (const Plan&, bool countIn) noexcept;
-    void takeJump (const Plan&, double beat, std::uint32_t count, std::int64_t at, bool keepsPlace) noexcept; // at the engine's clock
-    void fadeMaster (float* const* sides, int offset, int numSamples) noexcept; // around a jump and a plan realigned
+    void takeJump (const Plan&, TransportRequests::Locate, bool countsIn, std::int64_t at) noexcept; // at the engine's clock
+    void fadeMaster (float* const* sides, int offset, int numSamples) noexcept;                      // around a jump and a plan realigned
     bool isFading() const noexcept;
     void expectAudio (const Plan&) noexcept;       // tells the audio clips' files where they play next (AudioRegion::expect())
     std::array<std::int64_t, 3> expectedPlaces {}; // those places, as the part played started (a jump's landing first)

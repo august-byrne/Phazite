@@ -19,8 +19,17 @@ public:
     void stop() noexcept;
     bool isPlaying() const noexcept { return playing; }
 
-    // The message thread's: a jump to a beat, a locate's or a return's (one that keeps the place what plays holds).
-    void askJump (double beat, bool keepsPlace) noexcept;
+    // The message thread's: a jump to a beat, and what it is: a locate's; a return's, after a stop, where what plays keeps
+    // the place it stopped at; or a start's anew, where the song starts as from a stop, from a count-in if play() asked for
+    // one, before it.
+    enum class Jump
+    {
+        locates,
+        returns,
+        startsAgain
+    };
+
+    void askJump (double beat, Jump kind) noexcept;
 
     // Any thread: how many locates were asked for, and how many the audio thread has taken; whether one asked waits to be
     // taken; the beat asked last, which the playhead shows until it is taken.
@@ -31,13 +40,13 @@ public:
 
     // The audio thread's, as each part with a plan starts: what was asked. Whether a stop was asked since the last take
     // (or the song was asked to be stopped), and now taken; whether the song is asked to play, from a count-in; and the
-    // last locate asked for, if it isn't taken yet, read whole (its beat and whether it keeps the place), or none if it
-    // was being written all the while.
+    // last locate asked for, if it isn't taken yet, read whole (its beat and what it is), or none if it was being written
+    // all the while.
     struct Locate
     {
         double beat = 0.0;
         std::uint32_t count = 0; // of locates asked, when it is taken
-        bool keepsPlace = false;
+        Jump kind = Jump::locates;
     };
 
     struct Asked
@@ -65,12 +74,12 @@ private:
     std::uint32_t stopsTaken = 0; // the audio thread's
     bool isStopAsked (std::uint32_t state) const noexcept;
 
-    // The last locate asked for and whether it was a return. Written by one thread at a time as a sequence lock: its count
+    // The last locate asked for and what it was. Written by one thread at a time as a sequence lock: its count
     // goes up once before the two are written and once after, odd meanwhile; a locate is asked for each two, and the audio
     // thread takes them only when the count was the same, and even, on both sides of them.
     std::atomic<double> requestedBeat { 0.0 };
-    std::atomic<bool> requestedKeepsPlace { false };
+    std::atomic<Jump> requestedKind { Jump::locates };
     std::atomic<std::uint32_t> locateCount { 0 }, locatesTaken { 0 };
-    static_assert (std::atomic<double>::is_always_lock_free);
+    static_assert (std::atomic<double>::is_always_lock_free && std::atomic<Jump>::is_always_lock_free);
 };
 } // namespace phazite::engine

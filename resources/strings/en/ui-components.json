@@ -21,7 +21,7 @@
     "armedInput_note": "What an armed track records from, where the track shows it. {{source}} is an audio input's name or \"MIDI\".",
     "armedInput": {
       "midi": "MIDI",
-      "recording": "Recording {{source}}"
+      "recording": "Rec {{source}}"
     }
   },
   "controls": {
@@ -60,6 +60,14 @@
   },
   "parameterText": {
     "waitingForPlugin": "Waiting for the plug-in to read the value. Press Esc to stop waiting."
+  },
+  "inputMeter_note": "How loud what comes into an armed track is, beside its input's name in the track's header; and the light at its end once that reached 0 dB.",
+  "inputMeter": {
+    "title": "Input level",
+    "clip": {
+      "title": "Input clipped",
+      "tooltip": "The input reached 0 dB, where it clips and distorts. Turn it down where it comes in, on your microphone or audio interface. Click to put this light out; it goes out as the song starts playing too"
+    }
   },
   "peakBar": {
     "title": "Output level",

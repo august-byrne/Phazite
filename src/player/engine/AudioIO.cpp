@@ -53,6 +53,7 @@ void AudioIO::open (const Saved& saved)
     overdub = saved.overdub;
     recordQuantize = saved.recordQuantize;
     countIn = saved.countIn;
+    preRoll = saved.preRoll;
     recordingCorrection = saved.recordingCorrection;
     midiInputsOff = saved.midiInputsOff;
 
@@ -81,6 +82,7 @@ AudioIO::Saved AudioIO::getSaved() const
     saved.overdub = overdub;
     saved.recordQuantize = recordQuantize;
     saved.countIn = countIn;
+    saved.preRoll = preRoll;
     saved.recordingCorrection = recordingCorrection;
     return saved;
 }
@@ -196,6 +198,12 @@ void AudioIO::setRecordQuantizeOn (bool on)
 void AudioIO::setCountInOn (bool on)
 {
     if (std::exchange (countIn, on) != on)
+        sendChangeMessage();
+}
+
+void AudioIO::setPreRollOn (bool on)
+{
+    if (std::exchange (preRoll, on) != on)
         sendChangeMessage();
 }
 

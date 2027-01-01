@@ -564,7 +564,8 @@ void TopBar::showRecordMenu()
         menu.addSectionHeader (words::topBar::menu::nothingRecordsYetArm);
 
     addCommandItems (menu, commands,
-                     { "transport.record", "transport.countIn", "transport.punch", "transport.overdub", "transport.quantizeRecordings" });
+                     { "transport.record", "transport.recordAgain", "transport.countIn", "transport.preRoll", "transport.punch",
+                       "transport.overdub", "transport.quantizeRecordings" });
 
     // A microphone or an instrument plugged in: a new track that records it, armed, the input chosen last first.
     auto& context = projectContext;

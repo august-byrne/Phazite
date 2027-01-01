@@ -208,6 +208,11 @@ void AudioRecorder::updateFrom (const SongTracks& tracks)
     }
 }
 
+std::int64_t AudioRecorder::getFreeSpace (const juce::File& takeFile) const
+{
+    return freeSpaceForTests.has_value() ? *freeSpaceForTests : (std::int64_t) takeFile.getBytesFreeOnVolume();
+}
+
 juce::File AudioRecorder::getTakeFile (TrackID track) const
 {
     const auto folder = getRecordingsFolder (song);

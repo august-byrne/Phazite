@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "RecordingModel.h"
+#include "engine/core/Engine.h"
 #include "internal/AudioRecorder.h"
 #include "internal/Take.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -12,6 +13,7 @@
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Playhead.h"
 #include "player/engine/internal/LiveInput.h"
+#include "player/mixer/internal/LevelSource.h"
 #include "player/playback/internal/PlaybackSession.h"
 
 #include <PhaziteText/player-transport.h>
@@ -165,6 +167,28 @@ std::vector<TrackID> getArmedTracks (const ProjectContext& context)
 {
     auto* recorder = findRecorder (context);
     return recorder != nullptr ? recorder->getArmedTracks() : std::vector<TrackID>();
+}
+
+LevelSource getInputLevel (ProjectContext& context, TrackID id)
+{
+    // Found again at each refresh: the track is armed and disarmed, and given another input.
+    return makePairLevelSource (
+        [&context, id]
+        {
+            LevelMeterPair meters {};
+
+            if (! isArmed (context, id))
+                return meters;
+
+            const auto channels = getInputChannels (getTrackInput (context, id));
+            const auto isThere = [numInputs = findRecorder (context)->getNumInputs()] (int channel) { return channel < numInputs; };
+
+            if (std::all_of (channels.begin(), channels.end(), isThere))
+                for (size_t i = 0; i < std::min (channels.size(), meters.size()); ++i)
+                    meters[i] = getSession (context)->getEngine().getInputMeter (channels[i]);
+
+            return meters;
+        });
 }
 
 //==============================================================================

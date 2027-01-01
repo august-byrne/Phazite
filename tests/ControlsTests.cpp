@@ -15,6 +15,7 @@
 #include "player/mixer/internal/LevelSource.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/InputMeter.h"
 #include "ui/components/PeakBar.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/components/ScrollBarFade.h"
@@ -137,6 +138,174 @@ TEST_CASE ("A level source follows what it measures, and outlives it")
     phazite::ui::LevelMeter meter ("Level");
     meter.setSource (std::move (source));
     meter.setSource ({});
+}
+
+namespace
+{
+// A block of one sample on one channel.
+void measureSample (phazite::engine::LevelMeter& meter, float sample)
+{
+    const float* channels[] = { &sample };
+    meter.measure (channels, 1, 1);
+}
+} // namespace
+
+TEST_CASE ("A level source of two meters has one on each side, and as its highest the louder's; of one alone, that one's channels")
+{
+    phazite::engine::LevelMeter left, right;
+    phazite::LevelMeterPair found { &left, &right };
+    auto source = phazite::makePairLevelSource ([&found] { return found; });
+    const auto inDecibels = [] (float gain)
+    { return doctest::Approx (juce::Decibels::gainToDecibels (gain, phazite::LevelSource::silenceDb)); };
+
+    measureSample (left, 0.5f);
+    measureSample (right, -0.25f);
+    CHECK (source.isMeasuring());
+    CHECK (source.getNumChannels() == 2);
+    CHECK (source.getAndClearLevel (0) == inDecibels (0.5f));
+    CHECK (source.getAndClearLevel (1) == inDecibels (0.25f));
+    CHECK (source.getAndClearLevel (0) == inDecibels (0.0f)); // nothing since
+    CHECK (source.getAndClearLevel (1) == inDecibels (0.0f));
+    CHECK (source.getHighestLevel() == inDecibels (0.5f));
+    measureSample (right, 0.75f);
+    CHECK (source.getHighestLevel() == inDecibels (0.75f));
+    source.forgetHighestLevel();
+    CHECK (source.getHighestLevel() == inDecibels (0.0f));
+
+    // The first alone; then the other in its place, read from its own start.
+    found = { &left, nullptr };
+    measureSample (left, 0.125f);
+    CHECK (source.getNumChannels() == 1);
+    CHECK (source.getAndClearLevel (0) == inDecibels (0.125f));
+    CHECK (source.getHighestLevel() == inDecibels (0.125f));
+    found = { &right, nullptr };
+    CHECK (source.getAndClearLevel (0) == inDecibels (0.75f));
+
+    // And none.
+    found = {};
+    CHECK_FALSE (source.isMeasuring());
+    CHECK (source.getNumChannels() == 0);
+    CHECK (source.getAndClearLevel (0) == inDecibels (0.0f));
+    CHECK (source.getHighestLevel() == inDecibels (0.0f));
+    source.forgetHighestLevel();
+}
+
+TEST_CASE ("An input's meter lights a dot once the input reaches 0 dB, until a click anywhere on the meter or the song's start puts it out")
+{
+    phazite::engine::LevelMeter measured;
+    phazite::ui::InputMeter meter;
+    phazite::test::TestWindow window (meter, 64, 15);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    auto& light = meter.getClipLight();
+    const auto measure = [&measured, &ticker] (float sample)
+    {
+        measureSample (measured, sample);
+        ticker->tickNow();
+    };
+    const auto isDotDrawn = [&meter]
+    {
+        const auto image = meter.createComponentSnapshot (meter.getLocalBounds(), true, 1.0f, juce::SoftwareImageType());
+        const juce::Point<int> middle (meter.getWidth() - 4, meter.getHeight() / 2);
+        return image.getPixelAt (middle.x, middle.y) == phazite::ui::getPalette (meter).danger;
+    };
+
+    // Nothing to measure, then what a converter has room for: no light, and clicks go through to what the meter is on.
+    ticker->tickNow();
+    CHECK_FALSE (light.isVisible());
+    meter.setSource (phazite::makeLevelSource ([&measured] { return &measured; }));
+    measure (0.999f);
+    CHECK_FALSE (light.isVisible());
+    CHECK_FALSE (isDotDrawn());
+    CHECK (meter.getComponentAt (10, 7) == nullptr);
+    CHECK (meter.getComponentAt (60, 7) == nullptr);
+
+    // The loudest sample of 16 bits, upwards and downwards: on, and on through silence, until it is clicked, over the bars too.
+    for (const auto loudest : { 32767.0f / 32768.0f, -1.0f })
+    {
+        CAPTURE (loudest);
+        measure (loudest);
+        CHECK (light.isVisible());
+        CHECK (isDotDrawn());
+        auto staysOn = true;
+
+        for (int i = 0; i < 10 * phazite::ui::DisplayTicker::ticksPerSecond; ++i)
+        {
+            measure (0.0f);
+            staysOn = staysOn && light.isVisible();
+        }
+
+        CHECK (staysOn);
+        CHECK (meter.getComponentAt (10, 7) == &light);
+        phazite::test::Mouse (light).click ({ 10, 7 });
+        CHECK_FALSE (light.isVisible());
+        CHECK (juce::exactlyEqual (measured.getHighestPeak(), 0.0f));
+        ticker->tickNow();
+        CHECK_FALSE (light.isVisible());
+    }
+
+    // The song starting to play puts it out too: the engine forgets the highest then.
+    measure (2.0f); // past it, from an interface that sends what it mixes
+    CHECK (light.isVisible());
+    measured.forgetHighestPeak();
+    ticker->tickNow();
+    CHECK_FALSE (light.isVisible());
+
+    // The right button's click is for the menu of what the meter is on, and leaves it on; the left one's says that it is out.
+    int menus = 0, putOut = 0;
+    meter.onContextMenu = [&menus] { ++menus; };
+    meter.onPutOut = [&putOut] { ++putOut; };
+    measure (1.0f);
+    phazite::test::Mouse mouse (light);
+    mouse.click ({ 10, 7 }, juce::ModifierKeys::rightButtonModifier);
+    CHECK (light.isVisible());
+    CHECK (menus == 1);
+    CHECK (putOut == 0);
+    mouse.click ({ 10, 7 });
+    CHECK_FALSE (light.isVisible());
+    CHECK (menus == 1);
+    CHECK (putOut == 1);
+
+    // Hidden while the song starts, it is out as it shows again, before any tick.
+    measure (1.0f);
+    CHECK (light.isVisible());
+    meter.setVisible (false);
+    measured.forgetHighestPeak();
+    meter.setVisible (true);
+    CHECK_FALSE (light.isVisible());
+}
+
+TEST_CASE ("A level meter shown again starts from what comes in then, not from what did while nobody looked, nor from where it was")
+{
+    phazite::engine::LevelMeter measured;
+    phazite::ui::LevelMeter meter ("Level");
+    meter.setSource (phazite::makeLevelSource ([&measured] { return &measured; }));
+    phazite::test::TestWindow window (meter, 12, 120);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    const auto handler = meter.createAccessibilityHandler(); // reads the meter's peak
+    const auto shown = [&handler] { return handler->getValueInterface()->getCurrentValueAsString(); };
+    ticker->tickNow();
+    const auto silent = shown();
+    measureSample (measured, 0.5f);
+    ticker->tickNow();
+    const auto loud = shown();
+    CHECK (loud != silent);
+
+    for (const auto isLoudMeanwhile : { false, true })
+    {
+        CAPTURE (isLoudMeanwhile);
+        meter.setVisible (false);
+        ticker->tickNow();
+
+        if (isLoudMeanwhile)
+            measureSample (measured, 1.0f);
+
+        meter.setVisible (true);
+        ticker->tickNow();
+        CHECK (shown() == silent);
+        measureSample (measured, 0.5f);
+        ticker->tickNow();
+        CHECK (shown() == loud);
+    }
 }
 
 TEST_CASE ("A level meter repaints only while what it shows moves: a silent one never does")
@@ -402,6 +571,8 @@ TEST_CASE ("A meter beside a fader shows each level where the fader's scale mark
     // Where the fader's scale marks a level (ui::FaderScale).
     const auto markY = [&volume] (float decibels)
     { return (int) std::floor (volume.getPositionOfValue (phazite::decibelsToFaderPosition (decibels))) + volume.getY(); };
+
+    ticker->tickNow(); // shown: what comes in from here on
 
     for (const auto decibels : { -24.0f, -12.0f, -6.0f, 0.0f })
     {

@@ -42,7 +42,8 @@ namespace
         constexpr const char* setAside = "setAside";  // they aren't any more
 
         constexpr const char *made = "made", *rate = "rate", *tempos = "tempos", *signatures = "signatures";
-        constexpr const char *punch = "punch", *loop = "loop", *audioShift = "audioShift", *midiShift = "midiShift";
+        constexpr const char *keepsFrom = "keepsFrom", *punch = "punch", *loop = "loop";
+        constexpr const char *audioShift = "audioShift", *midiShift = "midiShift";
         constexpr const char *afterJump = "afterJump", *midi = "midi", *held = "held", *inputs = "inputs";
         constexpr const char *track = "track", *name = "name", *file = "file", *fileEnd = ".wav";
     } // namespace names
@@ -167,6 +168,9 @@ namespace
 
         record.set (names::tempos, tempos);
         record.set (names::signatures, signatures);
+
+        if (take.keepsFrom.has_value())
+            record.set (names::keepsFrom, take.keepsFrom->inBeats());
 
         if (take.punch.has_value())
             record.set (names::punch, makeList ({ take.punch->getStart().inBeats(), take.punch->getEnd().inBeats() }));
@@ -352,6 +356,16 @@ namespace
 
         if (take.tempos.empty() || take.signatures.empty())
             return std::nullopt;
+
+        if (const auto* keeps = record.find (names::keepsFrom))
+        {
+            const auto beat = readNumber (keeps, 0.0, schema::maxBeats);
+
+            if (! beat.has_value())
+                return std::nullopt;
+
+            take.keepsFrom = BeatPosition::fromBeats (*beat);
+        }
 
         for (const auto& [name, range] : { std::pair (names::punch, &take.punch), std::pair (names::loop, &take.loop) })
             if (const auto* list = record.find (name))

@@ -16,12 +16,12 @@ chord lane while the song has chords, and then the tracks.
 
 ## Tracks
 
-A track's header shows its colour as a mark down its left, its name, its one switch for mute and solo, and down its right
-edge a strip that shows how loud it plays now. The track you select, and the one under the pointer, also show the track's
-volume and, on a track that can record, its arm switch, which an armed track shows all the time. Pan is in the
-[mixer](mixer.md) and the inspector. A selected track's header stands lighter than the others; the track whose devices
-show in the lower panel, half as much. A folder's mark runs down the left of its tracks, and a track's down its automation
-lanes.
+A track's header shows its colour as a mark down its left, its name, its one switch for mute and solo, and down its
+right edge a strip that shows how loud it plays now. The track you select, and the one under the pointer, also show the
+track's volume and, on a track that can record, its arm switch. An armed track shows that switch all the time, with its
+input and how loud it comes in ([Recording](recording.md#set-the-input-level)). Pan is in the [mixer](mixer.md) and the
+inspector. A selected track's header stands lighter than the others; the track whose devices show in the lower panel,
+half as much. A folder's mark runs down the left of its tracks, and a track's down its automation lanes.
 
 | To | Do |
 |---|---|

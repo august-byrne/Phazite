@@ -73,6 +73,7 @@ void Engine::prepare (double rate, int blockSize)
     transport.plan = nullptr;  // a plan for another rate: the playhead stays on its beat
     blockClock = BlockClock(); // the device's blocks timed afresh
     monoSides.setSize (2, maximumBlockSize);
+    forgetHighestInputs(); // the device's before
 
     // The fades at this rate. A jump fading out is taken again as the next block starts (it is still asked for), and fades
     // out afresh.
@@ -95,6 +96,12 @@ void Engine::prepare (double rate, int blockSize)
     controlPoints.assign ((size_t) (maximumBlockSize / controlPointSpacing + 3), {});
     loudness.prepare (sampleRate, maximumBlockSize);
     lastBlockStart = 0; // a device that starts again: no gap
+}
+
+void Engine::forgetHighestInputs() noexcept
+{
+    for (auto& meter : inputMeters)
+        meter.forgetHighestPeak();
 }
 
 void Engine::setPlan (std::unique_ptr<Plan> plan)
@@ -446,8 +453,6 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
         for (int channel = 0; channel < numInputs; ++channel)
             partInputs[(size_t) channel] = inputs[channel] != nullptr ? inputs[channel] + done : nullptr;
 
-        const Handover<Recording>::Block heldRecording { recordings };
-        auto* recording = heldRecording.get();
         partStart = done;
 
         // A plan for another rate (the device's changed, and the new one is still being built) plays nothing.
@@ -467,6 +472,11 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
 
             takeTransport (*plan);
 
+            // The take, looked for after the transport: one given just before the jump it waits for has what plays from where
+            // that lands, also in a part that takes the jump at once.
+            const Handover<Recording>::Block heldRecording { recordings };
+            auto* recording = heldRecording.get();
+
             // Held where a jump landed (Landing), the live notes wait in their queue for where it lands (LiveInput::land()):
             // from here, as they came in now.
             if (landing.held)
@@ -477,7 +487,7 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
             expectAudio (*plan);
             auto startBeat = transport.beat;
             auto startRound = loopRounds; // the times round the loop as it started (or after a jump taken in it)
-            auto counted = 0, jumpedAt = 0;
+            auto jumpedAt = 0;
 
             // A take ends as playback stops or jumps.
             if (recording != nullptr && brokeTake)
@@ -485,32 +495,34 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
 
             brokeTake = false;
 
-            // The count-in: its clicks, while the song waits to play; live notes and the inputs play meanwhile, as when
-            // it is stopped, and the notes sounding where it starts start after it.
-            if (transport.playing && transport.countIn.left > 0)
-            {
-                counted = (int) std::min<std::int64_t> (length, transport.countIn.left);
-                const auto chase = transport.chase;
-                transport.playing = false;
-                playSpan (*plan, part.data(), numOutputs, 0, counted);
-                transport.playing = true;
-                transport.chase = chase;
-                metronome.findCountInClicks (transport.countIn, counted, clock + partStart, getOutputLatency (*plan));
-                transport.countIn.left -= counted;
-            }
-
             if (! transport.playing)
             {
                 playSpan (*plan, part.data(), numOutputs, 0, length);
             }
             else
             {
-                auto offset = counted;
-
+                auto offset = 0;
                 auto preparedLanding = false;
 
                 while (offset < length && transport.playing)
                 {
+                    // The count-in, as the part starts, or from where the song is started again in it: its clicks, while the
+                    // song waits to play; live notes and the inputs play meanwhile, as when it is stopped, and the notes
+                    // sounding where it starts start after it.
+                    if (transport.countIn.left > 0)
+                    {
+                        const auto counted = (int) std::min<std::int64_t> (length - offset, transport.countIn.left);
+                        const auto chase = transport.chase;
+                        transport.playing = false;
+                        playSpan (*plan, part.data(), numOutputs, offset, counted);
+                        transport.playing = true;
+                        transport.chase = chase;
+                        metronome.findCountInClicks (transport.countIn, counted, clock + partStart + offset, getOutputLatency (*plan));
+                        transport.countIn.left -= counted;
+                        offset += counted;
+                        continue;
+                    }
+
                     // Held where a jump landed (Landing): silent, in whole blocks, while the audio clips at another rate there
                     // make their resampling ready, a share of each block; then on from there, at the place in the block it
                     // landed in, as it would have played at once.
@@ -593,7 +605,7 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
                     if (jump.pending && (jump.left -= span) <= 0)
                     {
                         const auto stops = jump.thenStop;
-                        takeJump (*plan, jump.beat, jump.count, clock + done + offset, jump.keepsPlace);
+                        takeJump (*plan, jump.to, jump.countsIn, clock + done + offset);
 
                         if (recording != nullptr)
                             recording->end();
@@ -602,7 +614,7 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
                         jumpedAt = offset;
                         startBeat = transport.beat;
                         startRound = loopRounds;
-                        liveInput.setPartSample (transport.sample - offset);
+                        liveInput.setPartSample (transport.sample - offset, transport.countIn.left == 0);
 
                         // A stop that waited for the jump's fade: where it landed, with nothing left to fade out.
                         if (stops)
@@ -643,6 +655,11 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
             liveInput.dropWithoutPlan();
             publishPrediction (nullptr, clock + done + length);
         }
+
+        // What came in, for the inputs' meters: after the song's start where it started in this part, whose highest it is of.
+        for (int channel = 0; channel < numPartInputs; ++channel)
+            if (const auto* in = partInputs[(size_t) channel]; in != nullptr)
+                inputMeters[(size_t) channel].measure (&in, 1, length);
 
         // The clicks that start in it, or ring on into it.
         metronome.play (part.data(), numOutputs, clock + partStart, length);

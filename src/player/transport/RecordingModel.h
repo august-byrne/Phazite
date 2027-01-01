@@ -17,6 +17,7 @@
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/transport/RecordingValues.h"
+#include "player/mixer/LevelSource.h"
 
 #include <juce_core/juce_core.h>
 
@@ -76,6 +77,13 @@ bool isArmed (const ProjectContext&, TrackID);
 void setArmed (ProjectContext&, TrackID, bool);
 void armOnly (ProjectContext&, TrackID);
 std::vector<TrackID> getArmedTracks (const ProjectContext&); // in the song's order
+
+// How loud what comes into a track's input is while the track is armed, its channel or its pair's two, as it comes in: before
+// the track's devices and its fader, and whether it is heard or not. It is what a recording holds, so one that reached 0 dB
+// clipped as it came in, which no fader mends after; the source keeps the highest since the song started playing, a take that
+// Record Again starts too (LevelSource::getHighestLevel()). Nothing to measure while the track isn't armed, or for an input
+// the audio device doesn't have.
+LevelSource getInputLevel (ProjectContext&, TrackID);
 
 //==============================================================================
 // What is being recorded now (RecordingValues.h), where it will go, for the playlist to draw on each track as it comes in,

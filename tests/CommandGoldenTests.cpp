@@ -406,10 +406,15 @@ juce::String describeLoop (const phazite::Song& song)
     return "loop " + juce::String (loop.getStart().inBeats(), 3) + "-" + juce::String (loop.getEnd().inBeats(), 3) + " beats";
 }
 
-// Whether the song plays: "stopped", "playing" or "recording".
-juce::String describeTransport (const phazite::Song& song)
+// Whether the song plays: "stopped", "playing" or "recording", and once something is recorded, which take, by the times round
+// a looped range: "recording take 2".
+juce::String describeTransport (const phazite::ProjectContext& context, const phazite::Song& song)
 {
-    return phazite::isRecording (song) ? "recording" : phazite::isSongPlaying (song) ? "playing" : "stopped";
+    if (! phazite::isRecording (song))
+        return phazite::isSongPlaying (song) ? "playing" : "stopped";
+
+    const auto recordings = phazite::getRecordingsInProgress (context);
+    return recordings.empty() ? juce::String ("recording") : "recording take " + juce::String (recordings.back().take);
 }
 
 //==============================================================================
@@ -652,7 +657,7 @@ struct Script
         }
 
         addIfChanged (loop, describeLoop (song));
-        addIfChanged (transport, describeTransport (song));
+        addIfChanged (transport, describeTransport (context, song));
     }
 
     // Fails (CHECK) for each command the registry has that the script didn't run, unless getCommandsNotRun() says why it
@@ -975,9 +980,10 @@ TEST_SUITE ("golden")
 
         // The switches: the metronome and the patterns' tempo are the song's, the others the app's. And a tempo change at
         // the playhead, taken away, and added again.
-        s.run ({ "transport.metronome", "transport.metronome", "transport.countIn", "transport.countIn", "transport.overdub",
-                 "transport.overdub", "transport.quantizeRecordings", "transport.quantizeRecordings", "transport.lowLatency",
-                 "transport.lowLatency", "transport.patternsFollowTempo", "transport.patternsFollowTempo" });
+        s.run ({ "transport.metronome", "transport.metronome", "transport.countIn", "transport.countIn", "transport.preRoll",
+                 "transport.preRoll", "transport.overdub", "transport.overdub", "transport.quantizeRecordings",
+                 "transport.quantizeRecordings", "transport.lowLatency", "transport.lowLatency", "transport.patternsFollowTempo",
+                 "transport.patternsFollowTempo" });
         s.setup ("put the playhead at beat 8", [&s] { phazite::movePlayhead (s.song, beats (8.0)); });
         s.run ({ "transport.addTempoChange", "transport.removeTempoChanges", "transport.addTempoChange" });
 
@@ -995,8 +1001,8 @@ TEST_SUITE ("golden")
             phazite::test::EnginePlayback playback { phazite::test::EnginePlayback::Input::loopback };
             s.engine = &playback;
 
-            // A track that records input 1, armed; recorded round a looped range of two beats, twice and a half: a clip of
-            // three takes, the second playing, then the first, then the second again.
+            // A track that records input 1, armed; recorded round a looped range of two beats, twice and a half, dropped, and
+            // recorded so again: a clip of three takes, the second playing, then the first, then the second again.
             phazite::TrackID take;
             s.setup ("add a track Take, which records input 1 unheard, loop beats 0 to 2, and put the playhead at the start",
                      [&s, &take]
@@ -1012,6 +1018,8 @@ TEST_SUITE ("golden")
 
             s.select ("Take", { take });
             s.run ({ "track.arm", "transport.record" });
+            s.play (2.5);
+            s.run ({ "transport.recordAgain" });
             s.play (2.5);
             s.run ({ "transport.record" });
 

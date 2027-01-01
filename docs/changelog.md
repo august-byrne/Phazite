@@ -36,6 +36,25 @@ as the share link does ([the sharing page](design/sharing.md#replies)).
   every ten minutes. A notice tells what came, and Show goes there. A dot marks what the user hasn't read, and a note
   that is done comes back for a reply until it was read.
 
+## Recording again, a pre-roll and an input meter, 2026-12-31
+
+Worked on away from the owner's PC, and asked for by the owner. With the next section, roadmap step S5.5 ([the recording
+page](design/recording.md)).
+
+- **Record Again** (Alt+R, and in the menu beside Record) drops the take being recorded and records it again from where
+  it began, count-in and all. Nothing of the dropped one stays, not even its sound file.
+- **Pre-Roll,** in the same menu and in the settings, plays the song from two bars before where recording begins, so
+  that one comes in with the music. What is played meanwhile isn't in the clip, whose left edge can be drawn out over
+  it.
+- **An armed track's header shows how loud its input comes in,** beside the input's name, whatever the track's volume
+  is. A red light stays on once the input clipped, until a click on it or until the song starts playing. While a track
+  records, its header says "Rec In 1", as "Recording In 1" left no room.
+- **A pedal held on one track no longer counts for the next take on another:** where live MIDI had moved on and the
+  playhead jumped, the new take began with it held down.
+- **A jump and a new take asked for together** can't begin the take a block late any more.
+- **A level meter that shows again** (the mixer opened anew, a track armed again) starts from what plays then. It showed
+  the loudest that had played while nobody looked, and fell from there.
+
 ## Recordings that survive a crash, 2026-12-31
 
 Worked on away from the owner's PC, and asked for by the owner. Part of roadmap step S5.5 ([the recording

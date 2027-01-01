@@ -61,10 +61,12 @@ struct TakeJournal
     juce::int64 made = 0; // when it was started, in milliseconds since 1970
     double rate = 44100.0;
 
-    // The song's tempo map as the take started; the ranges it is punched to and loops; how late an input's sound and a note
-    // come in, in samples; and whether it goes on from another after a jump of the playhead (Take::followOn()).
+    // The song's tempo map as the take started; from where on it keeps what is played, for one with a pre-roll
+    // (RecordFrom::keeps); the ranges it is punched to and loops; how late an input's sound and a note come in, in samples;
+    // and whether it goes on from another after a jump of the playhead (Take::followOn()).
     std::vector<engine::TempoMap::Tempo> tempos;
     std::vector<engine::TempoMap::TimeSignature> signatures;
+    std::optional<BeatPosition> keepsFrom;
     std::optional<BeatRange> punch, loop;
     std::int64_t audioShift = 0, midiShift = 0;
     bool afterJump = false;

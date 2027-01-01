@@ -93,6 +93,7 @@ struct AppServices::DeviceSettings final : private juce::ChangeListener
         saved.overdub = settings.get (Settings::recordOverdub);
         saved.recordQuantize = settings.get (Settings::recordQuantize);
         saved.countIn = settings.get (Settings::recordCountIn);
+        saved.preRoll = settings.get (Settings::recordPreRoll);
         saved.recordingCorrection = settings.get (Settings::recordingCorrection);
         audio.open (saved);
         save(); // a first run's choice
@@ -114,6 +115,7 @@ struct AppServices::DeviceSettings final : private juce::ChangeListener
         settings.set (Settings::recordOverdub, saved.overdub);
         settings.set (Settings::recordQuantize, saved.recordQuantize);
         settings.set (Settings::recordCountIn, saved.countIn);
+        settings.set (Settings::recordPreRoll, saved.preRoll);
         settings.set (Settings::recordingCorrection, saved.recordingCorrection);
     }
 

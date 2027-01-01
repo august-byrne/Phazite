@@ -957,6 +957,38 @@ TEST_SUITE ("realtime-audit")
         checkPlaybackStaysClean (m);
     }
 
+    TEST_CASE ("Real-time audit: a take dropped and recorded again while it plays, from a count-in and in the middle of it")
+    {
+        TestSong song;
+        song.setSwitch ("transport.countIn", false);
+        song.setInstrument (song.firstTrack, phazite::devices::Synth::typeID);
+        phazite::routeLiveMidiInput (getSong (song));
+        const auto voice = song.addTrack ("Voice");
+        phazite::setTrackInput (song.context, voice, "1");
+        phazite::setArmed (song.context, voice, true);
+        REQUIRE (phazite::isArmed (song.context, voice));
+
+        const auto m = playProjectAndMeasure (
+            song.context, Playing { .recording = true,
+                                    .liveTrack = song.firstTrack,
+                                    .edits = {
+                                        { 10, "recorded again", [&song] { phazite::recordAgain (getSong (song)); } },
+                                        { 30, "again, from a count-in",
+                                          [&song]
+                                          {
+                                              song.setSwitch ("transport.countIn", true);
+                                              phazite::recordAgain (getSong (song));
+                                              song.setSwitch ("transport.countIn", false);
+                                          } },
+                                        { 60, "again, in the count-in", [&song] { phazite::recordAgain (getSong (song)); } },
+                                    } });
+        report ("Phazite's engine: recording again", m);
+        CHECK (m.peakLevel > 0.01f);
+        CHECK (phazite::getClips (song.context, voice).size() == 1);
+        CHECK (phazite::getClips (song.context, song.firstTrack).size() == 1);
+        checkPlaybackStaysClean (m);
+    }
+
     TEST_CASE ("Real-time audit: the monitor counts what Phazite's own audio threads allocate, and what other threads do not")
     {
         if (! AudioThreadMonitor::isAvailable())

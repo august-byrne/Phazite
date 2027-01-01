@@ -2,6 +2,7 @@
 #include "internal/Recording.h"
 #include "internal/AudioRecorder.h"
 #include "internal/Playback.h"
+#include "internal/Take.h"
 #include "model/arrangement/internal/ClipTakes.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Toggles.h"
@@ -10,6 +11,7 @@
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Playhead.h"
+#include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/playback/internal/PlaybackSession.h"
 
@@ -42,12 +44,19 @@ void startRecording (Song& song)
     // Phazite's engine records what it plays (Take.h): from where playback starts, after the count-in, or from where the
     // song is if it plays already.
     auto* session = findPlayingSession (song);
-    const auto playing = session->isPlaying();
 
-    if (session->startTake() && ! playing)
+    if (session->isPlaying())
     {
-        session->locate (getPlayStartBeat (song));
-        session->play (session->getAudioIO().isCountInOn());
+        session->startTake();
+        return;
+    }
+
+    auto& audio = session->getAudioIO();
+
+    if (const auto from = findRecordFrom (song, audio, getPlayStartBeat (song)); session->startTake (from))
+    {
+        session->locate (from.plays);
+        session->play (audio.isCountInOn());
     }
 }
 
@@ -68,6 +77,23 @@ void toggleRecording (Song& song)
 bool canToggleRecording (const Song& song)
 {
     return isRecording (song) || canRecord (song);
+}
+
+void recordAgain (Song& song)
+{
+    if (! canRecordAgain (song))
+        return;
+
+    auto* session = findPlayingSession (song);
+    auto& audio = session->getAudioIO();
+
+    if (! session->startTakeAgain (findRecordFrom (song, audio, session->getTake()->getBeginning()), audio.isCountInOn()))
+        stopAndReturn (song);
+}
+
+bool canRecordAgain (const Song& song)
+{
+    return isRecording (song) && canRecord (song);
 }
 
 //==============================================================================
@@ -99,6 +125,47 @@ void setRecordQuantizeOn (AudioIO& audio, bool on)
 void toggleRecordQuantize (AudioIO& audio)
 {
     setRecordQuantizeOn (audio, ! isRecordQuantizeOn (audio));
+}
+
+bool isPreRollOn (const AudioIO& audio)
+{
+    return audio.isPreRollOn();
+}
+
+void setPreRollOn (AudioIO& audio, bool on)
+{
+    audio.setPreRollOn (on);
+}
+
+void togglePreRoll (AudioIO& audio)
+{
+    setPreRollOn (audio, ! isPreRollOn (audio));
+}
+
+RecordFrom findRecordFrom (const Song& song, const AudioIO& audio, BeatPosition begins)
+{
+    if (! isPreRollOn (audio))
+        return { begins, begins };
+
+    const auto bars = getBars (song);
+    const auto rollInto = [&bars] (BeatPosition beat)
+    { return BeatPosition::max (BeatPosition(), bars.getPlaceAfter (beat, -(double) preRollBars)); };
+
+    if (isPunching (song))
+        return { begins, BeatPosition::min (begins, rollInto (getLoopBeats (song).getStart())) };
+
+    if (isLoopOn (song) && ! doesLoopFollowSong (song)) // as a take loops (Take::start())
+    {
+        const auto range = getLoopBeats (song);
+
+        if (begins >= range.getEnd())
+            begins = range.getStart();
+
+        if (begins > range.getStart())
+            return { begins, rollInto (begins), BeatPosition::max (rollInto (begins), range.getStart()) };
+    }
+
+    return { begins, rollInto (begins), begins };
 }
 
 //==============================================================================
@@ -163,6 +230,24 @@ void addRecordingCommands (CommandRegistry& registry, Selection& selection, Audi
                     .perform = withSong (selection, toggleRecording),
                     .isEnabled = ifSong (selection, canToggleRecording),
                     .isTicked = ifSong (selection, isRecording) });
+
+    // Over plug-in windows too, as Stop: a take goes wrong while the player looks at an amp's.
+    registry.add ({ .id = "transport.recordAgain",
+                    .name = words::commands::transport::recordAgain::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::recordAgain::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::recordAgain::synonyms),
+                    .perform = withSong (selection, recordAgain),
+                    .isEnabled = ifSong (selection, canRecordAgain),
+                    .overPlugins = true });
+
+    registry.add ({ .id = "transport.preRoll",
+                    .name = words::commands::transport::preRoll::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::preRoll::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::preRoll::synonyms),
+                    .perform = [&audio] { togglePreRoll (audio); },
+                    .isTicked = [&audio] { return isPreRollOn (audio); } });
 
     registry.add ({ .id = "transport.overdub",
                     .name = words::commands::transport::overdub::name,

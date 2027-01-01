@@ -31,6 +31,7 @@ ctrl+e | as it is | edit.split, note.chop
 r 'r' | as it is | clip.reverse
 ctrl+r | as it is | edit.rename
 ctrl+shift+r | as it is | project.export
+alt+r | as it is | transport.recordAgain
 ctrl+t | as it is | track.add
 ctrl+y | as it is | edit.redo
 u 'u' | as it is | track.collapse
@@ -145,6 +146,7 @@ ctrl+e | as it is | edit.split, note.chop
 r 'r' | as it is | clip.reverse
 ctrl+r | as it is | edit.rename
 ctrl+shift+r | as it is | project.export
+alt+r 'r' | as it is | transport.recordAgain
 ctrl+t | as it is | track.add
 ctrl+y | as it is | edit.redo
 u 'u' | as it is | track.collapse

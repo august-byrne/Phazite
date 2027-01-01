@@ -60,6 +60,25 @@ namespace engine
 inline constexpr double littleSpaceSeconds = 10.0 * 60.0;
 std::optional<juce::String> describeLittleSpace (std::int64_t bytesFree, double bytesPerSecond);
 
+class Take;
+
+// From where in the song a take is recorded: where it is asked to begin, which Record Again records it from again; where the
+// song plays from for it, before that for a pre-roll; and from where what comes in is kept then, the pre-roll itself left out
+// (without, all of it). Recording.h: findRecordFrom() works them out.
+struct RecordFrom
+{
+    BeatPosition begins, plays;
+    std::optional<BeatPosition> keeps {};
+};
+
+// How a take starts (Take::start()): with nothing said, from where the song plays already.
+struct TakeStart
+{
+    std::optional<RecordFrom> from {}; // whoever starts it puts the playhead where the song plays from next
+    Take* goesOnFrom = nullptr;        // the take before, for one that goes on from it after a jump there
+    const Take* inPlaceOf = nullptr;   // the one it is recorded in place of, dropped just before (Take::drop())
+};
+
 class Take
 {
 public:
@@ -73,8 +92,10 @@ public:
     // before handing it what the engine records once the jump is taken (engine/core/Recording.h); and it
     // records the inputs of the armed tracks that one recorded, no others: a track armed since waits for Stop, as it did
     // before the jump, when the audio device's inputs are opened for it (AudioRecorder::update()), and until then its input
-    // isn't open to record. It keeps the notes played (keepPlayed()) once the one before is finished.
-    static std::unique_ptr<Take> start (PlaybackSession&, Take* goesOnFrom = nullptr);
+    // isn't open to record. It keeps the notes played (keepPlayed()) once the one before is finished. One recorded in place
+    // of another (PlaybackSession::startTakeAgain()) waits for the next locate too, the song playing on until then, and
+    // records every armed track; a note played before it was asked for was the dropped one's, however soon it starts after.
+    static std::unique_ptr<Take> start (PlaybackSession&, const TakeStart& = {});
 
     // One that a crash cut off, made again of what it wrote down (TakeRecovery.h), once it had started: ended where its
     // journal and its sound files end, of which it is told how many frames each input's plays (mendWavFile()), 0 for one that
@@ -84,6 +105,15 @@ public:
     using FindTrack = std::function<TrackID (const TakeJournal::Track&, bool midi)>;
     static std::unique_ptr<Take> recover (PlaybackSession&, const juce::File& journalFile, const TakeJournal&,
                                           const std::vector<std::int64_t>& frames, const FindTrack&);
+
+    // Dropped: the engine records nothing more of it, and its files and what it wrote down go. What the keyboards hold as it
+    // goes stays known, for the one recorded in its place (TakeStart::inPlaceOf). The inputs of the tracks armed since it
+    // started are opened, for which the audio device may start again: so its session no longer keeps it.
+    void drop();
+
+    // Where in the song it began: where it was asked to, or for one begun while the song played, where the engine took it
+    // up (where the song is, until it has).
+    BeatPosition getBeginning() const;
 
     // The armed tracks whose inputs it records.
     std::vector<TrackID> getInputTracks() const;
@@ -136,15 +166,16 @@ public:
     // Its end: the engine records nothing more, its files are written whole, and what it recorded is kept for place(), which
     // makes its clips; until then the song is as it was (a take stopped during a drag waits for the drag to end, so that its
     // Escape doesn't take the take back: player/transport/internal/Playback.h, stopPlaying()). Nothing to place if it hadn't
-    // started.
+    // started, or its pre-roll wasn't over: its files go then, and place() says only that a write failed, if one did.
     void end();
     void place();
 
-    // What it has recorded so far, where it will go (RecordingModel.h): each armed track's input from where it started to
-    // where it has got to (round a looped range, once recording has gone round it, what was played before the range, and
-    // this time round from the range's start; punched in, what falls in the range), and the notes played into live MIDI's
-    // track once there are any, over what they will be kept in. Once it has ended, what it recorded, until its clips are
-    // placed (a take stopped during a drag, which waits for the drag's end: known bug 176), then nothing. Message thread.
+    // What it has recorded so far, where it will go (RecordingModel.h): each armed track's input from where it started, or its
+    // pre-roll was over, to where it has got to (round a looped range, once recording has gone round it, what was played before
+    // the range, and this time round from the range's start; punched in, what falls in the range), and the notes played into
+    // live MIDI's track once there are any, over what they will be kept in. Once it has ended, what it recorded, until its
+    // clips are placed (a take stopped during a drag, which waits for the drag's end: known bug 176), then nothing. Message
+    // thread.
     std::vector<RecordingInProgress> getInProgress();
 
     // Where an armed track's input shows so far (as getInProgress() has it), without the notes: what its levels are drawn
@@ -204,7 +235,8 @@ private:
     std::atomic<bool> writeFailed { false }, driveFull { false };
     std::vector<std::unique_ptr<AudioTake>> audio;
     std::unique_ptr<Writer> writer;
-    TrackID midiTrack; // live MIDI's, as recording starts, or none
+    TrackID midiTrack;                             // live MIDI's, as recording starts, or none
+    std::optional<BeatPosition> begins, keepsFrom; // RecordFrom's
     std::optional<BeatRange> punch, loop;
     std::optional<TakeLoop> looped;             // the loop in the song's samples, as the engine plays it
     std::int64_t audioShift = 0, midiShift = 0; // how late an input's sound and a note come in, in samples
@@ -222,6 +254,9 @@ private:
 
     // A sample of the song, as the engine places a beat.
     std::int64_t toSample (BeatPosition) const;
+
+    // Where what is kept of a take that started at a sample of the song begins: where its pre-roll ends, or right there.
+    std::int64_t getKeptStart (std::int64_t startSample) const;
 
     // The loop in samples, as the engine plays it (Engine::process() rounds its ends to samples by the plan's tempo).
     std::optional<TakeLoop> getLoopInSamples() const;
@@ -294,8 +329,9 @@ private:
     // gone round it, those played before the range (one held over its start ending there), then the rest folded into the
     // range (one held over its end ending there); or else all of them, where they were played. A note played up to
     // earlyNoteSeconds before the start (or the punched range's) starts there, but not for a take that goes on after a jump,
-    // whose take before kept it. The controls go the same way, a controller's value that repeats the one before it left
-    // out.
+    // whose take before kept it. The start is where the pre-roll ends, if there was one: what was played in it is left out,
+    // and until it is over the one part there is ends before it starts. The controls go the same way, a controller's value
+    // that repeats the one before it left out.
     using PlayedEvents = std::deque<engine::Engine::PlayedEvent>;
     std::vector<PlayedNotes> collectNotes (const PlayedEvents&, std::int64_t startSample, std::int64_t startClock, std::int64_t length);
     static constexpr double earlyNoteSeconds = 0.1;
@@ -306,8 +342,11 @@ private:
     int deviceStarts = 0;
 
     // Each controller's last value on live MIDI's track as it started (by getKey()); -1 where none was played: the state a
-    // take longer than the played events are kept for starts with (the take before's, after a jump).
+    // take longer than the played events are kept for starts with (the take before's, after a jump or in place of one, where
+    // live MIDI plays the same track still: what was held on another track let go as it left it). And brought up to now, by
+    // what was played since that is still kept.
     std::array<int, numControlKeys> heldAtStart {};
+    void bringHeldUpToNow();
 
     // What it recorded, as it ended, for place(), and for what the playlist shows until then: where it started, how long it
     // was, and its notes.
@@ -342,8 +381,8 @@ private:
     std::shared_ptr<const std::optional<Seam>> seamBefore;
 
     // The track a take of each armed track went on where that track could no longer hold audio (placeTake(): a new one
-    // below it), shared with the takes that go on from this one after a jump (followOn()), so that a recording's takes of
-    // one track all go on the one track made for them.
+    // below it), shared with the takes that go on from this one after a jump (followOn()) and one recorded in its place, so
+    // that a recording's takes of one track all go on the one track made for them.
     std::shared_ptr<std::map<TrackID, TrackID>> madeTracks = std::make_shared<std::map<TrackID, TrackID>>();
 
     void placeNotes (const std::vector<PlayedNotes>&);
@@ -353,7 +392,8 @@ private:
     // starts in the song, kept to what the take's clips keep (placeTake() says); empty if none was lost.
     juce::String describeLost (std::int64_t startSample) const;
 
-    // Where the files end, a write having failed, as one message for the user; empty if none failed.
+    // Where a write failed, tells the session's problem report where the files end, or that no sound of it is kept.
+    void tellFailedWrite (std::int64_t startSample) const;
     juce::String describeFailedWrite (std::int64_t startSample) const;
 
     // Where a sample of the song is, as the user reads it ("bar 4, beat 4").

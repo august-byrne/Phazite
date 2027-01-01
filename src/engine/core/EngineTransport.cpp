@@ -22,17 +22,32 @@ void Engine::stop()
 
 void Engine::locate (double beat)
 {
-    askJump (beat, false);
+    askJump (beat, TransportRequests::Jump::locates);
 }
 
 void Engine::returnTo (double beat)
 {
-    askJump (beat, true);
+    askJump (beat, TransportRequests::Jump::returns);
 }
 
-void Engine::askJump (double beat, bool keepsPlace)
+void Engine::startAgain (double beat, bool countIn)
 {
-    requests.askJump (beat, keepsPlace);
+    // Stopped, it starts there at once: nothing plays that would end in a step.
+    if (! requests.isPlaying())
+    {
+        locate (beat);
+        play (countIn);
+        return;
+    }
+
+    // Whether it counts in is asked for first, so that whoever takes the jump knows it.
+    requests.play (countIn);
+    askJump (beat, TransportRequests::Jump::startsAgain);
+}
+
+void Engine::askJump (double beat, TransportRequests::Jump kind)
+{
+    requests.askJump (beat, kind);
 
     // The audio files where it lands, read there first, ahead of everything else, at once (known bug 36: the reading thread
     // learnt of it only as the engine landed, and read it when it next looked): its audio clips', and a version's bounce
@@ -79,17 +94,16 @@ void Engine::takeTransport (const Plan& plan) noexcept
             // across a plan realigned, under way too, goes on: the lower of the two is heard).
             if (! jump.pending)
             {
-                jump = { true, 0.0, 0, fadingIn > 0 ? std::max (1, fadeLength - fadingIn + 1) : fadeLength };
+                jump = { .pending = true, .left = fadingIn > 0 ? std::max (1, fadeLength - fadingIn + 1) : fadeLength };
                 fadingIn = 0;
             }
 
-            jump.beat = locate->beat;
-            jump.count = locate->count;
-            jump.keepsPlace = locate->keepsPlace;
+            jump.to = *locate;
+            jump.countsIn = asked.countIn;
         }
         else
         {
-            takeJump (plan, locate->beat, locate->count, clock + partStart, locate->keepsPlace);
+            takeJump (plan, *locate, asked.countIn, clock + partStart);
         }
     }
 
@@ -114,6 +128,10 @@ void Engine::startTransport (const Plan& plan, bool countIn) noexcept
         counting.barStart = plan.tempo.getBarStart (transport.beat);
         metronome.forget();
     }
+    else
+    {
+        transport.countIn.left = 0; // one it was started again during
+    }
 
     // From a stop, the song starts from silence: tails ringing on from before (a reverb's, a delay's) stop as it starts, as
     // Ableton Live and Bitwig reset plug-ins. Its loop's end doesn't cut them. The audio clips' fade out after the stop
@@ -124,6 +142,7 @@ void Engine::startTransport (const Plan& plan, bool countIn) noexcept
     partFromPrediction();         // what was made ahead before is not what plays now
     transport.holdsPlace = false; // what plays goes where the song plays from
     stopFade = {};
+    forgetHighestInputs(); // as the channels' (Transport::starts)
 }
 
 void Engine::stopTransport (bool fadedOut) noexcept
@@ -142,12 +161,12 @@ void Engine::stopTransport (bool fadedOut) noexcept
     endHold();
 }
 
-void Engine::takeJump (const Plan& plan, double beat, std::uint32_t count, std::int64_t at, bool keepsPlace) noexcept
+void Engine::takeJump (const Plan& plan, TransportRequests::Locate to, bool countsIn, std::int64_t at) noexcept
 {
     // A return asked after a stop (returnTo()), taken while stopped or where a stop that waited for its fade takes it: what
     // plays holds the place where the song stopped (the first such return's, if it holds one already). Any other jump, one
     // asked while the song plays on among them, takes what plays with the playhead.
-    if (keepsPlace && (! transport.playing || jump.thenStop))
+    if (to.kind == TransportRequests::Jump::returns && (! transport.playing || jump.thenStop))
     {
         if (! transport.holdsPlace)
             transport.heldBeat = plan.tempo.toBeats ((double) transport.sample);
@@ -176,11 +195,16 @@ void Engine::takeJump (const Plan& plan, double beat, std::uint32_t count, std::
 
     brokeTake = true;
     transport.chase = true;
-    transport.beat = beat;
-    transport.sample = std::llround (plan.tempo.toSamples (beat));
+    transport.beat = to.beat;
+    transport.sample = std::llround (plan.tempo.toSamples (to.beat));
     metronome.forget();
+    const auto startsAgain = to.kind == TransportRequests::Jump::startsAgain && transport.playing && ! jump.thenStop;
     jump.pending = jump.thenStop = false;
-    requests.tookLocate (count);
+    requests.tookLocate (to.count);
+
+    // The song starts again there, from its count-in, if it has one.
+    if (startsAgain)
+        startTransport (plan, countsIn);
 
     // Playing on from where it lands, held there while the audio clips at another rate there make their resampling ready
     // (Landing, Engine.h): not during a count-in, nor in a render, nor in a run of jumps.
@@ -256,7 +280,7 @@ void Engine::expectAudio (const Plan& plan) noexcept
 
     // A jump fading out: where it lands, first (its file read there first already: locate()).
     if (jump.pending)
-        places[numPlaces++] = std::llround (plan.tempo.toSamples (jump.beat));
+        places[numPlaces++] = std::llround (plan.tempo.toSamples (jump.to.beat));
 
     if (! transport.playing || transport.countIn.left > 0)
         places[numPlaces++] = transport.sample;

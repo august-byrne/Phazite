@@ -170,7 +170,12 @@ struct Studio
         song.setSwitch ("transport.countIn", false);
     }
 
-    ~Studio() { phazite::getAudioIO (phazite::test::getEngineContext()).setCountInOn (false); } // the app's setting
+    ~Studio()
+    {
+        auto& audio = phazite::getAudioIO (phazite::test::getEngineContext());
+        audio.setCountInOn (false); // the app's settings
+        audio.setPreRollOn (false);
+    }
 
     phazite::Song& getSong() const { return *phazite::findSong (song.context); }
     phazite::SongHistory& getHistory() const { return getSong().getHistory(); }
@@ -436,6 +441,41 @@ TEST_CASE ("All the parts of a recording come back after a crash that comes afte
     checkComesBackAsStopped (studio, { phazite::getTrackName (studio.getSong(), studio.song.firstTrack), "Voice" });
 }
 
+TEST_CASE ("After a crash the take being recorded by then comes back, and nothing of one that Record Again dropped")
+{
+    Studio studio;
+    studio.playWithKeys (studio.song.firstTrack);
+    studio.arm (studio.song.addTrack ("Voice"));
+    studio.save();
+    studio.getHistory().clear();
+    studio.record();
+
+    auto jumps = false;
+
+    SUBCASE ("Recorded again from where recording began")
+    {
+    }
+
+    SUBCASE ("Recorded again from where the playhead was moved to, with what was recorded before that")
+    {
+        jumps = true;
+        studio.playNote (57, 0.25, 0.25);
+        studio.playback.play (0.25);
+        phazite::movePlayhead (studio.song.context, at (8.5));
+    }
+
+    studio.playNote (60, 0.25, 0.25);
+    studio.sendLive (juce::MidiMessage::controllerEvent (1, 64, 127));
+    studio.playback.play (0.6);
+    CHECK (studio.findJournals().size() == (jumps ? 2 : 1));
+    studio.song.run ("transport.recordAgain");
+    CHECK (studio.findJournals().size() == (jumps ? 2 : 1)); // the one dropped took its own along
+    studio.playNote (67, 0.6, 0.25);
+    studio.playback.play (0.3); // the pedal still down
+
+    checkComesBackAsStopped (studio, { phazite::getTrackName (studio.getSong(), studio.song.firstTrack), "Voice" });
+}
+
 TEST_CASE ("A take round a looped range, and one punched in, come back after a crash as Stop would have made them")
 {
     struct Case
@@ -443,6 +483,7 @@ TEST_CASE ("A take round a looped range, and one punched in, come back after a c
         const char* what;
         double loopStart, loopEnd, start, seconds;
         bool punch, isKept;
+        bool hasPreRoll = false; // two bars, four seconds
     };
 
     const Case cases[] = {
@@ -453,6 +494,12 @@ TEST_CASE ("A take round a looped range, and one punched in, come back after a c
         { "punched in, within the range", 4.0, 8.0, 2.0, 2.4, true, true },
         { "punched in, after the range", 4.0, 6.0, 2.0, 2.8, true, true },
         { "punched in, before the range", 4.0, 8.0, 2.0, 0.6, true, false },
+        { "with a pre-roll into the range's start, round it once", 8.0, 12.0, 8.0, 7.2, false, true, true },
+        { "with a pre-roll into the range's start, not round it yet", 8.0, 12.0, 8.0, 5.0, false, true, true },
+        { "with a pre-roll into the range's start, not over yet", 8.0, 12.0, 8.0, 3.0, false, false, true },
+        { "with a pre-roll from within the range", 4.0, 16.0, 14.0, 6.2, false, true, true },
+        { "punched in with a pre-roll", 8.0, 12.0, 20.0, 5.2, true, true, true },
+        { "punched in with a pre-roll, before the range", 8.0, 12.0, 8.0, 3.0, true, false, true },
     };
 
     for (const auto& test : cases)
@@ -464,6 +511,7 @@ TEST_CASE ("A take round a looped range, and one punched in, come back after a c
         phazite::loopBeatRange (studio.getSong(), test.loopStart, test.loopEnd);
         phazite::setPunchOn (studio.song.context, test.punch);
         phazite::movePlayhead (studio.song.context, at (test.start));
+        studio.song.setSwitch ("transport.preRoll", test.hasPreRoll);
         studio.save();
         studio.getHistory().clear();
 
@@ -475,6 +523,54 @@ TEST_CASE ("A take round a looped range, and one punched in, come back after a c
         checkComesBackAsStopped (
             studio, test.isKept ? juce::StringArray { phazite::getTrackName (studio.getSong(), studio.song.firstTrack), "Voice" }
                                 : juce::StringArray());
+    }
+}
+
+TEST_CASE ("A take with a pre-roll comes back after a crash from where recording was asked for; one cut off in it, not at all")
+{
+    // Cut off in the middle of it, too, or a moment before its end, just after a note that would have started the take.
+    enum class CutOff
+    {
+        after,
+        during,
+        justBefore
+    };
+
+    for (const auto cutOff : { CutOff::after, CutOff::during, CutOff::justBefore })
+    {
+        const auto isOver = cutOff == CutOff::after;
+        CAPTURE ((int) cutOff);
+        Studio studio;
+        studio.playWithKeys (studio.song.firstTrack);
+        studio.arm (studio.song.addTrack ("Voice"));
+        phazite::movePlayhead (studio.song.context, at (12.0));
+        studio.song.setSwitch ("transport.preRoll", true);
+        studio.save();
+        studio.getHistory().clear();
+
+        studio.record();
+        studio.playNote (57, 1.0, 0.25);
+        studio.sendLive (juce::MidiMessage::controllerEvent (1, 64, 127)); // the pedal, down from here on
+        studio.playback.play (1.0);
+
+        if (isOver)
+        {
+            studio.playNote (60, 1.72, 0.25); // 30 ms before it is over
+            studio.playNote (62, 0.3, 0.25);
+            studio.playback.play (0.5);
+        }
+        else if (cutOff == CutOff::justBefore)
+        {
+            studio.playNote (60, 1.72, 0.02);
+        }
+
+        const auto journal = phazite::readTakeJournal (studio.getJournal());
+        REQUIRE (journal.has_value());
+        REQUIRE (journal->keepsFrom.has_value());
+        CHECK (journal->keepsFrom->inBeats() == doctest::Approx (12.0));
+        checkComesBackAsStopped (studio,
+                                 isOver ? juce::StringArray { phazite::getTrackName (studio.getSong(), studio.song.firstTrack), "Voice" }
+                                        : juce::StringArray());
     }
 }
 
@@ -1407,6 +1503,7 @@ phazite::TakeJournal makeWholeJournal()
     take.signatures = { { 0.0, 4, 4 }, { 16.0, 7, 8 } };
     take.punch = phazite::BeatRange (at (4.0), at (8.5));
     take.loop = phazite::BeatRange (at (4.0), at (8.5));
+    take.keepsFrom = at (5.0);
     take.audioShift = 312;
     take.midiShift = -20;
     take.afterJump = true;
@@ -1458,6 +1555,7 @@ TEST_CASE ("A take's journal reads back as it was written, and cut off anywhere,
     CHECK (phazite::writeTakeJournal (*read) == text);
     CHECK (read->midi->name == juce::String::fromUTF8 ("Fl\xc3\xbcgel \"1\""));
     CHECK (read->played.size() == 8);
+    CHECK (read->keepsFrom == std::optional (at (5.0)));
     CHECK (read->tries == 2);
     CHECK (read->isSetAside);
     CHECK (read->placed == std::optional<std::uint64_t> (40));
@@ -1620,6 +1718,9 @@ TEST_CASE ("What no take writes ends the reading of its journal: nothing after i
     check ("[16.0,7,8]", "[16.0,7,3]");
     check ("\"punch\":[4.0,8.5]", "\"punch\":[8.5,4.0]");
     check ("\"loop\":[4.0,8.5]", "\"loop\":4.0");
+    check ("\"keepsFrom\":5.0", "\"keepsFrom\":-5.0");
+    check ("\"keepsFrom\":5.0", "\"keepsFrom\":\"5.0\"");
+    check ("\"keepsFrom\":5.0", "\"keepsFrom\":2000000.0");
     check ("\"track\":13", "\"track\":0");
     check ("\"afterJump\":true", "\"afterJump\":1");
 
@@ -1913,6 +2014,7 @@ TEST_CASE ("What a journal says of a take past the longest song there is brings 
         take.inputs.clear();
         take.punch.reset();
         take.loop.reset();
+        take.keepsFrom.reset();
         take.placed.reset();
         take.tries = 0;
         take.isSetAside = false;

@@ -85,8 +85,12 @@ public:
     void land (const Plan&, int offset, int numSamples, std::int64_t partClock, std::int64_t sample) noexcept;
 
     // The audio thread, as a jump lands in a part: what the next part takes, timed from this one's start, came where the
-    // song is from here.
-    void setPartSample (std::int64_t sample) noexcept { lastPart.sample = sample; }
+    // song is from here, if it plays there (rather than count in first).
+    void setPartSample (std::int64_t sample, bool plays) noexcept
+    {
+        lastPart.sample = sample;
+        lastPart.playing = plays;
+    }
 
     // The audio thread, while there is no plan (a render has the song's plug-ins): what comes is dropped as it comes, but
     // for what lets go (a note's end, a controller), each once, which plays as a plan comes again.

@@ -42,7 +42,8 @@ A command has:
 | synonyms | Other words the search matches: searching "cut" finds Split |
 
 A command can also say whether it is enabled or ticked now, what its name is now ("Undo Change Volume"), whether its
-key repeats while held, and whether its key works while a plug-in's window has the keys (play and stop do).
+key repeats while held, and whether its key works while a plug-in's window has the keys (play, stop, Record Again and
+A/B do, among others).
 
 The registry itself has no window code: it lists the commands, runs each inside its named undo step, says whether
 one is enabled or ticked, and searches them. The window connects it to menus and keys
@@ -235,7 +236,7 @@ bar and M (Ctrl+T in FL Studio's keymap) turn it on, and Phazite remembers the c
 - **Shift and a letter run that letter's single-key shortcut** while the computer keyboard plays notes (the tools'
   letters, for example). With the computer keyboard off, the letters alone run them. The digits 1 to 9 pick the tools
   either way, in the keymaps that have them.
-- Play, stop and the computer keyboard also work while a plug-in's window has the keys.
+- The computer keyboard also works while a plug-in's window has the keys, as play, stop and Record Again do.
 
 ## Cut, Copy and Paste
 

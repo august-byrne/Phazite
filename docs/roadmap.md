@@ -114,12 +114,13 @@ done when its rows have a name and a date, and what they found is fixed or in kn
 Built, each in the [changelog](changelog.md): S5.7 (the plan rebuilt only for what changed, with the known bugs), S5.2
 (MIDI channels and program changes), S5.3 (controller lanes in the piano roll) and S5.4 (MIDI learn), the last three on
 2026-11-20, S5.19 (the song's schema as data) on 2026-11-21, S5.20 (the song as an immutable value) on 2026-11-24, and
-S5.12 (the audio clip editor zooms and scrolls, to a sample, with snapping) on 2026-12-17. What they left is in the
-[backlog](backlog.md): a track's own channel, which waits for S7.3, several lanes at once, and pick-up, ranges and
-relative encoders for a link; and the recursive `std::function`s on an edit's path. After S5.20, on 2026-11-28 (the
-owner: the model's logic should not lean on JUCE): the song's undo history is Phazite's own, and a project's file is
-read and written straight from the song's values. The MIDI steps' [hand checks](hand-checks.md) need a
-MIDI keyboard with knobs.
+S5.12 (the audio clip editor zooms and scrolls, to a sample, with snapping) on 2026-12-17, and S5.5 (recording: a note
+played just before the take starts is kept, takes survive a full disk, a crash and a power cut, an input meter, a
+pre-roll and Record Again) on 2026-12-31. What they left is in the [backlog](backlog.md): a track's own channel, which
+waits for S7.3, several lanes at once, and pick-up, ranges and relative encoders for a link; and the recursive
+`std::function`s on an edit's path. After S5.20, on 2026-11-28 (the owner: the model's logic should not lean on JUCE):
+the song's undo history is Phazite's own, and a project's file is read and written straight from the song's values. The
+MIDI steps' [hand checks](hand-checks.md) need a MIDI keyboard with knobs.
 
 S5.20, as built: the song is values (immer, in `external/`), an area for each part of it, each a value type in Phazite's
 own types made from S5.19's description, in the song's one undo history, which holds one change for each area a step
@@ -136,7 +137,6 @@ in [performance.md](performance.md); and the speed gates pass.
 | Step | Size | What | Done when |
 |---|---|---|---|
 | S5.1 | L | Stretched, pitched and reversed clips heard at once; then stretch modes and a formant switch | A warp marker dragged is heard on the next play, before any render finishes |
-| S5.5 | M | Recording: an input meter; pre-roll; a key that drops the take being recorded and records it again from where it began (built: a note played just before the take starts is kept, and takes survive a full disk, a crash and a power cut) | The key leaves no clip and no file of the take it dropped |
 | S5.6 | M | Arming never reopens the audio device; automation written where it is heard (held live notes end when the track changes: built in S1.1) | Arming a track during playback makes no gap in the sound |
 | S5.8 | M | MIDI import of every track of a file; MIDI export; range and loop export; project templates; warp markers written into and read from DAWproject files | A clip exported as a MIDI file and imported again holds the same notes |
 | S5.9 | M | Devices moved, copied, duplicated and deleted between tracks, by commands and by dragging | A device dragged to another strip keeps its automation and modulation |

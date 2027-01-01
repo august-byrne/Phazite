@@ -15,7 +15,7 @@
       "countIn": {
         "name": "Count-In",
         "description": "Plays a bar of clicks before recording starts from a stop, even with the metronome off.",
-        "synonyms": "precount, pre-roll, count in, lead-in"
+        "synonyms": "precount, count in, lead-in"
       },
       "playStop": {
         "name": "Play / Stop",
@@ -56,6 +56,16 @@
         "name": "Record",
         "description": "Records onto the armed tracks, from where playback starts: their audio inputs, and what you play on MIDI onto the track it plays. Or stops recording.",
         "synonyms": "rec, take, record midi, record audio"
+      },
+      "recordAgain": {
+        "name": "Record Again",
+        "description": "Drops what is being recorded, all of it round a loop, and records it again from where it began.",
+        "synonyms": "retake, redo take, restart recording, start over, record repeat, discard recording, cancel take, try again"
+      },
+      "preRoll": {
+        "name": "Pre-Roll",
+        "description": "Recording from a stop plays the song from two bars before, so that you come in with it, and keeps what you play from where it begins.",
+        "synonyms": "preroll, pre roll, lead-in, run-up, roll in, play before recording"
       },
       "overdub": {
         "name": "Overdub",
@@ -111,6 +121,8 @@
     "roomFor_note": "{{room}} is how long a recording the drive has room for (rooms).",
     "partLost": "Part of the recording was lost",
     "writeFailed": "Phazite couldn't write the recording to the drive (it may be full, or gone), so it stopped recording and kept what it wrote, to {{place}}. Make room on the drive, or save the project elsewhere, before recording again.",
+    "nothingWritten": "Phazite couldn't write the recording to the drive (it may be full, or gone), so it stopped recording before there was any sound to keep. Make room on the drive, or save the project elsewhere, before recording again.",
+    "nothingWritten_note": "Said in place of writeFailed where the drive took nothing of what would have been kept: it was full from the start, or by the end of the bars played before it (the pre-roll).",
     "lost": "The drive didn't keep up while recording, so Phazite kept the take in time with silence where sound was lost: {{tracks}}.",
     "lostOnTrack": "{{track}} at {{places}}",
     "lostOnTrack_note": "A track and the places where sound was lost on it (\"Vocal at bar 5 (2.0 s) and bar 9 (350 ms)\").",

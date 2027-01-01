@@ -3068,6 +3068,32 @@ TEST_CASE ("Held where a jump landed, the playhead waits there, a take starts th
     CHECK (held.player.getPlayheadBeat() < 25.0 + 22 * beatsPerBlock);
 }
 
+TEST_CASE ("A song started again among clips at another rate is held where it lands, as a jump is, unless it counts in there")
+{
+    // The count-in makes them ready itself, and the song starts when it ends, on its sample.
+    for (const auto countsIn : { false, true })
+    {
+        CAPTURE (countsIn);
+        LandingPlayer held (44100.0);
+        held.player.play();
+        held.play (50);
+        auto recording = std::make_unique<engine::Recording> (std::vector<std::unique_ptr<engine::Recording::Input>>());
+        const auto* take = recording.get();
+        recording->startAfterLocate (held.player.getLocatesTaken(), held.player.getLocatesAsked() + 1);
+        held.player.setRecording (std::move (recording));
+        const auto landing = held.player.getClock() + (std::int64_t) std::lround (engine::Engine::fadeSeconds * rate);
+        held.player.startAgain (20.0, countsIn);
+        held.play (96000 / LandingPlayer::block + 20);
+        REQUIRE (take->hasStarted());
+        CHECK (take->getStartSample() == 20 * 24000);
+
+        if (countsIn)
+            CHECK (take->getStartClock() == landing + 96000);
+        else
+            CHECK (take->getStartClock() > landing);
+    }
+}
+
 TEST_CASE ("Jumps in a run, as the playhead is dragged while the song plays, are held once at most: the drag sounds as it did")
 {
     // The review of known bug 85: dragging the playhead while the song plays locates about every 16 ms, each among clips at

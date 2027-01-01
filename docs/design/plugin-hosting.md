@@ -331,9 +331,9 @@ process's thread on Windows, which kept Phazite 2 seconds at every close, and as
 the close waited up to 2 seconds for the helper to take its window out, which Linux's socket, an X window of Phazite's
 own, makes needless: it is taken out of Phazite's window as soon as the editor stops showing, and goes only once the
 helper's window has left it or the helper has gone (without a display to make one with, the close waits as before). The
-keys Phazite takes over a plug-in window (play, stop, the computer keyboard) are handed back by the helper, unless **Send
-All Keys to the Plug-in** is on for that plug-in ([commands-keys-help.md](commands-keys-help.md)): the helper is told
-each in every form a key of the layout in use comes in that Phazite's own window matches it by (AZERTY's & key for a
+keys Phazite takes over a plug-in window (play, stop, Record Again, the computer keyboard) are handed back by the helper,
+unless **Send All Keys to the Plug-in** is on for that plug-in ([commands-keys-help.md](commands-keys-help.md)): the helper
+is told each in every form a key of the layout in use comes in that Phazite's own window matches it by (AZERTY's & key for a
 shortcut on 1), again as another layout is switched to, and on Windows by its place (its scan code) too, Shift forms
 included: the helper matches a key that has a place by its place alone and hands it back by it, whatever its own
 thread's layout, so that a key it took always means to Phazite what Phazite asked for.

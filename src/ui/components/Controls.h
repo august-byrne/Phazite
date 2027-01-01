@@ -563,6 +563,7 @@ private:
 
     juce::String getLevelText() const; // what screen readers read
     void tick() override;
+    void shownAgain() override; // from what plays now
 };
 
 // A volume fader over its meter in one slim bar, as the mixer's strips have it (MeterFaderTint; the owner, 2026-12-22): the

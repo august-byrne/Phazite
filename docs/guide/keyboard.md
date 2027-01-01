@@ -30,7 +30,7 @@ Several commands can share a key. Before you assign one, Phazite shows which oth
 
 **Zoom, grid, tool, nudge and quantize commands** act on the editor you used last.
 
-**In a plug-in's window** the keys go to the plug-in. Play / Stop, Play / Pause, A/B Compare and Automate Last Touched Parameter still work there. The computer keyboard still plays notes there while it's on.
+**In a plug-in's window** the keys go to the plug-in. Play / Stop, Play / Pause, Record Again, A/B Compare and Automate Last Touched Parameter still work there. The computer keyboard still plays notes there while it's on.
 
 **In a text field** the keys type. Click outside the field to use shortcuts again.
 
@@ -75,6 +75,7 @@ A dash means that the keymap has no key for the command. Commands that have no k
 | Loop Selection | **Ctrl+L** | **Ctrl+L** | **Ctrl+L** |
 | Metronome | **O** | **Ctrl+M** | **O** |
 | Record | **R** | **R** | **F9** |
+| Record Again | **Alt+R** | **Alt+R** | **Alt+R** |
 | Capture | **Ctrl+Shift+C** | **Ctrl+Shift+C** | – |
 | Count-In | – | **Ctrl+P** | – |
 

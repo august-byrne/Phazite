@@ -29,7 +29,7 @@ juce::String TestAudioDevice::open (const juce::BigInteger& inputChannels, const
 
     inputs = inputChannels & juce::BigInteger ((1 << numChannels) - 1);
     outputs = outputChannels & juce::BigInteger ((1 << numChannels) - 1);
-    sampleRate = rate > 0.0 ? rate : 48000.0;
+    sampleRate = ownSampleRate > 0.0 ? ownSampleRate : rate > 0.0 ? rate : 48000.0;
     bufferSize = bufferSizeSamples > 0 ? bufferSizeSamples : 480;
     incoming.setSize (numChannels, bufferSize);
     opened = true;

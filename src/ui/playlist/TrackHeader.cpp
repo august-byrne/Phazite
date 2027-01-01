@@ -31,6 +31,7 @@ namespace
     constexpr float inputAlpha = 0.75f;                      // what an armed track records is in the header's ink, a little muted
     constexpr int lineHeight = 15;                           // under the name: what an armed track records, and the volume
     constexpr int leastVolumeWidth = 48;                     // none narrower, in a header with folders before it and words
+    constexpr int volumeWidthBesideInput = 64;               // what an input's meter leaves it, where there is room
     constexpr double looksPerSecond = 15.0;                  // at what tells a header nothing (lookAtUse)
 
     // A column's part of its mark in a row: from the row's top, or a little below it where the mark begins here; to the row's
@@ -625,10 +626,10 @@ void TrackHeader::resized()
         kindIcon != nullptr && getWidth() >= kindIconRoom ? top.removeFromLeft ((int) kindIconSize + Space::xs) : juce::Rectangle<int>();
     nameLabel.setBounds (top);
 
-    // Under the name, where the row has room for a line: what the track records, while it is armed, and after it, on the row in
-    // use, its volume, from under the name to under the switches' right end.
+    // Under the name, where the row has room for a line: what the track records, while it is armed, and how loud an input comes
+    // in; and after them, on the row in use, its volume, up to under the switches' right end.
     const auto hasLine = area.getHeight() >= lineHeight;
-    auto line = area.removeFromTop (lineHeight);
+    auto line = hasLine ? area.removeFromTop (lineHeight) : juce::Rectangle<int>();
     inputLabel.setVisible (hasLine && inputLabel.getText().isNotEmpty());
 
     if (inputLabel.isVisible())
@@ -636,12 +637,43 @@ void TrackHeader::resized()
                                                    + inputLabel.getBorderSize().getLeftAndRight()));
 
     line.removeFromRight (Space::xs);
-    placeVolume (hasLine && inUse && line.getWidth() >= leastVolumeWidth ? line : juce::Rectangle<int>());
+    placeInputMeter (line);
+    placeVolume (inUse && line.getWidth() >= leastVolumeWidth ? line : juce::Rectangle<int>());
+}
+
+void TrackHeader::placeInputMeter (juce::Rectangle<int>& line)
+{
+    if (inputMeter == nullptr)
+        return;
+
+    // What it leaves the volume it leaves whether that shows or not, so that it stays as it is as the row comes into use. Where
+    // there isn't room for both, it has all of it: what comes in too loud is recorded so, and the volume is in the mixer too.
+    const auto room = line.getWidth();
+    const auto beside = room - Space::s - volumeWidthBesideInput;
+    const auto both = InputMeterTint::leastWidth + Space::s + leastVolumeWidth;
+    const auto width = juce::jlimit (InputMeterTint::leastWidth, InputMeterTint::mostWidth, room >= both ? beside : room);
+    inputMeter->setVisible (isArmed (context, row.id) && room >= InputMeterTint::leastWidth);
+
+    if (inputMeter->isVisible())
+    {
+        inputMeter->setBounds (line.removeFromLeft (width));
+        line.removeFromLeft (Space::s);
+    }
 }
 
 void TrackHeader::showArmedInput()
 {
     inputLabel.setText (describeArmedInput (context, row.id), juce::dontSendNotification);
+
+    if (inputMeter == nullptr && isArmed (context, row.id))
+    {
+        inputMeter = std::make_unique<InputMeter>();
+        inputMeter->setSource (getInputLevel (context, row.id));
+        inputMeter->onPutOut = [this] { lightPutOut = true; };
+        inputMeter->onContextMenu = [this] { openTrackMenu(); };
+        addChildComponent (*inputMeter);
+    }
+
     updateColours(); // in the danger colour while Record records onto it
     resized();
 }
@@ -667,9 +699,23 @@ void TrackHeader::mouseExit (const juce::MouseEvent&)
         repaint (getColourArea());
 }
 
+void TrackHeader::openTrackMenu()
+{
+    if (! selected)
+        owner.trackClicked (row.id, {});
+
+    owner.showTrackMenu (row.id);
+}
+
 void TrackHeader::mouseDown (const juce::MouseEvent& e)
 {
     gesture = nullptr;
+
+    // The second press of a double-click whose first put the input's light out was meant for the light too.
+    if (e.getNumberOfClicks() < 2)
+        lightPutOut = false;
+    else if (lightPutOut)
+        return;
 
     // The master's row only names the lanes under it: no selecting, moving, resizing or renaming it.
     if (isMaster())
@@ -697,10 +743,7 @@ void TrackHeader::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
-        if (! selected)
-            owner.trackClicked (row.id, {});
-
-        owner.showTrackMenu (row.id);
+        openTrackMenu();
         return;
     }
 
@@ -771,6 +814,9 @@ void TrackHeader::focusOfChildComponentChanged (FocusChangeType cause)
 
 void TrackHeader::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (lightPutOut)
+        return; // the light's (mouseDown())
+
     // Where the last one was, it is for the row that one was for. Else the bottom edge resets the height, and anywhere else the
     // track collapses or expands (the master's lanes do).
     if (! nameLabel.isBeingEdited() && owner.putBackLastFolded (e))

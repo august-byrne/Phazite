@@ -1442,7 +1442,7 @@
       "hearing": "Hearing"
     },
     "tooltips": {
-      "recordsOptionsTheCount": "Record's options: the count-in, punch-in, overdub, quantizing recordings, and recording an input on a new track",
+      "recordsOptionsTheCount": "Record Again, and Record's options: the count-in, the pre-roll, punch-in, overdub, quantizing recordings, and recording an input on a new track",
       "theMetronomesOptions": "The metronome's options: the count-in before recording",
       "tempoInBeatsPer": "Tempo, in beats per minute: drag it up or down, scroll, or click it and type. As it changes, it shows what it stretches",
       "timeSignatureTheBeats": "Time signature where the playhead is: the beats in a bar, and the note that counts as a beat. Click for others, or to change it from the playhead's bar on",
@@ -1469,8 +1469,8 @@
     },
     "record_note": "The record button's hover help: {{targets}} names what it records onto (the armed tracks).",
     "record": {
-      "ontoTip": "Record onto {{targets}}, from where playback starts. Its arrow, or a right-click, records an input on a new track, and has the count-in, punch-in, overdub and quantizing",
-      "nothingTip": "Record: nothing records yet. Arm a track with the circle in its header: one with an instrument records what you play on MIDI, one without records an input. Click to record an input on a new track; its arrow, or a right-click, has the count-in, punch-in, overdub and quantizing"
+      "ontoTip": "Record onto {{targets}}, from where playback starts. Its arrow, or a right-click, records an input on a new track, and has Record Again, the count-in, the pre-roll, punch-in, overdub and quantizing",
+      "nothingTip": "Record: nothing records yet. Arm a track with the circle in its header: one with an instrument records what you play on MIDI, one without records an input. Click to record an input on a new track; its arrow, or a right-click, has the count-in, the pre-roll, punch-in, overdub and quantizing"
     },
     "controls_note": "The window's controls, as their buttons say or screen readers name them.",
     "controls": {

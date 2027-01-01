@@ -20,21 +20,21 @@ bool TransportRequests::isStopAsked (std::uint32_t state) const noexcept
     return (state & playBit) == 0 || (state >> stopsShift) != stopsTaken;
 }
 
-void TransportRequests::askJump (double beat, bool keepsPlace) noexcept
+void TransportRequests::askJump (double beat, Jump kind) noexcept
 {
-    // Sequentially consistent, all four: a beat and a flag read between two equal even counts were written before the first.
+    // Sequentially consistent, all four: a beat and a kind read between two equal even counts were written before the first.
     locateCount.fetch_add (1);
     requestedBeat.store (beat);
-    requestedKeepsPlace.store (keepsPlace);
+    requestedKind.store (kind);
     locateCount.fetch_add (1);
 }
 
 TransportRequests::Asked TransportRequests::take() noexcept
 {
     // The last locate asked for, if it isn't taken yet: read between two equal even counts; and what the transport was
-    // asked, with no locate asked meanwhile (a locate() and a play() between the two would start from where the song was).
-    // A few tries, else the next part's. Whether it is a returnTo()'s is read with its beat, so that one is never taken with
-    // another's.
+    // asked, with no locate asked meanwhile (a locate() and a play() between the two would start from where the song was),
+    // so that a start anew comes with its count-in, asked for before it. A few tries, else the next part's. What it is is
+    // read with its beat, so that one is never taken with another's.
     std::optional<Locate> locate;
     auto state = asked.load();
 
@@ -43,14 +43,14 @@ TransportRequests::Asked TransportRequests::take() noexcept
         locate.reset();
         const auto before = locateCount.load();
         const auto beat = requestedBeat.load();
-        const auto keepsPlace = requestedKeepsPlace.load();
+        const auto kind = requestedKind.load();
         state = asked.load();
 
         if (before % 2 != 0 || locateCount.load() != before)
             continue;
 
         if (before / 2 != locatesTaken.load (std::memory_order_relaxed))
-            locate = Locate { beat, before / 2, keepsPlace };
+            locate = Locate { beat, before / 2, kind };
 
         break;
     }

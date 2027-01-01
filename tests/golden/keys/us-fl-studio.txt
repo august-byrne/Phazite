@@ -9,6 +9,7 @@ ctrl+alt+q | as it is | edit.quantize
 e 'e' | as it is | tool.select
 r 'r' | as it is | transport.record
 ctrl+r | as it is | project.export
+alt+r | as it is | transport.recordAgain
 t 't' | as it is | tool.mute
 ctrl+t | as it is | input.computerKeyboard
 ctrl+u | as it is | note.chop
@@ -84,6 +85,7 @@ ctrl+alt+q | as it is | edit.quantize
 e 'e' | as it is | tool.select
 r 'r' | as it is | transport.record
 ctrl+r | as it is | project.export
+alt+r 'r' | as it is | transport.recordAgain
 t 't' | as it is | tool.mute
 ctrl+t | as it is | input.computerKeyboard
 ctrl+u | as it is | note.chop

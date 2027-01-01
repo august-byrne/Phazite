@@ -1533,6 +1533,7 @@ void SettingsPanel::addPreferenceRows()
     addSwitch (recording, "transport.overdub", Settings::recordOverdub);
     addSwitch (recording, "transport.quantizeRecordings", Settings::recordQuantize);
     addSwitch (recording, "transport.countIn", Settings::recordCountIn);
+    addSwitch (recording, "transport.preRoll", Settings::recordPreRoll);
 
     {
         auto& row = addRow (recording, words::settingsPanel::rows::recordingCorrection,

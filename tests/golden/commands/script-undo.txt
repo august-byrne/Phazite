@@ -120,6 +120,8 @@ transport.metronome: Consolidate
 transport.metronome: Consolidate
 transport.countIn: Consolidate
 transport.countIn: Consolidate
+transport.preRoll: Consolidate
+transport.preRoll: Consolidate
 transport.overdub: Consolidate
 transport.overdub: Consolidate
 transport.quantizeRecordings: Consolidate
@@ -134,6 +136,7 @@ transport.addTempoChange: Add Tempo Change
 transport.removeTimeSignatureChanges: Delete All Time Signature Changes
 track.arm: Change Input Monitoring
 transport.record: Change Input Monitoring
+transport.recordAgain: Change Input Monitoring
 transport.record: Record
 clip.previousTake: Previous Take
 clip.nextTake: Next Take

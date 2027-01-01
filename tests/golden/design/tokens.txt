@@ -143,6 +143,10 @@ History::rowText int 42
 History::saveMenuWidth int 28
 History::strikethroughThickness float 1
 History::versionRowHeight int 30
+InputMeterTint::gap int 3
+InputMeterTint::height int 7
+InputMeterTint::leastWidth int 32
+InputMeterTint::mostWidth int 96
 KeyCap::corner float 3
 KeyCap::fill float 0.17
 KeyCap::gap float 3

@@ -84,6 +84,8 @@ after start:
   transport.removeTempoChanges: off "Delete All Tempo Changes"
   transport.removeTimeSignatureChanges: off "Delete All Time Signature Changes"
   transport.record: off "Record"
+  transport.recordAgain: off "Record Again"
+  transport.preRoll: on "Pre-Roll"
   transport.overdub: on, ticked "Overdub"
   transport.quantizeRecordings: on "Quantize Recordings"
   transport.punch: off "Punch In"
@@ -1177,6 +1179,10 @@ after transport.countIn:
   transport.countIn: on, ticked "Count-In"
 after transport.countIn:
   transport.countIn: on "Count-In"
+after transport.preRoll:
+  transport.preRoll: on, ticked "Pre-Roll"
+after transport.preRoll:
+  transport.preRoll: on "Pre-Roll"
 after transport.overdub:
   transport.overdub: on "Overdub"
 after transport.overdub:
@@ -1253,18 +1259,25 @@ after track.arm:
   track.arm: on, ticked "Arm Track"
 after transport.record:
   transport.record: on, ticked "Record"
+  transport.recordAgain: on "Record Again"
   version.switchBranch: off "Switch to the Selected Branch"
   version.compare: off "A/B Compare"
   version.bounce: off "Bounce"
   version.exportDawProject: off "Export as DAWproject..."
   recording
 after playing for 2.50 s:
+  recording take 3
+after transport.recordAgain:
+  recording
+after playing for 2.50 s:
+  recording take 3
 after transport.record:
   edit.undo: on "Undo Record"
   edit.undoOrRedo: on "Undo Record"
   track.freeze: on "Freeze Track"
   track.bounceInPlace: on "Bounce in Place"
   transport.record: on "Record"
+  transport.recordAgain: off "Record Again"
   version.switchBranch: on "Switch to the Selected Branch"
   version.compare: on "A/B Compare"
   version.bounce: on "Bounce"

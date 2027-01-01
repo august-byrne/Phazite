@@ -40,6 +40,8 @@ class PlaybackHost;
 class ProjectContext;
 class Take;
 class TakeJournals;
+struct RecordFrom;
+struct TakeStart;
 
 class PlaybackSession : private Song::ParameterListener,
                         private Song::HistoryListener,
@@ -103,11 +105,20 @@ public:
     std::int64_t getPlayStartClock() const noexcept { return playStartClock; }
 
     // Recording through Phazite's engine: the take it keeps while it records (player/transport/internal/Take.h), whose loop
-    // its engine plays; started, if anything would record; and let go of, to be finished or dropped.
+    // its engine plays; started, if anything would record, from where the song plays or, before it plays, from where it will
+    // be started (Take.h: RecordFrom); and let go of, to be finished or dropped.
     bool isRecording() const noexcept { return take != nullptr; }
     bool startTake();
+    bool startTake (const RecordFrom&);
     std::unique_ptr<Take> releaseTake();
     Take* getTake() noexcept { return take.get(); } // while it records, or nullptr
+
+    // The take it records dropped, as if it was never played, and another recorded in its place: the song starts again from
+    // where it is to play from for it, from a count-in if asked (Engine::startAgain(): what sounds fades out first), and the
+    // new take starts there, to the sample, on every track armed by now. The automation written by hand meanwhile stays, as at
+    // a stop. False where nothing records any more, the new one's files not made or the audio device gone: the song plays on
+    // where it was.
+    bool startTakeAgain (const RecordFrom&, bool countIn);
 
     // A take released and ended (Take::end()), whose clips it makes as a "Record" step of its own: at once, or once the drag
     // under way has ended (committed or taken back by Escape), so that the drag's step doesn't hold it. One still waiting as
@@ -266,6 +277,7 @@ private:
 
     std::unique_ptr<TakeJournals> journals; // which the takes write into: they go first
     std::unique_ptr<Take> take;
+    bool startTake (const TakeStart&);
     std::vector<std::unique_ptr<Take>> takesToPlace; // ended during a drag (placeTake())
     void tellDeviceStarted (double recordedAt);      // that recording stopped as the device started again
     std::int64_t playStartClock = 0;

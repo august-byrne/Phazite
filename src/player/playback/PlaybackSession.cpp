@@ -360,14 +360,57 @@ void PlaybackSession::play (bool countIn)
 
 bool PlaybackSession::startTake()
 {
+    return startTake (TakeStart {});
+}
+
+bool PlaybackSession::startTake (const RecordFrom& from)
+{
+    return startTake (TakeStart { .from = from });
+}
+
+bool PlaybackSession::startTake (const TakeStart& how)
+{
     if (take == nullptr)
     {
         update(); // the song as it is now, whose tempo and delays the take starts with
-        take = Take::start (*this);
+        take = Take::start (*this, how);
         update(); // its loop
     }
 
     return take != nullptr;
+}
+
+bool PlaybackSession::startTakeAgain (const RecordFrom& from, bool countIn)
+{
+    if (take == nullptr)
+        return false;
+
+    // As at a stop, while the song is heard where it was; and the song as it is now, for the next take to start with, looped
+    // as the take loops it still (the song's own loop would take a playhead past the song's end back to its start).
+    writer.playbackStopped();
+    update();
+
+    // The take goes before the next starts, no longer the session's: the inputs of the tracks armed since it started are
+    // opened then, so that the next records them too. An audio device opened anew for them may come back at another rate, for
+    // which the engine is given the song first: a take starts at no other.
+    const auto deviceStarts = host.getDeviceStarts();
+    const auto dropped = std::exchange (take, nullptr);
+    dropped->drop();
+
+    if (host.getDeviceStarts() != deviceStarts)
+        update();
+
+    take = Take::start (*this, { .from = from, .inPlaceOf = dropped.get() });
+    update(); // its loop, or the song's own again
+
+    if (take == nullptr)
+        return false;
+
+    host.getEngine().startAgain (from.plays.inBeats(), countIn); // the locate the take waits for
+    playStartClock = host.getEngine().getClock();
+    lastPlayhead.reset();
+    writer.playbackStarted();
+    return true;
 }
 
 std::unique_ptr<Take> PlaybackSession::releaseTake()
@@ -429,7 +472,7 @@ void PlaybackSession::locateWhileRecording (BeatPosition beat, const std::functi
     // to the sample, however long the message thread takes meanwhile, this one handing it what the engine records from the
     // jump on (Take.h). It records the inputs this one did: the audio device's inputs stay as they are while a take records
     // (AudioRecorder::update()), so a track armed meanwhile has none open, and waits for Stop as it did before the jump.
-    auto next = Take::start (*this, take.get());
+    auto next = Take::start (*this, { .from = RecordFrom { beat, beat }, .goesOnFrom = take.get() });
 
     // The jump: the engine ends what this one records as it takes it.
     locate (beat);

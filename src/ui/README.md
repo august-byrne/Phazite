@@ -49,6 +49,7 @@ The base controls and what the left panel's views share.
 | `ArmButton.*`, `TrackSwitch.*` | A track's arm switch, and its one switch for mute and solo, in its header and its mixer strip, each drawn by its painter (`ui::paintArmLamp()`, `ui::paintMuteSoloLight()`), which the gallery calls too; the switch's behaviour, a click to mute, a right-click to solo alone and Ctrl+right-click with the others, is `MuteSoloSwitch`, which a chain's key (`mixer/ContainerEditor.*`) and a device's (`devices/ParameterMuteSolo.*`) share. |
 | `InUse.*` | Whether the user is at a component, by the pointer, the Tab key or a menu opened from it: a mixer's strip and a track's header, which show what can be done with them only then and while they are selected. |
 | `PeakBar.*` | The strip down a track header's right edge that shows how loud the track plays now. |
+| `InputMeter.*` | The meter beside an armed track's input in its header: how loud the input comes in, with a light that stays on once it clipped. |
 | `PictureList.*` | `ui::PictureList`, a list to pick one of with a picture of each option's sound beside its name (a wave, a filter's response, a fade's curve), which the look draws: a juce::ComboBox, so its keys, focus, screen reader's name and value and its link to a parameter work as any list's; `getWidthFor()`, the width that shows the longest name whole; where the option chosen's name doesn't fit whole beside its picture, the picture alone, its name then first in its tooltip (`getTooltip()`). |
 | `PowerSwitch.*` | The one on/off switch, the power symbol on a key, for whatever switches on and off; `ui::paintPowerSymbol()` draws it for a track's switch too (`TrackSwitch.*`). |
 | `StepButton.*` | An arrow beside what it steps through, to the one before or the next (the FM synth's algorithm, the Synth's oscillator's table): a quiet icon button with Lucide's chevron, Space and Enter clicking it. |
@@ -81,7 +82,7 @@ The base controls and what the left panel's views share.
 | `DropScroll.*` | Scrolls whichever view something is held at the edge of, to be dropped further on in it: one for every window. `FilesPassOver`, a base class of the views that hear so of files from another program. |
 | `ComputerKeyboard.*` | The computer keyboard as a MIDI keyboard, by the keys' places. |
 | `WindowKeys.*` | The main window's keys: the computer keyboard is asked before the shortcuts. |
-| `PluginKeys.*` | Lets play, stop and the computer keyboard work over plug-in windows. |
+| `PluginKeys.*` | Lets the keys of the commands that ask for it (play, stop, Record Again...) and the computer keyboard work over plug-in windows. |
 | `PresetPick.*` | A preset picked, by any way a preset is picked: put at once, or, where its sampler plays an instrument of a sound pack that isn't installed, the pack offered first (the window's offer, the shell's card) and the preset put where it was asked once the pack is in; and the same offer for a project's missing instrument. |
 | `TextFieldRelease.*` | Gives the keys back to the shortcuts when a press lands outside the text field that has them. |
 

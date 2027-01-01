@@ -4,13 +4,14 @@
 // show, as most DAWs mark their folders and groups, or the Return key's arrow), its name, its switch for mute and solo with
 // a bar beside it of how loud it plays now (as FL Studio's playlist shows that a track sounds), an arm switch for a track
 // that records, an input or MIDI (with what it records under its name while armed, in the danger colour while Record
-// records onto it), and a snowflake while it is frozen (a click unfreezes it), the switches one size at every height of the
-// row. The row in use, the selected one or the one the user is at (InUse.h), also shows what can be done with it there, as a
-// mixer's strip does (the owner, 2026-12-22): the arm switch, which the others show while it is on, and the track's volume, in
-// the line under its name where the row has one. Clicking selects the track, dragging it anywhere moves the selected tracks, as
-// Bitwig, Logic Pro and Studio One move tracks by their headers, double-clicking collapses it to a thin row or expands it (a
-// folder hides its tracks or shows them), and dragging the bottom edge resizes it, where its height can be set (TrackHeights.h:
-// canSetTrackHeight()). All of that holds on the volume too: only a drag along it is the volume's.
+// records onto it, and how loud an input comes in: InputMeter.h), and a snowflake while it is frozen (a click unfreezes it),
+// the switches one size at every height of the row. The row in use, the selected one or the one the user is at (InUse.h),
+// also shows what can be done with it there, as a mixer's strip does (the owner, 2026-12-22): the arm switch, which the others
+// show while it is on, and the track's volume, in the line under its name where the row has one. Clicking selects the track,
+// dragging it anywhere moves the selected tracks, as Bitwig, Logic Pro and Studio One move tracks by their headers,
+// double-clicking collapses it to a thin row or expands it (a folder hides its tracks or shows them), and dragging the bottom
+// edge resizes it, where its height can be set (TrackHeights.h: canSetTrackHeight()). All of that holds on the volume too: only
+// a drag along it is the volume's.
 #pragma once
 
 #include "model/arrangement/PlaylistModel.h"
@@ -19,6 +20,7 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/FrozenButton.h"
 #include "ui/components/InUse.h"
+#include "ui/components/InputMeter.h"
 #include "ui/components/PeakBar.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/theme/Icons.h"
@@ -105,8 +107,10 @@ public:
     // The snowflake, which shows while the track is frozen (for tests).
     IconButton& getFrozenButton() noexcept { return frozenButton; }
 
-    // The bar of what it plays now, at its right edge (for tests).
+    // The bar of what it plays now, at its right edge, and once it was armed with an audio input, the meter of what comes in,
+    // else nullptr (for tests).
     PeakBar& getPeakBar() noexcept { return peak; }
+    InputMeter* getInputMeter() const noexcept { return inputMeter.get(); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -138,11 +142,12 @@ private:
     ProjectContext& context;
     TrackRow row; // as it was shown last
     juce::Label nameLabel;
-    TrackSwitch muteSolo;      // mute (a click) and solo (a right-click)
-    PeakBar peak;              // what it plays now, beside them
-    ArmButton arm;             // a track's that records, an input or MIDI
-    juce::Label inputLabel;    // what it records, while it is armed
-    FrozenButton frozenButton; // while it is frozen
+    TrackSwitch muteSolo;                   // mute (a click) and solo (a right-click)
+    PeakBar peak;                           // what it plays now, beside them
+    ArmButton arm;                          // a track's that records, an input or MIDI
+    juce::Label inputLabel;                 // what it records, while it is armed
+    std::unique_ptr<InputMeter> inputMeter; // how loud an audio input comes in, made as the track is first armed with one
+    FrozenButton frozenButton;              // while it is frozen
     std::unique_ptr<Volume> volume;
     std::unique_ptr<juce::Drawable> kindIcon;       // a folder's, or a track's that only takes in others, before its name
     juce::Colour kindIconColour { madeIconColour }; // the color the drawing is in now
@@ -163,8 +168,9 @@ private:
     InUseWatcher use { *this, [this] { updateInUse(); } };
     bool inUse = false;
     void updateInUse();
-    void placeVolume (juce::Rectangle<int>); // there, or hidden where there is no room (empty)
-    void updateVolumeLook();                 // lifted as the header is
+    void placeInputMeter (juce::Rectangle<int>& line); // at its start, which it takes, or hidden: not armed, or no room
+    void placeVolume (juce::Rectangle<int>);           // there, or hidden where there is no room (empty)
+    void updateVolumeLook();                           // lifted as the header is
 
     // What tells it nothing: its track armed elsewhere, a menu closed with the pointer gone.
     TickedLook lookAtUse;
@@ -172,7 +178,9 @@ private:
     // From the press until the mouse goes up. A click on a selected track selects it alone as the mouse goes up, unless it
     // starts a drag (TimelineGesture::clickOnMouseUp).
     std::unique_ptr<TimelineGesture> gesture;
-    bool plainPress = false; // the press that began it had neither Ctrl nor Shift: let go without a drag, it picks the track
+    bool plainPress = false;  // the press that began it had neither Ctrl nor Shift: let go without a drag, it picks the track
+    bool lightPutOut = false; // the click before put the input's light out (InputMeter.h), and is part of a double-click if one more comes
+    void openTrackMenu();     // the track selected first
 
     juce::Rectangle<int> getColourArea() const;    // the track's own column, its mark in it
     juce::Rectangle<int> getColourHitArea() const; // what takes a click for its menu: the column and some of the header beside it

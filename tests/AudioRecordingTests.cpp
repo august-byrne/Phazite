@@ -5,6 +5,7 @@
 // clicks, recorded, show where Phazite puts what comes in.
 #include "EnginePlayback.h"
 #include "RealTimePlayback.h"
+#include "TestAudioDevice.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
@@ -18,6 +19,7 @@
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
@@ -33,12 +35,20 @@
 #include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/transport/RecordingModel.h"
 #include "player/transport/internal/AudioRecorder.h"
+#include "player/transport/internal/Playback.h"
+#include "player/transport/internal/Recording.h"
 #include "player/transport/internal/Take.h"
 
 #include <algorithm>
+#include <array>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace
 {
@@ -171,6 +181,71 @@ juce::int64 clickOn (double beat)
     return (juce::int64) std::llround (beat * 24000.0) + 1;
 }
 } // namespace
+
+TEST_CASE (
+    "How loud an armed track's input comes in is that of its channel, or of its pair's two, whatever its devices, fader and switches")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& song = *phazite::findSong (context);
+    const auto track = studio.song.firstTrack;
+    auto level = phazite::getInputLevel (context, track);
+
+    // A block in which each input has a level of its own, and what the track's input measures of it.
+    const auto play = [&level] (float first, float second)
+    {
+        phazite::test::dispatchPendingMessages();
+        const std::vector<float> one (EnginePlayback::blockSize, first), two (EnginePlayback::blockSize, second);
+        const float* in[] = { one.data(), two.data() };
+        juce::AudioBuffer<float> out (2, EnginePlayback::blockSize);
+        level.refresh();
+        juce::ignoreUnused (level.getAndClearLevel (0), level.getAndClearLevel (1)); // what came before
+        phazite::getPlaybackHost (phazite::test::getEngineContext())
+            .getEngine()
+            .process (in, 2, out.getArrayOfWritePointers(), 2, EnginePlayback::blockSize);
+        return std::array { level.getAndClearLevel (0), level.getAndClearLevel (1) };
+    };
+    const auto inDecibels = [] (float gain) { return doctest::Approx (juce::Decibels::gainToDecibels (gain)); };
+
+    CHECK (level.isMeasuring());
+    CHECK (play (0.5f, 0.25f)[0] == inDecibels (0.5f));
+    CHECK (level.getNumChannels() == 1);
+
+    // Heard, turned down and muted: what comes in is as loud.
+    phazite::setInputMonitoring (context, track, phazite::InputMonitoring::whileArmed);
+    phazite::setChannelVolume (song, track, -40.0f);
+    phazite::toggleMute (context, track);
+    CHECK (play (0.5f, 0.25f)[0] == inDecibels (0.5f));
+
+    // Another input of its, and a pair, while it stays armed; and the highest of either.
+    phazite::setTrackInput (context, track, "2");
+    REQUIRE (phazite::isArmed (context, track));
+    CHECK (play (0.5f, 0.25f)[0] == inDecibels (0.25f));
+    phazite::setTrackInput (context, track, "1+2");
+    REQUIRE (phazite::isArmed (context, track));
+    const auto pair = play (0.125f, 0.25f);
+    CHECK (level.getNumChannels() == 2);
+    CHECK (pair[0] == inDecibels (0.125f));
+    CHECK (pair[1] == inDecibels (0.25f));
+    CHECK (level.getHighestLevel() == inDecibels (0.5f));
+
+    // An input that the device doesn't have, alone or as a pair's second: nothing to measure.
+    for (const auto* input : { "3", "2+3" })
+    {
+        CAPTURE (std::string (input));
+        phazite::setTrackInput (context, track, input);
+        phazite::test::dispatchPendingMessages();
+        CHECK (phazite::isArmed (context, track));
+        CHECK_FALSE (level.isMeasuring());
+    }
+
+    // Nor while the track isn't armed.
+    phazite::setTrackInput (context, track, "1");
+    CHECK (level.isMeasuring());
+    phazite::setArmed (context, track, false);
+    CHECK_FALSE (level.isMeasuring());
+    CHECK (level.getNumChannels() == 0);
+}
 
 TEST_CASE ("What comes into an armed track's input while recording becomes a clip there, to the sample")
 {
@@ -1560,4 +1635,1358 @@ TEST_CASE ("A take that ends during a tempo's drag places its audio by its own t
     const auto clips = phazite::getClips (context, studio.song.firstTrack);
     REQUIRE (clips.size() == 1);
     CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (2.0));
+}
+
+//==============================================================================
+// Record Again (player/transport/internal/Recording.h: recordAgain()): the take being recorded is dropped, and the song plays
+// again from where it began, recording anew.
+namespace
+{
+using phazite::test::at;
+
+// In beats: what came in a block late ends a block early; and what sounded fades out before the song starts again.
+constexpr auto lateBlock = 256.0 / 24000.0, fadeOut = 2.0 * phazite::engine::Engine::fadeSeconds;
+
+// The commands.
+constexpr const char* recordKey = "transport.record";
+constexpr const char* againKey = "transport.recordAgain";
+
+// The sound files in the folder a song's recordings go into.
+juce::StringArray findRecordings (const TestSong& song)
+{
+    juce::StringArray names;
+
+    for (const auto& file : phazite::getRecordingsFolder (*phazite::findSong (song.context)).findChildFiles (juce::File::findFiles, false))
+        names.add (file.getFileName());
+
+    names.sort (false);
+    return names;
+}
+
+// Whether a take has written anything down for a crash, once all of it is written.
+bool hasJournal (const TestSong& song)
+{
+    phazite::getSession (song.context)->writeJournalNow();
+    return ! phazite::Project::findTakeJournals (song.getProject().getFile()).empty();
+}
+
+// Whether the playhead is at a beat, to within a block or two: between two, the clock says where it is.
+bool isPlayheadAt (const TestSong& song, double beat)
+{
+    return std::abs (phazite::getPlayheadBeat (song.context).inBeats() - beat) < 2.0 * lateBlock;
+}
+
+// Fails (CHECK) unless the clicks in a song rendered are on these beats, no others.
+void checkClicks (EngineStudio& studio, double seconds, const std::vector<double>& beats)
+{
+    const auto clicks = studio.renderClicks (seconds);
+    juce::StringArray found;
+
+    for (const auto click : clicks)
+        found.add (juce::String ((double) (click - 1) / 24000.0, 4));
+
+    INFO (found.joinIntoString (" "));
+    REQUIRE (clicks.size() == beats.size());
+
+    for (size_t i = 0; i < clicks.size(); ++i)
+    {
+        CAPTURE (i);
+        CHECK (clicks[i] == clickOn (beats[i]));
+    }
+}
+} // namespace
+
+TEST_CASE ("Record Again drops the take being recorded, its file too, and records it again from where it began, as one Record step")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    const auto* again = studio.song.commands.find (againKey);
+    REQUIRE (again != nullptr);
+    CHECK_FALSE (again->isEnabled()); // nothing records
+    phazite::movePlayhead (context, at (0.5));
+    studio.song.run (recordKey);
+    REQUIRE (studio.isRecording());
+    CHECK (again->isEnabled());
+    studio.playback.play (1.0); // to beat 2.5
+    const auto files = findRecordings (studio.song);
+    REQUIRE (files.size() == 1);
+    CHECK (hasJournal (studio.song));
+
+    // It goes at once, with nothing to undo: no clip, and its file's name free for the one recorded in its place.
+    studio.song.run (againKey);
+    CHECK (studio.isRecording());
+    CHECK (phazite::isPlaying (context));
+    CHECK (phazite::getClips (context, track).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+    CHECK (findRecordings (studio.song) == files);
+
+    studio.playback.play (2.2); // to beat 4.9, less the fade out of what sounded
+    CHECK (isPlayheadAt (studio.song, 4.9 - fadeOut));
+    studio.song.run (recordKey);
+    CHECK_FALSE (studio.isRecording());
+    CHECK (phazite::getPlayheadBeat (context).inBeats() == doctest::Approx (0.5));
+
+    // The second alone, from the beat the first began on, with every click where it played.
+    const auto clips = phazite::getClips (context, track);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.5));
+    CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (4.4 - lateBlock - fadeOut));
+    CHECK (findRecordings (studio.song) == files);
+    checkClicks (studio, 2.6, { 1.0, 2.0, 3.0, 4.0 });
+
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
+    phazite::undo (*phazite::findSong (context));
+    CHECK (phazite::getClips (context, track).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+
+    // Stopped, there is nothing to record again.
+    CHECK_FALSE (again->isEnabled());
+    phazite::recordAgain (*phazite::findSong (context));
+    CHECK_FALSE (studio.isRecording());
+    CHECK_FALSE (phazite::isPlaying (context));
+}
+
+TEST_CASE ("A take dropped by Record Again and then stopped before anything of the next came in leaves nothing behind")
+{
+    // Asked for in a row, with no block of the engine's between; or stopped in the count-in.
+    for (const auto countIn : { false, true })
+    {
+        CAPTURE (countIn);
+        EngineStudio studio;
+        const juce::ScopeGuard countInOff { [&studio] { studio.song.setSwitch ("transport.countIn", false); } }; // the app's setting
+        studio.song.setSwitch ("transport.countIn", countIn);
+        studio.song.run (recordKey);
+        studio.playback.play (3.0);
+        studio.song.run (againKey);
+
+        if (countIn)
+            studio.playback.play (1.0);
+
+        studio.song.run (recordKey);
+        CHECK_FALSE (studio.isRecording());
+        studio.playback.play (0.5);
+        CHECK_FALSE (phazite::isPlaying (studio.song.context));
+        CHECK (phazite::getPlayheadBeat (studio.song.context).inBeats() == doctest::Approx (0.0));
+        CHECK (phazite::getClips (studio.song.context, studio.song.firstTrack).empty());
+        CHECK_FALSE (studio.song.context.getSongHistory()->canUndo());
+        CHECK (findRecordings (studio.song).isEmpty());
+        CHECK_FALSE (hasJournal (studio.song));
+    }
+}
+
+TEST_CASE ("Record Again counts in as Record does, and begins the count-in anew where it is asked for during it")
+{
+    for (const auto duringCountIn : { false, true })
+    {
+        CAPTURE (duringCountIn);
+        EngineStudio studio;
+        const juce::ScopeGuard countInOff { [&studio] { studio.song.setSwitch ("transport.countIn", false); } }; // the app's setting
+        studio.song.setSwitch ("transport.countIn", true);
+        studio.song.run (recordKey);
+        studio.playback.play (duringCountIn ? 1.1 : 3.1); // of a bar of count-in, two seconds; or 1.1 s into the take
+        studio.song.run (againKey);
+        CHECK (studio.isRecording());
+        studio.playback.play (1.9);
+        CHECK (phazite::getPlayheadBeat (studio.song.context).inBeats() == doctest::Approx (0.0)); // counting in
+        studio.playback.play (1.3);                                                                // to beat 2.4
+        studio.song.run (recordKey);
+
+        const auto clips = phazite::getClips (studio.song.context, studio.song.firstTrack);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+        CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock - (duringCountIn ? 0.0 : fadeOut)));
+        checkClicks (studio, 1.4, { 0.0, 1.0, 2.0 });
+    }
+}
+
+TEST_CASE ("A take begun while the song plays is recorded again from where it began, and Stop goes back to where Play starts")
+{
+    // Asked for a second after Record, or at once, before the engine has played on with the take.
+    for (const auto recorded : { 1.0, 0.0 })
+    {
+        CAPTURE (recorded);
+        EngineStudio studio;
+        auto& context = studio.song.context;
+        studio.song.run ("transport.playStop");
+        studio.playback.play (0.75); // to beat 1.5
+        studio.song.run (recordKey);
+
+        if (recorded > 0.0)
+            studio.playback.play (recorded);
+
+        studio.song.run (againKey);
+        CHECK (studio.isRecording());
+        studio.playback.play (1.0);
+        CHECK (isPlayheadAt (studio.song, 3.5 - fadeOut));
+        studio.song.run (recordKey);
+        CHECK (phazite::getPlayheadBeat (context).inBeats() == doctest::Approx (0.0));
+
+        // Where the engine took the first one up, to the sample; where it hadn't yet, where the playhead was.
+        const auto clips = phazite::getClips (context, studio.song.firstTrack);
+        REQUIRE (clips.size() == 1);
+        CHECK (std::abs (clips[0].range.getStart().inBeats() - 1.5) < (recorded > 0.0 ? 1.0e-6 : 2.0 * lateBlock));
+        CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.0 - lateBlock - fadeOut));
+        checkClicks (studio, 2.2, { 2.0, 3.0 });
+    }
+}
+
+TEST_CASE ("After a jump Record Again records again from where the playhead landed, and what was recorded before the jump stays")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    studio.song.run (recordKey);
+    studio.playback.play (1.2); // to beat 2.4
+    phazite::movePlayhead (context, at (8.5));
+
+    // Again after a while there, twice; or as soon as the playhead is moved, with no block of the engine's between.
+    SUBCASE ("Once it has recorded there")
+    {
+        studio.playback.play (0.7);
+        studio.song.run (againKey);
+        studio.playback.play (0.4);
+        studio.song.run (againKey);
+    }
+
+    SUBCASE ("Before it has")
+    {
+        studio.song.run (againKey);
+    }
+
+    CHECK (studio.isRecording());
+    studio.playback.play (1.2); // to beat 10.9
+    studio.song.run (recordKey);
+
+    const auto clips = phazite::getClips (context, track);
+    REQUIRE (clips.size() == 2);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+    CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock));
+    CHECK (clips[1].range.getStart().inBeats() == doctest::Approx (8.5));
+    CHECK (clips[1].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock - fadeOut));
+    CHECK (findRecordings (studio.song).size() == 2);
+    checkClicks (studio, 5.6, { 0.0, 1.0, 2.0, 9.0, 10.0 });
+
+    // Each a Record step of its own.
+    phazite::undo (*phazite::findSong (context));
+    REQUIRE (phazite::getClips (context, track).size() == 1);
+    phazite::undo (*phazite::findSong (context));
+    CHECK (phazite::getClips (context, track).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+}
+
+TEST_CASE ("The playhead moved as soon as Record Again is asked for: recording goes on where it was put, with nothing kept before it")
+{
+    // With no block of the engine's between, or in the middle of the fade out before the song starts again (3 ms): the take
+    // that Record Again made never starts. Away from the beats, as a click that sounds rings on across a jump.
+    for (const auto between : { 0, 64 })
+    {
+        CAPTURE (between);
+        EngineStudio studio;
+        auto& context = studio.song.context;
+        studio.song.run (recordKey);
+        studio.playback.play (1.1); // to beat 2.2
+        studio.song.run (againKey);
+
+        if (between > 0)
+            studio.playback.playSamples (between);
+
+        phazite::movePlayhead (context, at (8.5));
+        CHECK (studio.isRecording());
+        studio.playback.play (1.2); // to beat 10.9
+        studio.song.run (recordKey);
+
+        const auto clips = phazite::getClips (context, studio.song.firstTrack);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (8.5));
+        CHECK (findRecordings (studio.song).size() == 1);
+        checkClicks (studio, 5.6, { 9.0, 10.0 });
+    }
+}
+
+TEST_CASE ("Record Again pressed twice in a row records once from where the take began")
+{
+    // With no block of the engine's between the two, in the middle of the first's fade out, and a little after it started.
+    for (const auto between : { 0, 64, 300 })
+    {
+        CAPTURE (between);
+        EngineStudio studio;
+        auto& context = studio.song.context;
+        phazite::movePlayhead (context, at (2.0));
+        studio.song.run (recordKey);
+        studio.playback.play (1.0);
+        studio.song.run (againKey);
+
+        if (between > 0)
+            studio.playback.playSamples (between);
+
+        studio.song.run (againKey);
+        studio.playback.play (1.2);
+        studio.song.run (recordKey);
+
+        const auto clips = phazite::getClips (context, studio.song.firstTrack);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (2.0));
+        CHECK (findRecordings (studio.song).size() == 1);
+        checkClicks (studio, 2.4, { 2.0, 3.0, 4.0 });
+        phazite::undo (*phazite::findSong (context));
+        CHECK_FALSE (context.getSongHistory()->canUndo());
+    }
+}
+
+TEST_CASE ("Round a looped range Record Again drops every time round, and records again from where recording began")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& song = *phazite::findSong (context);
+    const auto track = studio.song.firstTrack;
+
+    SUBCASE ("From the range's start")
+    {
+        phazite::loopBeatRange (song, 0.0, 2.0);
+        studio.song.run (recordKey);
+        studio.playback.play (3.5); // half way through the fourth time round
+        studio.song.run (againKey);
+        CHECK (phazite::isLoopOn (context));
+        studio.playback.play (1.5); // through the second
+        studio.song.run (recordKey);
+
+        const auto clips = phazite::getClips (context, track);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+        CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (2.0));
+        CHECK (phazite::getClipTakes (context, clips[0].id).count == 2);
+        checkClicks (studio, 1.0, { 0.0, 1.0 });
+    }
+
+    SUBCASE ("From before the range")
+    {
+        phazite::loopBeatRange (song, 4.0, 8.0);
+        studio.song.run (recordKey);
+        studio.playback.play (5.0); // to beat 6 the second time round
+        studio.song.run (againKey);
+        studio.playback.play (0.5);
+        CHECK (isPlayheadAt (studio.song, 1.0 - fadeOut));
+        studio.playback.play (4.5); // to beat 6 the second time round again
+        studio.song.run (recordKey);
+
+        const auto clips = phazite::getClips (context, track);
+        REQUIRE (clips.size() == 2);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+        CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (4.0));
+        CHECK (clips[1].range.getStart().inBeats() == doctest::Approx (4.0));
+        CHECK (clips[1].range.getEnd().inBeats() == doctest::Approx (8.0));
+        CHECK (clips[1].takes == 2);
+        checkClicks (studio, 4.2, { 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0 });
+    }
+
+    SUBCASE ("From within the range")
+    {
+        phazite::loopBeatRange (song, 4.0, 8.0);
+        phazite::movePlayhead (context, at (5.0));
+        studio.song.run (recordKey);
+        studio.playback.play (3.0); // to beat 7 the second time round
+        studio.song.run (againKey);
+        studio.playback.play (1.0); // to beat 7
+        studio.song.run (recordKey);
+
+        const auto clips = phazite::getClips (context, track);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (5.0));
+        CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (7.0 - lateBlock - fadeOut));
+        CHECK (clips[0].takes == 0);
+        checkClicks (studio, 3.6, { 5.0, 6.0 });
+    }
+
+    CHECK (findRecordings (studio.song).size() == 1);
+}
+
+TEST_CASE ("Punched in, Record Again plays again from where Play started, and keeps what falls in the range")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    phazite::loopBeatRange (*phazite::findSong (context), 2.0, 4.0);
+    phazite::setPunchOn (context, true);
+    studio.song.run (recordKey);
+    studio.playback.play (1.5); // to beat 3, within the range
+    studio.song.run (againKey);
+    studio.playback.play (0.5);
+    CHECK (isPlayheadAt (studio.song, 1.0 - fadeOut));
+    studio.playback.play (2.0); // to beat 5
+    studio.song.run (recordKey);
+
+    const auto clips = phazite::getClips (context, studio.song.firstTrack);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (2.0).epsilon (0.01)); // its crossfade a little before
+    CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (4.0).epsilon (0.01));
+    CHECK (findRecordings (studio.song).size() == 1);
+}
+
+TEST_CASE ("Record Again records onto the tracks that are armed by then, one armed during the take too")
+{
+    // A take that goes on after a jump leaves that one out, as its input isn't open; dropped, the take holds no input open.
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto first = studio.song.firstTrack, second = studio.song.addTrack ("Second");
+    phazite::setTrackInput (context, second, "2");
+    phazite::setInputMonitoring (context, second, phazite::InputMonitoring::never);
+    context.getSongHistory()->clear();
+    studio.song.run (recordKey);
+    studio.playback.play (0.5);
+    phazite::setArmed (context, second, true);
+    studio.playback.play (0.5);
+    REQUIRE_FALSE (phazite::isRecordingOnto (context, second));
+
+    SUBCASE ("Both")
+    {
+        studio.song.run (againKey);
+        CHECK (phazite::isRecordingOnto (context, first));
+        CHECK (phazite::isRecordingOnto (context, second));
+        studio.playback.play (1.2);
+        studio.song.run (recordKey);
+        CHECK (findRecordings (studio.song).size() == 2);
+
+        // One step for the two.
+        for (const auto track : { first, second })
+        {
+            const auto clips = phazite::getClips (context, track);
+            REQUIRE (clips.size() == 1);
+            CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+            CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock - fadeOut));
+        }
+
+        phazite::undo (*phazite::findSong (context));
+        CHECK (phazite::getClips (context, first).empty());
+        CHECK (phazite::getClips (context, second).empty());
+        CHECK_FALSE (context.getSongHistory()->canUndo());
+    }
+
+    SUBCASE ("The one armed since alone, as the first isn't any more")
+    {
+        phazite::setArmed (context, first, false);
+        studio.song.run (againKey);
+        CHECK_FALSE (phazite::isRecordingOnto (context, first));
+        CHECK (phazite::isRecordingOnto (context, second));
+        studio.playback.play (1.2);
+        studio.song.run (recordKey);
+        CHECK (phazite::getClips (context, first).empty());
+        CHECK (phazite::getClips (context, second).size() == 1);
+        CHECK (findRecordings (studio.song).size() == 1);
+    }
+
+    SUBCASE ("Neither: nothing would be recorded, so the take goes on, and Stop keeps it")
+    {
+        phazite::setArmed (context, first, false);
+        phazite::setArmed (context, second, false);
+        CHECK_FALSE (studio.song.commands.find (againKey)->isEnabled());
+        phazite::recordAgain (*phazite::findSong (context));
+        CHECK (studio.isRecording());
+        studio.playback.play (0.2);
+        studio.song.run (recordKey);
+        const auto clips = phazite::getClips (context, first);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock));
+    }
+}
+
+TEST_CASE ("Record Again leaves alone a take that has stopped and waits for a drag's end")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    studio.song.run (recordKey);
+    studio.playback.play (1.2); // to beat 2.4
+    auto volume = phazite::getVolume (context, track);
+    volume.beginGesture();
+    volume.setValue (0.3f);
+    studio.song.run (recordKey); // stopped while the fader is held: its clip waits
+    phazite::movePlayhead (context, at (4.0));
+    studio.song.run (recordKey);
+    studio.playback.play (1.0);
+    studio.song.run (againKey);
+    CHECK (phazite::getClips (context, track).empty());
+    volume.endGesture();
+    CHECK (phazite::getClips (context, track).size() == 1);
+
+    studio.playback.play (1.2);
+    studio.song.run (recordKey);
+    const auto clips = phazite::getClips (context, track);
+    REQUIRE (clips.size() == 2);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+    CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock));
+    CHECK (clips[1].range.getStart().inBeats() == doctest::Approx (4.0));
+    CHECK (findRecordings (studio.song).size() == 2);
+}
+
+TEST_CASE ("The automation written by hand while a take is dropped stays, in a step of its own, as at a stop")
+{
+    // Its lane would otherwise follow the pan in the next take, or go with the sound it was moved to: Record Again is about the
+    // take alone, and Undo takes the automation back.
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    phazite::setAutomationMode (context, track, phazite::AutomationMode::latch);
+    context.getSongHistory()->clear();
+    auto pan = phazite::getPan (context, track);
+    const auto lane = pan.getRef();
+    studio.song.run (recordKey);
+    studio.playback.play (0.5);
+    pan.setValue (-0.5f); // latched from beat 1 on
+    studio.playback.play (0.5);
+    studio.song.run (againKey);
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record Automation"));
+    const auto written = phazite::getAutomationPoints (context, lane);
+    REQUIRE (written.size() >= 2);
+    CHECK (written.back().beat.inBeats() == doctest::Approx (2.0).epsilon (0.05)); // where the song was heard as it was asked for
+
+    // The next take writes none, as nothing is moved in it.
+    studio.playback.play (2.0);
+    studio.song.run (recordKey);
+    CHECK (phazite::getAutomationPoints (context, lane).size() == written.size());
+    CHECK (phazite::getClips (context, track).size() == 1);
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
+    phazite::undo (*phazite::findSong (context));
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record Automation"));
+}
+
+TEST_CASE ("During a take recorded again automation is written as in any: in Latch from a control's first move, in Write from the start")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    phazite::setAutomationMode (context, track, phazite::AutomationMode::latch);
+    auto pan = phazite::getPan (context, track);
+    const auto lane = pan.getRef();
+    studio.song.run (recordKey);
+    studio.playback.play (0.5);
+    studio.song.run (againKey);
+    CHECK (phazite::getAutomationPoints (context, lane).empty());
+    studio.playback.play (0.5);
+    pan.setValue (-0.5f); // at beat 1, latched from there on
+    studio.playback.play (0.5);
+    studio.song.run (recordKey);
+
+    const auto written = phazite::getAutomationPoints (context, lane);
+    REQUIRE (written.size() >= 2);
+    CHECK (written.front().beat.inBeats() == doctest::Approx (1.0).epsilon (0.05));
+    CHECK (written.back().beat.inBeats() == doctest::Approx (2.0).epsilon (0.05));
+
+    // Write: over all that plays, with the lane's value where the song starts.
+    const auto volume = studio.song.getVolumeParameter (track);
+    studio.song.addAutomation (volume, { { at (0.0), 0.25f }, { at (8.0), 0.75f } });
+    phazite::setAutomationMode (context, track, phazite::AutomationMode::write);
+    studio.song.run (recordKey);
+    studio.playback.play (0.5);
+    studio.song.run (againKey);
+    studio.playback.play (1.5); // to beat 3
+    studio.song.run (recordKey);
+    auto flatUntil = 0.0;
+
+    for (const auto& point : phazite::getAutomationPoints (context, volume))
+        if (std::abs (point.position - 0.25f) < 0.001f)
+            flatUntil = std::max (flatUntil, point.beat.inBeats());
+
+    CHECK (flatUntil == doctest::Approx (3.0).epsilon (0.02));
+}
+
+TEST_CASE ("Record Again records the song as it is by then: at a tempo set just before, in the same turn of the message loop")
+{
+    // Before anything else heard of it: the take places what it records by the tempo the song is played at.
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    phazite::movePlayhead (context, at (2.0));
+    studio.song.run (recordKey);
+    studio.playback.play (0.5);
+    studio.song.setTempo (60.0);
+    studio.song.run (againKey);
+    studio.playback.play (3.0); // to beat 5, less the fade out of what sounded
+    studio.song.run (recordKey);
+
+    const auto clips = phazite::getClips (context, studio.song.firstTrack);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (2.0));
+    CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (5.0 - (lateBlock + fadeOut) / 2.0));
+}
+
+TEST_CASE ("Record Again records round the range looped by then, or straight on where none is looped any more")
+{
+    // The take dropped went on as it began: straight on, or round the range looped then.
+    for (const auto isLoopedNow : { true, false })
+    {
+        CAPTURE (isLoopedNow);
+        EngineStudio studio;
+        auto& context = studio.song.context;
+        auto& song = *phazite::findSong (context);
+        phazite::loopBeatRange (song, 0.0, 2.0);
+
+        if (isLoopedNow)
+            phazite::toggleLoop (song);
+
+        REQUIRE (phazite::isLoopOn (song) != isLoopedNow);
+        studio.song.run (recordKey);
+        studio.playback.play (0.5);
+        phazite::toggleLoop (song);
+        studio.playback.play (0.1);
+        studio.song.run (againKey);
+        studio.playback.play (1.75); // to beat 3.5: beat 1.5 the second time round
+        CHECK (isPlayheadAt (studio.song, (isLoopedNow ? 1.5 : 3.5) - fadeOut));
+        studio.song.run (recordKey);
+
+        const auto clips = phazite::getClips (context, studio.song.firstTrack);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+        CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (isLoopedNow ? 2.0 : 3.5 - lateBlock - fadeOut));
+    }
+}
+
+TEST_CASE ("The take recorded in place of a dropped one starts where the playhead goes back to, whatever plays before it does")
+{
+    // The audio thread plays on while the message thread makes the next take: here a tenth of a second between the two.
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& session = *phazite::getSession (context);
+    auto& engine = session.getEngine();
+    phazite::movePlayhead (context, at (2.0));
+    studio.song.run (recordKey);
+    studio.playback.play (0.5);
+    const auto dropped = session.releaseTake();
+    REQUIRE (dropped != nullptr);
+    dropped->drop();
+    const phazite::RecordFrom from { at (2.0), at (2.0) };
+    const auto next = phazite::Take::start (session, { .from = from, .inPlaceOf = dropped.get() });
+    REQUIRE (next != nullptr);
+    const auto* recording = engine.getRecording();
+    REQUIRE (recording != nullptr);
+    studio.playback.play (0.1);
+    CHECK_FALSE (recording->hasStarted());
+    engine.startAgain (2.0);
+    studio.playback.play (0.1);
+    REQUIRE (recording->hasStarted());
+    CHECK (recording->getStartSample() == 48000);
+    next->drop();
+    phazite::stopAndReturn (*phazite::findSong (context));
+}
+
+TEST_CASE ("Where the files of the take recorded again can't be made, the song stops, and Phazite says why")
+{
+    // With nothing recording, it would play on as if it did. Here the project's Audio folder is a file, where nothing can be made.
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& song = *phazite::findSong (context);
+    juce::StringArray problems;
+    phazite::setProblemReporter (context, [&problems] (const juce::String& title, const juce::String& message)
+                                 { problems.add (title + ": " + message); });
+    phazite::movePlayhead (context, at (1.0));
+    studio.song.run (recordKey);
+    studio.playback.play (1.0);
+
+    phazite::test::TemporaryFolder elsewhere;
+    REQUIRE (elsewhere.folder.getChildFile ("Audio").replaceWithText ("in the way"));
+    const auto file = song.getFile();
+    song.setFile (elsewhere.folder.getChildFile ("Elsewhere.phazite"));
+    studio.song.run (againKey);
+    song.setFile (file);
+
+    CHECK_FALSE (studio.isRecording());
+    studio.playback.play (0.1);
+    CHECK_FALSE (phazite::isPlaying (context));
+    CHECK (phazite::getPlayheadBeat (context).inBeats() == doctest::Approx (1.0));
+    REQUIRE (problems.size() == 1);
+    CHECK (problems[0].startsWith ("Phazite can't record an input: "));
+    CHECK (phazite::getClips (context, studio.song.firstTrack).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+    CHECK (findRecordings (studio.song).isEmpty()); // the one dropped
+}
+
+TEST_CASE ("Little room on the drive is said as recording begins, not again after a jump or as Record Again is asked for")
+{
+    // A take dropped every few seconds would bring the notice each time.
+    juce::StringArray problems;
+    EngineStudio studio;
+    phazite::setProblemReporter (studio.song.context,
+                                 [&problems] (const juce::String& title, const juce::String&) { problems.add (title); });
+    auto* session = phazite::getSession (studio.song.context);
+    REQUIRE (session != nullptr);
+    session->getRecorder().setFreeSpaceForTests (20'000'000); // about two minutes of one input
+    const juce::StringArray once { "Little room left to record" }, twice { once[0], once[0] };
+    studio.song.run (recordKey);
+    REQUIRE (studio.isRecording());
+    CHECK (problems == once);
+    studio.playback.play (0.5);
+
+    for (int i = 0; i < 2; ++i)
+    {
+        studio.song.run (againKey);
+        studio.playback.play (0.5);
+    }
+
+    phazite::movePlayhead (studio.song.context, at (8.0));
+    studio.playback.play (0.5);
+    CHECK (problems == once);
+    studio.song.run (recordKey);
+    studio.song.run (recordKey); // stopped, and begun once more
+    REQUIRE (studio.isRecording());
+    CHECK (problems == twice);
+    studio.song.run (recordKey);
+}
+
+TEST_CASE ("Record Again goes on where the audio device, opened anew for a track armed meanwhile, comes back at another rate")
+{
+    // Until the song is given for the device's rate no take starts (known bug 95's fix), and the device's own word for it comes
+    // a message later: recording stopped without a word.
+    TestSong song;
+    auto& context = song.context;
+    auto& devices = phazite::test::getEngineContext().getAudioDeviceManager();
+    const juce::ScopeGuard closed { [&devices]
+                                    {
+                                        phazite::test::TestAudioDevice::ownSampleRate = 0.0;
+                                        phazite::test::TestAudioDeviceType::close (devices);
+                                        phazite::test::dispatchPendingMessages();
+                                    } };
+    constexpr int blockSize = 256;
+    REQUIRE (phazite::test::TestAudioDeviceType::open (devices, 48000.0, blockSize, 1) != nullptr); // its first input alone
+    phazite::test::dispatchPendingMessages();                                                       // the song for its rate
+    const auto play = [&devices] (double seconds)
+    {
+        auto* device = phazite::test::TestAudioDevice::findIn (devices);
+        REQUIRE (device != nullptr);
+        juce::AudioBuffer<float> buffer (2, blockSize);
+
+        for (auto left = std::lround (seconds * device->getCurrentSampleRate() / blockSize); left > 0; --left)
+        {
+            buffer.clear();
+            device->process (buffer);
+        }
+    };
+
+    const std::array tracks { song.firstTrack, song.addTrack ("Second") };
+    const std::array inputs { "1", "2" };
+
+    for (size_t i = 0; i < tracks.size(); ++i)
+    {
+        phazite::setTrackInput (context, tracks[i], inputs[i]);
+        phazite::setInputMonitoring (context, tracks[i], phazite::InputMonitoring::never);
+    }
+
+    phazite::setArmed (context, tracks[0], true);
+    juce::StringArray problems;
+    phazite::setProblemReporter (context, [&problems] (const juce::String& title, const juce::String& message)
+                                 { problems.add (title + ": " + message); });
+    song.run (recordKey);
+    REQUIRE (phazite::isRecording (context));
+    problems.clear(); // that the drive of the machine that runs the tests has little room, say
+    play (0.5);
+    phazite::setArmed (context, tracks[1], true); // its input isn't open: it waits for the next take
+    phazite::test::TestAudioDevice::ownSampleRate = 44100.0;
+    song.run (againKey);
+    REQUIRE (juce::exactlyEqual (phazite::test::TestAudioDevice::findIn (devices)->getCurrentSampleRate(), 44100.0));
+    CHECK (phazite::isRecording (context));
+    phazite::test::dispatchPendingMessages(); // the device's word, which leaves a take that began on it
+    CHECK (phazite::isRecording (context));
+    play (1.0);
+    song.run (recordKey);
+    CHECK (problems == juce::StringArray());
+
+    for (const auto track : tracks)
+    {
+        CAPTURE (track.getRaw());
+        const auto clips = phazite::getClips (context, track);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (0.0));
+        CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.0).epsilon (0.02));
+    }
+}
+
+TEST_CASE ("What is recorded again on a track given notes meanwhile goes on the one new track below it, with what a jump left there")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& song = *phazite::findSong (context);
+    const auto track = studio.song.firstTrack;
+    const auto tracksBefore = phazite::getTrackIDs (song).size();
+    studio.song.run (recordKey);
+    studio.playback.play (0.6);
+    {
+        const phazite::UndoStep step (song, "Add Clip");
+        REQUIRE (phazite::test::addMidiClip (song, track, { at (12.0), at (14.0) }).isValid());
+    }
+    phazite::movePlayhead (context, at (8.0)); // the take before goes on a new track
+    studio.playback.play (0.6);
+    studio.song.run (againKey);
+    studio.playback.play (0.6);
+    studio.song.run (recordKey);
+
+    const auto tracks = phazite::getTrackIDs (song);
+    REQUIRE (tracks.size() == tracksBefore + 1);
+    CHECK (phazite::getClipValues (song, tracks[1]).size() == 2);
+    CHECK (phazite::getClips (song, track).size() == 1);
+}
+
+TEST_CASE ("While a take is recorded again, its track shows the new one from where it began, and nothing of the one dropped")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    const auto span = phazite::BeatRange (at (0.0), at (4.0));
+    studio.song.run (recordKey);
+    studio.playback.play (2.0); // the clicks of beats 0 to 3
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getRecordingLevels (context, track, span, 1)[0] > 0.0f; }));
+    studio.song.run ("transport.metronome"); // off: what comes in from now on is silent
+    studio.playback.play (0.1);
+    studio.song.run (againKey);
+    CHECK (phazite::getRecordingLevels (context, track, span, 1)[0] == 0.0f);
+
+    for (const auto& shown : phazite::getRecordingsInProgress (context)) // until it starts, none, or one with nothing in it
+        CHECK (shown.range.isEmpty());
+
+    studio.playback.play (1.0);
+    const auto shown = phazite::getRecordingsInProgress (context);
+    REQUIRE (shown.size() == 1);
+    CHECK (shown[0].track == track);
+    CHECK (shown[0].range.getStart().inBeats() == doctest::Approx (0.0));
+    CHECK (shown[0].range.getEnd().inBeats() == doctest::Approx (2.0).epsilon (0.02));
+    CHECK (phazite::getRecordingLevels (context, track, span, 1)[0] == 0.0f);
+}
+
+//==============================================================================
+// The pre-roll (player/transport/internal/Recording.h: findRecordFrom()): Record plays the song from two bars before, and
+// keeps what comes in from where it was asked to begin. At 120 BPM two bars are eight beats, or four seconds.
+namespace
+{
+// On for as long as one of these is there: it is the app's setting, which every test shares.
+struct WithPreRoll
+{
+    explicit WithPreRoll (TestSong& s)
+        : song (s)
+    {
+        song.setSwitch ("transport.preRoll", true);
+    }
+    ~WithPreRoll() { song.setSwitch ("transport.preRoll", false); }
+
+    TestSong& song;
+};
+
+// Plays for so long, a part at a time, each once what came in before it is written: an input's buffer holds 8 seconds (Take.cpp),
+// and the engine plays them here in a moment, in which the thread that writes them may have no turn on a busy machine, so that the
+// rest would be lost. One track records, one input, 24 bits a frame.
+void playInParts (EngineStudio& studio, double seconds)
+{
+    constexpr auto part = 4.0;
+
+    for (; seconds > part; seconds -= part)
+    {
+        studio.playback.play (part);
+        const auto* recording = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine().getRecording();
+        const auto files =
+            phazite::getRecordingsFolder (*phazite::findSong (studio.song.context)).findChildFiles (juce::File::findFiles, false);
+        REQUIRE (recording != nullptr);
+        REQUIRE (files.size() == 1);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return files[0].getSize() >= 3 * recording->getLength(); }));
+    }
+
+    studio.playback.play (seconds);
+}
+} // namespace
+
+TEST_CASE ("With a pre-roll the song plays from two bars before where recording is asked for, or from its start, and is kept from there")
+{
+    // Where recording is asked for; where it begins, for Record Again; where the song plays from; and from where what comes in
+    // is kept (none: all of it, of which a punched range takes its part).
+    struct Case
+    {
+        double asked, begins, plays;
+        std::optional<double> keeps;
+    };
+
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    auto& audio = phazite::getAudioIO (phazite::test::getEngineContext());
+    const auto check = [&] (const std::string& what, const std::vector<Case>& cases)
+    {
+        CAPTURE (what);
+
+        for (const auto& c : cases)
+        {
+            CAPTURE (c.asked);
+
+            {
+                const WithPreRoll preRoll (s);
+                const auto from = phazite::findRecordFrom (song, audio, at (c.asked));
+                CHECK (from.begins.inBeats() == doctest::Approx (c.begins));
+                CHECK (from.plays.inBeats() == doctest::Approx (c.plays));
+                REQUIRE (from.keeps.has_value() == c.keeps.has_value());
+
+                if (c.keeps.has_value())
+                    CHECK (from.keeps->inBeats() == doctest::Approx (*c.keeps));
+            }
+
+            // Without one, from where it is asked for, and all of it.
+            const auto from = phazite::findRecordFrom (song, audio, at (c.asked));
+            CHECK (from.begins == at (c.asked));
+            CHECK (from.plays == at (c.asked));
+            CHECK_FALSE (from.keeps.has_value());
+        }
+    };
+
+    const std::vector<Case> withoutARange { { 16.0, 16.0, 8.0, 16.0 },
+                                            { 17.5, 17.5, 9.5, 17.5 },
+                                            { 4.0, 4.0, 0.0, 4.0 },
+                                            { 0.0, 0.0, 0.0, 0.0 } };
+
+    if (phazite::isLoopOn (song))
+        phazite::toggleLoop (song);
+
+    check ("no loop", withoutARange);
+    phazite::loopSong (song);
+    check ("the song's own loop, which loops no take", withoutARange);
+
+    // Round a range: from within it, all that is played of it the first time round; from past it, from its start, as Play does.
+    phazite::loopBeatRange (song, 16.0, 24.0);
+    check ("a looped range", { { 16.0, 16.0, 8.0, 16.0 },
+                               { 0.0, 0.0, 0.0, 0.0 },
+                               { 12.0, 12.0, 4.0, 12.0 },
+                               { 20.0, 20.0, 12.0, 16.0 },
+                               { 24.0, 16.0, 8.0, 16.0 },
+                               { 30.0, 16.0, 8.0, 16.0 } });
+    phazite::loopBeatRange (song, 16.0, 48.0);
+    check ("a long one", { { 40.0, 40.0, 32.0, 32.0 } });
+
+    // Punched in, from two bars before the range, or from where it is asked for, if that is earlier.
+    phazite::loopBeatRange (song, 16.0, 24.0);
+    phazite::setPunchOn (song, true);
+    REQUIRE (phazite::isPunching (song));
+    check ("a punched range",
+           { { 0.0, 0.0, 0.0, {} }, { 8.0, 8.0, 8.0, {} }, { 12.0, 12.0, 8.0, {} }, { 20.0, 20.0, 8.0, {} }, { 40.0, 40.0, 8.0, {} } });
+    phazite::loopBeatRange (song, 4.0, 8.0);
+    check ("one near the song's start", { { 4.0, 4.0, 0.0, {} } });
+    phazite::setPunchOn (song, false);
+
+    // Two bars as the song has them there: 3/4 from bar 3, at beat 8.
+    phazite::toggleLoop (song);
+    REQUIRE_FALSE (phazite::isLoopOn (song));
+    phazite::addTimeSignatureChange (song, at (8.0), { 3, 4 });
+    check ("another time signature", { { 14.0, 14.0, 8.0, 14.0 }, { 11.0, 11.0, 4.0, 11.0 }, { 12.0, 12.0, 5.0, 12.0 } });
+}
+
+TEST_CASE ("Recording with a pre-roll plays the song into where it was asked for, and its clip begins there, as one Record step")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& song = *phazite::findSong (context);
+    const auto track = studio.song.firstTrack;
+    const WithPreRoll preRoll (studio.song);
+    phazite::movePlayhead (context, at (12.0));
+    studio.song.run (recordKey);
+    REQUIRE (studio.isRecording());
+    studio.playback.play (3.0);
+    CHECK (isPlayheadAt (studio.song, 10.0));
+    CHECK (phazite::getRecordingsInProgress (context).empty()); // nothing that is kept yet
+    studio.playback.play (2.2);
+    CHECK (isPlayheadAt (studio.song, 14.4));
+
+    const auto shown = phazite::getRecordingsInProgress (context);
+    REQUIRE (shown.size() == 1);
+    CHECK (shown[0].track == track);
+    CHECK (shown[0].range.getStart().inBeats() == doctest::Approx (12.0));
+    CHECK (std::abs (shown[0].range.getEnd().inBeats() - 14.4) < 3.0 * lateBlock);
+
+    // Stopped, the song is back where recording was asked for.
+    studio.song.run (recordKey);
+    CHECK_FALSE (studio.isRecording());
+    CHECK (phazite::getPlayheadBeat (context).inBeats() == doctest::Approx (12.0));
+    const auto clips = phazite::getClips (context, track);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (12.0));
+    CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock));
+    CHECK (findRecordings (studio.song).size() == 1);
+    checkClicks (studio, 7.4, { 12.0, 13.0, 14.0 });
+
+    // Its file holds the pre-roll too: drawn out, the clip plays what was begun before.
+    {
+        const phazite::UndoStep step (song, "Trim Clip Start");
+        phazite::trimClipStart (context, clips[0].id, at (4.0));
+    }
+    checkClicks (studio, 7.4, { 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0 });
+    phazite::undo (song);
+
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
+    phazite::undo (song);
+    CHECK (phazite::getClips (context, track).empty());
+    CHECK_FALSE (context.getSongHistory()->canUndo());
+}
+
+TEST_CASE ("Stopped before its pre-roll is over, recording leaves nothing behind")
+{
+    // At once; in the middle of it; and as it ends, by when no recording is long enough to be kept (0.01 s).
+    for (const auto seconds : { 0.0, 2.1, 3.99, 4.0, 4.005 })
+    {
+        CAPTURE (seconds);
+        EngineStudio studio;
+        auto& context = studio.song.context;
+        const WithPreRoll preRoll (studio.song);
+        phazite::movePlayhead (context, at (12.0));
+        studio.song.run (recordKey);
+        REQUIRE (studio.isRecording());
+
+        if (seconds > 0.0)
+            studio.playback.play (seconds);
+
+        studio.song.run (recordKey);
+        CHECK_FALSE (studio.isRecording());
+        CHECK_FALSE (phazite::isPlaying (context));
+        CHECK (phazite::getPlayheadBeat (context).inBeats() == doctest::Approx (12.0));
+        CHECK (phazite::getClips (context, studio.song.firstTrack).empty());
+        CHECK_FALSE (context.getSongHistory()->canUndo());
+        CHECK (findRecordings (studio.song).isEmpty());
+        CHECK_FALSE (hasJournal (studio.song));
+    }
+}
+
+TEST_CASE ("The count-in comes before the pre-roll")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const juce::ScopeGuard countInOff { [&studio] { studio.song.setSwitch ("transport.countIn", false); } }; // the app's setting
+    studio.song.setSwitch ("transport.countIn", true);
+    const WithPreRoll preRoll (studio.song);
+    phazite::movePlayhead (context, at (12.0));
+    studio.song.run (recordKey);
+    studio.playback.play (1.9);
+    CHECK (phazite::getPlayheadBeat (context).inBeats() == doctest::Approx (4.0)); // counting in, a bar of two seconds
+    studio.playback.play (0.1 + 5.2);                                              // to beat 14.4
+    studio.song.run (recordKey);
+
+    const auto clips = phazite::getClips (context, studio.song.firstTrack);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (12.0));
+    CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock));
+    checkClicks (studio, 7.4, { 12.0, 13.0, 14.0 });
+}
+
+TEST_CASE ("Round a looped range, a pre-roll leads into its start and is no part of a take; from within it, all played of it is kept")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& song = *phazite::findSong (context);
+    const auto track = studio.song.firstTrack;
+    const WithPreRoll preRoll (studio.song);
+    const auto record = [&] (double loopStart, double loopEnd, double from, double seconds)
+    {
+        phazite::loopBeatRange (song, loopStart, loopEnd);
+        phazite::movePlayhead (context, at (from));
+        studio.song.run (recordKey);
+        REQUIRE (studio.isRecording());
+        playInParts (studio, seconds);
+        studio.song.run (recordKey);
+        const auto clips = phazite::getClips (context, track);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (loopStart));
+        CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (loopEnd));
+        CHECK (findRecordings (studio.song).size() == 1);
+        return clips[0];
+    };
+
+    SUBCASE ("From its start: two rounds of it and a half, the last whole one playing")
+    {
+        const auto clip = record (16.0, 20.0, 16.0, 9.0);
+        CHECK (clip.takes == 3);
+        CHECK (clip.take == 2);
+        checkClicks (studio, 11.0, { 16.0, 17.0, 18.0, 19.0 });
+    }
+
+    SUBCASE ("From within it, by less than the pre-roll: the first round whole, as it was played from the range's start")
+    {
+        const auto clip = record (16.0, 24.0, 20.0, 8.0);
+        CHECK (clip.takes == 2);
+        CHECK (clip.take == 1);
+        checkClicks (studio, 13.0, { 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0 });
+    }
+
+    SUBCASE ("From within it, by more: the first round from where the song played")
+    {
+        const auto clip = record (4.0, 16.0, 14.0, 7.0); // from beat 6, and on to beat 8 the second time
+        CHECK (clip.takes == 2);
+        CHECK (clip.take == 2);
+        checkClicks (studio, 9.0, { 4.0, 5.0, 6.0, 7.0 });
+        phazite::setClipTake (context, clip.id, 1);
+        checkClicks (studio, 9.0, { 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0 });
+    }
+}
+
+TEST_CASE ("Punched in with a pre-roll, the song plays from two bars before the range, wherever Play starts, and goes back there")
+{
+    for (const auto from : { 8.0, 20.0 })
+    {
+        CAPTURE (from);
+        EngineStudio studio;
+        auto& context = studio.song.context;
+        const WithPreRoll preRoll (studio.song);
+        phazite::loopBeatRange (*phazite::findSong (context), 8.0, 12.0);
+        phazite::setPunchOn (context, true);
+        phazite::movePlayhead (context, at (from));
+        studio.song.run (recordKey);
+        studio.playback.play (0.5);
+        CHECK (isPlayheadAt (studio.song, 1.0));
+        studio.playback.play (6.0); // to beat 13
+        studio.song.run (recordKey);
+        CHECK (phazite::getPlayheadBeat (context).inBeats() == doctest::Approx (from));
+
+        const auto clips = phazite::getClips (context, studio.song.firstTrack);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (8.0).epsilon (0.01)); // its crossfades round it
+        CHECK (clips[0].range.getEnd().inBeats() == doctest::Approx (12.0).epsilon (0.01));
+    }
+}
+
+TEST_CASE ("Record pressed while the song plays has no pre-roll, and Record Again rolls into where it began")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    const WithPreRoll preRoll (studio.song);
+    phazite::movePlayhead (context, at (8.0));
+    studio.song.run ("transport.playStop");
+    studio.playback.play (0.75); // to beat 9.5
+    studio.song.run (recordKey);
+    studio.playback.play (1.0);
+    CHECK (isPlayheadAt (studio.song, 11.5));
+    auto shown = phazite::getRecordingsInProgress (context);
+    REQUIRE (shown.size() == 1);
+    CHECK (shown[0].range.getStart().inBeats() == doctest::Approx (9.5));
+
+    studio.song.run (againKey);
+    studio.playback.play (0.5);
+    CHECK (isPlayheadAt (studio.song, 2.5 - fadeOut));
+    CHECK (phazite::getRecordingsInProgress (context).empty());
+    studio.playback.play (4.7); // to beat 11.9, less the fade
+    studio.song.run (recordKey);
+    CHECK (phazite::getPlayheadBeat (context).inBeats() == doctest::Approx (8.0));
+
+    const auto clips = phazite::getClips (context, track);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (9.5));
+    CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock - fadeOut));
+    checkClicks (studio, 6.4, { 10.0, 11.0 });
+}
+
+TEST_CASE ("The playhead moved while recording with a pre-roll: from where it lands all is kept, with no pre-roll of its own")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    const WithPreRoll preRoll (studio.song);
+    phazite::movePlayhead (context, at (12.0));
+    studio.song.run (recordKey);
+
+    SUBCASE ("In the pre-roll, of which nothing is left")
+    {
+        studio.playback.play (2.1);
+        phazite::movePlayhead (context, at (16.0));
+        studio.playback.play (1.2);
+        studio.song.run (recordKey);
+        const auto clips = phazite::getClips (context, track);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (16.0));
+        CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock - fadeOut));
+        CHECK (findRecordings (studio.song).size() == 1);
+        CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
+        phazite::undo (*phazite::findSong (context));
+        CHECK_FALSE (context.getSongHistory()->canUndo()); // no step of the pre-roll's
+    }
+
+    SUBCASE ("After it")
+    {
+        studio.playback.play (5.2); // to beat 14.4
+        phazite::movePlayhead (context, at (20.5));
+        studio.playback.play (1.2);
+        studio.song.run (recordKey);
+        const auto clips = phazite::getClips (context, track);
+        REQUIRE (clips.size() == 2);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (12.0));
+        CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock));
+        CHECK (clips[1].range.getStart().inBeats() == doctest::Approx (20.5));
+        CHECK (clips[1].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock - fadeOut));
+        checkClicks (studio, 11.6, { 12.0, 13.0, 14.0, 21.0, 22.0 });
+    }
+}
+
+TEST_CASE ("Record Again plays the pre-roll again, or none, as the setting is by then")
+{
+    struct Case
+    {
+        const char* what;
+        bool before;    // the pre-roll, as recording starts
+        double seconds; // until it is asked for
+        bool after;     // the pre-roll by then
+    };
+
+    for (const auto& test : { Case { "in the pre-roll", true, 2.1, true }, Case { "after it", true, 5.1, true },
+                              Case { "switched off meanwhile", true, 5.1, false }, Case { "switched on meanwhile", false, 1.1, true } })
+    {
+        CAPTURE (std::string (test.what));
+        EngineStudio studio;
+        auto& context = studio.song.context;
+        const juce::ScopeGuard preRollOff { [&studio] { studio.song.setSwitch ("transport.preRoll", false); } }; // the app's setting
+        studio.song.setSwitch ("transport.preRoll", test.before);
+        phazite::movePlayhead (context, at (12.0));
+        studio.song.run (recordKey);
+        studio.playback.play (test.seconds);
+        studio.song.setSwitch ("transport.preRoll", test.after);
+        studio.song.run (againKey);
+        CHECK (studio.isRecording());
+        studio.playback.play (0.5);
+        const auto plays = test.after ? 4.0 : 12.0;
+        CHECK (isPlayheadAt (studio.song, plays + 1.0 - fadeOut));
+        studio.playback.play ((14.4 - plays - 1.0) / 2.0); // to beat 14.4, less the fade
+        studio.song.run (recordKey);
+
+        const auto clips = phazite::getClips (context, studio.song.firstTrack);
+        REQUIRE (clips.size() == 1);
+        CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (12.0));
+        CHECK (clips[0].range.getLength().inBeats() == doctest::Approx (2.4 - lateBlock - fadeOut));
+        CHECK (findRecordings (studio.song).size() == 1);
+        checkClicks (studio, 7.4, { 12.0, 13.0, 14.0 });
+    }
+}
+
+TEST_CASE ("Sound that a stalled drive loses of the pre-roll alone is no part of the recording, and none is said to be lost")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    studio.song.setTempo (30.0); // the pre-roll lasts 16 seconds, longer than the inputs' buffers hold (8)
+    const WithPreRoll preRoll (studio.song);
+    juce::StringArray problems;
+    phazite::setProblemReporter (context, [&problems] (const juce::String& title, const juce::String& message)
+                                 { problems.add (title + ": " + message); });
+    phazite::movePlayhead (context, at (8.0));
+    studio.song.run (recordKey);
+    problems.clear(); // that the drive of the machine that runs the tests has little room, say
+    auto* take = phazite::getSession (context)->getTake();
+    REQUIRE (take != nullptr);
+    take->holdWriting (true);
+    studio.playback.play (10.0); // the last two seconds of it lost
+    take->holdWriting (false);
+    const auto written = phazite::BeatRange (at (3.0), at (3.25)); // what waited, its click at 6 seconds
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getRecordingLevels (context, track, written, 1)[0] > 0.0f; }));
+    playInParts (studio, 9.0); // to beat 9.5
+    studio.song.run (recordKey);
+
+    CHECK (problems == juce::StringArray());
+    const auto clips = phazite::getClips (context, track);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (8.0));
+    checkClicks (studio, 19.0, { 32.0, 36.0 }); // beats 8 and 9: at 16 and 18 seconds
+}
+
+TEST_CASE ("A write that fails before there is any sound to keep stops recording and says so, and leaves nothing behind")
+{
+    // In the pre-roll; and without one, on a drive full from the start, where it was said that what came in was kept.
+    for (const auto hasPreRoll : { true, false })
+    {
+        CAPTURE (hasPreRoll);
+        EngineStudio studio;
+        auto& context = studio.song.context;
+        const juce::ScopeGuard preRollOff { [&studio] { studio.song.setSwitch ("transport.preRoll", false); } }; // the app's setting
+        studio.song.setSwitch ("transport.preRoll", hasPreRoll);
+        juce::StringArray problems;
+        phazite::setProblemReporter (context, [&problems] (const juce::String& title, const juce::String& message)
+                                     { problems.add (title + ": " + message); });
+        phazite::movePlayhead (context, at (12.0));
+        studio.song.run (recordKey);
+        REQUIRE (studio.isRecording());
+        problems.clear(); // as above
+        phazite::getSession (context)->getTake()->fillDrive();
+        studio.playback.play (0.5);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&studio] { return ! studio.isRecording(); }));
+
+        REQUIRE (problems.size() == 1);
+        INFO (problems[0]);
+        CHECK (problems[0].startsWith ("Recording stopped: Phazite couldn't write the recording to the drive"));
+        CHECK (problems[0].contains ("before there was any sound to keep"));
+        CHECK_FALSE (phazite::isPlaying (context));
+        CHECK (phazite::getClips (context, studio.song.firstTrack).empty());
+        CHECK_FALSE (context.getSongHistory()->canUndo());
+        CHECK (findRecordings (studio.song).isEmpty());
+        CHECK_FALSE (hasJournal (studio.song));
+    }
+}
+
+TEST_CASE ("A write that fails once the pre-roll is over keeps what was recorded by then, and says so")
+{
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    const auto track = studio.song.firstTrack;
+    const WithPreRoll preRoll (studio.song);
+    juce::StringArray problems;
+    phazite::setProblemReporter (context, [&problems] (const juce::String& title, const juce::String& message)
+                                 { problems.add (title + ": " + message); });
+    phazite::movePlayhead (context, at (12.0));
+    studio.song.run (recordKey);
+    problems.clear();           // as above
+    studio.playback.play (5.0); // to beat 14
+    const auto written = phazite::BeatRange (at (13.0), at (13.25));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getRecordingLevels (context, track, written, 1)[0] > 0.0f; }));
+    phazite::getSession (context)->getTake()->fillDrive();
+    studio.playback.play (1.0);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&studio] { return ! studio.isRecording(); }));
+
+    REQUIRE (problems.size() == 1);
+    INFO (problems[0]);
+    CHECK (problems[0].contains ("kept what it wrote"));
+    const auto clips = phazite::getClips (context, track);
+    REQUIRE (clips.size() == 1);
+    CHECK (clips[0].range.getStart().inBeats() == doctest::Approx (12.0));
+    CHECK (clips[0].range.getEnd().inBeats() > 13.0);
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
+}
+
+TEST_CASE ("The pre-roll is the app's setting, which its command switches, and is saved with the audio device's")
+{
+    TestSong s;
+    auto& audio = phazite::getAudioIO (phazite::test::getEngineContext());
+    REQUIRE_FALSE (phazite::isPreRollOn (audio));
+    CHECK_FALSE (audio.getSaved().preRoll);
+
+    {
+        const WithPreRoll preRoll (s);
+        CHECK (phazite::isPreRollOn (audio));
+        CHECK (audio.getSaved().preRoll);
+        CHECK (s.commands.find ("transport.preRoll")->isTicked());
+    }
+
+    CHECK_FALSE (phazite::isPreRollOn (audio));
+    CHECK_FALSE (s.context.getSongHistory()->canUndo()); // no undo step
+
+    // What saves it and what shows it (the settings) hear of each change, once.
+    struct Counter final : juce::ChangeListener
+    {
+        void changeListenerCallback (juce::ChangeBroadcaster*) override { ++count; }
+        int count = 0;
+    } counter;
+
+    phazite::test::dispatchPendingMessages();
+    audio.addChangeListener (&counter);
+    const juce::ScopeGuard unheard { [&] { audio.removeChangeListener (&counter); } };
+
+    for (const auto on : { true, true, false })
+    {
+        phazite::setPreRollOn (audio, on);
+        phazite::test::dispatchPendingMessages();
+    }
+
+    CHECK (counter.count == 2); // not where nothing changed
+
+    // And it opens with the audio device as it was saved.
+    for (const auto wasOn : { true, false })
+    {
+        CAPTURE (wasOn);
+        phazite::AudioIO own;
+        own.setMidiDevicesForTests (juce::Array<juce::MidiDeviceInfo>()); // none of the computer's
+        own.getDevices().addAudioDeviceType (std::make_unique<phazite::test::TestAudioDeviceType>());
+        phazite::AudioIO::Saved saved;
+        saved.preRoll = wasOn;
+        own.open (saved);
+        CHECK (own.isPreRollOn() == wasOn);
+    }
 }

@@ -141,11 +141,9 @@ and nothing is listed in both.
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
 | Arming a track never stops and reopens the audio device | `src/player/transport/AudioRecorder.cpp` | M | 5 | model-playback 4 |
-| An input meter on the track while it is armed, a clip mark after 0 dBFS, and pre-roll | `src/player/transport/RecordingModel.h` | (M) | 5 | recording audit, product-gaps 10 |
 | Several MIDI tracks armed at once, with a MIDI input for each track (roadmap step S7.6) | `src/player/transport/RecordingModel.h` | (L) | 7 | recording audit |
 | Take lanes and comping: a lane for each take under its track, a range of a lane played in the main lane with short crossfades (Next Take and Previous Take are built) | `src/model/arrangement/ClipTakes.h` | L | 7 | recording audit, product-gaps 10 |
 | Resampling: an audio track's input can be another track, a bus or the master, recorded as it is heard and placed to the sample (roadmap step S5.17) | `src/player/transport/AudioRecorder.cpp` | M | 5 | comparison with another DAW, 2026-11-17 |
-| A key that drops the take being recorded and records it again from where it began, with no clip or file left of the dropped one | `src/player/transport/Take.cpp` | (M) | 5 | comparison with another DAW, 2026-11-17 |
 
 ### Arrangement
 

@@ -186,25 +186,25 @@ shows them one under another in the track's row:
 
 ## Tracks
 
-A track's header shows its colour mark, its name, its one switch for mute and solo
-([mixer.md](mixer.md#mute-and-solo)), and down its right edge how loud it plays now. The row in use, the selected one or
-the one under the pointer or with the keyboard's focus, also shows what can be done with it there, as a strip in the
-mixer does: the arm switch of a track that records, and the track's volume in the line under its name, which a thin row
-hasn't. At rest a header shows an arm switch only while it is on. Pan is in the mixer and the inspector. The header is on
-the panel's own surface, as a folder's is, and its
-colour is one mark (the owner, 2026-12-17: eight blocks of colour down the playlist were the loudest thing in the
-window, louder than the clips; most DAWs keep the header neutral and show the colour as a bar or a mark): a capsule 5
-px wide down its left, 3 px in from its top and its foot, so that two tracks' marks never touch, with its ends round
-in Porcelain, cut in Slate and square with a small corner in Classic. Its fill is the track's own colour, as its clips
-are; in the light mode every mark has a 1 px edge inside it in its hue deepened, as a lit light's, so that the paler
-hues (yellow, orange, sky blue) read 3:1 on the near-white surface; in the dark mode only a mark short of 3:1 alone
-has one, paler. A selected track's header stands lighter than the others, as its mixer strip does
-([mixer.md](mixer.md#the-selected-strip-and-what-it-is-linked-to)), inset from the column's edges with the look's corners;
-the track whose devices the lower panel shows, when it isn't selected, half as far out. Neither is outlined but by the edge a
-light theme needs: an outline means the keyboard's focus. The name and every mark on the header read against what is under
-them. The arm switch is the record sign while off, a ring
-with a dot inside, and a red dot while armed; the switch for mute and solo beside it is the power symbol on a key, the
-two a pair on one line, apart, both one size at every height of the row ([window.md](window.md), "One on/off switch").
+A track's header shows its colour mark, its name, its one switch for mute and solo ([mixer.md](mixer.md#mute-and-solo)),
+and down its right edge how loud it plays now. The row in use, the selected one or the one under the pointer or with the
+keyboard's focus, also shows what can be done with it there, as a strip in the mixer does: the arm switch of a track
+that records, and the track's volume in the line under its name, which a thin row hasn't. At rest a header shows an arm
+switch only while it is on. An armed track's line begins with what it records, and with how loud its input comes in
+([recording.md](recording.md#what-records)). Pan is in the mixer and the inspector. The header is on the panel's own
+surface, as a folder's is, and its colour is one mark (the owner, 2026-12-17: eight blocks of colour down the playlist
+were the loudest thing in the window, louder than the clips; most DAWs keep the header neutral and show the colour as a
+bar or a mark): a capsule 5 px wide down its left, 3 px in from its top and its foot, so that two tracks' marks never
+touch, with its ends round in Porcelain, cut in Slate and square with a small corner in Classic. Its fill is the track's
+own colour, as its clips are; in the light mode every mark has a 1 px edge inside it in its hue deepened, as a lit
+light's, so that the paler hues (yellow, orange, sky blue) read 3:1 on the near-white surface; in the dark mode only a
+mark short of 3:1 alone has one, paler. A selected track's header stands lighter than the others, as its mixer strip
+does ([mixer.md](mixer.md#the-selected-strip-and-what-it-is-linked-to)), inset from the column's edges with the look's
+corners; the track whose devices the lower panel shows, when it isn't selected, half as far out. Neither is outlined but
+by the edge a light theme needs: an outline means the keyboard's focus. The name and every mark on the header read
+against what is under them. The arm switch is the record sign while off, a ring with a dot inside, and a red dot while
+armed; the switch for mute and solo beside it is the power symbol on a key, the two a pair on one line, apart, both one
+size at every height of the row ([window.md](window.md), "One on/off switch").
 
 | Gesture or command | Does |
 | --- | --- |
@@ -460,7 +460,7 @@ commands act on the editor used last.
   `ChordLane.h`, `TrackHeights.h`.
 - `src/ui/timeline/TimelineEditor.h` (the time line, grid, tools, rulers and their commands), `SmartTool.h`,
   `TimelineView.h`, `TimelineGesture.h`, `TimelineOverview.cpp`, `SongPlaceText.h`.
-- `src/ui/components/PeakBar.h`, `TrackSwitch.h`, `ArmButton.h`.
+- `src/ui/components/PeakBar.h`, `TrackSwitch.h`, `ArmButton.h`, `InputMeter.h`.
 - `src/model/arrangement/PlaylistModel.h` (the playlist by IDs; `getClipSubRows()`, `getTimelineEnd()`),
   `PlaylistValues.h`, `SongRange.h`; `src/model/base/TrackColours.h`.
 - `src/model/arrangement/internal/Tracks.h`, `Clips.h`, `AudioClips.h`, `Sections.h`, `Consolidate.h`, `Clipboard.h`.

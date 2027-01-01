@@ -34,6 +34,7 @@ public:
         juce::StringArray midiInputsOff;              // by their IDs: every other MIDI input plays
         bool overdub = true, recordQuantize = false;  // the MIDI recordings' options (player/transport/internal/Recording.h)
         bool countIn = false;                         // a bar of clicks before recording (player/transport/internal/CountIn.h)
+        bool preRoll = false;                         // two bars of the song before what is kept (Recording.h)
         double recordingCorrection = 0.0;             // milliseconds (player/transport/internal/AudioRecorder.h)
     };
 
@@ -66,6 +67,8 @@ public:
     void setRecordQuantizeOn (bool);
     bool isCountInOn() const noexcept { return countIn; }
     void setCountInOn (bool);
+    bool isPreRollOn() const noexcept { return preRoll; }
+    void setPreRollOn (bool);
     double getRecordingCorrection() const noexcept { return recordingCorrection; }
     void setRecordingCorrection (double milliseconds);
 
@@ -126,7 +129,7 @@ private:
     juce::MidiDeviceListConnection midiDevicesChanged;
     std::optional<juce::Array<juce::MidiDeviceInfo>> midiDevicesForTests;
     juce::Array<juce::MidiDeviceInfo> getMidiDevices() const; // the system's, or the tests' in their place
-    bool overdub = true, recordQuantize = false, countIn = false;
+    bool overdub = true, recordQuantize = false, countIn = false, preRoll = false;
     double recordingCorrection = 0.0;
 
     std::atomic<engine::Engine*> liveEngine { nullptr };

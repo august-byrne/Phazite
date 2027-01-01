@@ -3,8 +3,8 @@
 // faster than blocks come, live notes and the transport while it has no plan (a render has the song's plug-ins), a mono
 // output, the workers' denormals, an instrument holding a silent note, an audio clip changed under the playhead, and the
 // plans a stalled block still plays. Each was a bug the quality audit found (known bugs 79, 80, 82, 81, 37, 77 and 83).
-// And two of its parts alone: what the message thread asks of the transport (TransportRequests.h) and what is played
-// live (LiveInput.h).
+// The song started again as it plays, as Record Again asks for it. And two of its parts alone: what the message thread asks
+// of the transport (TransportRequests.h) and what is played live (LiveInput.h).
 #include "HostedDevice.h"
 #include "TestAudioDevice.h"
 #include "TestDeviceValues.h"
@@ -16,6 +16,7 @@
 #include "engine/audio/FileReader.h"
 #include "engine/core/Engine.h"
 #include "engine/core/LiveInput.h"
+#include "engine/core/Recording.h"
 #include "engine/core/Workers.h"
 #include "engine/nodes/DeviceNode.h"
 #include "engine/transport/TransportRequests.h"
@@ -32,8 +33,10 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <numeric>
 #include <optional>
 #include <thread>
 #include <utility>
@@ -813,6 +816,281 @@ TEST_CASE ("A jump during the fade in after another fades out from where the fad
     CHECK (findLargestStep (whole) < 0.05f);
 }
 
+namespace
+{
+// A song that holds one note from its start on (a level of 0.5), in blocks of a test's own length, whose input says of each
+// sample when it came in: at the engine's clock.
+struct AgainPlayer
+{
+    static constexpr int bar = 96000; // samples
+    static constexpr double samplesPerBeat = 24000.0;
+
+    explicit AgainPlayer (int blockLength)
+        : block (blockLength),
+          input ((size_t) blockLength)
+    {
+        player.prepare (rate, blockSize);
+        auto plan = makePlan();
+        addTrack (*plan, makeNode (Holder::info, std::make_unique<Holder>()), { { 0.0, 64.0, 60, 1.0f } });
+        player.setPlan (std::move (plan));
+    }
+
+    // As many samples as so many are, in whole blocks.
+    juce::AudioBuffer<float> play (int numSamples)
+    {
+        const auto numBlocks = (numSamples + block - 1) / block;
+        juce::AudioBuffer<float> played (2, numBlocks * block);
+        played.clear();
+
+        for (int done = 0; done < played.getNumSamples(); done += block)
+        {
+            std::iota (input.begin(), input.end(), (float) player.getClock());
+            const float* in[] = { input.data() };
+            float* channels[] = { played.getWritePointer (0, done), played.getWritePointer (1, done) };
+            player.process (in, 1, channels, 2, block);
+        }
+
+        return played;
+    }
+
+    // Gives it a take that waits for the next jump asked for, as Take::start() does.
+    engine::Recording& record()
+    {
+        std::vector<std::unique_ptr<engine::Recording::Input>> inputs;
+        inputs.push_back (std::make_unique<engine::Recording::Input> (std::vector<int> { 0 }, 4 * bar));
+        auto recording = std::make_unique<engine::Recording> (std::move (inputs));
+        auto& take = *recording;
+        take.startAfterLocate (player.getLocatesTaken(), player.getLocatesAsked() + 1);
+        player.setRecording (std::move (recording));
+        return take;
+    }
+
+    const int block;
+    std::vector<float> input;
+    engine::Engine player;
+};
+
+// When a take's first frame came in.
+float getFirstFrame (engine::Recording& take)
+{
+    auto first = -1.0f;
+    take.getInputs().front()->read (1, [&first] (const float* const* channels, int, int) { first = channels[0][0]; }, [] (std::int64_t) {});
+    return first;
+}
+} // namespace
+
+TEST_CASE ("The song started again fades out what sounds and plays from there as from a stop, its take starting there to the sample")
+{
+    // Record Again asks for it. A stop, a jump and a start asked one after the other were taken in one block, and what
+    // sounded ended in a step.
+    constexpr auto landsAt = 8.0;
+    const auto fade = (int) std::lround (engine::Engine::fadeSeconds * rate);
+
+    for (const auto block : { 64, 333, 512, 1000 }) // shorter than the fade; with the landing inside; and played in parts
+    {
+        for (const auto countsIn : { false, true })
+        {
+            for (const auto inCountIn : { false, true }) // asked while the song counts in, when nothing plays that would fade
+            {
+                CAPTURE (block);
+                CAPTURE (countsIn);
+                CAPTURE (inCountIn);
+                AgainPlayer again (block);
+                again.player.play (inCountIn);
+                const auto before = again.play (20000);
+                auto& take = again.record();
+                const auto asked = again.player.getClock();
+                again.player.startAgain (landsAt, countsIn);
+                CHECK (again.player.isPlaying());
+                const auto after = again.play (AgainPlayer::bar + 48000);
+
+                // What sounded fades out, if anything did, and what follows fades in, unless it is the count-in.
+                const auto landing = inCountIn ? 0 : fade;
+
+                if (! inCountIn)
+                {
+                    juce::AudioBuffer<float> around (1, 100 + (countsIn ? 1 : 3) * fade);
+                    around.copyFrom (0, 0, before, 0, before.getNumSamples() - 100, 100);
+                    around.copyFrom (0, 100, after, 0, 0, around.getNumSamples() - 100);
+                    CHECK (juce::exactlyEqual (around.getSample (0, 0), 0.5f));
+                    CHECK (findLargestStep (around) < 0.005f);
+                }
+
+                // From there on, what a song started there from a stop plays.
+                AgainPlayer fresh (block);
+                fresh.player.locate (landsAt);
+                fresh.player.play (countsIn);
+                const auto expected = fresh.play (AgainPlayer::bar + 40000);
+                auto farthest = 0.0f;
+
+                for (int i = countsIn || inCountIn ? 0 : fade; i < expected.getNumSamples(); ++i)
+                    farthest = std::max (farthest, std::abs (after.getSample (0, landing + i) - expected.getSample (0, i)));
+
+                CHECK (juce::exactlyEqual (farthest, 0.0f));
+                CHECK (juce::exactlyEqual (expected.getSample (0, expected.getNumSamples() - 1), 0.5f)); // it plays by then
+
+                // And its take starts there, once the song does, with what came in then.
+                REQUIRE (take.hasStarted());
+                CHECK (take.getStartSample() == (std::int64_t) (landsAt * AgainPlayer::samplesPerBeat));
+                CHECK (take.getStartClock() == asked + landing + (countsIn ? AgainPlayer::bar : 0));
+                CHECK (juce::exactlyEqual (getFirstFrame (take), (float) take.getStartClock()));
+                CHECK_FALSE (take.hasEnded());
+            }
+        }
+    }
+}
+
+TEST_CASE ("The song started again stays stopped if a stop comes before it lands, and goes where a jump asked by then does")
+{
+    // Asked half way through its fade out, or before any of it was played.
+    for (const auto played : { 0, 64 })
+    {
+        CAPTURE (played);
+        AgainPlayer again (64);
+        const auto startThenAsk = [&again, played] (const std::function<void()>& ask)
+        {
+            again.player.play();
+            again.play (6400);
+            auto& take = again.record();
+            again.player.startAgain (8.0, true);
+            again.play (played);
+            ask();
+            return &take;
+        };
+
+        const auto* stopped = startThenAsk ([&again] { again.player.stop(); });
+        again.play (256);
+        CHECK (juce::exactlyEqual (again.play (AgainPlayer::bar + 6400).getMagnitude (0, AgainPlayer::bar + 6400), 0.0f)); // no click
+        CHECK (again.player.getPlayheadBeat() == doctest::Approx (8.0));
+        CHECK_FALSE (again.player.getHeldPlace().held.has_value()); // what plays went along with the playhead
+        CHECK_FALSE (stopped->hasStarted());
+
+        // A jump asked for after it: the song plays on from there, without the count-in.
+        const auto* jumped = startThenAsk ([&again] { again.player.locate (16.0); });
+        again.play (512);
+        CHECK (juce::exactlyEqual (again.play (6400).getSample (0, 6399), 0.5f));
+        CHECK (again.player.getPlayheadBeat() > 16.0);
+        REQUIRE (jumped->hasStarted());
+        CHECK (jumped->getStartSample() == (std::int64_t) (16.0 * AgainPlayer::samplesPerBeat));
+
+        // Stopped as it plays, it starts there at once.
+        again.player.stop();
+        again.play (6400);
+        const auto asked = again.player.getClock();
+        const auto& started = again.record();
+        again.player.startAgain (4.0);
+        again.play (512);
+        REQUIRE (started.hasStarted());
+        CHECK (started.getStartSample() == (std::int64_t) (4.0 * AgainPlayer::samplesPerBeat));
+        CHECK (started.getStartClock() == asked);
+        again.player.stop();
+        again.play (6400);
+    }
+}
+
+TEST_CASE ("What is played live while a song started again counts in isn't played in the song")
+{
+    // What Capture reads to put what was played where the song was then.
+    for (const auto countsIn : { false, true })
+    {
+        CAPTURE (countsIn);
+        AgainPlayer again (blockSize);
+        again.player.play();
+        again.play (10 * blockSize);
+        again.player.startAgain (8.0, countsIn);
+        again.play (blockSize); // which it lands in
+        again.player.playLive (1, { dev::NoteEvent::Type::noteOn, 0, 72, 1.0f });
+        again.play (blockSize);
+
+        std::array<engine::Engine::PlayedEvent, 8> events {};
+        REQUIRE (again.player.takePlayed (events) == 1);
+
+        if (countsIn)
+            CHECK (events[0].songSample == -1);
+        else
+            CHECK (events[0].songSample >= 8 * 24000 - blockSize);
+    }
+}
+
+TEST_CASE ("Each of the device's inputs has a meter of what comes in, with a plan or without, its highest since the song started playing")
+{
+    engine::Engine player;
+    player.prepare (rate, blockSize);
+    CHECK (player.getInputMeter (-1) == nullptr);
+    CHECK (player.getInputMeter (engine::Engine::maximumInputs) == nullptr);
+    CHECK (player.getInputMeter (engine::Engine::maximumInputs - 1) != nullptr);
+    auto &first = *player.getInputMeter (0), &closed = *player.getInputMeter (1), &third = *player.getInputMeter (2);
+    engine::LevelMeter::Reader reader, readerOfThird;
+
+    // A block of its own on each of three inputs, the second of them closed: a click at the end of each, one of them downwards.
+    const auto play = [&player] (float up, float down, int numSamples = blockSize)
+    {
+        std::vector<float> one ((size_t) numSamples), three ((size_t) numSamples);
+        one.back() = up;
+        three.back() = -down;
+        const float* in[] = { one.data(), nullptr, three.data() };
+        juce::AudioBuffer<float> out (2, numSamples);
+        player.process (in, 3, out.getArrayOfWritePointers(), 2, numSamples);
+    };
+
+    const auto checkLevels = [&] (float up, float down)
+    {
+        CHECK (first.getPeakSince (reader, 0) == doctest::Approx (up));
+        CHECK (third.getPeakSince (readerOfThird, 0) == doctest::Approx (down));
+    };
+
+    // As the device starts, before there is anything to play.
+    play (0.25f, 0.5f);
+    checkLevels (0.25f, 0.5f);
+    checkLevels (0.0f, 0.0f); // nothing came in since
+    CHECK (first.getNumChannels() == 1);
+    CHECK (closed.getNumChannels() == 0);
+
+    // With a song, stopped; also in a block longer than the device said, which is played in parts.
+    player.setPlan (makePlan());
+    play (0.125f, 0.75f);
+    checkLevels (0.125f, 0.75f);
+    play (0.375f, 0.25f, blockSize + blockSize / 2);
+    checkLevels (0.375f, 0.25f);
+
+    // The highest is of all that came in, read meanwhile or not, until the song starts playing: by itself or again, with what
+    // comes in as it does. Not as it stops, nor at a jump.
+    const auto checkHighest = [&] (float up, float down)
+    {
+        CHECK (first.getHighestPeak() == doctest::Approx (up));
+        CHECK (third.getHighestPeak() == doctest::Approx (down));
+    };
+    checkHighest (0.375f, 0.75f);
+    player.locate (4.0);
+    play (0.0f, 0.0f);
+    checkHighest (0.375f, 0.75f);
+    player.play();
+    play (0.25f, 0.125f);
+    checkHighest (0.25f, 0.125f);
+    player.locate (8.0);
+    play (0.0f, 0.0f);
+    checkHighest (0.25f, 0.125f);
+    player.startAgain (4.0);
+    play (0.0625f, 0.03125f);
+    checkHighest (0.0625f, 0.03125f);
+    player.stop();
+    play (0.0f, 0.0f);
+    checkHighest (0.0625f, 0.03125f);
+
+    // Another device's inputs begin anew.
+    player.prepare (rate, blockSize);
+    checkHighest (0.0f, 0.0f);
+
+    // A song that was to start again, stopped as what sounds fades out, before it lands, starts nothing.
+    player.play();
+    play (0.25f, 0.125f);
+    player.startAgain (4.0);
+    play (0.0f, 0.0f, 64);
+    player.stop();
+    play (0.0f, 0.0f);
+    checkHighest (0.25f, 0.125f);
+}
+
 TEST_CASE ("An audio clip that ends within a sample of the loop's end isn't faded out before it")
 {
     // A preview's loop whose stretched length rounds one sample past the loop's end: it was cut at the loop's end, and
@@ -1577,9 +1855,10 @@ TEST_CASE ("The transport's requests alone: a stop and a start asked between two
     CHECK_FALSE (asked.stops);
     CHECK (asked.plays);
 
-    // The last of two locates, with whether it keeps the place, until the audio thread says it took it.
-    requests.askJump (8.0, false);
-    requests.askJump (16.0, true);
+    // The last of two locates, with what it is, until the audio thread says it took it.
+    using Jump = engine::TransportRequests::Jump;
+    requests.askJump (8.0, Jump::locates);
+    requests.askJump (16.0, Jump::returns);
     CHECK (requests.getLocatesAsked() == 2);
     CHECK (requests.isLocateWaiting());
     CHECK (requests.getAskedBeat() == doctest::Approx (16.0));
@@ -1587,7 +1866,7 @@ TEST_CASE ("The transport's requests alone: a stop and a start asked between two
     REQUIRE (asked.locate.has_value());
     CHECK (asked.locate->count == 2);
     CHECK (asked.locate->beat == doctest::Approx (16.0));
-    CHECK (asked.locate->keepsPlace);
+    CHECK (asked.locate->kind == Jump::returns);
     CHECK (requests.take().locate.has_value());
 
     requests.tookLocate (asked.locate->count);

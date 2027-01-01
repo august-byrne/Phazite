@@ -4,30 +4,42 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
+#include <utility>
+
 namespace phazite
 {
 struct LevelSource::Impl
 {
-    // What finds the meter, the one it found last, and where this reads it from, which starts again with another meter.
-    std::function<engine::LevelMeter*()> find;
-    engine::LevelMeter* meter = nullptr;
-    engine::LevelMeter::Reader reader;
+    // What finds the meters, those it found last, and where this reads each from, which starts again with another meter: one of
+    // all of a sound, or one of each of its two sides.
+    std::function<LevelMeterPair()> find;
+    LevelMeterPair meters {};
+    std::array<engine::LevelMeter::Reader, 2> readers;
 
-    // The meter now, found again each time: what plays the song makes its meters anew (another plan, another device), and
-    // one that has gone is never read.
-    engine::LevelMeter* refresh()
+    // The meters now, found again each time: what plays the song makes its meters anew (another plan, another device), and
+    // one that has gone is never read. Whether there is one.
+    bool refresh()
     {
-        auto* now = find != nullptr ? find() : nullptr;
+        const auto now = find != nullptr ? find() : LevelMeterPair {};
 
-        if (now != meter)
-            reader = {};
+        for (size_t i = 0; i < now.size(); ++i)
+            if (now[i] != meters[i])
+                readers[i] = {};
 
-        meter = now;
-        return meter;
+        meters = now;
+        return meters[0] != nullptr;
     }
+
+    bool isPair() const noexcept { return meters[1] != nullptr; }
 };
 
 LevelSource makeLevelSource (std::function<engine::LevelMeter*()> find)
+{
+    return makePairLevelSource ([findOne = std::move (find)] { return LevelMeterPair { findOne != nullptr ? findOne() : nullptr }; });
+}
+
+LevelSource makePairLevelSource (std::function<LevelMeterPair()> find)
 {
     auto impl = std::make_unique<LevelSource::Impl>();
     impl->find = std::move (find);
@@ -54,30 +66,44 @@ void LevelSource::refresh()
 
 bool LevelSource::isMeasuring() const
 {
-    return impl != nullptr && impl->refresh() != nullptr;
+    return impl != nullptr && impl->refresh();
 }
 
 int LevelSource::getNumChannels() const
 {
-    auto* meter = impl != nullptr ? impl->refresh() : nullptr;
-    return meter != nullptr ? meter->getNumChannels() : 0;
+    if (! isMeasuring())
+        return 0;
+
+    return impl->isPair() ? 2 : impl->meters[0]->getNumChannels();
 }
 
 float LevelSource::getAndClearLevel (int channel)
 {
-    auto* meter = impl != nullptr ? impl->refresh() : nullptr;
-    return meter != nullptr ? juce::Decibels::gainToDecibels (meter->getPeakSince (impl->reader, channel), silenceDb) : silenceDb;
+    if (! isMeasuring())
+        return silenceDb;
+
+    // A pair's channel is its meter's only one.
+    const auto side = impl->isPair() ? (size_t) juce::jlimit (0, 1, channel) : 0;
+    return juce::Decibels::gainToDecibels (impl->meters[side]->getPeakSince (impl->readers[side], impl->isPair() ? 0 : channel), silenceDb);
 }
 
 float LevelSource::getHighestLevel() const
 {
-    const auto* meter = impl != nullptr ? impl->refresh() : nullptr;
-    return meter != nullptr ? juce::Decibels::gainToDecibels (meter->getHighestPeak(), silenceDb) : silenceDb;
+    auto highest = 0.0f;
+
+    if (isMeasuring())
+        for (const auto* meter : impl->meters)
+            if (meter != nullptr)
+                highest = std::max (highest, meter->getHighestPeak());
+
+    return juce::Decibels::gainToDecibels (highest, silenceDb);
 }
 
 void LevelSource::forgetHighestLevel()
 {
-    if (auto* meter = impl != nullptr ? impl->refresh() : nullptr)
-        meter->forgetHighestPeak();
+    if (isMeasuring())
+        for (auto* meter : impl->meters)
+            if (meter != nullptr)
+                meter->forgetHighestPeak();
 }
 } // namespace phazite

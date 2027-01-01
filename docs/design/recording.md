@@ -19,6 +19,9 @@ Record having been pressed.
 | Hearing the input: while armed, always or never | Built | |
 | Record an Input on a New Track | Built | |
 | Count-in | Built | |
+| Pre-roll: recording plays the song from two bars before | Built | |
+| Record Again: the take being recorded dropped, and recorded again from where it began | Built | |
+| A meter of how loud an armed track's input comes in, with a light that stays on once it clipped | Built | |
 | Metronome on the time signature's beats | Built | |
 | A click grouped into dotted quarters for compound meters | Planned | No roadmap step |
 | Punch In over the looped range | Built | |
@@ -29,11 +32,9 @@ Record having been pressed.
 | Recordings follow the song's tempo | Built | |
 | A drive that stalls leaves silence, and the take stays in time | Built | |
 | A take cut off by a crash or a power cut comes back as its project opens again | Built | |
-| An input meter in the input list, and a clip mark at 0 dBFS | Planned | No roadmap step |
 | Hearing the input only inside the punch range | Planned | No roadmap step |
 | Several MIDI tracks armed at once | Planned | Roadmap step S7.6, with a MIDI input for each track |
 | Resampling: an audio track records what another track, a bus or the master plays | Planned | Roadmap step S5.17 |
-| A key that drops the take being recorded and records it again | Planned | Roadmap step S5.5 |
 | A track that plays another track's notes | Planned | Roadmap step S7.6, with a MIDI input for each track |
 | Take lanes and comping | Planned | After v1, item 4 |
 | Audio Capture | Planned | After v1; no roadmap step |
@@ -63,9 +64,17 @@ dot inside; armed, a red dot.
 - Arming is not saved and is not an undo step. A project opens with nothing armed, so that a microphone that is
   heard can't feed back as it opens.
 
-What a track records shows under its name: "In 1", "In 1+2" or "MIDI". While Record records onto it, the text turns
-to the danger colour and reads "Recording In 1". The mixer strip says "Armed: In 1" or "Armed: MIDI" where it says
-what feeds the channel.
+What a track records shows under its name: "In 1", "In 1+2" or "MIDI". While Record records onto it, the text turns to
+the danger colour and reads "Rec In 1". The mixer strip says "Armed: In 1" or "Armed: MIDI" where it says what feeds
+the channel.
+
+**The input's meter** lies beside its name for as long as the track is armed: how loud the input comes in, on two bars
+(a pair's left and right, or a single input on both), whether it is heard or not and whatever the track's devices,
+fader and switches do to it. It is what a recording holds, so the level is set by it before Record, where the sound
+comes in. Once the input reaches 0 dB, where a converter clips, a red light comes on at the meter's end and stays on,
+so that a take that clipped is seen after it. A click on the meter puts it out, and so does the song starting to play.
+A header too narrow for the meter and the volume shows the meter: nothing mends afterwards what came in too loud, and
+the volume is in the mixer too. A track folded to a thin row shows neither.
 
 ## Inputs and hearing them
 
@@ -86,17 +95,18 @@ what feeds the channel.
   audio, as audio and notes don't share a track: its notes stay, and its take goes on a new track right below it, named
   `<name> (audio)`, in the colour it shows, playing where it plays, in the same step, every clip of the take (a loop's,
   a punch's) together, and the takes after a jump in the same recording on that track too.
-- It starts from where playback starts, after the count-in when that is on, or from where the song is if it plays
-  already.
+- It starts from where playback starts, after the count-in and the pre-roll when those are on, or from where the song
+  is if it plays already.
 - Its tooltip names what it records onto: "Record onto Lead (MIDI) and Vocals (In 1)".
 - **With nothing to record onto, Record is not greyed out.** A click opens its menu, headed "Nothing records yet".
   **Record an Input on a New Track** lists the inputs; choosing one adds a track called "Audio" ("Audio 2", and so
   on) after the selected track, with that input, armed and selected, as one undo step, "Add Audio Track".
 - The song's own loop does not loop a recording, which runs on past the song's end. A range looped on purpose does.
-- Record's options, in the menu beside its button: **Count-In** (`transport.countIn`), **Punch In**
-  (`transport.punch`), **Overdub** (`transport.overdub`), **Quantize Recordings** (`transport.quantizeRecordings`)
-  and Record an Input on a New Track. Count-in, Overdub and Quantize Recordings are the app's settings, for every
-  project. Punch In is in the rulers' right-click menu too, beside the loop, which it records into.
+- The menu beside its button has **Record Again** ([below](#record-again)) and Record's options: **Count-In**
+  (`transport.countIn`), **Pre-Roll** (`transport.preRoll`), **Punch In** (`transport.punch`), **Overdub**
+  (`transport.overdub`), **Quantize Recordings** (`transport.quantizeRecordings`) and Record an Input on a New Track.
+  Count-In, Pre-Roll, Overdub and Quantize Recordings are the app's settings, for every project. Punch In is in the
+  rulers' right-click menu too, beside the loop, which it records into.
 
 ### MIDI
 
@@ -106,7 +116,7 @@ what feeds the channel.
 - **Quantize Recordings** moves recorded notes to sixteenths as they go in. It is off by default.
 - A note played live is placed where it was heard: earlier by the output's delay and the song's delay compensation.
 - **A note played a moment early,** up to a tenth of a second before the take's start (a downbeat played just before
-  the count-in ends), starts on the take's first beat, as Ableton Live, Logic Pro and Cubase keep it.
+  the count-in or the pre-roll ends), starts on the take's first beat, as Ableton Live, Logic Pro and Cubase keep it.
 - **Controllers:** the sustain pedal, the mod wheel, every other controller, the pitch bend and the keys' pressure (the
   channel's, and each note's: polyphonic aftertouch) played from a MIDI keyboard go into the take's clips beside its
   notes, where they were heard, as a MIDI file's import keeps them, and play back to the track's instrument, Phazite's
@@ -150,13 +160,57 @@ what feeds the channel.
   it keeps to its beats when the tempo changes later. One recorded where the tempo changes keeps its own speed.
   Nothing is rendered until the tempo changes.
 
+## Pre-roll
+
+With **Pre-Roll** on, recording from a stop plays the song from two bars before where playback starts, so that whoever
+plays comes in with the music. What comes in is kept from where playback starts.
+
+- The bars are the time signature's there. Within two bars of the song's start, it plays from the start.
+- With Count-In on too, the bar of clicks comes first, then the pre-roll.
+- Stopped before the pre-roll is over, recording leaves nothing: no clip, no file and no undo step. After a crash in
+  it nothing comes back either.
+- Notes played in it are left out, but for one a moment early. The pedal held down, the bend and the channel's
+  pressure held as it ends are written at the take's start, as those held when Record was pressed are.
+- An input's file holds the pre-roll too: the clip's left edge can be drawn out over a breath or a pick-up before the
+  beat.
+- With Punch In on, the song plays from two bars before the range, or from where playback starts if that is earlier.
+  The range is what is kept, as ever.
+- Recording from within a looped range, all that is played in the range the first time round is kept, the pre-roll's
+  bars too, as each time round is a take of the whole range.
+- The song that plays already is recorded at once, and so is the take after a jump: there is no pre-roll then, as
+  there is no count-in.
+- Automation is written from where the song plays, as ever: on a track in Write mode the pre-roll's bars are written
+  over too, a step of its own to undo.
+
+## Record Again
+
+**Record Again** (`transport.recordAgain`, Alt+R in each keymap, and in the menu beside Record) drops the take being
+recorded and records it again from where it began, as Logic Pro's Record Repeat does. The song goes back there and
+plays, after the count-in and the pre-roll when those are on.
+
+- Nothing of the dropped take stays: no clip, no undo step, no sound file, and nothing that would bring it back after
+  a crash. So nothing brings it back at all.
+- **Where a take began** is where playback started for one recorded from a stop, where Record was pressed for one
+  begun while the song played, and where the playhead landed for one after a jump. The takes before a jump are clips
+  already and stay.
+- Round a looped range the take is every time round so far. In the count-in or the pre-roll, the key begins them
+  again.
+- It records on the tracks armed by then: another one can be armed meanwhile. With nothing left to record onto, the
+  key does nothing, and the take goes on.
+- Where playback starts isn't moved, so Stop goes back there as ever. Automation written by hand meanwhile stays, as
+  after Stop.
+- What sounds fades out over 3 ms before the song starts again, as at a jump, and the new take begins on the very
+  sample the song starts from. What is played before the key is the dropped take's; a pedal held down through it is
+  held at the new one's start.
+- It works while a plug-in's window has the keyboard too: Alt and a letter are typed into no field.
+
 ## While it records
 
 A clip grows on each track that records, in the track's colour with its edge in the danger colour, tagged
 "Recording" ("Recording take 2" round a loop).
 
-- It runs from where recording started to the playhead's line. Round a loop it starts where this time round began;
-  punched in, at the punch's start.
+- It runs from where recording started to the playhead's line, and shows once the pre-roll is over. Round a loop it
+  starts where this time round began; punched in, at the punch's start.
 - Round a range that recording started before, once it has gone round, what was played before the range shows
   beside it, whole, as the clip it will be.
 - An input's waveform is drawn as it comes in.
@@ -233,8 +287,9 @@ Each input has a buffer of 8 seconds between the audio thread and the thread tha
 
 - **A write that fails** (a full drive, one unplugged) ends the files there, whole: their headers say what was
   written. Recording and playback stop, the take is kept as Stop keeps it, its clips covering what the files hold, and
-  the error "Recording stopped" says where the recording ends. Pro Tools and Logic Pro stop recording on a full drive
-  too. The files are written straight to the drive, unbuffered, so that a failed write is known as it fails.
+  the error "Recording stopped" says where the recording ends, or, still in the pre-roll, that there was nothing to
+  keep yet. Pro Tools and Logic Pro stop recording on a full drive too. The files are written straight to the drive,
+  unbuffered, so that a failed write is known as it fails.
 - **Before recording,** where the drive has room for less than ten minutes of the armed inputs, "Little room left to
   record" says how long a recording fits; recording starts anyway. An input whose file can't be made is said too.
 - **An audio device that starts again** during a take, at another rate (an interface unplugged, another program
@@ -309,16 +364,17 @@ step, "Capture", and selects it.
   the time signature's beats, the note it counts: six eighths a bar in 6/8, two half notes in 2/2. Each bar's first
   click is louder.
 - The song keeps whether the metronome is on, as it keeps the loop. Switching it is not an undo step.
-- **The count-in** is a bar of clicks before recording starts from a stop, on the same beats, at the tempo there,
-  while the song waits. It is heard with the metronome off too.
+- **The count-in** is a bar of clicks before recording starts from a stop, or again, on the same beats, at the tempo
+  there, while the song waits. It is heard with the metronome off too.
 - Both click as late as the song's sound comes out of its delay compensation, so a note played to the click lands on
   its beat in the take, which places what was played by that delay.
 
 ## How it works
 
-Phazite's engine takes the audio device's inputs in its own callback and plays them through the tracks that hear
-them. From the first sample the song plays after Record, after the count-in, it copies each armed track's input into
-a buffer of its own that no lock or allocation touches. A thread of Phazite's writes that buffer into the file, and
+Phazite's engine takes the audio device's inputs in its own callback and plays them through the tracks that hear them,
+and measures each of them for the armed tracks' meters. From the first sample the song plays after Record, after the
+count-in, it copies each armed track's input into a buffer of its own that no lock or allocation touches; a pre-roll's
+sound goes along, and the take's clip starts after it. A thread of Phazite's writes that buffer into the file, and
 keeps the loudest sample of every stretch for the waveform the playlist draws. The notes played live come out of the
 engine with the moment they came in. The [real-time audit](../realtime-audit.md) has guarded scenarios for a take
 being recorded and for an input that falls a whole buffer behind.
@@ -350,12 +406,20 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
 - Any start of the audio device during a take ends the take, rather than going on with delays that may have changed:
   nothing recorded is misplaced (the owner, 2026-11-15).
 - Recording goes on after the playhead is moved, keeping the take so far.
+- Record Again asks nothing. Its key takes two fingers, and a question between two takes would cost the player's flow
+  each time, for the few times one is dropped by mistake.
+- The pre-roll is one switch of two bars, not a number to set: long enough to come in with the song, short enough to
+  wait for before each take. It is apart from the count-in, whose bar of clicks one may want before a song's first
+  beat, where there is nothing to play before.
+- A pre-roll's sound stays in the input's file and out of the clip. A breath cut off is had back by drawing the clip's
+  edge out, and nobody has to cut the bars of waiting away.
+- The input's meter is in the header of an armed track, not in the list of inputs. A level beside each input there
+  would need them all open, and Phazite opens no microphone that nobody armed or hears.
 - Next Take and Previous Take have no key in the Phazite keymap: T is the Mute tool.
-- The count-in, Overdub and Quantize Recordings belong to the app, not to a project.
+- The count-in, the pre-roll, Overdub and Quantize Recordings belong to the app, not to a project.
 
 ## Not built
 
-- An input meter in the input list, and a mark on a clip that stays lit after its input reached 0 dBFS: Planned.
 - Hearing the input only inside the punch range: Planned.
 - Several MIDI tracks armed at once: Planned, in roadmap step S7.6.
 - A metronome click grouped into dotted quarters for compound meters: Planned.
@@ -366,26 +430,27 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
 
 ## In the code
 
-- `src/player/transport/RecordingModel.h`, with the values of `src/model/transport/RecordingValues.h`: recording as the
-  UI reaches it (inputs, arming, monitoring, what is being recorded now, `addTrackForInput()`,
-  `describeRecordTargets()`); punch in `src/model/transport/TransportModel.h`, a clip's takes in
+- `src/player/transport/RecordingModel.h`, with the values of `src/model/transport/RecordingValues.h`: recording as
+  the UI reaches it (inputs, arming, how loud an input comes in, monitoring, what is being recorded now,
+  `addTrackForInput()`, `describeRecordTargets()`); punch in `src/model/transport/TransportModel.h`, a clip's takes in
   `src/model/arrangement/ClipTakes.h`.
-- `src/player/transport/internal/Recording.h`: Record, Overdub, Quantize Recordings and Arm Track, with the commands
-  Punch In (`src/model/transport/internal/Loop.h`), Next and Previous Take
-  (`src/model/arrangement/internal/ClipTakes.h`).
+- `src/player/transport/internal/Recording.h`: Record, Record Again, the pre-roll (`findRecordFrom()`), Overdub,
+  Quantize Recordings and Arm Track, with the commands Punch In (`src/model/transport/internal/Loop.h`), Next and
+  Previous Take (`src/model/arrangement/internal/ClipTakes.h`).
 - `src/player/transport/internal/Take.h`: a take recorded through Phazite's engine, and where its clips go.
 - `src/player/transport/internal/TakeJournal.h`: what a take writes down for a crash, and a sound file's header put
   right; `TakeRecovery.h` beside it: the takes put back as their project opens.
 - `src/player/transport/internal/AudioRecorder.h`: arming, the device's inputs the tracks need, `TakeLoop`.
 - `src/player/transport/internal/Capture.h`, `CountIn.h`; `src/model/transport/internal/Metronome.h`, `Playhead.h`
   (`movePlayhead()`).
-- `src/player/playback/internal/PlaybackSession.h`: `startTake()`, `locateWhileRecording()`.
+- `src/player/playback/internal/PlaybackSession.h`: `startTake()`, `startTakeAgain()`, `locateWhileRecording()`.
 - `src/model/transport/internal/LiveTrack.h`: the track that live MIDI plays; `src/player/engine/internal/LiveInput.h`,
   `AudioIO.h` (the recordings' options and the Recording correction).
-- `src/engine/core/Recording.h`: what the engine records of a take; `src/engine/transport/Click.h`: the click.
-- `src/ui/components/ArmButton.h`, `src/ui/playlist/PlaylistRecording.cpp`, `src/ui/shell/TopBar.h` (Record and its
-  menu).
+- `src/engine/core/Recording.h`: what the engine records of a take; `src/engine/core/Engine.h`: the song started again
+  (`startAgain()`) and the inputs' meters (`getInputMeter()`); `src/engine/transport/Click.h`: the click.
+- `src/ui/components/ArmButton.h` and `InputMeter.h`, `src/ui/playlist/PlaylistRecording.cpp`, `src/ui/shell/TopBar.h`
+  (Record and its menu).
 - Tests: `tests/RecordingTests.cpp`, `tests/AudioRecordingTests.cpp`, `tests/TakeRecoveryTests.cpp`,
-  `tests/PlaylistTests.cpp`, `tests/MetronomeTests.cpp`.
+  `tests/PlaylistTests.cpp`, `tests/MetronomeTests.cpp`, `tests/EngineTransportTests.cpp`, `tests/ControlsTests.cpp`.
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH.

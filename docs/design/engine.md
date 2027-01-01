@@ -175,6 +175,10 @@ r8brain-free-src and Phazite's devices only.
   somewhere by hand (a click in a ruler, Go to Start: a locate). What the transport itself does (the playhead shown,
   the audio clips' reading ahead and their fade after the stop) follows the playhead. A render never stops and
   returns.
+- **The song started again while it plays** (`Engine::startAgain()`, Record Again's) is one thing asked for, not a stop,
+  a locate and a play, which the audio thread could take all at once and cut what sounds: that fades out over 3 ms as at
+  a jump, and the song then starts where it lands as from a stop, after a count-in if one was asked for. A take handed
+  over just before it starts there, to the sample.
 - **Fades at Stop, at a jump and at the loop's end,** as other DAWs make them: a jump while playing fades what sounds
   out over 3 ms, then in after it; a stop and the loop's end fade out the audio clips they cut, the rest ringing on as
   its notes end. A stop asked while a jump fades out waits for the fade to end, and stops where the jump lands. A song

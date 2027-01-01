@@ -443,8 +443,10 @@ Take::~Take()
     close (false);
 }
 
-std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
+std::unique_ptr<Take> Take::start (PlaybackSession& session, const TakeStart& how)
 {
+    auto* const goesOnFrom = how.goesOnFrom;
+    const auto* const before = goesOnFrom != nullptr ? goesOnFrom : how.inPlaceOf;
     auto& song = session.getSong();
     auto& engine = session.getEngine();
     const auto rate = engine.getSampleRate();
@@ -458,6 +460,8 @@ std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
     std::unique_ptr<Take> take (new Take (session));
     take->rate = rate;
     take->tempo = plan->tempo;
+    take->begins = how.from.has_value() ? std::optional (how.from->begins) : std::nullopt;
+    take->keepsFrom = how.from.has_value() ? how.from->keeps : std::nullopt;
     take->afterJump = goesOnFrom != nullptr;
     take->deviceStarts = session.getHost().getDeviceStarts();
     const auto inputsOf = goesOnFrom != nullptr ? std::optional (goesOnFrom->getInputTracks()) : std::nullopt;
@@ -471,17 +475,17 @@ std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
     take->looped = take->getLoopInSamples();
     take->midiTrack = session.recordsLiveTrack() ? getLiveMidiTrack (song) : TrackID();
 
-    // The controllers and the bend as they are now on live MIDI's track: the take before's state (after a jump), then what
-    // was played since that is still kept.
-    if (goesOnFrom != nullptr)
-        take->heldAtStart = goesOnFrom->heldAtStart;
+    if (how.inPlaceOf != nullptr)
+        take->madeTracks = how.inPlaceOf->madeTracks;
+
+    // The controllers and the bend as they are now on live MIDI's track: the state of the take before, if it was that
+    // track's, then what was played since that is still kept.
+    if (before != nullptr && before->midiTrack == take->midiTrack)
+        take->heldAtStart = before->heldAtStart;
     else
         take->heldAtStart.fill (-1);
 
-    for (const auto& event : session.getPlayedEvents())
-        if (event.track == (std::int64_t) take->midiTrack.getRaw())
-            if (const auto control = toControl (event.event))
-                take->heldAtStart[getKey (control->kind, control->number, control->channel)] = control->value;
+    take->bringHeldUpToNow();
 
     // Each armed track's input the audio device has, into a file of its own.
     std::vector<std::unique_ptr<engine::Recording::Input>> inputs;
@@ -531,7 +535,7 @@ std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
     }
 
     // What the user should know: an input that won't be recorded (from where the playhead was put, for a take that goes on
-    // after a jump), and before playing, a drive with little room left.
+    // after a jump), and before playing, a drive with little room left (said as the take it is in place of started).
     if (session.onProblem != nullptr)
     {
         if (! notMade.isEmpty())
@@ -539,8 +543,8 @@ std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
                                goesOnFrom != nullptr ? juce::String (words::recording::noFileForGoingOn (text::joinList (notMade)))
                                                      : juce::String (words::recording::noFileFor (text::joinList (notMade))));
 
-        if (goesOnFrom == nullptr && ! take->audio.empty())
-            if (const auto little = describeLittleSpace (take->audio.front()->file.getBytesFreeOnVolume(), (double) bytesPerFrame * rate))
+        if (before == nullptr && ! take->audio.empty())
+            if (const auto little = describeLittleSpace (recorder.getFreeSpace (take->audio.front()->file), (double) bytesPerFrame * rate))
                 session.onProblem (words::recording::littleRoom, *little);
     }
 
@@ -554,20 +558,19 @@ std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
     take->midiShift = session.getOutputLatency() + compensation;
     take->audioShift = session.getInputLatency() + take->midiShift + roundToWhole<std::int64_t> (correction * rate / 1000.0);
 
-    // Given to the engine at once. One that goes on after a jump starts where the playhead lands, the jump the message
-    // thread asks for next, once this is given (only it asks for locates); a block that still plays the take before hands
-    // it on to it. It keeps the notes played once the one before is finished, which needs those played since it started.
+    // Given to the engine at once. One that goes on after a jump, or that is recorded in place of another, starts where the
+    // playhead lands, the jump the message thread asks for next, once this is given (only it asks for locates); a block that
+    // still plays the take before a jump hands it on to it. It keeps the notes played once the one before a jump is
+    // finished, which needs those played since it started.
     auto recording = std::make_unique<engine::Recording> (std::move (inputs));
     take->recording = recording.get();
-    take->keepFrom = engine.getClock() - (goesOnFrom != nullptr ? 0 : roundToWhole<std::int64_t> (earlyNoteSeconds * rate));
+    take->keepFrom = engine.getClock() - (before != nullptr ? 0 : roundToWhole<std::int64_t> (earlyNoteSeconds * rate));
 
-    if (goesOnFrom != nullptr)
-    {
+    if (before != nullptr)
         recording->startAfterLocate (engine.getLocatesTaken(), engine.getLocatesAsked() + 1);
 
-        if (goesOnFrom->recording != nullptr)
-            goesOnFrom->recording->continueInto (*recording);
-    }
+    if (goesOnFrom != nullptr && goesOnFrom->recording != nullptr)
+        goesOnFrom->recording->continueInto (*recording);
 
     engine.setRecording (std::move (recording));
 
@@ -593,6 +596,7 @@ std::unique_ptr<Take> Take::recover (PlaybackSession& session, const juce::File&
     take->rate = left.rate;
     take->tempo.emplace (left.tempos, left.signatures, left.rate);
     take->afterJump = left.afterJump;
+    take->keepsFrom = left.keepsFrom;
     take->punch = left.punch;
     take->loop = left.loop;
     take->looped = take->getLoopInSamples();
@@ -624,13 +628,14 @@ std::unique_ptr<Take> Take::recover (PlaybackSession& session, const juce::File&
         take->audio.push_back (std::move (audio));
     }
 
-    // One past the longest song there is: numbers no take wrote.
-    if (take->tempo->toBeats ((double) (startSample + length)) > schema::maxBeats)
+    // One past the longest song there is: numbers no take wrote. And one cut off in its pre-roll keeps nothing, as at a stop.
+    if (take->tempo->toBeats ((double) (startSample + length)) > schema::maxBeats
+        || startSample + length <= take->getKeptStart (startSample))
         return nullptr;
 
     // What was played, collected by the track it names, then put on the one found for it.
     take->midiTrack = left.midi.has_value() ? left.midi->id : TrackID();
-    auto parts = length > 0 ? take->collectNotes (left.played, startSample, startClock, length) : std::vector<PlayedNotes>();
+    auto parts = take->collectNotes (left.played, startSample, startClock, length);
     const auto wasPlayed = std::any_of (parts.begin(), parts.end(), [] (const PlayedNotes& part) { return part.isPlayed(); });
     take->midiTrack = wasPlayed ? findTrack (*left.midi, true) : TrackID();
 
@@ -650,6 +655,7 @@ void Take::beginJournal()
     TakeJournal begun;
     begun.made = juce::Time::currentTimeMillis();
     begun.rate = rate;
+    begun.keepsFrom = keepsFrom;
     begun.punch = punch;
     begun.loop = loop;
     begun.audioShift = audioShift;
@@ -726,6 +732,29 @@ void Take::keepJournal (bool isWhole)
 void Take::keepPlayed()
 {
     session.keepPlayedFrom (keepFrom);
+}
+
+void Take::bringHeldUpToNow()
+{
+    for (const auto& event : session.getPlayedEvents())
+        if (event.track == (std::int64_t) midiTrack.getRaw())
+            if (const auto control = toControl (event.event))
+                heldAtStart[getKey (control->kind, control->number, control->channel)] = control->value;
+}
+
+void Take::drop()
+{
+    bringHeldUpToNow(); // before the notes played go after 30 seconds again
+    close (false);
+}
+
+BeatPosition Take::getBeginning() const
+{
+    if (begins.has_value())
+        return *begins;
+
+    return recording != nullptr && recording->hasStarted() ? BeatPosition::fromBeats (tempo->toBeats ((double) recording->getStartSample()))
+                                                           : session.getPlayhead();
 }
 
 void Take::followOn (const Take& before)
@@ -806,7 +835,8 @@ void Take::end()
     const auto startSample = recording->getStartSample(), startClock = recording->getStartClock();
     const auto length = recording->getLength();
 
-    if (! started || length <= 0)
+    // Stopped in the count-in, or before the pre-roll was over: nothing of it is kept.
+    if (! started || startSample + length <= getKeptStart (startSample))
     {
         close (false);
         return;
@@ -821,6 +851,9 @@ void Take::end()
 
 void Take::place()
 {
+    if (! ended.has_value())
+        tellFailedWrite (0);
+
     if (! ended.has_value() || std::exchange (clipsPlaced, true))
         return;
 
@@ -839,7 +872,7 @@ void Take::place()
         place.frames = std::min<std::int64_t> (take->written, lead + length);
         place.lead = lead;
         place.firstFrame = startSample - audioShift - lead;
-        place.start = startSample;
+        place.start = getKeptStart (startSample); // the file holds the pre-roll too, before the clip's start
         place.stop = startSample + length;
         place.loop = looped;
         place.tempo = tempo; // the map its notes are placed by too
@@ -868,8 +901,7 @@ void Take::place()
     if (const auto lost = describeLost (startSample); lost.isNotEmpty() && session.onProblem != nullptr)
         session.onProblem (words::recording::partLost, lost);
 
-    if (const auto failed = describeFailedWrite (startSample); failed.isNotEmpty() && session.onProblem != nullptr)
-        session.onProblem (words::recording::stopped, failed);
+    tellFailedWrite (startSample);
 }
 
 std::vector<TrackID> Take::getTracksPlaced() const
@@ -890,10 +922,16 @@ std::vector<TrackID> Take::getTracksPlaced() const
     return tracks;
 }
 
+void Take::tellFailedWrite (std::int64_t startSample) const
+{
+    if (writeFailed.load() && session.onProblem != nullptr)
+        session.onProblem (words::recording::stopped, describeFailedWrite (startSample));
+}
+
 juce::String Take::describeFailedWrite (std::int64_t startSample) const
 {
-    if (! writeFailed.load())
-        return {};
+    if (std::all_of (audio.begin(), audio.end(), [] (const std::unique_ptr<AudioTake>& take) { return take->kept.empty(); }))
+        return juce::String (words::recording::nothingWritten);
 
     // Where the shortest file ends, in the song, as if nothing looped: the take's audio stops there (what came in first was
     // played audioShift before it came in).
@@ -966,6 +1004,11 @@ std::int64_t Take::toSample (BeatPosition beat) const
     return (std::int64_t) std::llround (tempo->toSamples (beat.inBeats()));
 }
 
+std::int64_t Take::getKeptStart (std::int64_t startSample) const
+{
+    return keepsFrom.has_value() ? std::max (startSample, toSample (*keepsFrom)) : startSample;
+}
+
 std::optional<TakeLoop> Take::getLoopInSamples() const
 {
     if (loop.has_value())
@@ -986,6 +1029,7 @@ std::vector<Take::PlayedNotes> Take::collectNotes (const PlayedEvents& events, s
     std::vector<Played> notes;
     std::vector<PlayedControl> controls;               // every one played, before the take's start too
     const auto end = startSample + length - midiShift; // what was heard last, as if nothing looped
+    const auto keptStart = getKeptStart (startSample);
     const auto early = afterJump ? (std::int64_t) 0 : roundToWhole<std::int64_t> (earlyNoteSeconds * rate);
     std::vector<int> lastValue (numControlKeys, -1);            // each controller's (by getKey()), as played last
     std::vector<std::ptrdiff_t> lastIndex (numControlKeys, -1); // and where its last one kept is in controls
@@ -994,7 +1038,8 @@ std::vector<Take::PlayedNotes> Take::collectNotes (const PlayedEvents& events, s
     // Each note played into the track, from where it was heard to where it ended, as if nothing looped; one still held
     // ends where the take does. One played a moment before the take started (a downbeat played early after the count-in,
     // or in the first samples the output's latency covers) starts where it did, as Ableton Live, Logic Pro and Cubase keep
-    // a note played just before the count-in ends. A note's end is its start's on its channel and pitch.
+    // a note played just before the count-in ends; but none played before the take was asked for in place of another, whose
+    // it was (keepFrom). A note's end is its start's on its channel and pitch.
     std::vector<int> sounding (16 * 128, -1); // by channel x 128 + pitch
 
     const auto endNote = [&notes, &sounding] (size_t key, std::int64_t at)
@@ -1022,10 +1067,10 @@ std::vector<Take::PlayedNotes> Take::collectNotes (const PlayedEvents& events, s
         {
             endNote (noteKey, at);
 
-            if (at >= startSample - early)
+            if (at >= keptStart - early && event.clock >= keepFrom)
             {
                 sounding[noteKey] = (int) notes.size();
-                notes.push_back ({ pitch, juce::jlimit (1, 127, juce::roundToInt (note.value * 127.0f)), std::max (at, startSample), end,
+                notes.push_back ({ pitch, juce::jlimit (1, 127, juce::roundToInt (note.value * 127.0f)), std::max (at, keptStart), end,
                                    (note.channel & 15) + 1 });
             }
         }
@@ -1148,7 +1193,7 @@ std::vector<Take::PlayedNotes> Take::collectNotes (const PlayedEvents& events, s
 
     if (punch.has_value())
     {
-        const auto from = std::max (startSample, toSample (punch->getStart()));
+        const auto from = std::max (keptStart, toSample (punch->getStart()));
         const auto to = std::min (end, toSample (punch->getEnd()));
         std::erase_if (notes, [from, to, early] (const Played& note) { return note.start < from - early || note.start >= to; });
 
@@ -1163,8 +1208,8 @@ std::vector<Take::PlayedNotes> Take::collectNotes (const PlayedEvents& events, s
     }
     else if (getRoundHeard (end) > 0)
     {
-        PlayedNotes before { {}, startSample, looped->start, false }, inRange { {}, looped->start, looped->end, true };
-        controlsIn (startSample, looped->start, nullptr, before);
+        PlayedNotes before { {}, keptStart, looped->start, false }, inRange { {}, looped->start, looped->end, true };
+        controlsIn (keptStart, looped->start, nullptr, before);
         controlsIn (looped->start, end, &*looped, inRange);
 
         for (auto note : notes)
@@ -1191,8 +1236,8 @@ std::vector<Take::PlayedNotes> Take::collectNotes (const PlayedEvents& events, s
     }
     else
     {
-        parts.push_back ({ std::move (notes), startSample, end, false });
-        controlsIn (startSample, end, nullptr, parts.back());
+        parts.push_back ({ std::move (notes), keptStart, end, false });
+        controlsIn (keptStart, end, nullptr, parts.back());
     }
 
     // One performance cut into parts (the part before a looped range, and the range's): where the next begins at this one's
@@ -1533,20 +1578,20 @@ std::vector<RecordingInProgress> Take::getInputsInProgress() const
     const auto [startSample, length] = *recorded;
     const auto toBeat = [this] (std::int64_t sample) { return BeatPosition::fromBeats (tempo->toBeats ((double) sample)); };
 
-    // Each armed track's input, where it was played: from where recording started to what has come in, which the input
-    // brought late by audioShift; round a looped range, once recording has gone round it, what was played before the range,
-    // whole, and this time round from the range's start; punched in, what falls in the range.
+    // Each armed track's input, where it was played: from where recording started, or its pre-roll was over, to what has come
+    // in, which the input brought late by audioShift; round a looped range, once recording has gone round it, what was played
+    // before the range, whole, and this time round from the range's start; punched in, what falls in the range.
     const auto heard = startSample + length - audioShift; // as if nothing looped
     const auto heardRound = getRoundHeard (heard);
-    auto from = startSample, to = heard;
+    auto from = getKeptStart (startSample), to = heard;
 
     if (heardRound > 0)
     {
-        if (startSample < looped->start)
+        if (from < looped->start)
             for (const auto& take : audio)
                 shown.push_back ({ .track = take->track,
                                    .source = RecordSource::input,
-                                   .range = BeatRange (toBeat (startSample), toBeat (looped->start)),
+                                   .range = BeatRange (toBeat (from), toBeat (looped->start)),
                                    .beforeLoop = true });
 
         from = looped->start;

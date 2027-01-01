@@ -9,6 +9,7 @@
     "transport.previousSection": [ "page up" ],
     "transport.nextSection": [ "page down" ],
     "transport.record": [ "R" ],
+    "transport.recordAgain": [ "alt + R" ],
     "transport.capture": [ "command + shift + C" ],
     "transport.loop": [ "L" ],
     "transport.loopSelection": [ "command + L" ],
