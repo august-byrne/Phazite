@@ -227,8 +227,9 @@ An untitled project, and any project while Auto Save is off, is autosaved into a
   properly, and it asks before it opens the project that was open then: **Open**, **Open with Plug-ins Off**, or
   **Start a New Project** ([plugin-hosting.md](plugin-hosting.md)).
 - A project with an autosave newer than its file offers the autosaved changes: **Restore**, or **Open the last
-  saved version**. An autosave that can't be read gives way to the project file, with a message that says so. The open
-  project opened again offers nothing of its own autosave, whose changes were just let go of.
+  saved version**. An autosave that can't be read gives way to the project file, with a message that says so. The
+  open project opened again offers nothing of its own autosave, whose changes were just let go of; but what a crash
+  left, and wasn't restored, is offered once more, as long as no autosave of its own has taken its place.
 - An untitled project with changes saved automatically is offered first, before anything else: **Restore** or
   **Discard them**. A sound file recorded after the last autosave that nothing in the song plays comes back on a track
   of its own. Untitled folders with nothing to restore are deleted.

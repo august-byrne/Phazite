@@ -225,8 +225,8 @@ public:
     juce::int64 getChangeCount() const noexcept { return changeCount; }
     static constexpr int backupMinutes = 10;
 
-    // When the autosave was last written, whole, for the window to say so; none since the project opened or last saved
-    // (which deletes it). Message thread only.
+    // When the autosave was last written, whole, be it the one it was restored from, for the window to say so; none since it
+    // opened as last saved, whatever a crash left there, or was last saved (which deletes it). Message thread only.
     std::optional<juce::Time> getLastAutosave() const;
 
     // Save As: saves the project as it is now, unsaved changes included, as a new project <parentFolder>/<name> with copies
@@ -309,7 +309,7 @@ private:
     // Save As goes there (Project.cpp: removeLeftoverCopies()).
     mutable BackgroundJobs leftoverRemovals { "Phazite leftover copies", 1, juce::Thread::Priority::low };
     bool changedSinceSave = false, changedSinceAutosave = false, isWriting = false;
-    juce::int64 autosavedAt = 0; // when autosave() last wrote it, in milliseconds since 1970; 0 for none
+    juce::int64 autosavedAt = 0; // when autosave(), or what it was restored from, last wrote it, in ms since 1970; 0 for none
 
     // A save in the background: the song's state it writes (SongState.h: what the writer's thread writes the tree and the
     // text of), the saved copy once it is written; and the counts of the changes as it was taken; when the project file was

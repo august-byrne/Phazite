@@ -743,7 +743,10 @@ std::unique_ptr<Project> Project::open (const juce::File& given, bool restoreAut
     std::unique_ptr<Project> project (new Project (std::move (song), projectFile));
 
     if (useAutosave)
+    {
         project->forgetSavedState(); // the restored changes aren't in the project file yet
+        project->autosavedAt = autosaveFile.getLastModificationTime().toMilliseconds();
+    }
 
     return project;
 }

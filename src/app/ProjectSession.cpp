@@ -1306,10 +1306,11 @@ void ProjectSession::saveCopyThenClose (const Ticket& closing, std::function<voi
 
 void ProjectSession::openWithRestoreQuestion (const juce::File& file, const Ticket& opening)
 {
-    // The open project opened again still has its own autosave, of the changes that were let go of as it closed: no crash's.
-    const auto isOpen = project != nullptr && project->getFile() == file;
+    // The open project opened again still has its own autosave, of the changes that were let go of as it closed. Until it has
+    // one, what is there is still what a crash left, where that was opened as last saved.
+    const auto isItsOwn = project != nullptr && project->getFile() == file && project->getLastAutosave().has_value();
 
-    if (isOpen || ! Project::hasNewerAutosave (file))
+    if (isItsOwn || ! Project::hasNewerAutosave (file))
         open (file, false, opening);
     else
         askWhetherToRestore (file, false, [this, file, asking = SessionState::move (opening, Waiting::answer)] (bool restore)
@@ -1345,6 +1346,11 @@ void ProjectSession::open (const juce::File& file, bool restoreAutosave, const T
     if (auto opened = Project::open (file, restoreAutosave, error, &notRestored))
     {
         setProject (std::move (opened));
+
+        // The project before it closed with its autosave. Where that is what this one was restored from, it is written again at
+        // once, in case Phazite stops again before the timer does it.
+        if (project->getLastAutosave().has_value() && ! Project::getAutosaveFile (file).existsAsFile())
+            project->autosaveInBackground();
 
         if (notRestored.isNotEmpty())
             showError (words::session::titles::couldntRestoreChanges, notRestored);
