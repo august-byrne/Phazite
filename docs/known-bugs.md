@@ -36,6 +36,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by a review, seen in a test, and rare in use** (2026-12-30): 309.
 - **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
 - **Seen as something else was tried, and harmless** (2026-12-31): 313 and 314.
+- **Found by reading as new features were reviewed, seen in a test, and older than them** (2027-01-01): 318 and 319.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -353,6 +354,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   it ([juce-workarounds.md](juce-workarounds.md), W103). To fix: `VersionStore::readSnapshotsIn()` passes over a time later
   than ten years past the clock, as `settleStampFloor()` does. With a test in `tests/VersionStoreTests.cpp` that reads a
   history with such a line.
+- **318. A sound swapped onto a pad goes on being named outside the project when a version is opened before the swap is
+  kept** (2027-01-01, found by reading, then seen in a test). Swap a sound of the browser's folders onto a drum pad, leave
+  the swap open, and open a version from the command search (the Versions view closes the swap first). The sound stays on
+  the pad and its copy comes into the project's `Audio` folder, but after Back to Now the pad still names the file outside
+  the project: on another computer, or once that file goes, the pad is silent, its copy unused beside it. Why:
+  `Swap::Impl::keepForAnother()` (`src/model/devices/Swap.cpp`) has the copy made in the background, and the change that
+  names it runs once it is there (`src/model/arrangement/AudioWork.cpp`), on the version shown in the song's place by then,
+  where it changes nothing. To fix: opening a version keeps the swap as its Keep button does, and waits for the copy
+  (`Swap::keep()`) before it takes the song. With a test in `tests/VersionsOpenTests.cpp` that opens a version with such a
+  swap open and reads what the pad names after Back to Now.
 
 ## Devices and playback
 
@@ -434,6 +445,17 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `goRound()` finds a round between them. To fix: the engine counts its rounds from 0 again where a jump lands
   (`Engine::takeJump()`), a place says which jump it is after (`PlayheadStamps::Stamp::run`), and a pass counts from
   there with a new one.
+- **319. A plain folder's volume turns some of what is in it twice, and some of it not at all** (2027-01-01, found by
+  reading, then measured). With a folder whose Mix as a Bus is off at -6 dB, a track in it plays 6 dB quieter, as it
+  should; a track in a bus in it, 12 dB quieter; and a track in it whose own volume is automated, as if the folder were at
+  0 dB. A plain folder's own volume can be automated, and its lane does nothing. Why: such a folder has no strip in the engine, so
+  `SongPlayer::setChannelFrom()` (`src/player/playback/SongPlayerFaders.cpp`) adds its volume to every strip under it, a
+  bus's and that of each track playing into the bus. A track's automation then takes the place of its strip's volume, the
+  folder's part with it, and `addFaderAutomation()` (`SongPlayerCurves.cpp`) looks for curves of a strip's own fader
+  alone, as the modulation does (`SongPlayer.cpp`; by reading). To fix: a strip gets a gain of its own for the plain
+  folders above it, with their curves and their modulation, beside its volume in the engine's channel, and only for the
+  folders that no channel its sound goes on into (`findOutput()`) is in too. With tests in `tests/EnginePlaybackTests.cpp`
+  of each case here.
 
 ## Notes and clips
 

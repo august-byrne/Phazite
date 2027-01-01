@@ -23,11 +23,20 @@
 #include <deque>
 #include <optional>
 
+namespace phazite::ui
+{
+class GenreGuidePanel;
+class SoundGeneratorPanel;
+} // namespace phazite::ui
+
 namespace phazite
 {
 class AiControl;
-class GenreGuideWindow;
 struct Progression;
+struct SideWindowSurroundings;
+
+template <typename Panel>
+class SideWindow;
 
 // Phazite's one window: the AppShell, whose title bar shows this window's menus. It also owns the dialogs, the devices'
 // windows, and the computer keyboard, which plays notes while this window has the keyboard focus. Renders (a freeze, a
@@ -42,7 +51,7 @@ struct MainWindowSurroundings
     std::function<void()> quit {}; // null: the application's systemRequestedQuit(), which asks to save first (Main.cpp)
     std::function<juce::Array<juce::Rectangle<int>>()> screens {}; // the screens' areas for windows; null: the desktop's
     std::function<bool()> isInFront {}; // the user is at Phazite, for a question that comes by itself; null: the system says
-    // What makes the peer of a window it opens that is no dialog, the Genre Guide's; null: the system's.
+    // What makes the peer of a window that stands beside it (SideWindow.h); null: the system's.
     std::function<juce::ComponentPeer*(juce::Component&, const juce::DesktopWindowOptions&)> createPeer {};
 };
 
@@ -126,10 +135,16 @@ private:
     PluginWindowServices pluginWindowServices;    // what the devices' windows work with
     ui::WindowServices windowServices;            // what the controls in this window, and in its panels' own windows, ask of it
     std::unique_ptr<DeviceWindows> deviceWindows; // the open project's devices' windows, which use the keys above
-    std::unique_ptr<GenreGuideWindow> genreGuide; // once it was shown: it stays, hidden, as it was left; it uses the keys above too
-    ui::ClipWaveforms clipWaveforms;              // the audio clips' waveforms in the shell's views, and their files' levels
-    ui::AppShell* shell = nullptr;                // owned by the window as its content
-    ui::LinuxWindow onLinux { *this };            // what Windows does by itself, with the title bar and the taskbar
+
+    // The windows that stand beside this one (SideWindow.h), each once it was shown: it stays, hidden, as it was left, and it
+    // uses the keys above too.
+    std::unique_ptr<SideWindow<ui::GenreGuidePanel>> genreGuide;
+    std::unique_ptr<SideWindow<ui::SoundGeneratorPanel>> soundGenerator;
+    SideWindowSurroundings getSideWindowSurroundings();
+
+    ui::ClipWaveforms clipWaveforms;   // the audio clips' waveforms in the shell's views, and their files' levels
+    ui::AppShell* shell = nullptr;     // owned by the window as its content
+    ui::LinuxWindow onLinux { *this }; // what Windows does by itself, with the title bar and the taskbar
 
     // Which version of the song each mix is that goes to a share link, for what its listeners write about it.
     SharedVersions sharedVersions { session.getContext(), services.songLinks };
@@ -190,9 +205,11 @@ private:
     void showCleanUp();      // Clean Up Unused Audio..., for the open project
     void showProgressions(); // the chord progressions, for the open project's chord lane
     void showProgressions (const juce::String& genre, const Progression& selected); // at one of a genre's
-    void showGenreGuide(); // how a genre's songs are usually built (GenreGuideWindow.h), beside the song
-    void showAbout();      // Phazite's version, license and notices (ui/shell/AboutPanel.h)
-    void showSentUsage();  // the usage numbers sent last, word for word
+    void showGenreGuide();     // how a genre's songs are usually built (ui/shell/GenreGuidePanel.h), beside the song
+    void showSoundGenerator(); // drum sounds, a set at a time (ui/shell/SoundGeneratorPanel.h), beside the song
+    void stopSoundGenerator(); // what it plays, and what it tries in the song, which goes back
+    void showAbout();          // Phazite's version, license and notices (ui/shell/AboutPanel.h)
+    void showSentUsage();      // the usage numbers sent last, word for word
 
     // The Updates window (ui/shell/UpdatePanel.h), which looks for a newer release unless one was found already; Install and
     // Restart in it saves the project if the user wants, starts the installer, and quits.

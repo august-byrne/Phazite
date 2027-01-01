@@ -17,6 +17,7 @@
 #include "services/Settings.h"
 #include "services/Sharing.h"
 #include "services/SongLinks.h"
+#include "services/SoundGenerator.h"
 #include "services/SoundPack.h"
 #include "services/Updates.h"
 #include "services/UsageNumbers.h"
@@ -30,7 +31,8 @@ struct AppServicesOptions
     bool settingsInMemory = false;                                 // for tests: nothing is read from or written to Phazite.settings
     juce::File packsFolder = SoundPack::getDefaultPacksFolder();   // where the sound packs are installed
     juce::File presetsFolder = Library::getDefaultPresetsFolder(); // where the user's presets are saved
-    juce::File factoryPresetsFolder = Library::getDefaultFactoryPresetsFolder(); // the presets that come with Phazite
+    juce::File generatedSoundsFolder = SoundGenerator::getDefaultFavoritesFolder(); // where generated sounds made favorites go
+    juce::File factoryPresetsFolder = Library::getDefaultFactoryPresetsFolder();    // the presets that come with Phazite
     // Phazite's own packs' releases, downloaded when the user asks; the catalogue's sound packs (pluginInstalls') follow them.
     std::vector<SoundPack::Release> soundPackReleases = SoundPack::getPinnedReleases();
     Download::Opener packsOpener {};    // for tests: a stand-in for the web that the packs download through (none: the web)
@@ -76,6 +78,8 @@ struct AppServices
     ModelStore models;             // the models Phazite can download when the user asks
     ModelRunner modelRunner;       // what runs them, on a thread of its own
     Library library;               // what the browser and the plug-in picker show
+
+    SoundGenerator soundGenerator; // the sets of drum sounds made in this run, whose favorites the library stars
 
     // The library's packs as the list of sound packs grows.
     struct PacksFollower;

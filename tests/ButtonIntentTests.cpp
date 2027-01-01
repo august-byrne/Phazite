@@ -5,8 +5,9 @@
 // pages, the pack's card, and every device editor in the Devices view, each of its page and part tabs in turn. What the
 // window holds hidden is walked too (the transport's tempo-stretch panel). The cards, the dialogs and the panels made apart
 // are walked by their own tests: the settings card, the welcome window, About, New Project, the command palette, Clean Up,
-// the notices, the shortcuts editor, the export window, the progress panel, the progressions panel, the plug-in picker, the
-// Updates window, a device notice and the lesson card (SettingsModalTests.cpp, WelcomeTests.cpp... LessonsTests.cpp).
+// the notices, the shortcuts editor, the export window, the progress panel, the progressions panel, the sound generator,
+// the plug-in picker, the Updates window, a device notice and the lesson card (SettingsModalTests.cpp, WelcomeTests.cpp...
+// LessonsTests.cpp).
 #include "AppScreen.h"
 #include "ButtonIntentWalk.h"
 #include "InstrumentFiles.h"

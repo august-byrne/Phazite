@@ -1533,10 +1533,16 @@ juce::Result Project::finishMoveTo (const juce::File& copy, const juce::File& fo
         return placed;
 
     const auto oldFile = file;
+    const auto oldAudioFolder = getAudioFolder();
     setFile (folder.getChildFile (folder.getFileName() + fileExtension));
 
     if (const auto result = save(); result.failed())
     {
+        // A sound the save brought in, as it kept what was tried first (Swap), stays with the song, which names it now.
+        for (const auto& sound : getAudioFolder().findChildFiles (juce::File::findFiles, false))
+            if (const auto kept = oldAudioFolder.getChildFile (sound.getFileName()); ! kept.exists() && oldAudioFolder.createDirectory())
+                sound.copyFileTo (kept);
+
         setFile (oldFile);
         folder.deleteRecursively(); // so that the name can be tried again
         return result;
@@ -1565,6 +1571,12 @@ bool Project::hasTakesLeft() const
 {
     jassert (isMainThread());
     return std::any_of (takesLeft.begin(), takesLeft.end(), [] (const juce::File& journal) { return journal.existsAsFile(); });
+}
+
+bool Project::hasKeptSounds() const
+{
+    jassert (isMainThread());
+    return getGeneratedFolder().getNumberOfChildFiles (juce::File::findFiles, "*.wav") > 0;
 }
 
 void Project::setFile (const juce::File& newFile)

@@ -22,6 +22,9 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
   Phazite hears in the clip into a MIDI clip on a new track, which a Synth plays; the second names its chords in the
   chord lane. A model called Basic Pitch does the hearing, on your computer. Phazite downloads it when you first use
   either, after you have read what it was trained on and accepted its license.
+- **The Sound Generator** (2027-01-01), **Add > Sound Generator**: drum sounds made a set at a time, from words such as
+  "punchy dark kick". You hear each by itself or in your beat, keep the ones you like, and ask for more like one of them.
+  An AI you let into Phazite can make them too.
 
 ## Stems on a share link, 2027-01-01
 

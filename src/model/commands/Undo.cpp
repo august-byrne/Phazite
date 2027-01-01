@@ -105,7 +105,13 @@ void undo (Song& song)
         return; // a trial holds the history (Trial::holdHistory())
 
     auto& history = song.getHistory();
+    const auto steps = history.countDone();
     Trial::keepOpenTrial (song);
+
+    // What was tried put back instead, as it couldn't be kept (a file Swap can't copy): undone with that, not the step before it.
+    if (history.countDone() < steps)
+        return;
+
     history.noteMoveByHand();
     history.undoStep();
 }

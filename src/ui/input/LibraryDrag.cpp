@@ -49,6 +49,13 @@ juce::var toDragDescription (const LibraryItem& item)
     return juce::var (object);
 }
 
+juce::var makeFileDrag (const juce::File& file)
+{
+    auto* object = new juce::DynamicObject();
+    object->setProperty ("file", file.getFullPathName());
+    return juce::var (object);
+}
+
 std::optional<juce::File> getDraggedFile (const juce::var& description)
 {
     const auto path = description.getProperty ("file", {}).toString();

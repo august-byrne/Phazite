@@ -304,8 +304,9 @@ The window's content and everything around the views.
 | `ProgressPanel.*` | The progress window: what is in progress (a render such as a freeze or a bounce, or a wait), naming a plug-in a render has waited for as long as a hang takes. |
 | `CleanUpPanel.*` | The window of Clean Up Unused Audio. |
 | `ProgressionsPanel.*` | The Chord Progressions window. |
-| `GenreGuidePanel.*` | The Genre Guide: how a genre's songs are usually built (the outlines' tempo, parts and sections) and the chord progressions common in them, to look up and hear; its two buttons hand what the user chose to the window it is in (`src/app/GenreGuideWindow.h`). |
+| `GenreGuidePanel.*` | The Genre Guide: how a genre's songs are usually built (the outlines' tempo, parts and sections) and the chord progressions common in them, to look up and hear; its two buttons hand what the user chose to the window it is in (`src/app/SideWindow.h`). |
 | `OutlineStrip.*` | A song outline's sections drawn along the song, each as wide as it is long and as tall as its energy, as the Genre Guide shows them. |
+| `SoundGeneratorPanel.*` | The Sound Generator, in a window of the same kind: the words or the list and switches a set is made from, and its sounds as cards, each played, tried on the selected drum track's pad, dragged, kept, starred, locked or varied. |
 | `AboutPanel.*` | The About window: Phazite's version, copyright and the notice its licence asks for, and every licence it ships, from the model's `src/model/engine/AppInfo.h`. |
 | `ModelPanel.*` | The window of a model Phazite can download (`services/ModelStore.h`): its size, licence and notice, what it was trained on, how it stands, and Accept the License, Download, Cancel or Try Again; and how a model stands in a sentence, for its settings' row too (`describeModelState()`); what asked for the model goes on once it is there (`onInstalled`). |
 | `AudioToMidiPanel.*` | Convert to MIDI's window: how readily a note is heard, the shortest one kept, and pitch bends or none. |

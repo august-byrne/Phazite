@@ -157,6 +157,15 @@ piano or a guitar.
 | MH3 | **Convert to MIDI...** and **Detect Chords** on the chords' clip | The notes are mostly right, and the chord lane names the chords you played, where they change | | |
 | MH4 | Settings > Models: **Remove**, then **Detect Chords** again with the network off | The model's window comes back and asks for no second Accept; the download says in words what is wrong, and **Try Again** works once the network is on | | |
 
+## With the Sound Generator
+
+| # | Do | Right when | From | Checked on |
+|---|---|---|---|---|
+| SG1 | **Add > Sound Generator**: type "punchy dark kick", press **Generate** and click each sound. Then make "glassy kick" | Five kicks are heard, no two alike, none silent, none with a click at its start or its end; for the second the window says that glassy wasn't used | | |
+| SG2 | Play a beat on a track with a drum sampler, select the track, switch on **Try on**, and click through the sounds. **Keep** one, then press **Ctrl+Z** | Each kick is heard in the beat as you click it; Ctrl+Z brings the old one back | | |
+| SG3 | Drag a sound onto one of the drum sampler's pads, and onto a track | It lands where you dropped it | | |
+| SG4 | **Star** a sound and look in the browser's **Favorites**; close Phazite and start it again | It is there both times, and plays | | |
+
 ## With an AI (AI Control and the AI Assistant)
 
 An AI's changes go on a branch of their own ([AI Control](guide/ai-control.md), [AI Assistant](guide/ai-assistant.md)).
@@ -165,7 +174,7 @@ Ollama, a key of one provider. The models must use tools (Qwen3 8B does).
 
 | # | Do | Right when | From | Checked on |
 |---|---|---|---|---|
-| AC1 | Settings > AI Control: turn **AI Control** on and press **Copy Setup**. In LM Studio's **Program** tab, **Install > Edit mcp.json**, paste it, load a model and ask: "Add a track called Bass and write a C minor bass line into it" | Windows asks nothing about its firewall; LM Studio lists Phazite's 36 tools; the transport bar says that LM Studio is editing; the track and its notes are on a branch named LM Studio and the time, and main is as it was | | |
+| AC1 | Settings > AI Control: turn **AI Control** on and press **Copy Setup**. In LM Studio's **Program** tab, **Install > Edit mcp.json**, paste it, load a model and ask: "Add a track called Bass and write a C minor bass line into it" | Windows asks nothing about its firewall; LM Studio lists Phazite's 37 tools; the transport bar says that LM Studio is editing; the track and its notes are on a branch named LM Studio and the time, and main is as it was | | |
 | AC2 | Press **Stop** in the transport bar and ask for another change, then ask again in a new chat; press **Continue** and ask once more. Switch to main and **Merge Branch...** the AI's; in another try, **Delete Branch...** it | The model says in both chats that it was stopped; after Continue its change goes on the same branch, whose version says **Made by** LM Studio; main has the changes only once they are merged | | |
 | AC3 | Put what Copy Setup copied into a folder's `.mcp.json`, start Claude Code there, and ask it to set the tempo to 124 and add a section called Chorus at bar 9 | `/mcp` shows phazite connected; both are in the song, on a branch named Claude Code and the time | | |
 | AC4 | With Ollama running and a model downloaded: the speech bubble at the left, **Choose a Model...**, **Provider** Ollama. Ask for the bass line of AC1 and play the song; then ask for drums, and press **Stop** while it answers | The settings open at AI Assistant and find the model; the answer shows as it is written, with a line for each command; the bass plays; Stop ends the answer at once, and the next message is answered | | |

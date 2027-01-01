@@ -225,7 +225,7 @@ then closes it. Opened again, it is where it was, at the genre looked at last.
 - `src/model/arrangement/Outlines.h`, `internal/Outlines.h`: outlines and applying one;
   `resources/outlines/*.outline.json`.
 - `src/ui/shell/GenreGuidePanel.h`, `OutlineStrip.h`: the Genre Guide and its picture of a song's sections;
-  `src/app/GenreGuideWindow.h`: its window; `findCommonProgressions()` (`src/model/chords/Progressions.h`): a genre's
+  `src/app/SideWindow.h`: its window; `findCommonProgressions()` (`src/model/chords/Progressions.h`): a genre's
   progressions.
 - Tests: `tests/WelcomeTests.cpp`, `NewProjectTests.cpp` (outlines too), `SectionTests.cpp` (the outlines and applying
   them), `GenreGuideTests.cpp`, `MainWindowTests.cpp` (the Genre Guide's window), `GuideTests.cpp`, `LessonsTests.cpp`,

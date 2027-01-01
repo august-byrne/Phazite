@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainWindow.h"
-#include "GenreGuideWindow.h"
+#include "SideWindow.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/Outlines.h"
 #include "model/arrangement/SongSelection.h"
@@ -18,6 +18,7 @@
 #include "player/project/SharedSong.h"
 #include "player/project/internal/Export.h"
 #include "player/project/internal/SharedSong.h"
+#include "services/SoundGenerator.h"
 #include "ui/components/DialogKeys.h"
 #include "ui/components/ParameterText.h"
 #include "ui/components/WindowFrame.h"
@@ -29,10 +30,12 @@
 #include "ui/shell/CleanUpPanel.h"
 #include "ui/shell/CrashReportPanel.h"
 #include "ui/shell/ExportPanel.h"
+#include "ui/shell/GenreGuidePanel.h"
 #include "ui/shell/ModelPanel.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/ProgressionsPanel.h"
 #include "ui/shell/SharedSongsPanel.h"
+#include "ui/shell/SoundGeneratorPanel.h"
 #include "ui/shell/UpdatePanel.h"
 #include "ui/shell/UsagePanels.h"
 #include "ui/theme/Icons.h"
@@ -296,6 +299,7 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     session.onAutoSaveChanged = [this] (bool on) { services.settings.set (Settings::autoSave, on); };
     session.onExport = [this] { showExport(); };
     session.onCleanUpAudio = [this] { showCleanUp(); };
+    session.onProjectLeaving = [this] { stopSoundGenerator(); };
     session.onProjectClosing = [this]
     {
         delete exportWindow.getComponent();       // its export holds the song
@@ -306,6 +310,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
         delete audioToMidiWindow.getComponent();  // it is about one of that project's clips
         deviceWindows->closeAll();                // storing what their plug-ins changed into the song
         services.songLinks.setProjectFile ({});   // once no window sends its song anywhere
+
+        stopSoundGenerator(); // its window stays, with its sounds
     };
     session.onProjectChanged = [this]
     {
@@ -350,6 +356,7 @@ MainWindow::~MainWindow()
     services.updates.removeChangeListener (this);
     services.crashReports.onSent = nullptr;
     audioToMidi = nullptr; // what it listens to stops, and its hold of the window goes
+    session.onProjectLeaving = nullptr;
     session.onProjectClosing = nullptr;
     session.onProjectChanged = nullptr;
     session.onNotice = nullptr;
@@ -383,6 +390,7 @@ MainWindow::~MainWindow()
     delete sharedSongsWindow.getComponent(); // and this one to the sharing
     delete sentUsageWindow.getComponent();
     delete audioToMidiWindow.getComponent();
+    soundGenerator = nullptr; // putting back what it tries in the song
     genreGuide = nullptr;
     deviceWindows = nullptr;
 
@@ -727,6 +735,16 @@ void MainWindow::addCommands()
                     .description = words::commands::section::genreGuide::description,
                     .synonyms = phazite::splitSynonyms (words::commands::section::genreGuide::synonyms),
                     .perform = [this] { showGenreGuide(); } });
+
+    addSoundGeneratorCommands (registry, services.soundGenerator, session.getContext()); // sound.generate
+
+    registry.add ({ .id = "sound.generator",
+                    .name = words::commands::sound::generator::name,
+                    .category = categories::browser,
+                    .description = words::commands::sound::generator::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::sound::generator::synonyms),
+                    .perform = [this] { showSoundGenerator(); },
+                    .isEnabled = [this] { return session.getContext().hasProject(); } });
 
     registry.add ({ .id = "input.computerKeyboard",
                     .name = words::commands::input::computerKeyboard::name,
@@ -1438,12 +1456,17 @@ void MainWindow::showProgressions (const juce::String& genre, const Progression&
     }
 }
 
+SideWindowSurroundings MainWindow::getSideWindowSurroundings()
+{
+    return { .mainWindow = *this, .screens = getScreens(), .keys = pluginKeys, .createPeer = surroundings.createPeer };
+}
+
 void MainWindow::showGenreGuide()
 {
     if (genreGuide == nullptr)
     {
-        genreGuide = std::make_unique<GenreGuideWindow> (session.getContext(), *services.previewer, *this, getScreens(), pluginKeys,
-                                                         surroundings.createPeer);
+        genreGuide = std::make_unique<SideWindow<ui::GenreGuidePanel>> (
+            words::commands::section::genreGuide::name, getSideWindowSurroundings(), session.getContext(), *services.previewer);
         auto& panel = genreGuide->getPanel();
         panel.onUseSections = [this] (const Outline& outline) { commands.invoke (getOutlineCommandID (outline.id)); };
         panel.onUseProgression = [this] (const Progression& progression, const juce::String& genre)
@@ -1451,6 +1474,22 @@ void MainWindow::showGenreGuide()
     }
 
     genreGuide->show();
+}
+
+void MainWindow::stopSoundGenerator()
+{
+    if (soundGenerator != nullptr)
+        soundGenerator->getPanel().stop();
+}
+
+void MainWindow::showSoundGenerator()
+{
+    if (soundGenerator == nullptr)
+        soundGenerator = std::make_unique<SideWindow<ui::SoundGeneratorPanel>> (
+            words::commands::sound::generator::name, getSideWindowSurroundings(), session.getContext(), services.soundGenerator,
+            services.settings, *services.previewer);
+
+    soundGenerator->show();
 }
 
 void MainWindow::showWelcomeOnFirstRun()
@@ -1940,6 +1979,10 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             // show.
             menu.addSeparator();
             add (menu, { "chords.progressions", "transport.addTempoChange", "transport.addTimeSignatureChange" });
+
+            // And new drum sounds, for a track or a pad.
+            menu.addSeparator();
+            add (menu, { "sound.generator" });
             break;
         }
 

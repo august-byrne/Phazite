@@ -21,9 +21,18 @@ class ProjectContext;
 class Swap
 {
 public:
+    // What it tries: files that stay where they are (the browser's), or small ones made only to be tried, which go again (the
+    // sound generator's). One of those is copied into the project at once as it is kept, by keep() or by what else changes the
+    // song, so that neither the song nor its history names it from then on; one that can't be copied is put back.
+    enum class Tries
+    {
+        files,
+        passingFiles
+    };
+
     // A drum sampler's pad (from 0), or with pad -1 one of Phazite's own devices, of the open project. Nothing changes until
     // something is tried. Closed from the start for a device that isn't there, or isn't one of those.
-    Swap (ProjectContext&, DeviceID, int pad = -1);
+    Swap (ProjectContext&, DeviceID, int pad = -1, Tries = Tries::files);
     ~Swap(); // puts the old one back, unless it was kept
 
     // Until it is kept or put back, something else kept what it tried, its device went, or another project opened.
@@ -53,6 +62,9 @@ public:
     // is kept; no other swap opens for the song meanwhile. False when it was kept at once (afterwards isn't called).
     bool keep (std::function<void()> afterwards = nullptr);
     void putBack();
+
+    // Whether what it tried was kept, by keep() or as something else changed the song.
+    bool wasKept() const;
 
     struct Impl;
 

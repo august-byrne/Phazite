@@ -454,6 +454,7 @@ private:
         options.settingsInMemory = true;
         options.packsFolder = smokeTestFolder.getChildFile ("Sounds");
         options.presetsFolder = smokeTestFolder.getChildFile ("Presets");
+        options.generatedSoundsFolder = smokeTestFolder.getChildFile ("Generated Sounds");
         options.updatesFolder = smokeTestFolder.getChildFile ("Updates");
         options.sharedSoundsFolder = smokeTestFolder.getChildFile ("Shared Songs");
         options.usageFolder = smokeTestFolder.getChildFile ("Usage Numbers");

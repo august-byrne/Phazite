@@ -205,6 +205,7 @@ struct Previewer::Impl : private juce::Timer
     std::shared_ptr<const StretchedLoop> loop; // a loop's sound, stretched to the project's tempo, which its plan reads
     juce::File file;                           // the file it plays, or none for a sound made in memory
     bool hasSound = false;                     // from play() or playSound() until stop()
+    int playNumber = 0;                        // one more with each of those, and with each stop
     double lengthBeats = 0.0;                  // where the sound ends, in its plan's beats: a loop's length
     bool inTime = false;
     bool repeating = false;
@@ -401,7 +402,8 @@ void Previewer::keepInTime (const ProjectContext& context)
 
 void Previewer::stop()
 {
-    impl->release();
+    impl->release(); // play() and playSound() begin so too
+    ++impl->playNumber;
     impl->file = juce::File();
     impl->hasSound = false;
     impl->loop = nullptr;
@@ -425,6 +427,11 @@ bool Previewer::isPlaying() const
 juce::File Previewer::getFile() const
 {
     return impl->file;
+}
+
+int Previewer::getPlayNumber() const noexcept
+{
+    return impl->playNumber;
 }
 
 bool Previewer::isInTime() const noexcept

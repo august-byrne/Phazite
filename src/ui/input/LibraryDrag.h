@@ -12,6 +12,10 @@ namespace phazite::ui
 // An item dragged from the browser: its description says what it is, so that whatever it is dropped on can tell (a file,
 // by its path, or a device, by which plug-in it is), without asking the library.
 juce::var toDragDescription (const LibraryItem&);
+
+// A file dragged from elsewhere in Phazite (the sound generator's, made for the drag), dropped as one of the browser's is, but
+// no item of the library's: without a key (getDraggedKey()), so that the browser's Recent doesn't list it.
+juce::var makeFileDrag (const juce::File&);
 std::optional<juce::File> getDraggedFile (const juce::var& description);
 std::optional<DeviceType> getDraggedDevice (const juce::var& description);
 std::optional<juce::File> getDraggedPreset (const juce::var& description);     // a dragged file that is a preset

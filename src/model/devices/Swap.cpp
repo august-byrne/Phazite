@@ -69,6 +69,14 @@ namespace
         return outside;
     }
 
+    // Whether a device's sounds name a file by where it is outside the project's folder, whether or not it is still there.
+    bool namesOutside (const Song& song, DeviceID id, const juce::File& file)
+    {
+        const auto sounds = getSounds (song, id);
+        return std::any_of (sounds.begin(), sounds.end(),
+                            [&file] (const auto& sound) { return isWholePath (sound.second) && readSongPath (sound.second) == file; });
+    }
+
     // Those of them brought into the project (bringFilesIntoProject(), Import.h) each named by its copy, which
     // copyIntoProject() finds without reading, in the caller's undo step; one whose copy failed by where it is, as the song
     // names a file (getProjectPath(): "~/" under the user's home folder), never by a full path that names the user.
@@ -86,12 +94,13 @@ namespace
 //==============================================================================
 struct Swap::Impl : private juce::Timer
 {
-    Impl (ProjectContext& c, DeviceID d, int p)
+    Impl (ProjectContext& c, DeviceID d, int p, Tries tries)
         : context (c),
           song (findSong (c)),
           device (d),
           pad (p),
-          projectNumber (c.getProjectNumber())
+          projectNumber (c.getProjectNumber()),
+          triesPassing (tries == Tries::passingFiles)
     {
         getOpen().push_back (this);
     }
@@ -142,10 +151,11 @@ struct Swap::Impl : private juce::Timer
         if (trial == nullptr)
             return;
 
-        if (auto* s = getSong(); s != nullptr && trial->hasChanges())
+        if (auto* s = getSong(); s != nullptr && trial->hasChanges() && bringPassingIn (*s))
         {
             trial->apply ([this, s] { copyFilesIn (*s, device, brought); });
             trial->keep (getStepName());
+            wasKept = true;
         }
         else
         {
@@ -155,6 +165,17 @@ struct Swap::Impl : private juce::Timer
         end();
     }
 
+    // The file made only to be tried copied into the project, in the trial's own step, and the sound named by its copy, if
+    // that is what it tries: false where it can't be copied. At once, as it is small and may be gone by the next message.
+    bool bringPassingIn (Song& s)
+    {
+        if (! triesPassing)
+            return true;
+
+        trial->apply ([this, &s] { copyFilesIn (s, device, juce::Array<juce::File> (tried)); });
+        return ! namesOutside (s, device, tried);
+    }
+
     // Kept first as another change begins (Trial's keepFirst): at once, so its sounds as tried, by their full paths outside
     // the project, as a sound that couldn't be copied is kept (no copy made there, on the message thread: known bug 183).
     // They are copied in the background then, and named by their copies once they are, as a step of its own.
@@ -162,13 +183,14 @@ struct Swap::Impl : private juce::Timer
     {
         auto* s = getSong();
 
-        if (trial == nullptr || s == nullptr || ! trial->hasChanges())
+        if (trial == nullptr || s == nullptr || ! trial->hasChanges() || ! bringPassingIn (*s))
         {
             putBack();
             return;
         }
 
         trial->keep (getStepName());
+        wasKept = true;
         end();
 
         const auto outside = findFilesOutside (*s, device);
@@ -257,11 +279,13 @@ struct Swap::Impl : private juce::Timer
     const DeviceID device;
     const int pad;
     const int projectNumber;
+    const bool triesPassing; // files that go again (Swap::Tries)
     std::unique_ptr<Trial> trial;
     juce::File tried;
     juce::String oldName;
     TrackID noteTrack; // the track an instrument's note plays on, until it stops
     bool ended = false;
+    bool wasKept = false;             // what it tried (Swap::wasKept())
     bool heldBack = false;            // closed from the start, as another's keep was under way (Swap::isHeldBack())
     bool keeping = false;             // its sounds being copied into the project, to keep once they are (Swap::keep())
     juce::Array<juce::File> brought;  // those copied in for its keep
@@ -269,8 +293,8 @@ struct Swap::Impl : private juce::Timer
 };
 
 //==============================================================================
-Swap::Swap (ProjectContext& context, DeviceID device, int pad)
-    : impl (std::make_shared<Impl> (context, device, pad))
+Swap::Swap (ProjectContext& context, DeviceID device, int pad, Tries tries)
+    : impl (std::make_shared<Impl> (context, device, pad, tries))
 {
     auto* song = impl->getSong();
 
@@ -378,6 +402,12 @@ bool Swap::keep (std::function<void()> afterwards)
     if (! isOpen())
         return false;
 
+    if (impl->triesPassing)
+    {
+        impl->keep();
+        return false;
+    }
+
     // The sounds it tried by their full paths, copied into the project in the background first, as a sound put on a pad is
     // (known bug 123): kept once they are, its trial open meanwhile, input held; put back if that is cancelled.
     auto& song = *impl->getSong();
@@ -424,6 +454,11 @@ void Swap::putBack()
         impl->putBack();
     else
         impl->end();
+}
+
+bool Swap::wasKept() const
+{
+    return impl->wasKept;
 }
 
 //==============================================================================

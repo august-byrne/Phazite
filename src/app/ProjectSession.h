@@ -54,6 +54,10 @@ public:
     Selection& getSelection() noexcept { return phazite::getSelection (context); }
     RangeSelection& getRangeSelection() noexcept { return phazite::getRangeSelection (context); }
 
+    // The open project is asked to close, or is about to be copied elsewhere, nothing of it saved yet: put back what is only
+    // tried in its song.
+    std::function<void()> onProjectLeaving;
+
     std::function<void()> onProjectClosing;  // the open project is about to close, still open: let go of what holds its song
     std::function<void()> onProjectChanged;  // another project is open now (or none), or it was saved
     std::function<void()> onExport;          // shows the export window (the main window's), for Export Song

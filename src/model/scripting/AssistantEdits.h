@@ -17,9 +17,9 @@
 
 namespace phazite
 {
-// Runs a command for an AI: one that only reads (Command::readsOnly) or only plays (Command::leavesSong) at once, wherever
-// the song is, unless a call of the same AI's runs or waits before it, which it follows in order; a change only on the AI's
-// own branch, so that nothing an AI does lands on the user's work:
+// Runs a command for an AI: one that only reads (Command::readsOnly) or leaves the song as it is (Command::leavesSong) at
+// once, wherever the song is, unless a call of the same AI's runs or waits before it, which it follows in order; a change
+// only on the AI's own branch, so that nothing an AI does lands on the user's work:
 // - An AI is known by its name, not by its session: an app that connects again, or a second chat in it, goes on with the
 //   same edit.
 // - Its first change makes the branch: refused where the project keeps no versions (it was never saved, and saving asks

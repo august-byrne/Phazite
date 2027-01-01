@@ -21,6 +21,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/versions/VersionsModel.h"
 #include "player/engine/internal/EngineContext.h"
+#include "services/SoundGenerator.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/KeyDispatcher.h"
@@ -51,6 +52,7 @@ struct AppScreen
                          { .user = {}, .factory = getFactoryPresetsFolder() });
         session.addCommands (registry, progressHost);
         shell.addCommands (registry);
+        addSoundGeneratorCommands (registry, services.soundGenerator, session.getContext());
         keyboard.leaveKeysOf (&commands); // as MainWindow does
 
         session.chooseSaveFile = [] (const juce::File& suggested, std::function<void (const juce::File&)> callback)
@@ -82,6 +84,7 @@ struct AppScreen
                            { .settingsInMemory = true,
                              .packsFolder = temp.folder.getChildFile ("Packs"),
                              .presetsFolder = temp.folder.getChildFile ("Presets"),
+                             .generatedSoundsFolder = temp.folder.getChildFile ("Generated Sounds"),
                              .soundPackReleases = packReleases,
                              .packsOpener = packServer.getOpener(),
                              .packsDiscard = phazite::PluginInstalls::deleteInstead,

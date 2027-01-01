@@ -39,6 +39,8 @@ namespace
     static_assert (Settings::undoSteps.range.contains (Settings::undoSteps.defaultValue));
     static_assert (Settings::audioToMidiSensitivity.range.contains (Settings::audioToMidiSensitivity.defaultValue));
     static_assert (Settings::audioToMidiShortest.range.contains (Settings::audioToMidiShortest.defaultValue));
+    static_assert (Settings::soundsPerSet.range.contains (Settings::soundsPerSet.defaultValue));
+    static_assert (Settings::soundsNextSeed.range.contains (Settings::soundsNextSeed.defaultValue));
 } // namespace
 
 Settings::Settings (juce::PropertiesFile* propertiesFile)

@@ -441,8 +441,8 @@ and Save Version is naming a point of it. In the code and the format they are Lo
 never says so.
 
 - **When:** as the project opens with changes since its last version ("As opened"); every 10 minutes while the song
-  changes ("Auto-saved"), never while it records; and before what makes the song another: a restore, Discard All
-  Changes, a merge taken, Cancel Merge, an automatic save restored, a version opened.
+  changes ("Auto-saved"), never while it records or a swap has tried something; and before what makes the song another: a
+  restore, Discard All Changes, a merge taken, Cancel Merge, an automatic save restored, a version opened.
 - **What it costs:** one is taken only when the song differs from the one before it, and is stored as versions are, so
   it costs what changed.
 - **Where they show:** in the History, in grey: a ring in its branch's column, a clock, why it was taken, and its branch

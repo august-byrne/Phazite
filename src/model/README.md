@@ -241,6 +241,17 @@ The chord lane, a guide the playlist shows while the song has chords.
 | `ChordModel.h` | The lane as the UI reaches it: its chords, keys and the progressions laid on it. |
 | `internal/Chords.h` | The lane's chords and keys in the song, an area of its values (`base/internal/ChordLaneValue.h`, `ChordLaneArea.h`). What reads them reads the value (`getChordLaneValue()`, `getLaneChords()`, `getLaneKeys()`, `hasLaneChordAt()`), and whether the song has a lane at all (`hasChordLane()`: its CHORDLANE, which the edit that writes the first chord or key adds in its step); every edit works the next value out and sets it once; a version's lane or a merge's choice made the song's (`makeChordLaneAs()`, `chooseChordLaneClash()`, `versions/internal/AreaClashes.h`); the chords a time edit copies as values (`LaneCopy`). |
 
+## generator/
+
+The sound generator's engine: drum sounds made a set at a time from words, a seed and the drums' recipes (`src/devices/drums/DrumRecipe.h`).
+
+| File | What it holds |
+|---|---|
+| `SoundWords.h` | The words the generator knows, a table: `readSoundWords()` gives the drum and the characters a text names, and the words nothing came of; and the kinds', characters' and traits' names. |
+| `SoundSets.h` | `makeSoundSet()`: a set drawn from the characters' ranges or around a sound, by a seed, with what is locked and held, fitted to a key and a beat, weak sounds drawn again. The same request gives the same set. |
+| `SoundRecipes.h` | A recipe as a record, in words, and in the comment of the sound's own WAV file; and the file saved in the project's `Generated` folder or another. |
+| `SoundTarget.h` | The pad of the selected track's drum sampler that a sound is tried on. |
+
 ## mixer/
 
 | File | What it holds |

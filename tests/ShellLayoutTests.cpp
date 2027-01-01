@@ -159,6 +159,7 @@ struct SavedLayoutScreen
                                     { .settingsInMemory = true,
                                       .packsFolder = temp.folder.getChildFile ("Packs"),
                                       .presetsFolder = temp.folder.getChildFile ("Presets"),
+                                      .generatedSoundsFolder = temp.folder.getChildFile ("Generated Sounds"),
                                       .modelsFolder = temp.folder.getChildFile ("Models"),
                                       .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"),
                                                           .discard = phazite::PluginInstalls::deleteInstead },

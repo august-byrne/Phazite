@@ -166,6 +166,10 @@ public:
     juce::File getBackupsFolder() const { return getFolder().getChildFile ("Backups"); }
     juce::File getCacheFolder() const { return getCacheFolder (file); }
 
+    // Whether the user kept a sound in Generated (keepSoundInProject(), model/generator/SoundRecipes.h), which no change of the
+    // song says: an untitled project isn't let go of with one before the user has said so. Message thread.
+    bool hasKeptSounds() const;
+
     // Whether the project holds anything it didn't hold when it was opened (with Phazite's parts added) or last saved,
     // leaving out what isn't a change (isUncountedProperty()). Compares the project with a copy at most once after each
     // change. Message thread only.

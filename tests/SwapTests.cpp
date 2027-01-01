@@ -5,6 +5,7 @@
 #include "TestDeviceValues.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
+#include "UiTestHelpers.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
@@ -22,6 +23,8 @@
 #include "model/presets/PresetModel.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+
+#include <optional>
 
 using phazite::test::TestSong;
 
@@ -319,6 +322,135 @@ TEST_CASE ("Anything else that changes the song keeps what a swap tries, as a st
         song.setInstrument (song.firstTrack, phazite::devices::Synth::typeID);
         CHECK_FALSE (swap.isOpen());
         CHECK_FALSE (swap.tryFile (kick));
+    }
+}
+
+TEST_CASE ("A swap of files that go again copies the one it tried into the project at once, in its one step, whatever keeps it, and "
+           "puts back one it can't copy")
+{
+    TestSong song;
+    const auto drums = song.setInstrument (song.firstTrack, phazite::devices::DrumSampler::typeID);
+    const auto kick = phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Kick One.wav"), 0.2);
+    const auto handle = phazite::getDeviceHandle (song.context, drums);
+    const auto before = handle.getPadName (36);
+    const auto stepsBefore = song.context.getSongHistory()->getUndoName();
+    const auto audio = song.getProject().getFile().getSiblingFile ("Audio");
+    auto& undo = *song.context.getSongHistory();
+    auto& model = *phazite::findSong (song.context);
+    const auto getPath = [&model, drums]
+    {
+        return phazite::test::copyDevice (model, drums)
+            .getChildWithName (phazite::schema::SOUNDS)[phazite::schema::getPadSoundFile (36)]
+            .toString();
+    };
+    const auto checkOneStep = [&] // and its sound, the project's own copy of it
+    {
+        CHECK (undo.getUndoName() == juce::String ("Put Kick One on Pad 36"));
+        CHECK (getPath() == juce::String ("Audio/Kick One.wav"));
+        CHECK (audio.getChildFile ("Kick One.wav").existsAsFile());
+        phazite::undo (model);
+        CHECK (handle.getPadName (36) == before);
+        CHECK (undo.getUndoName() == stepsBefore);
+        phazite::redo (model);
+        CHECK (getPath() == juce::String ("Audio/Kick One.wav"));
+    };
+
+    phazite::Swap swap (song.context, drums, 36, phazite::Swap::Tries::passingFiles);
+    REQUIRE (swap.tryFile (kick));
+    CHECK (handle.getPadName (36) == juce::String ("Kick One"));
+    CHECK_FALSE (swap.wasKept());
+
+    SUBCASE ("Kept")
+    {
+        CHECK_FALSE (swap.keep()); // at once
+        CHECK (swap.wasKept());
+        CHECK_FALSE (swap.isOpen());
+        checkOneStep();
+    }
+
+    SUBCASE ("Another change")
+    {
+        song.rename (song.firstTrack, "Beat");
+        CHECK (swap.wasKept());
+        phazite::undo (model); // the rename
+        checkOneStep();
+    }
+
+    SUBCASE ("An undo, which takes it back, and a redo")
+    {
+        phazite::undo (model);
+        CHECK (swap.wasKept());
+        CHECK (handle.getPadName (36) == before);
+        phazite::redo (model);
+        checkOneStep();
+    }
+
+    SUBCASE ("A save, whose file names the copy")
+    {
+        REQUIRE (song.getProject().save().wasOk());
+        CHECK_FALSE (song.getProject().getFile().loadFileAsString().contains (song.getSoundsFolder().getFileName() + "/Kick One.wav"));
+        checkOneStep();
+    }
+
+    SUBCASE ("A first save whose project file can't be written, as on a drive that is full by then: the song stays where it was")
+    {
+        const phazite::test::TemporaryFolder elsewhere;
+        std::optional<juce::Result> moved;
+
+        {
+            const phazite::WholeFileHook full ([] (const juce::File& written) { return ! written.hasFileExtension (".phazite"); });
+            const auto copying =
+                song.getProject().moveTo (elsewhere.folder, "Beat", [&moved] (const juce::Result& result) { moved = result; });
+            REQUIRE (phazite::test::dispatchMessagesUntil ([&moved] { return moved.has_value(); }));
+        }
+
+        CHECK (moved->failed());
+        CHECK (song.getProject().getFile().getSiblingFile ("Audio") == audio);
+        CHECK (swap.wasKept());
+        checkOneStep();
+    }
+
+    SUBCASE ("Another swap, which begins with a sound of its own")
+    {
+        const auto two = phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Kick Two.wav"), 0.3);
+        {
+            phazite::Swap other (song.context, drums, 36);
+            REQUIRE (other.tryFile (two));
+            CHECK (swap.wasKept());
+            CHECK_FALSE (swap.isOpen());
+        }
+        checkOneStep();
+    }
+
+    SUBCASE ("One that can't be copied")
+    {
+        REQUIRE (audio.deleteRecursively());
+        REQUIRE (audio.replaceWithText ("a file where the folder should be"));
+
+        SUBCASE ("Keep")
+        {
+            CHECK_FALSE (swap.keep());
+        }
+
+        SUBCASE ("An undo, which takes back what was tried alone")
+        {
+            phazite::undo (model);
+        }
+
+        CHECK_FALSE (swap.wasKept());
+        CHECK_FALSE (swap.isOpen());
+        CHECK (handle.getPadName (36) == before);
+        CHECK (undo.getUndoName() == stepsBefore);
+    }
+
+    SUBCASE ("One that is gone")
+    {
+        REQUIRE (kick.deleteFile());
+        CHECK_FALSE (swap.keep());
+        CHECK_FALSE (swap.wasKept());
+        CHECK_FALSE (swap.isOpen());
+        CHECK (handle.getPadName (36) == before);
+        CHECK (undo.getUndoName() == stepsBefore);
     }
 }
 

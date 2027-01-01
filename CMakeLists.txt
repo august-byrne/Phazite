@@ -304,6 +304,8 @@ target_sources(phazite_devices PRIVATE
     src/devices/delay/Delay.h
     src/devices/drums/DrumMachines.cpp
     src/devices/drums/DrumMachines.h
+    src/devices/drums/DrumRecipe.cpp
+    src/devices/drums/DrumRecipe.h
     src/devices/drums/DrumSampler.cpp
     src/devices/drums/DrumSampler.h
     src/devices/drums/DrumSynthesis.cpp
@@ -774,6 +776,14 @@ target_sources(phazite_model PRIVATE
     src/model/engine/AudioFiles.h
     src/model/engine/Mp3File.cpp
     src/model/engine/Mp3File.h
+    src/model/generator/SoundRecipes.cpp
+    src/model/generator/SoundRecipes.h
+    src/model/generator/SoundSets.cpp
+    src/model/generator/SoundSets.h
+    src/model/generator/SoundTarget.cpp
+    src/model/generator/SoundTarget.h
+    src/model/generator/SoundWords.cpp
+    src/model/generator/SoundWords.h
     src/model/mixer/Buses.cpp
     src/model/mixer/ContainerModel.cpp
     src/model/mixer/ContainerModel.h
@@ -1087,6 +1097,8 @@ target_sources(phazite_services PRIVATE
     src/services/SocketWriter.h
     src/services/SongLinks.cpp
     src/services/SongLinks.h
+    src/services/SoundGenerator.cpp
+    src/services/SoundGenerator.h
     src/services/SoundPack.cpp
     src/services/SoundPack.h
     src/services/Updates.cpp
@@ -1412,8 +1424,8 @@ set(PHAZITE_TEXT_AREAS
     devices-stereo devices-synth devices-time devices-tuner devices-vocoder devices-wavetables
     units
     model-arrangement model-automation model-base model-chords model-commands model-devices model-engine model-examples
-    model-midi model-mixer model-modulation model-notes model-presets model-project model-scripting model-transport
-    model-versions
+    model-generator model-midi model-mixer model-modulation model-notes model-presets model-project model-scripting
+    model-transport model-versions
     player-devices player-engine player-mixer player-playback player-plugins player-project player-transport
     services engine sandbox host
     ui-theme ui-components ui-input ui-devices ui-timeline ui-playlist ui-pianoroll ui-audioclip ui-mixer ui-browser ui-project
@@ -1902,6 +1914,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/ShellLayout.h
     src/ui/shell/ShortcutsEditor.cpp
     src/ui/shell/ShortcutsEditor.h
+    src/ui/shell/SoundGeneratorPanel.cpp
+    src/ui/shell/SoundGeneratorPanel.h
     src/ui/shell/StatusBar.cpp
     src/ui/shell/StatusBar.h
     src/ui/shell/StatusItem.cpp
@@ -2006,8 +2020,6 @@ target_sources(phazite_app PRIVATE
     src/app/AppServices.h
     src/app/CrashWriter.cpp
     src/app/CrashWriter.h
-    src/app/GenreGuideWindow.cpp
-    src/app/GenreGuideWindow.h
     src/app/InputHold.cpp
     src/app/InputHold.h
     src/app/MainWindow.cpp
@@ -2023,7 +2035,9 @@ target_sources(phazite_app PRIVATE
     src/app/SessionEnd.cpp
     src/app/SessionEnd.h
     src/app/SessionState.cpp
-    src/app/SessionState.h)
+    src/app/SessionState.h
+    src/app/SideWindow.cpp
+    src/app/SideWindow.h)
 
 # A second start, of which JUCE tells the Phazite that runs on the other systems.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -2682,6 +2696,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/SongValuesTracksKeeperTests.cpp
         tests/SongValuesTracksTests.cpp
         tests/SongValuesTests.cpp
+        tests/SoundGeneratorPanelTests.cpp
+        tests/SoundGeneratorTests.cpp
         tests/SoundKeyTests.cpp
         tests/SoundPackTestHelpers.h
         tests/SoundPackTests.cpp

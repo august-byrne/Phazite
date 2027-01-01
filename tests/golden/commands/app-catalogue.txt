@@ -313,3 +313,4 @@ help.lesson.arranging
 help.lesson.effects
 help.lesson.chords
 help.stopLesson
+sound.generate

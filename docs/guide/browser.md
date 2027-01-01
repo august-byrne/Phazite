@@ -1,6 +1,6 @@
 ---
 title: The browser and plug-ins
-description: Finding sounds and presets, filters, previews, favorites and collections, Swap, Phazite Sounds, plug-ins, and free plug-ins to install.
+description: Finding sounds and presets, filters, previews, favorites and collections, Swap, the Sound Generator, Phazite Sounds, plug-ins, and free plug-ins to install.
 sidebar:
   order: 9
 ---
@@ -156,6 +156,28 @@ device's swap lists its presets alone, as its row in Instruments or Effects list
 
 Any other change to the song while a swap is open keeps what you were trying and ends the swap.
 
+## The Sound Generator
+
+**Add > Sound Generator** makes drum sounds. Its window stays open beside the song.
+
+1. Type what you want to hear, such as "punchy dark kick". Or pick a drum from the list and click the words that fit it.
+2. Click **Generate**. It makes five sounds, or as many as you set beside it, up to 24.
+3. Click a sound to hear it. Drag it onto a track, or onto one of the drum sampler's pads.
+
+| To | Do |
+|---|---|
+| Hear each sound in your beat | Select the track with your drum sampler and switch **Try on** that track on. A sound you click plays on the pad for its drum. Switch **Try on** off and the old sound is back |
+| Leave the sound you are trying on its pad | **Keep**: one undo step |
+| Keep a sound in the project | **Keep**, while you try none on a pad. **Recent** lists it |
+| Use a sound in other songs | **Star** puts it in **Favorites** and its file in `Documents/Phazite/Generated Sounds` |
+| Make the others again | **Lock** the ones you like, then **Generate** |
+| Get more sounds like one of them | **More Like This**. The slider sets how different they may be |
+| Give the next sounds the pitch or the length of one | Click that sound, then switch on **Pitch** or **Length** after **Hold**. Six other things can be held too |
+| Get back the sounds you had before | **Back** |
+
+**Fit the song's key and tempo** tunes kicks, 808s and toms to the song's key, and keeps each sound short enough for the
+beat.
+
 ## Phazite Sounds
 
 Phazite Sounds are 85 free drums, loops, effects and foley sounds to start with. You can use them in anything you
@@ -261,4 +283,5 @@ VST is a registered trademark of Steinberg Media Technologies GmbH.
 - Previews through the selected track's devices: planned (Swap does it for a pad or a device).
 - Swap for a plug-in's presets, for wavetables, and for a pad's layers after the first: planned. Swap for SFZ
   instruments: not yet.
+- Generated sounds as loud as the kit they join, and a drum synth to play them on: planned after version 1.
 - Ratings and sample maps: not planned; favorites and collections cover them.

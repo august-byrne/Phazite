@@ -1271,6 +1271,8 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
         { "help.lesson.effects", help },
         { "help.lesson.chords", help },
         { "help.stopLesson", help },
+        { "sound.generate", "makes a set of drum sounds for the sound generator's window, which are no part of the song until the user "
+                            "puts one there (SoundGeneratorTests.cpp)" },
     };
     return commands;
 }

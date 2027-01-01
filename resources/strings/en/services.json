@@ -262,6 +262,35 @@
       "inTime": "{{sound}}, in time with the song"
     }
   },
+  "soundGenerator_note": "The sound generator (src/services/SoundGenerator.cpp): why it made nothing, and its command, sound.generate, which an assistant runs with arguments and people don't see.",
+  "soundGenerator": {
+    "noKind_note": "Neither the type nor the words typed name a drum. The names are those of model-generator's kinds.",
+    "noKind": "Say which drum to make: a kick, 808, snare, clap, closed hat, open hat, tom, rimshot or percussion.",
+    "aroundAlone": "Give a recipe to vary, or a type and words, not both.",
+    "badRecipe": "This isn't a recipe Phazite can use: give one as sound.generate gave it.",
+    "commands": {
+      "sound": {
+        "generate": {
+          "name": "Generate Sounds",
+          "description": "Makes a set of drum sounds by synthesis and shows it in the sound generator, where the user hears and keeps them. Give words (\"punchy dark kick\"), or a type. Gives back the seed, each sound's recipe and what it is, and the words it didn't use. Changes nothing in the song. Sounds the user locked stay in the set, and traits they hold stay as they hold them."
+        }
+      }
+    },
+    "parameters_note": "What sound.generate takes, each as an assistant reads it: one sentence, saying what leaving it out means.",
+    "parameters": {
+      "words": "What to make, in plain words: a drum (kick, 808, snare, clap, closed hat, open hat, tom, rim, percussion) and its character (punchy, boomy, tight, dirty, dark, bright, short, long, lo-fi).",
+      "type": "The drum to make where the words name none.",
+      "seed": "The same seed with the same request gives the same sounds, while the user locks and holds the same; left out, a new one.",
+      "count": "How many sounds; left out, as many as the user's setting says.",
+      "fitToSong": "Whether kicks, 808s and toms are tuned to the open project's key and lengths fit its tempo; left out, they are.",
+      "around": "A recipe sound.generate gave, to make more like it, without a type or words.",
+      "distance": "How far from that recipe each trait may go, 0 to 1000; left out, 200.",
+      "engine": "The recipe's engine, as it was given.",
+      "recipeSeed": "The recipe's own seed, as it was given.",
+      "recipeType": "The recipe's drum, as it was given.",
+      "traits": "The recipe's traits, each from 0 to 1000."
+    }
+  },
   "aiControl_note": "AI Control (src/services/AiControl.cpp, McpServer.cpp, HttpServer.cpp): what an AI app reads from Phazite's MCP server (its instructions, why a message or a call was refused), and why the server doesn't listen, which the settings' row shows.",
   "aiControl": {
     "instructions_note": "What an AI app is told as it connects, which its model reads before anything else: one short paragraph.",

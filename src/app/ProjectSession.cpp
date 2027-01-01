@@ -641,6 +641,11 @@ void ProjectSession::saveProjectAs()
     if (project == nullptr)
         return;
 
+    // What is only tried in the song (the sound generator's) goes back before the take's step would keep it, as the copy leaves
+    // it out; an untitled project's first save keeps it.
+    if (onProjectLeaving != nullptr && ! isUntitled() && isRecording (project->getSong()))
+        onProjectLeaving();
+
     // The copy goes on with the take, and the project it leaves as it was saved last.
     keepRecording();
 
@@ -691,6 +696,10 @@ void ProjectSession::copyProjectTo (const juce::File& chosen, const Ticket& work
                                     std::function<void (const juce::Result&, const juce::File& newFile, const Ticket&)> then,
                                     std::function<void (const Ticket&)> cancelled)
 {
+    // Before the copy takes the song: what is only tried in it is no part of it (the sound generator's).
+    if (onProjectLeaving != nullptr)
+        onProjectLeaving();
+
     // Its versions copied whole, last, by the history's thread after what it was asked to write, as a first save copies them;
     // without a history, with the rest.
     project->setVersionsCopier (keepsVersions (context) ? makeVersionsCopier (context) : Project::VersionsCopier());
@@ -1072,6 +1081,11 @@ void ProjectSession::closeFrom (const Ticket& closing, std::function<void (bool)
         return;
     }
 
+    // What is only tried in the song (the sound generator's) goes back first, before a take's step would keep it: no change,
+    // neither saved nor asked about.
+    if (onProjectLeaving != nullptr)
+        onProjectLeaving();
+
     keepRecording();
 
     // Every plug-in asked for its settings at once, rather than trusted to say they changed, the message thread waiting for
@@ -1147,8 +1161,9 @@ void ProjectSession::setSessionEnding (bool ending)
 void ProjectSession::closeWithPluginStates (const Ticket& closing, std::function<void (bool)> callback)
 {
     // Its plug-ins' settings as they gave them, compared with the file's (Project::checkUnsavedChanges()). An untitled song goes
-    // with its folder, so that one is asked about too, though nothing changed, while a recording of it still waits there.
-    if (project == nullptr || ! (project->checkUnsavedChanges() || (isUntitled() && project->hasTakesLeft())))
+    // with its folder, so that one is asked about too, though nothing changed, while a recording of it still waits there, or
+    // a sound the user kept.
+    if (project == nullptr || ! (project->checkUnsavedChanges() || (isUntitled() && (project->hasTakesLeft() || project->hasKeptSounds()))))
     {
         SessionState::end (closing);
         callback (true);

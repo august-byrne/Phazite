@@ -1803,8 +1803,7 @@ namespace
 
             if (history->countSongChanges() != start.changesAtCopy)
             {
-                song->storeDeviceStates();
-                start.ours = getSongState (*song);
+                start.ours = history->copySong();
                 start.ourParameters = history->readPluginParameters();
                 start.changesAtCopy = history->countSongChanges();
 
@@ -1881,8 +1880,7 @@ bool startMerge (ProjectContext& context, const juce::String& versionID)
             start.otherBranch = branch.name;
 
     history->mergeFailure.clear();
-    song->storeDeviceStates();
-    start.ours = getSongState (*song); // its tree written on the history's thread (readMerge())
+    start.ours = history->copySong(); // its tree written on the history's thread (readMerge())
     start.ourParameters = history->readPluginParameters();
     start.changesAtCopy = history->countSongChanges();
 
@@ -2152,7 +2150,7 @@ bool finishMerge (ProjectContext& context)
     // already as the list was worked out, on the history's thread, while the song is still as it was then (known bug 126);
     // changed since, kept there now, the window held meanwhile, then taken.
     auto merge = *history->preview;
-    song->storeDeviceStates();
+    auto beforeMerge = history->copySong(); // before its changes are counted, as what it stores can change the song
 
     if (merge.beforePiece.isNotEmpty() && history->countSongChanges() == merge.beforeChanges)
         return takeMergeIn (context, std::move (merge));
@@ -2163,7 +2161,7 @@ bool finishMerge (ProjectContext& context)
     merge.beforePiece.clear();
     return startCommandRead (
         context, *history, words::reads::keepingForCancel,
-        [&context, merge, taken = getSongState (*song), store = history->getStore()]() mutable -> VersionHistory::TakeIn
+        [&context, merge, taken = std::move (beforeMerge), store = history->getStore()]() mutable -> VersionHistory::TakeIn
         {
             merge.beforeState = taken;
             merge.written.ours = writeElementTree (taken); // for Merge's merge, written here rather than on the message thread
@@ -3460,7 +3458,7 @@ namespace
         if (! history.shown.has_value())
         {
             keepSongBefore (history, "look");
-            song->storeDeviceStates();
+            auto now = history.copySong();
 
             // Each plug-in as it is now is Now's, one that didn't give its settings in time too: what changes it from here on
             // is what a version, or Now again, gives it the song's settings for.
@@ -3470,7 +3468,7 @@ namespace
             VersionHistory::Shown shown;
             shown.version = versionID;
             shown.number = ++history.shownFromNow;
-            shown.now = getSongState (*song);
+            shown.now = std::move (now);
             shown.nowParameters = history.readPluginParameters();
             shown.mayHaveChanges = history.mayHaveChanges(); // Now's, before the trial changes the song
             shown.selected = getSelection (context).keep();  // and what is selected, before the redo steps done again set any

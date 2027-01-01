@@ -256,6 +256,12 @@ public:
     static constexpr NumberSetting audioToMidiShortest { "phaziteAudioToMidiShortest", 128.0, SaveTiming::now, { 10.0, 1000.0 } };
     static constexpr BoolSetting audioToMidiBends { "phaziteAudioToMidiBends", false, SaveTiming::now };
 
+    // The sound generator (services/SoundGenerator.h): how many sounds a set has, which its window's field sets (within
+    // SoundSetRequest::mostSounds); and the seed of the next set made without one, counted on from the first run so that each
+    // set is another, and no clock is asked.
+    static constexpr NumberSetting soundsPerSet { "phaziteSoundsPerSet", 5.0, SaveTiming::soon, { 1.0, 24.0 } };
+    static constexpr NumberSetting soundsNextSeed { "phaziteSoundsNextSeed", 1.0, SaveTiming::soon, { 1.0, 999999999.0 } };
+
     // Kept in that file (which must outlive this), or, without one, in memory (tests). The parameter isn't named
     // 'file': it would hide the member (C4458, -Wshadow).
     explicit Settings (juce::PropertiesFile* propertiesFile = nullptr);

@@ -70,7 +70,7 @@ private:
         resting   // stopped, ended or gone quiet, its version saved: its next change goes on there, if it may
     };
 
-    // What a call does to the song: reads it, plays it or moves in it (Command::leavesSong), or changes it.
+    // What a call does to the song: reads it, leaves it as it is (Command::leavesSong), or changes it.
     enum class Kind
     {
         read,

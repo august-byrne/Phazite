@@ -4,6 +4,7 @@
 #include "PlaylistParts.h"
 #include "TrackHeights.h"
 #include "model/arrangement/AudioClipModel.h"
+#include "model/generator/SoundTarget.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/LibraryDrag.h"
@@ -205,6 +206,10 @@ void Playlist::showTrackMenu (TrackID track)
         const auto duck = makeDuckUnderMenu (*this, context, track);
         menu.addSubMenu (words::playlistTracks::trackMenu::duckUnder, duck, duck.getNumItems() > 0);
     }
+
+    // New sounds for a drum sampler, tried on its pads, as the track the menu is of is selected.
+    if (hasDrumSampler (context, track))
+        addCommandItems (menu, bridge, { "sound.generator" });
 
     menu.addSeparator();
     addCommandItems (menu, bridge, { "track.savePreset" });

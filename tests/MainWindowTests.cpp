@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The main window as the app makes it (src/app/MainWindow.cpp, in Main.cpp's order), on no screen: its menus, its own
-// commands (themes, interface sizes, keymaps, full screen), its dialogs and the New Project window, the Genre Guide's window
-// beside it (src/app/GenreGuideWindow.cpp), and its close, with and without unsaved changes; and the devices' windows
-// (src/app/PluginWindow.cpp). The window, its dialogs and the Genre Guide's are on the desktop through peers with no window
-// behind them (MainWindow::Surroundings, createHeadlessPeer()); quitting does what Main.cpp's systemRequestedQuit() does,
-// without JUCE's application, which the tests have none of.
+// commands (themes, interface sizes, keymaps, full screen), its dialogs and the New Project window, the windows that stand
+// beside it (src/app/SideWindow.h: the Genre Guide's, the Sound Generator's), and its close, with and without unsaved changes;
+// and the devices' windows (src/app/PluginWindow.cpp). The window, its dialogs and those beside it are on the desktop through
+// peers with no window behind them (MainWindow::Surroundings, createHeadlessPeer()); quitting does what Main.cpp's
+// systemRequestedQuit() does, without JUCE's application, which the tests have none of.
 //
 // On every system: the window takes the screens through MainWindow::Surroundings, and what else it reads of the system
 // (its dark mode, the keyboard's layout, the transparency setting) is there without a display server, as Linux CI has
@@ -19,6 +19,7 @@
 #include "SandboxedPlugins.h"
 #include "SharingStandIn.h"
 #include "TestClips.h"
+#include "TestDeviceValues.h"
 #include "TestEngine.h"
 #include "TestLabels.h"
 #include "TestPacks.h"
@@ -27,11 +28,12 @@
 #include "UndoCheck.h"
 #include "app/AppCommands.h"
 #include "app/AppServices.h"
-#include "app/GenreGuideWindow.h"
 #include "app/InputHold.h"
 #include "app/MainWindow.h"
 #include "app/PluginWindow.h"
 #include "app/ProjectSession.h"
+#include "app/SideWindow.h"
+#include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/Outlines.h"
@@ -81,6 +83,7 @@
 #include "ui/shell/SettingsPanel.h"
 #include "ui/shell/ShareForm.h"
 #include "ui/shell/SharedSongsPanel.h"
+#include "ui/shell/SoundGeneratorPanel.h"
 #include "ui/shell/TitleBar.h"
 #include "ui/shell/UsagePanels.h"
 #include "ui/shell/Welcome.h"
@@ -321,6 +324,7 @@ struct MainScreen
         { .settingsInMemory = true,
           .packsFolder = temp.folder.getChildFile ("Packs"),
           .presetsFolder = temp.folder.getChildFile ("Presets"),
+          .generatedSoundsFolder = temp.folder.getChildFile ("Generated Sounds"),
           .updatesFolder = temp.folder.getChildFile ("Updates"),
           .updateSource = { .updateFile = juce::URL (updateFile),
                             .installerPrefix = juce::URL (temp.folder.getChildFile ("Releases")).toString (false) + "/",
@@ -346,27 +350,47 @@ struct MainScreen
     bool isInFront = true; // of the screen's other programs
 };
 
-// The Genre Guide's windows on the desktop: none until it is asked for, then the one.
-juce::Array<phazite::GenreGuideWindow*> findGenreGuides()
+// The windows on the desktop that stand beside the main one with a panel of a kind: none until it is asked for, then the one.
+template <typename Panel>
+juce::Array<phazite::SideWindow<Panel>*> findSideWindows()
 {
-    juce::Array<phazite::GenreGuideWindow*> found;
+    juce::Array<phazite::SideWindow<Panel>*> found;
     auto& desktop = juce::Desktop::getInstance();
 
     for (int i = 0; i < desktop.getNumComponents(); ++i)
-        if (auto* guide = dynamic_cast<phazite::GenreGuideWindow*> (desktop.getComponent (i)))
-            found.add (guide);
+        if (auto* window = dynamic_cast<phazite::SideWindow<Panel>*> (desktop.getComponent (i)))
+            found.add (window);
 
     return found;
 }
 
-phazite::GenreGuideWindow& openGenreGuide (MainScreen& screen)
+template <typename Panel>
+phazite::SideWindow<Panel>& openSideWindow (MainScreen& screen, const char* command)
 {
-    REQUIRE (screen.registry.invoke ("section.genreGuide"));
+    REQUIRE (screen.registry.invoke (command));
     dispatchPendingMessages();
-    const auto found = findGenreGuides();
+    const auto found = findSideWindows<Panel>();
     REQUIRE (found.size() == 1);
     CHECK (found[0]->isVisible());
     return *found[0];
+}
+
+using GenreGuideWindow = phazite::SideWindow<phazite::ui::GenreGuidePanel>;
+using SoundGeneratorWindow = phazite::SideWindow<phazite::ui::SoundGeneratorPanel>;
+
+juce::Array<GenreGuideWindow*> findGenreGuides()
+{
+    return findSideWindows<phazite::ui::GenreGuidePanel>();
+}
+
+GenreGuideWindow& openGenreGuide (MainScreen& screen)
+{
+    return openSideWindow<phazite::ui::GenreGuidePanel> (screen, "section.genreGuide");
+}
+
+SoundGeneratorWindow& openSoundGenerator (MainScreen& screen)
+{
+    return openSideWindow<phazite::ui::SoundGeneratorPanel> (screen, "sound.generator");
 }
 
 // The window's menus, as its title bar shows them.
@@ -653,6 +677,7 @@ TEST_CASE ("The main window and the windows beside it wear one title bar: Phazit
         CHECK (guide.getContentComponentBorder().getTop() == (drawn ? phazite::ui::Shell::titleBarHeight : 0));
         CHECK (guide.getPanel().getWidth() == phazite::ui::GenreGuidePanel::defaultWidth);
         CHECK (guide.getPanel().getHeight() == phazite::ui::GenreGuidePanel::defaultHeight);
+        CHECK (openSoundGenerator (screen).isUsingNativeTitleBar() == ! drawn);
     }
 }
 
@@ -1205,6 +1230,185 @@ TEST_CASE ("The Genre Guide puts into the song only what its buttons are pressed
     CHECK_FALSE (phazite::getLaneChords (context).empty());
     closeDialog (screen, dialog);
     CHECK (findGenreGuides().size() == 1);
+}
+
+TEST_CASE ("The Sound Generator's window stays open beside the song, no dialog, and hidden and shown again has its sounds still")
+{
+    MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::windowMaximized, false); });
+    auto& window = openSoundGenerator (screen);
+    auto& panel = window.getPanel();
+    CHECK (window.getName() == "Sound Generator");
+    CHECK (window.isResizable());
+    CHECK (screen.getOpenDialogs().isEmpty());
+    CHECK (juce::Component::getCurrentlyModalComponent() == nullptr); // its sounds are dragged into the song
+    CHECK (&openSoundGenerator (screen) == &window);                  // asked for again, the same one
+
+    // Everything has room at the least size, and the sounds too at the one it opens at.
+    const auto opened = window.getBounds();
+    window.setContentBounds ({ 100, 100, phazite::ui::SoundGeneratorPanel::leastWidth, phazite::ui::SoundGeneratorPanel::leastHeight });
+    checkRoom (panel);
+    window.setBounds (opened);
+
+    // The words have the keys as it opens, and Enter makes the sounds.
+    auto* peer = window.getPeer();
+    REQUIRE (peer != nullptr);
+
+    for (const auto letter : { 's', 'n', 'a', 'r', 'e' })
+        peer->handleKeyPress (juce::KeyPress (letter, {}, (juce::juce_wchar) letter));
+
+    peer->handleKeyPress (juce::KeyPress (juce::KeyPress::returnKey));
+    dispatchPendingMessages();
+    CHECK (panel.getNumCards() == 5);
+    CHECK (panel.getKindBox().getText() == juce::String ("Snare"));
+    checkRoom (panel);
+
+    for (const auto& [theme, name] : themeCommands)
+    {
+        REQUIRE (screen.registry.invoke (theme));
+        dispatchPendingMessages();
+        phazite::test::checkPaints (panel, juce::String ("the Sound Generator in ") + theme);
+        CHECK (window.getBackgroundColour() == screen.lookAndFeel.getPalette().surface);
+    }
+
+    // From a sound, which has the keys once it is clicked, Space plays the song and stops it, as anywhere.
+    auto* song = phazite::findSong (screen.session.getContext());
+    REQUIRE (song != nullptr);
+    panel.getCard (0).getPlayButton().grabKeyboardFocus();
+
+    for (const auto plays : { true, false })
+    {
+        peer->handleKeyPress (juce::KeyPress (juce::KeyPress::spaceKey));
+        dispatchPendingMessages();
+        CHECK (phazite::isSongPlaying (*song) == plays);
+        peer->handleKeyUpOrDown (false);
+    }
+
+    // Escape hides it, from there and from the words, which have the keys once it shows again.
+    for (auto times = 0; times < 2; ++times)
+    {
+        peer->handleKeyPress (juce::KeyPress (juce::KeyPress::escapeKey));
+        dispatchPendingMessages();
+        CHECK_FALSE (window.isVisible());
+        CHECK (&openSoundGenerator (screen) == &window);
+        CHECK (window.getBounds() == opened);
+        CHECK (panel.getNumCards() == 5);
+    }
+
+    // Looking for a sound is no change to save; and it goes with the main window.
+    CHECK_FALSE (screen.session.getProject()->hasUnsavedChanges());
+    screen.window = nullptr;
+    CHECK (findSideWindows<phazite::ui::SoundGeneratorPanel>().isEmpty());
+}
+
+TEST_CASE ("What the Sound Generator tries on a track's pad goes back as its window hides and as another project opens, where it "
+           "stays open with its sounds")
+{
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto track = phazite::getAllPlaylistTracks (context).back();
+    const auto drums = phazite::test::setOwnInstrument (*phazite::findSong (context), track, phazite::devices::DrumSampler::typeID);
+    phazite::getSelection (context).selectOnly (track);
+    dispatchPendingMessages();
+    const auto getKick = [&context, drums] { return phazite::getDeviceHandle (context, drums).getPadName (36); };
+    const auto kickBefore = getKick();
+
+    auto& window = openSoundGenerator (screen);
+    auto& panel = window.getPanel();
+    panel.generate(); // kicks, as its list starts
+    panel.getTryButton().triggerClick();
+    dispatchPendingMessages();
+    REQUIRE (panel.getNumCards() == 5);
+    REQUIRE (panel.getTryButton().getToggleState());
+
+    panel.play (0);
+    REQUIRE (getKick() != kickBefore);
+    window.closeButtonPressed();
+    CHECK (getKick() == kickBefore);
+
+    openSoundGenerator (screen);
+    panel.play (1);
+    REQUIRE (getKick() != kickBefore);
+    CHECK (panel.getMessage().isNotEmpty()); // that it plays on the track
+
+    // As the New Project window's Create does.
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    CHECK (panel.getMessage().isEmpty());
+    dispatchPendingMessages();
+    CHECK (window.isVisible());
+    CHECK (panel.getNumCards() == 5);
+}
+
+TEST_CASE ("What the Sound Generator tries goes back before its project is saved as it closes, and before it is copied elsewhere")
+{
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); })); // copied in the background
+    dispatchPendingMessages();
+
+    // A change for Auto Save to save as the project closes, then a sound tried.
+    const auto track = phazite::getAllPlaylistTracks (context).back();
+    const auto drums = phazite::test::setOwnInstrument (*phazite::findSong (context), track, phazite::devices::DrumSampler::typeID);
+    phazite::getSelection (context).selectOnly (track);
+    dispatchPendingMessages();
+    const auto getKick = [&context, drums] { return phazite::getDeviceHandle (context, drums).getPadName (36); };
+    const auto kickBefore = getKick();
+    auto& panel = openSoundGenerator (screen).getPanel();
+    panel.generate(); // kicks, as its list starts
+    panel.getTryButton().triggerClick();
+    dispatchPendingMessages();
+    REQUIRE (panel.getNumCards() == 5);
+    panel.play (0);
+    REQUIRE (getKick() != kickBefore);
+
+    auto closed = false;
+    screen.session.setAutoSave (true);
+    screen.session.closeThen ([&closed] (bool mayClose) { closed = mayClose; });
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&closed] { return closed; }));
+    CHECK (screen.askedToSave == 0);
+    CHECK (getKick() == kickBefore);
+    CHECK_FALSE (screen.session.getProject()->hasUnsavedChanges());
+    const auto file = screen.session.getProject()->getFile();
+    CHECK (file.loadFileAsString().contains (phazite::devices::DrumSampler::typeID)); // the change
+    CHECK_FALSE (file.loadFileAsString().contains ("Generated sounds"));              // the folder of what is tried
+
+    // Save As: the copy, which opens in its place.
+    panel.play (1);
+    REQUIRE (getKick() != kickBefore);
+    REQUIRE (screen.registry.invoke ("project.saveAs"));
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&screen, &file]
+        {
+            const auto* open = screen.session.getProject();
+            return open != nullptr && open->getFile() != file;
+        }));
+    CHECK (getKick() == kickBefore);
+    CHECK_FALSE (screen.session.getProject()->getFile().loadFileAsString().contains ("Generated sounds"));
+}
+
+TEST_CASE ("An untitled project that a sound was kept in asks as it closes, though nothing in its song changed, and saves it along")
+{
+    MainScreen screen;
+    auto& panel = openSoundGenerator (screen).getPanel();
+    panel.generate();
+    dispatchPendingMessages();
+    REQUIRE (panel.getNumCards() == 5);
+    panel.keep (0);
+    REQUIRE (screen.session.getProject()->hasKeptSounds());
+    REQUIRE_FALSE (screen.session.getProject()->hasUnsavedChanges());
+
+    screen.window->closeButtonPressed();
+    CHECK (screen.askedToSave == 1);
+    CHECK_FALSE (screen.quitting);
+
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::save;
+    screen.window->closeButtonPressed();
+    CHECK (phazite::test::dispatchMessagesUntil ([&screen] { return screen.quitting; })); // once its copy is in place
+    REQUIRE (screen.session.getProject() != nullptr);
+    CHECK_FALSE (screen.session.isUntitled());
+    CHECK (screen.session.getProject()->hasKeptSounds());
 }
 
 // Real windows, on a screen.

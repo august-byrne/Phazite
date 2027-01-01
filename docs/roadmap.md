@@ -70,8 +70,8 @@ first and taken once it was measured ([decisions.md](design/decisions.md), "Engi
 stage's other steps that add to the model, which write through them.
 
 Added on 2026-12-25 (the owner's decision): four features that were drafted on 2026-12-24, which had been left for after
-1.0. The Amp, which plays captures of real amps, and audio to MIDI with the chords of a sound are built. Generated sounds
-and a check of the mix follow, one after another; each is in the [changelog](changelog.md) as it is done.
+1.0. The Amp, which plays captures of real amps, audio to MIDI with the chords of a sound, and the Sound Generator, which
+makes drum sounds, are built. A check of the mix follows. Each is in the [changelog](changelog.md).
 
 ### Stage 1. Safe: the bugs that lose work or sound
 

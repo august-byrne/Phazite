@@ -39,6 +39,10 @@ public:
     bool isPlaying() const;
     juce::File getFile() const; // the sound playing, or none
 
+    // The sound played last, as a number of its own: whoever plays one made in memory, which no file tells from another's,
+    // knows by it whether what plays is still theirs.
+    int getPlayNumber() const noexcept;
+
     // Whether the sound is a loop that keeps the project's tempo.
     bool isInTime() const noexcept;
 

@@ -29,6 +29,7 @@
 #include "devices/amp/CaptureFile.h"
 #include "devices/core/OutsideXml.h"
 #include "devices/core/Processor.h"
+#include "devices/drums/DrumRecipe.h"
 #include "devices/sampler/MeasuredInstrument.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
@@ -52,6 +53,7 @@
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/Mp3File.h"
+#include "model/generator/SoundRecipes.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
@@ -570,6 +572,74 @@ TEST_CASE ("Fuzz: a message from an assistant is read as JSON within its limits 
                                return "arguments neither refused with why nor found right";
 
                    return {};
+               });
+}
+
+// What is wrong with a recipe read, or nothing: none is right too.
+static std::string checkRecipe (const std::optional<phazite::devices::drums::DrumRecipe>& recipe)
+{
+    namespace drums = phazite::devices::drums;
+
+    if (! recipe.has_value())
+        return {};
+
+    for (const auto trait : drums::allTraits)
+        if (recipe->get (trait) < 0 || recipe->get (trait) > drums::traitMost)
+            return "a trait past its range";
+
+    if (recipe->seed < 1 || recipe->seed > drums::DrumRecipe::mostSeed)
+        return "a seed past its range";
+
+    if (phazite::readRecipe (phazite::writeRecipe (*recipe)) != recipe)
+        return "a recipe that doesn't read back as it was written";
+
+    return {};
+}
+
+TEST_CASE ("Fuzz: a generated sound's recipe, as JSON from a file's comment or an assistant, is read within its ranges, or refused")
+{
+    namespace drums = phazite::devices::drums;
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto kind : { drums::DrumKind::kick, drums::DrumKind::openHat, drums::DrumKind::percussion })
+    {
+        drums::DrumRecipe recipe;
+        recipe.kind = kind;
+        recipe.seed = drums::DrumRecipe::mostSeed;
+        seeds.push_back (fuzz::toBlock (phazite::toString (phazite::writeJson (phazite::writeRecipe (recipe)))));
+    }
+
+    fuzz::run ("generated sounds' recipes", seeds, fuzz::Shape::json, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto read = phazite::readJson ({ static_cast<const char*> (input.getData()), input.getSize() });
+                   return checkRecipe (read.value.has_value() ? phazite::readRecipe (*read.value) : std::nullopt);
+               });
+}
+
+TEST_CASE ("Fuzz: a generated sound's file gives its recipe within its ranges, or none")
+{
+    const phazite::test::TemporaryFolder folder;
+    const auto file = folder.folder.getChildFile ("Kick.wav");
+    phazite::devices::drums::DrumRecipe recipe;
+    REQUIRE (phazite::writeSoundFile (recipe, file).wasOk());
+    REQUIRE ((phazite::readSoundFileRecipe (file) == recipe));
+
+    // Its head, which holds the recipe, and a few of its samples: the rest would take most of the damage.
+    auto seed = readBytes (file);
+    const auto* bytes = static_cast<const char*> (seed.getData());
+    const std::string_view data ("data");
+    const auto* samples = std::search (bytes, bytes + seed.getSize(), data.begin(), data.end());
+    REQUIRE (samples != bytes + seed.getSize());
+    seed.setSize (std::min (seed.getSize(), (std::size_t) (samples - bytes) + 72));
+
+    fuzz::run ("generated sounds' files", { seed }, fuzz::Shape::bytes, 300,
+               [&file] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! file.replaceWithData (input.getData(), input.getSize()))
+                       return "a file that can't be written";
+
+                   return checkRecipe (phazite::readSoundFileRecipe (file));
                });
 }
 

@@ -117,8 +117,9 @@ struct Command
     std::function<CommandResult (const CommandValue& arguments)> performWith {};
     // Optional: it only reads (the song, the selection) and changes nothing: never an undo step, nor any other change.
     bool readsOnly {};
-    // Optional: it plays the song or moves in it (play, stop, the loop) and changes nothing that a version of it holds, so an
-    // assistant's runs without a branch of its own (model/scripting/AssistantEdits.h), and during an edit under way.
+    // Optional: it changes nothing that a version of the song holds: it plays the song or moves in it (play, stop, the loop),
+    // or makes something that stays outside the song. So an assistant's runs without a branch of its own
+    // (model/scripting/AssistantEdits.h), and during an edit under way.
     bool leavesSong {};
     // Optional: whether an assistant is offered it as a tool, and in which set.
     AssistantTools assistant {};

@@ -318,7 +318,8 @@ void Playlist::itemDropped (const SourceDetails& details)
     else if (const auto file = getDraggedFile (details.description))
     {
         // Noted as placed once its clip is in the song (onBrowserSoundPlaced), not as it is dropped.
-        addFiles ({ file->getFullPathName() }, onMaster ? TrackID() : track, getFileDropBeat (std::max (0, position.x)), true);
+        addFiles ({ file->getFullPathName() }, onMaster ? TrackID() : track, getFileDropBeat (std::max (0, position.x)),
+                  getDraggedKey (details.description).isNotEmpty());
     }
     else if (const auto device = getDraggedDevice (details.description))
         placed = addDeviceTo (context, track, *device);

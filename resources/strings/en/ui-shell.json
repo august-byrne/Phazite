@@ -1346,6 +1346,77 @@
       "assign": "Assign"
     }
   },
+  "soundPanel_note": "The Sound Generator window (src/ui/shell/SoundGeneratorPanel.cpp), which makes drum sounds a set at a time. The names of the drums, characters and traits are in model-generator.",
+  "soundPanel": {
+    "titles_note": "What a screen reader says a control is.",
+    "titles": {
+      "soundGenerator": "Sound Generator",
+      "words": "What to make, in words",
+      "kind": "Drum",
+      "count": "Sounds in a set",
+      "distance": "How different More Like This is",
+      "hold_note": "{{trait}} is a trait's name: \"Pitch\".",
+      "hold": "Hold {{trait}}"
+    },
+    "labels": {
+      "sounds": "Sounds",
+      "hold": "Hold",
+      "distance": "More Like This varies",
+      "madeFrom_note": "Under the sounds: the number this set was made from, which sound.generate makes the same set from again.",
+      "madeFrom": "Seed {{seed}}"
+    },
+    "placeholders_note": "Shown in the field while nothing is typed: words the generator knows.",
+    "placeholders": {
+      "words": "punchy dark kick"
+    },
+    "buttons": {
+      "generate": "Generate",
+      "back_note": "Back and Next go through the sets made before.",
+      "back": "Back",
+      "forward": "Next",
+      "fit": "Fit the song's key and tempo",
+      "tryInSong": "Try in the song",
+      "tryOn_note": "{{track}} is the selected track's name, whose drum sampler plays the sound.",
+      "tryOn": "Try on {{track}}"
+    },
+    "card_note": "The buttons under each sound. Short: four stand side by side.",
+    "card": {
+      "keep": "Keep",
+      "favorite": "Star",
+      "lock": "Lock",
+      "more": "More Like This",
+      "title_note": "What a screen reader says a card's button is: {{button}} is its text, {{sound}} what the sound is (\"Kick: G1, short\").",
+      "title": "{{button}}, {{sound}}"
+    },
+    "tooltips": {
+      "words": "A drum and how it sounds. It knows punchy, boomy, tight, dirty, dark, bright, short, long and lo-fi, and words close to them.",
+      "count": "How many sounds Generate makes",
+      "generate": "Makes new sounds in place of these, but the locked ones. Back brings these back.",
+      "hold": "The next sounds have this as the sound you clicked last has it",
+      "fit": "Tunes kicks, 808s and toms to the key, and keeps sounds short enough for the beat",
+      "distance": "How far the sounds More Like This makes are from the one they vary",
+      "tryInSong": "A click puts the sound on the track's pad while you listen. Keep leaves it there; the old one comes back otherwise.",
+      "nowhereToTry": "Select a track with a drum sampler to try sounds on it",
+      "wave": "Click to hear it, drag it onto a track or a pad",
+      "keep": "Keeps it on the pad you try it on, or else in the project's folder, where the browser's Recent lists it",
+      "favorite": "Puts it in the browser's Favorites",
+      "lock": "Keeps it here while Generate makes the others again",
+      "more": "Makes a set that varies this sound"
+    },
+    "messages": {
+      "nothingYet": "Describe a drum or pick one, then choose Generate.",
+      "unused_note": "After a set was made: {{words}} is a list of the words typed that nothing came of.",
+      "unused": "Not used: {{words}}.",
+      "trying_note": "{{track}} is a track's name.",
+      "trying": "Playing on {{track}}",
+      "couldntTry": "{{track}} can't take a sound right now.",
+      "keptOnPad": "Kept on {{track}}",
+      "couldntKeep_note": "The sound couldn't be copied into the project (a full disk): {{track}} has its old sound back.",
+      "couldntKeep": "{{track}} has its old sound back: this one couldn't be copied into the project.",
+      "kept_note": "{{sound}} is the file's name: \"Kick 583920113\".",
+      "kept": "Kept in the project as {{sound}}"
+    }
+  },
   "statusBar": {
     "texts": {
       "saved": "Saved",

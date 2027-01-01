@@ -617,6 +617,12 @@ public:
     // in what it read, to do again with the song as it is what it worked out from the copy.
     juce::int64 countSongChanges() const noexcept { return songChanges + song.getChangesOutsideHistory(); }
 
+    // The song as it is now, to keep or to make the song again later (a version, a snapshot, what is left on a branch, the song
+    // before a merge, Now under a version open), copied as a save copies it: what is tried in place kept first, as its own
+    // step, since a file made only to be tried goes again and none of these may name it (model/devices/SwapModel.h); then its
+    // plug-ins' own settings stored, unless they may still be loading (withPluginStates). Message thread.
+    SongState copySong (bool withPluginStates = true);
+
     // A switch to another branch, in its halves (startReading()): what it takes on the message thread first
     // (the song left copied, its plug-ins' settings stored), what it reads (the song left split and kept, the other's song and
     // its last version's read), and how it ends, the song made the other's. Invalid, with nothing done, if it can't be.

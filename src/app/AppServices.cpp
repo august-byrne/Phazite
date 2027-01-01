@@ -225,6 +225,7 @@ AppServices::AppServices (EngineContext& context, AppServicesOptions options)
                getRealPath (options.factoryPresetsFolder),
                options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt"), nullptr,
                soundPacks.getOtherFolders()),
+      soundGenerator (settings, library, getRealPath (options.generatedSoundsFolder)),
       packsFollower (std::make_unique<PacksFollower> (soundPacks, library)),
       previewer (createPreviewer (engineContext))
 {

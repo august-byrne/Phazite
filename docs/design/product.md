@@ -22,7 +22,7 @@ built on JUCE. This page says what it aims to be, who it is for and the principl
 | macOS, with Audio Units | Planned | After version 1 |
 | A beta whose projects may not open later | Planned | Release process, roadmap step 4.5 |
 | Chord suggestions | Planned | After version 1: [chords.md](chords.md) |
-| Sound generator | Planned | Before version 1: [sound-generator.md](sound-generator.md) |
+| Sound generator | Built | [sound-generator.md](sound-generator.md) |
 | AI and generative features that know the project | Partly built | Audio to MIDI is built, a check of the mix comes before version 1, the rest after it: [ai.md](ai.md) |
 
 ## What Phazite aims to be
@@ -32,8 +32,8 @@ built on JUCE. This page says what it aims to be, who it is for and the principl
 - **Deep when needed:** routing, automation, modulation and mixing are one click away, never hidden behind a mode.
 - **Fast and lean:** low CPU and memory use, in the audio engine and in the window.
 - **Local and open:** no account, no cloud requirement, and projects that stay on the user's machine.
-- **Smart in context (planned):** generative features that are useful because they run inside a project and know its
-  key, chords, sections and sounds. None is built.
+- **Smart in context:** generative features that are useful because they run inside a project and know its key, chords,
+  sections and sounds. The Sound Generator, whose sounds you try in the song's own beat, is the first.
 
 In one line: FL Studio's speed without FL Studio's split. Phazite keeps the playlist, piano roll and mixer that
 electronic producers work in, and has no channel rack and no mixer that is unlinked from its tracks.
@@ -114,8 +114,8 @@ project's owner says that compatibility starts, there are no format versions and
 
 ## Not built
 
-- Smart, generative features in context: the sound generator and a check of the mix are Planned before version 1, chord
-  suggestions after it.
+- A check of the mix: Planned before version 1. Chord suggestions, and the other features that know the song: Planned
+  after it.
 - macOS and Audio Units: Planned, after version 1.
 - Layouts of the user's own: Planned without a roadmap step. Three layouts ship, and the window opens as it was left.
 - Commands chained into macros by the user, and scripts that call commands: Planned (scripting after version 1). The

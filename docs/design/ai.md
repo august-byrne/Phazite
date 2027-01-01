@@ -3,8 +3,8 @@
 *Design section 16.*
 
 Phazite's generative features are to be suggestions made from what the project holds (its key, tempo, chords,
-melody and sections), which the user hears, accepts and then owns. None of them is built: the first two are the
-[sound generator](sound-generator.md), planned for v1, and chord suggestions, for after it.
+melody and sections), which the user hears, accepts and then owns. The [sound generator](sound-generator.md) is the
+first; chord suggestions are planned for after v1.
 
 What is built lets a model the user chooses read and change the song through Phazite's commands, in two ways, both off
 until the user sets them up:
@@ -25,8 +25,8 @@ and they change nothing by themselves. The first is Basic Pitch, which hears not
 | Feature | State | Note |
 | --- | --- | --- |
 | Chord suggestions: next chord, fill a section, replace, fit my melody | Planned | After v1 ([roadmap](../roadmap.md#after-10), "Chord suggestions") |
-| Sound generator | Planned | Before v1 ([sound-generator.md](sound-generator.md)) |
-| A record in the project of what each generative feature made | Planned | With the first of them |
+| Sound generator | Built | [sound-generator.md](sound-generator.md) |
+| A record in the project of what each generative feature made | Built | For the sound generator: each sound's recipe is in its own file, so it goes wherever the file is copied |
 | AI Assistant: a conversation inside Phazite with a model of the user's choice, which runs Phazite's commands | Built | The left panel; Settings > AI Assistant; off until a provider is chosen |
 | API keys kept in the system's store for passwords | Built | [privacy-licences.md](privacy-licences.md) |
 | AI Control: the user's own AI app runs Phazite's commands through MCP | Built | Settings > AI Control; off until turned on |
@@ -154,13 +154,13 @@ program on the computer, and any page in its browser, can reach a port on 127.0.
 
 The same for the AI Assistant's model and for an app through AI Control.
 
-**Two tool sets.** Local models choose worse from long lists of tools, so the small set has 36 and the full one 54. The
+**Two tool sets.** Local models choose worse from long lists of tools, so the small set has 37 and the full one 55. The
 small set reads the song (its tracks, devices, parameters, presets, clips, notes, a drum sampler's pads, sections,
 chords and what the user has selected), makes the everyday changes (tracks, devices, presets, clips, notes, sections,
-the tempo and the key), plays and stops, and undoes the AI's own steps. The full set adds what a larger model can plan
-with: solo, moving, copying and grouping tracks, containers, splitting, trimming and renaming clips, how an audio clip
-plays, sections moved, copied and laid out, and the loop. AI Control's setting chooses; changing it ends every session,
-so clients list the tools again.
+the tempo and the key), plays and stops, makes drum sounds ([sound-generator.md](sound-generator.md)), and undoes the
+AI's own steps. The full set adds what a larger model can plan with: solo, moving, copying and grouping tracks,
+containers, splitting, trimming and renaming clips, how an audio clip plays, sections moved, copied and laid out, and the
+loop. AI Control's setting chooses; changing it ends every session, so clients list the tools again.
 
 **By ID, never by selection.** Every tool names what it acts on, as whole numbers, and none reads or moves the user's
 selection but the one that reports it. The commands people run act on what is selected; an AI using those would have to
@@ -180,17 +180,17 @@ being saved. Nothing else is tried again: a refusal goes back at once, in words 
 in order, its reads behind a change it is waiting on; one that has waited 90 seconds in all is refused rather than run
 late (the server gives up on its answer at 2 minutes), and a close or a quit begun refuses every call waiting.
 
-**On a branch of its own.** The owner's rule: an AI never writes to the branch the user was on. Reading and playing make
-no branch. Its first change saves a version of the song on the current branch if the song has changes (so that the
-user's own work is a version of its own, which names no AI), then makes a branch named for the AI and the time ("LM
-Studio 14:32") and goes on there. The window isn't held while that version is written, so what the user changes
-meanwhile is saved again on their branch, and a drag they began is waited for, before the branch is made: nothing of the
-user's goes onto the AI's branch, and the user isn't stopped for the AI. The test is the history's own count of every
-change, values set by hand and a plug-in's own settings included; a song that keeps changing for 30 seconds refuses the
-AI's change rather than fill the user's branch with versions. While the user is merging branches, the AI's first change
-is refused at once: saving the merge is the user's, and a version saved for the AI would save it. The project must be
-saved, as its versions hold the branch, and saving asks where, which an AI can't answer. Edits the user makes on the
-AI's branch meanwhile go there too, as on any branch.
+**On a branch of its own.** The owner's rule: an AI never writes to the branch the user was on. Reading, playing and
+making drum sounds make no branch. Its first change saves a version of the song on the current branch if the song has
+changes (so that the user's own work is a version of its own, which names no AI), then makes a branch named for the AI
+and the time ("LM Studio 14:32") and goes on there. The window isn't held while that version is written, so what the
+user changes meanwhile is saved again on their branch, and a drag they began is waited for, before the branch is made:
+nothing of the user's goes onto the AI's branch, and the user isn't stopped for the AI. The test is the history's own
+count of every change, values set by hand and a plug-in's own settings included; a song that keeps changing for 30
+seconds refuses the AI's change rather than fill the user's branch with versions. While the user is merging branches,
+the AI's first change is refused at once: saving the merge is the user's, and a version saved for the AI would save it.
+The project must be saved, as its versions hold the branch, and saving asks where, which an AI can't answer. Edits the
+user makes on the AI's branch meanwhile go there too, as on any branch.
 
 **An edit belongs to the AI and its branch, not to a connection.** Apps connect again as they please, some for every
 chat, so an app is known by its name, and the assistant by its provider and model. Its edit *rests* once the assistant's
@@ -204,10 +204,10 @@ user is on, it begins another. One AI edits at a time, since the song is on one 
 Now (a version open, A/B), in sight in every view.
 
 **Stop,** there or as Stop AI Editing, rests the edit after the change it has under way, and holds every AI app: none
-changes or plays the song, even one that connects again or in another project, until the user presses **Continue**,
-which stands in Stop's place meanwhile. Reading still works, so the app can say what happened. A held app can't undo the
-user's decision by connecting again, which is why Stop is of the apps and not of a session. The assistant's model is
-stopped for that answer alone, as its next one comes only when the user writes again.
+changes or plays the song, or makes sounds, even one that connects again or in another project, until the user presses
+**Continue**, which stands in Stop's place meanwhile. Reading still works, so the app can say what happened. A held app
+can't undo the user's decision by connecting again, which is why Stop is of the apps and not of a session. The
+assistant's model is stopped for that answer alone, as its next one comes only when the user writes again.
 
 The user then has what the versions already offer: the changes by track, A/B against the version before, any version
 open live, Merge Branch to keep it and Delete Branch to throw it away.

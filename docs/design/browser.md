@@ -404,10 +404,10 @@ While a swap is open:
 Once the swap ends the browser is as it was before: its search, its filters, its open folders, the selected row and
 how far it was scrolled.
 
-**Anything else that changes the song meanwhile keeps what is tried, as a step of its own, and ends the swap:**
-another edit, a drag, an undo (which then takes it back, as a step that can be redone), a save, another swap, or the
-browser hidden. So the next change is never mixed into the swap's step, and what is heard is what stays. Auto Save
-waits while a swap has tried something.
+**Anything else that changes or keeps the song meanwhile keeps what is tried, as a step of its own, and ends the swap:**
+another edit, a drag, an undo (which then takes it back, as a step that can be redone), a save, a version saved or opened,
+another branch, a merge, another swap, or the browser hidden. So the next change is never mixed into the swap's step, and
+what is heard is what stays. Auto Save and the history's automatic saves wait while a swap has tried something.
 
 ## Phazite Sounds
 

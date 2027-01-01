@@ -7,7 +7,7 @@
 //
 // It is for ideas (the owner, 2026-12-31): nothing here changes the song unless one of its two buttons is pressed. Use These
 // Sections lays the sections out in the song, and Use These Chords... opens the Chord Progressions window at the progression
-// selected; whoever makes the panel says how (app/GenreGuideWindow.h).
+// selected; whoever makes the panel says how (app/MainWindow.cpp).
 #pragma once
 
 #include "OutlineStrip.h"

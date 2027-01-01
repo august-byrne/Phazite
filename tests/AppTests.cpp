@@ -18,6 +18,7 @@
 #include "app/MainWindow.h"
 #include "app/ProjectSession.h"
 #include "app/RunMarker.h"
+#include "devices/drums/DrumSampler.h"
 #include "model/arrangement/Outlines.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/AudioClips.h"
@@ -29,6 +30,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/SwapModel.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
@@ -596,6 +598,7 @@ TEST_CASE ("The app's folders reached through a link are spelled as the file sys
             engine, { .settingsInMemory = true,
                       .packsFolder = linked.getChildFile ("Packs"),
                       .presetsFolder = linked.getChildFile ("Presets"),
+                      .generatedSoundsFolder = linked.getChildFile ("Generated Sounds"),
                       .modelsFolder = linked.getChildFile ("Models"),
                       .pluginInstalls = { .folder = linked.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead },
                       .sharingServer = {} });
@@ -622,6 +625,7 @@ TEST_CASE ("The app's services are made together, with the settings in memory")
         engine, { .settingsInMemory = true,
                   .packsFolder = temp.folder,
                   .presetsFolder = temp.folder.getChildFile ("Presets"),
+                  .generatedSoundsFolder = temp.folder.getChildFile ("Generated Sounds"),
                   .modelsFolder = temp.folder.getChildFile ("Models"),
                   .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead },
                   .sharingServer = {} });
@@ -2545,6 +2549,67 @@ TEST_CASE ("Save As while recording stops recording first and keeps the take, wh
     auto& copied = session.getProject()->getSong();
     CHECK_FALSE (phazite::isRecording (copied));
     CHECK (phazite::getClips (copied, track).size() == 1);
+    phazite::test::checkSessionIdle (session);
+}
+TEST_CASE ("What is only tried in the song while it records goes back before the take is kept: neither a close nor Save As saves it")
+{
+    // The second read of the Sound Generator, 2027-01-01: the take's step kept the sound tried before the session had it put back.
+    auto& engine = phazite::test::getEngineContext();
+    phazite::test::TemporaryFolder temp;
+    auto file = createClosedProject (temp.folder, "Song");
+    phazite::Settings settings;
+    phazite::RecentProjects recent (settings);
+    phazite::ProjectSession session (engine, recent, temp.folder, temp.folder.getChildFile ("Unsaved"));
+    const auto copyFolder = temp.folder.getChildFile ("Copies");
+    session.chooseSaveFile = [&copyFolder] (const juce::File&, std::function<void (const juce::File&)> callback)
+    { callback (copyFolder.getChildFile ("Song copy")); };
+    session.askToSave = [] (const juce::File&, const juce::String&, std::function<void (phazite::ProjectSession::UnsavedChanges)> callback)
+    { callback (phazite::ProjectSession::UnsavedChanges::save); };
+    session.openProject (file);
+    REQUIRE (session.getProject() != nullptr);
+
+    auto& song = session.getProject()->getSong();
+    const auto track = phazite::getTrackIDs (song).front();
+    const auto drums = phazite::test::setOwnInstrument (song, track, phazite::devices::DrumSampler::typeID);
+    phazite::routeLiveMidiInput (song);
+    auto& audio = phazite::getAudioIO (engine);
+    const auto countIn = audio.isCountInOn();
+    audio.setCountInOn (false);
+    const juce::ScopeGuard countInBack { [&audio, countIn] { audio.setCountInOn (countIn); } }; // the app's setting
+    phazite::test::EnginePlayback playback;
+    playback.play (0.01);
+    phazite::startRecording (song);
+    REQUIRE (phazite::isRecording (song));
+    playback.play (0.25);
+    audio.playLive (juce::MidiMessage::noteOn (1, 36, 0.8f));
+    playback.play (0.25);
+    audio.playLive (juce::MidiMessage::noteOff (1, 36));
+    playback.play (0.25);
+
+    phazite::Swap swap (session.getContext(), drums, 36, phazite::Swap::Tries::passingFiles);
+    REQUIRE (swap.tryFile (phazite::test::writeSound (temp.folder.getChildFile ("Kick One.wav"), 0.2)));
+    REQUIRE (phazite::isRecording (song));
+    session.onProjectLeaving = [&swap] { swap.putBack(); }; // as the window puts back what its Sound Generator tries
+
+    SUBCASE ("A close")
+    {
+        auto closed = false;
+        session.closeThen ([&closed] (bool wasClosed) { closed = wasClosed; });
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&closed] { return closed; }));
+    }
+
+    SUBCASE ("Save As")
+    {
+        session.saveProjectAs();
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&session, &copyFolder]
+            { return session.getProject() != nullptr && session.getProject()->getFile().isAChildOf (copyFolder); }));
+        file = session.getProject()->getFile();
+    }
+
+    CHECK_FALSE (swap.wasKept());
+    CHECK (file.loadFileAsString().contains ("<NOTE")); // the take
+    CHECK_FALSE (file.loadFileAsString().contains ("Kick One"));
     phazite::test::checkSessionIdle (session);
 }
 TEST_CASE ("The window's hold while a branch's song is read lets play and stop through, and a quit cancels the read")

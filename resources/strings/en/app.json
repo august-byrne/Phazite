@@ -131,6 +131,13 @@
         "synonyms": "genre, style, song structure, song form, arrangement, template, reference, ideas, inspiration, how a song is built, sections, outline"
       }
     },
+    "sound": {
+      "generator": {
+        "name": "Sound Generator",
+        "description": "Makes drum sounds a set at a time, from words such as punchy or dark: hear them, try them in the song, and keep the ones you like.",
+        "synonyms": "generate, drum, kick, snare, hat, 808, clap, one-shot, sample, random, synthesize"
+      }
+    },
     "input": {
       "computerKeyboard": {
         "name": "Play Notes with the Computer Keyboard",

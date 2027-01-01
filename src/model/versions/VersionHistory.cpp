@@ -2321,6 +2321,16 @@ juce::String VersionHistory::findVersionsAudioKey() const
 }
 
 //==============================================================================
+SongState VersionHistory::copySong (bool withPluginStates)
+{
+    Trial::keepOpenTrial (song);
+
+    if (withPluginStates)
+        song.storeDeviceStates();
+
+    return getSongState (song);
+}
+
 bool VersionHistory::saveVersion (const juce::String& name, const juce::String& note, const juce::String& madeBy,
                                   std::function<void (juce::Result)> done)
 {
@@ -2371,8 +2381,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
 
     // The song as a save stores it, its plug-ins' own settings included, and their knobs' values: its state taken here, its
     // tree written on the history's thread.
-    song.storeDeviceStates();
-    auto taken = getSongState (song);
+    auto taken = copySong();
     const auto changesAtCopy = countSongChanges(); // the song's count as copied, before anything below could change it
     auto parameters = readPluginParameters();
     auto committed = song.getDeviceChangesHeld(); // the changes the plug-ins said they made, as far as the version holds them
@@ -3108,8 +3117,9 @@ void VersionHistory::changesWorked (bool compared, const ChangesWorker::Result& 
     // as a list of another song's is never shown.
     if (worker.takeResult (result))
     {
-        // Local History's snapshot as the project opened, once its changes are known to be some.
-        if (! compared && std::exchange (snapshotOnFirstChanges, false) && ! worker.getChanges().empty())
+        // Local History's snapshot as the project opened, once its changes are known to be some; while something is tried in
+        // the song (Swap), which its copy would end, with the changes worked out once that is kept or put back.
+        if (! compared && ! Trial::isInProgress (song) && std::exchange (snapshotOnFirstChanges, false) && ! worker.getChanges().empty())
             takeSnapshot ("open");
 
         tellNow();
@@ -3697,8 +3707,9 @@ void VersionHistory::timerCallback()
     }
 
     // Local History: the song every few minutes while it changes, as long as it differs from its last commit; not while it
-    // records (the take isn't in it yet), nor while a commit is being made, nor while a version is open in its place.
-    if (editedSinceSnapshot && hasRead && store != nullptr && ! isSaving() && ! isRecording (song) && ! song.isShowingOther()
+    // records (the take isn't in it yet), nor while a commit is being made, nor while a version is open in its place or
+    // something is tried in place (Swap), which may yet be put back.
+    if (editedSinceSnapshot && hasRead && store != nullptr && ! isSaving() && ! isRecording (song) && ! Trial::isInProgress (song)
         && getVersionsTime() - lastSnapshotTime >= (juce::int64) snapshotMinutes * 60 * 1000 && mayHaveChanges())
         takeSnapshot ("auto");
 
@@ -4045,8 +4056,7 @@ void VersionHistory::keepLeft (Switch& plan)
     // the song waits there, and the record of a left song holds only its piece), and a song back from a branch must grow
     // from its own version, not the branch's newer one. So its piece is never the version's, and whether it has changes is
     // found by reading both (hasChangesLeftOn()).
-    song.storeDeviceStates();
-    plan.left = getSongState (song); // its tree written where it is split, on the history's thread (keepLeftIn())
+    plan.left = copySong(); // its tree written where it is split, on the history's thread (keepLeftIn())
     plan.leftParameters = readPluginParameters();
     plan.changesAtCopy = countSongChanges();
 }
@@ -4155,8 +4165,7 @@ bool VersionHistory::copyLeftAgain (Switch& plan)
     if (! plan.left.has_value() || countSongChanges() == plan.changesAtCopy || song.isShowingOther())
         return false;
 
-    song.storeDeviceStates();
-    plan.left = getSongState (song);
+    plan.left = copySong();
     plan.leftParameters = readPluginParameters();
     plan.changesAtCopy = countSongChanges();
     return true;
@@ -4194,8 +4203,8 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
     {
         // Split here, on the message thread, from its state: the switch takes the song in now, and nothing may change it
         // meanwhile (a song changed after two rounds on the history's thread, rare).
-        song.storeDeviceStates();
-        const auto pieces = splitSong (getSongState (song), readPluginParameters());
+        const auto asItIs = copySong();
+        const auto pieces = splitSong (asItIs, readPluginParameters());
         read.leftKept = store->writeSong (pieces);
         read.leftPiece = pieces.song;
     }
@@ -4547,14 +4556,12 @@ void VersionHistory::takeSnapshot (const juce::String& reason)
 
     // The song as a save stores it, its plug-ins' own settings included (as the project opens, as it was read: its plug-ins
     // may still be loading), and their knobs' values; split and written on the history's thread.
-    if (reason != "open")
-        song.storeDeviceStates();
-
+    auto copy = copySong (reason != "open");
     editedSinceSnapshot = false;
     lastSnapshotTime = getVersionsTime();
 
     run (
-        [shared = store, memory = splitMemory, number = generation, taken = getSongState (song), parameters = readPluginParameters(),
+        [shared = store, memory = splitMemory, number = generation, taken = std::move (copy), parameters = readPluginParameters(),
          branch = currentBranch, time = stampNow(), reason, weak = juce::WeakReference<VersionHistory> (this),
          referenceState = baselineState]() mutable
         {
