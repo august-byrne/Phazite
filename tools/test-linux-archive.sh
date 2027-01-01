@@ -93,11 +93,11 @@ leaves_own_program() {
     own_program_is_there && [ ! -e "$app" ]
 }
 
-# The home folder's files, but for the desktop's lists (in mime/, all but the packages they are made of) and two caches of the
-# system's: its fonts', and that of its settings, which JUCE asks for the display's scale.
+# The home folder's files, but for the desktop's lists (in mime/, all but the packages they are made of, and beside the menu's
+# entries) and two caches of the system's: its fonts', and that of its settings, which JUCE asks for the display's scale.
 nothing_left() {
     find "$HOME" ! -type d \( ! -path "$HOME/*/mime/*" -o -path "$HOME/*/mime/packages/*" \) ! -name mimeinfo.cache \
-        ! -path "$HOME/.cache/fontconfig/*" ! -path "$HOME/.cache/dconf/*" > "$work/left"
+        ! -name intent.cache ! -path "$HOME/.cache/fontconfig/*" ! -path "$HOME/.cache/dconf/*" > "$work/left"
     cat "$work/left"
     [ ! -s "$work/left" ]
 }

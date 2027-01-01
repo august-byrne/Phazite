@@ -28,19 +28,20 @@ body:
     validations:
       required: true
   - type: input
-    id: commit
+    id: version
     attributes:
-      label: Commit
-      description: The commit you built, which `git log -1 --format=%h` prints in your Phazite folder.
-      placeholder: dc383a8
+      label: Version
+      description: What Copy Version, in Help > About Phazite, copies. If you built Phazite yourself, add the commit, which `git log -1 --format=%h` prints in your Phazite folder.
+      placeholder: Phazite 0.1.0 (Windows 11, 64-bit)
     validations:
       required: true
   - type: dropdown
-    id: preset
+    id: build
     attributes:
       label: Build
-      description: The preset you built with.
+      description: Whether you downloaded Phazite or built it yourself, and then with which preset.
       options:
+        - Downloaded
         - windows-profile
         - windows-release
         - windows-debug
@@ -54,7 +55,7 @@ body:
     id: system
     attributes:
       label: System
-      description: Your operating system, your audio device and driver (Audio Settings, in the menu of the gear at the bottom left), and any plug-in involved, with its version.
+      description: Your operating system (on Linux, which one, its version and your desktop), your audio device and driver (Audio Settings, in the menu of the gear at the bottom left), and any plug-in involved, with its version.
       placeholder: Windows 11 24H2; Focusrite Scarlett 2i2, ASIO; Serum 2.0.17
   - type: textarea
     id: log

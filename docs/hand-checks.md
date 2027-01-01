@@ -164,7 +164,7 @@ Ollama, a key of one provider. The models must use tools (Qwen3 8B does).
 
 | # | Do | Right when | From | Checked on |
 |---|---|---|---|---|
-| 53 | Push a version's tag ([releasing.md](releasing.md)) | In about an hour and a half the releases page has a draft with the installer, its SHA-256 and `phazite-update.json`, and nobody signed out sees it | | |
+| 53 | Push a version's tag ([releasing.md](releasing.md)) | In about an hour and a half the releases page has a draft with the installer, the Linux archive, their SHA-256s and `phazite-update.json`, and nobody signed out sees it | | |
 | 47 | Download the installer in a browser and run it | Windows shows the publisher, and no SmartScreen warning | I2 | |
 | 48 | From an older release: Help > Check for Updates..., Download and Install, Install and Restart, with a change not saved | It asks to save, updates and opens again | I3, G168 | |
 

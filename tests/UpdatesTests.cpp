@@ -43,7 +43,7 @@ struct Releases
         return file;
     }
 
-    // As cmake/WriteUpdateFile.cmake writes it, unless a test says otherwise.
+    // What Windows reads of what tools/release.sh writes, unless a test says otherwise.
     void writeUpdateFile (const juce::String& version, std::optional<juce::int64> size = {}, std::optional<juce::String> sha256 = {},
                           std::optional<juce::String> address = {})
     {
@@ -117,10 +117,13 @@ TEST_CASE ("An update file names a release: its version and page, and on Windows
     const juce::String installer ("https://github.com/august-byrne/Phazite/releases/download/v0.2.0/Phazite-0.2.0-Setup.exe");
     juce::String error;
 
+    // Whole, as tools/release.sh writes it.
     const auto release = Updates::parseUpdateFile (
         "{ \"app\": \"Phazite\", \"version\": \"0.2.0\", \"notes\": \"https://github.com/august-byrne/Phazite/releases/tag/v0.2.0\", "
         "\"windows\": { \"installer\": \""
-            + installer + "\", \"size\": 31457280, \"sha256\": \"" + sha256 + "\" } }",
+            + installer + "\", \"size\": 31457280, \"sha256\": \"" + sha256 + "\" }, \"linux\": { \"archive\": \""
+            + installer.replace ("Setup.exe", "linux-x86_64.tar.xz") + "\", \"size\": 20971520, \"sha256\": \""
+            + juce::String::repeatedString ("ab", 32) + "\" } }",
         source, error);
     REQUIRE (release.has_value());
     CHECK (release->version == "0.2.0");

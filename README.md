@@ -39,7 +39,7 @@ What is built, on Windows:
 
 The song plays, records, exports and freezes through Phazite's own engine, built on JUCE, and plug-ins run in Phazite's own helper processes.
 
-There is also a Windows installer (which you [build yourself](docs/building.md#the-installer) until the first release), an update check you can turn on, and every license shown in the app.
+There is also [an installer for Windows](docs/building.md#the-installer) and [an archive that installs Phazite on Linux](docs/building.md#the-linux-archive) (until the first release you build them yourself), an update check you can turn on, and every license shown in the app.
 
 Tried by hand:
 
@@ -53,7 +53,7 @@ A whole-project audit found about 300 problems. The bugs that could lose work or
 | Platform | Status |
 |---|---|
 | Windows 11 x64 | Builds and runs: Phazite is developed here. |
-| Linux, WSL2 (Ubuntu 24.04) | Builds, passes its tests and starts in CI, on a virtual screen; nobody has used it on a Linux desktop yet. |
+| Linux x64, as new as Ubuntu 24.04, and WSL2 | Builds, passes its tests, installs and starts in CI, on a virtual screen, and every release will have it; nobody has used it on a Linux desktop yet. |
 | macOS | After version 1, with Audio Units. |
 
 ## Try it

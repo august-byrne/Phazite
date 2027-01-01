@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Phazite's update check (docs/design.md, section 22): whether a newer Phazite is out, asked of its releases on GitHub only
 // when the user asks (Help > Check for Updates...) or has turned on the check as Phazite opens, which is off until they do.
-// A release's update file (phazite-update.json, which CMake's installer target writes next to the installer) names its
-// version and its page, and on Windows its installer, with the installer's size and SHA-256. Phazite downloads the
-// installer only when asked, from Phazite's releases and over HTTPS only (redirects too: services/Download.h), stops at that
-// size, and checks the SHA-256 as it arrives and again just before it runs it. The installer then updates Phazite once it
-// has closed, and opens it again (packaging/windows/Phazite.iss).
+// A release's update file (phazite-update.json, which tools/release.sh writes) names its version and its page, and each
+// system's download, with its size and SHA-256. On Windows that is the installer. Phazite downloads it only when asked, from
+// Phazite's releases and over HTTPS only (redirects too: services/Download.h), stops at that size, and checks the SHA-256 as
+// it arrives and again just before it runs it. The installer then updates Phazite once it has closed, and opens it again
+// (packaging/windows/Phazite.iss). On Linux, Phazite leads to the release's page.
 #pragma once
 
 #include "model/engine/AppInfo.h"

@@ -257,8 +257,9 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 
 ### Updates
 
-- A release carries `phazite-update.json`: its version, its page, and on Windows its installer's address, size and
-  SHA-256. The `installer` target writes it.
+- A release carries `phazite-update.json`: its version, its page, and the address, size and SHA-256 of the installer for
+  Windows and of the archive for Linux. `tools/release.sh` writes it.
+- On Linux, Phazite takes only the version and the page from it, and leads to that page, which has the archive.
 - Phazite takes an installer only from its own GitHub releases, over HTTPS only, following redirects only to HTTPS,
   and never more bytes than the update file says.
 - It checks the installer's SHA-256 once it has it, and again just before it runs it.
@@ -290,11 +291,10 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 
 - Code signing of the app and the installer: Planned (roadmap step 4.3). Until then Windows' SmartScreen warns of
   the installer. Once Phazite is signed, it also checks that an update is signed by the same publisher.
-- A published release with its installer and update file: what makes one is built, a version's tag that CI turns into a
+- A published release with its downloads and update file: what makes one is built, a version's tag that CI turns into a
   draft release ([../releasing.md](../releasing.md), roadmap step 4.5). The first tag is the owner's to push.
-- A download for Linux: an archive that installs Phazite is built and tested by CI
-  ([../building.md](../building.md#the-linux-archive)), and joins a release once somebody has used Phazite on a Linux desktop
-  (roadmap step S8.3).
+- An update that installs itself on Linux. Until then a newer archive installs over the Phazite that is there
+  ([../building.md](../building.md#the-linux-archive)).
 - Crash reports: a line of the user's own on what they were doing.
 - Three gaps in the crash reports. Some crashes leave none: on Windows, where the system ends Phazite without telling it, as it
   does once a compiler's guard finds a damaged stack; on Linux, a stack that ran out on another thread than the message thread.
@@ -307,7 +307,7 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 
 - `resources/licenses/notices.json`, `cmake/PhaziteNotices.cmake`: the notices and what puts them next to the app.
 - `src/ui/shell/AboutPanel.h`, `src/model/engine/AppInfo.h`: the About box, the version and the copyright.
-- `src/services/Updates.h`, `src/ui/shell/UpdatePanel.h`, `cmake/WriteUpdateFile.cmake`: the update check.
+- `src/services/Updates.h`, `src/ui/shell/UpdatePanel.h`, `tools/release.sh`: the update check, and what writes its file.
 - `src/services/SoundPack.h`: the Phazite Sounds download and its pin (`SoundPack::getPinnedRelease()`).
 - `src/services/Download.h`: the one download both use: HTTPS and its redirects, the size cap, the SHA-256 and a cancel.
 - `src/services/Settings.h`: every setting, among them `updateCheck` and `computer`.

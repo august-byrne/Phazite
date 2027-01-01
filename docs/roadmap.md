@@ -147,7 +147,7 @@ in [performance.md](performance.md); and the speed gates pass.
 | S5.15 | S | Each layer a library of its own and the solo rule in one place: built (2026-12-25 and 22); left: file sizes counted | `check-architecture.sh` counts files over the limit |
 | S5.17 | M | Resampling: an audio track records what another track, a bus or the master plays | A track armed with the master as its input records what is heard, placed to the sample |
 | S5.18 | M | Presets heard in the browser before they go into the song: an instrument's plays a phrase, an effect's a loop | A preset selected in the browser is heard, and the song is unchanged |
-| 4.5 | S | The release process: built (2026-12-26, [releasing.md](releasing.md)): a version's tag makes a draft release of what CI built and tested, its page opened by the changelog's text for that version; left: the first tag, which is the owner's to push | A tag produces a release with the installer, its SHA-256 and `phazite-update.json` |
+| 4.5 | S | The release process: built (2026-12-26, [releasing.md](releasing.md)): a version's tag makes a draft release of what CI built and tested, its page opened by the changelog's text for that version; left: the first tag, which is the owner's to push | A tag produces a release with the installer, the Linux archive, their SHA-256s and `phazite-update.json` |
 | S8.1 | S | Crash reports the user can send: built (2026-12-30, [privacy-licences.md](design/privacy-licences.md#crash-reports)): Phazite writes where it stopped and asks at the next start, and the list beside each release names the places; left: Phazite's server online, where they go | A crash in a release build gives a readable stack |
 
 **Beta.** The steps above are done, stage 3's rows are checked, and the beta is a release made by 4.5 that anyone can
@@ -191,7 +191,7 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 | 4.3 | M | Code signing: the installer and its updates signed, and an update checked for the same signature | Windows shows the publisher and no SmartScreen warning |
 | 4.4 | L | The guide: a page for each view and each device, with pictures painted by tests | Every view and device has a page in [guide](guide/getting-started.md), and a keyboard reference |
 | S8.2 | M | The compatibility promise: a format version in the file, a golden project for each release, newer files refused with a reason | The 1.0 golden project opens in every later build's tests |
-| S8.3 | L | Linux as a beta: its parts are built (2026-12-26): JACK, and so PipeWire, beside ALSA; HTTPS for the downloads; and an archive that installs Phazite for one user, which CI makes and tries ([building.md](building.md#the-linux-archive)). Left: the app used by a person on a Linux desktop, then the archive in a release | The Linux rows of the hand checks are checked |
+| S8.3 | L | Linux as a beta: its parts are built (2026-12-26): JACK, and so PipeWire, beside ALSA; HTTPS for the downloads; and an archive that installs Phazite for one user ([building.md](building.md#the-linux-archive)), which CI makes and tries and every release carries (2027-01-01). Left: the app used by a person on a Linux desktop | The Linux rows of the hand checks are checked |
 | S8.4 | S | The installer's silent update tested | CI updates an installed older build and starts it |
 
 **1.0.** Every stage is done, and the hand checks have no open row.
