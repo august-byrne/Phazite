@@ -1307,6 +1307,16 @@ TEST_CASE (
 
     CHECK (std::abs (last) < 1.0e-3f);
 
+    // Settled at it first, as an amp's capture starts: silent from the first sample on, to the bit.
+    blocker.reset();
+    blocker.settleAt (0.3f);
+    auto loudest = 0.0f;
+
+    for (int i = 0; i < 4800; ++i)
+        loudest = std::max (loudest, std::abs (blocker.process (0.3f)));
+
+    CHECK (loudest == 0.0f);
+
     // 20 Hz: its level within 0.02 dB, once settled.
     blocker.reset();
     auto peak = 0.0f;

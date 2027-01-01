@@ -460,6 +460,7 @@ TEST_CASE ("At a third of the dock, each editor's pages and tabs show the names 
         { "Time", { "page Graph", "page Controls" }, { "Time", "Loop", "Slice", "Stop", "Note" } },
         { "Saturator", { "page Curve", "page Saturation", "page Options" }, { "Drive", "Level", "Character", "Output" } },
         { "Filter", { "page Response", "page Shape", "page Saturation" }, { "Cutoff", "Slope", "Drive" } },
+        { "Amp", { "page Input", "page Files", "page Tone" }, { "Gain", "Threshold", "Bass", "Output" } },
         { "Age", { "page Deck", "page Machine", "page Artifacts" }, { "Wow", "Hiss" } },
         { "Vocoder", { "page Bands", "page Controls" }, { "Character", "Formant" } },
         { "Drum Sampler", { "page Pad", "page Sound", "page Envelope", "page Playback", "page Filter", "page Output", "page Layers" },

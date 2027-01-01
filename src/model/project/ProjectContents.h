@@ -29,8 +29,9 @@ void setProjectNotes (ProjectContext&, const juce::String&);
 //==============================================================================
 // An audio file the song plays: the path the song keeps for it (within the project's folder, "Audio/Kick.wav", or a full
 // one), the file that names, whether it is missing, the channels that play it (their names, each once: a clip's track, or a
-// device's track or the master), and how many clips and devices' sounds play it. Or an SFZ instrument its samplers name
-// (instrument), as getProjectInstruments() lists them.
+// device's track or the master), and how many clips and devices' sounds play it. Or a capture that its amps play (capture):
+// no sound, but the project keeps it as one. Or an SFZ instrument its samplers name (instrument), as getProjectInstruments()
+// lists them.
 struct ProjectAudioFile
 {
     juce::String path {};
@@ -38,6 +39,7 @@ struct ProjectAudioFile
     bool missing = false;
     juce::StringArray channels {};
     int uses = 0;
+    bool capture = false;
     bool instrument = false;
 
     bool operator== (const ProjectAudioFile&) const = default;
@@ -94,9 +96,10 @@ private:
     JUCE_DECLARE_NON_COPYABLE (MissingAudioCheck)
 };
 
-// A missing file found again, or another put in its place: the project's copy of the file found (copied into its Audio
-// folder, as an import copies it) takes the path's place everywhere the song plays it, as one undo step, "Locate Audio File".
-// Whether anything changed: nothing for a path the song doesn't play, a file that isn't there, or one at the same path.
+// A missing file found again, or another put in its place, a sound for a sound and a capture for a capture: the project's copy
+// of the file found (copied into its Audio folder, as an import copies it) takes the path's place everywhere the song plays
+// it, as one undo step, "Locate Audio File". Whether anything changed: nothing for a path the song doesn't play, a file that
+// isn't there or is of another kind, or one at the same path.
 // The file is copied in the background (model/arrangement/internal/AudioWork.h), the step made once it is: true once that
 // started. locateAudioFileNow(): the change itself, at once, for a file that is the project's own already.
 bool locateAudioFile (ProjectContext&, const juce::String& path, const juce::File& found);

@@ -57,7 +57,10 @@ ImpulseSpace::Recipe ImpulseSpace::fromKey (std::uint64_t key) noexcept
     return recipe;
 }
 
-ImpulseSpace::ImpulseSpace() = default;
+ImpulseSpace::ImpulseSpace (double longestResponseSeconds)
+    : longestResponse (longestResponseSeconds)
+{
+}
 
 ImpulseSpace::~ImpulseSpace()
 {
@@ -158,7 +161,7 @@ void ImpulseSpace::prepare (double newSampleRate, bool wanted)
     ++generation;
     generationNow.store (generation); // a build for the one before gives up
     sampleRate = newSampleRate;
-    const auto newLayout = dsp::StagedConvolution::makeLayout ((int) std::ceil (impulse::longestSeconds * newSampleRate) + 1);
+    const auto newLayout = dsp::StagedConvolution::makeLayout ((int) std::ceil (longestResponse * newSampleRate) + 1);
 
     // What it played is let go of; its convolution kept for the same layout.
     pending.store (nullptr);

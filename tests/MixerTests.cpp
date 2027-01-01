@@ -307,7 +307,7 @@ TEST_CASE ("The device list offers Phazite's own devices, instruments first, the
     CHECK (pluginAfterThem);
     CHECK (own
            == juce::StringArray { "phaziteSynth", "phaziteFM", "phaziteSampler", "phaziteDrums", "phaziteEq", "phaziteFilter",
-                                  "phaziteCompressor", "phaziteMultiband", "phaziteLimiter", "phaziteSaturator", "phaziteAge",
+                                  "phaziteCompressor", "phaziteMultiband", "phaziteLimiter", "phaziteSaturator", "phaziteAmp", "phaziteAge",
                                   "phaziteDelay", "phaziteReverb", "phaziteMotion", "phaziteTime", "phaziteVocoder", "phaziteStereo",
                                   "phaziteTuner" });
 }

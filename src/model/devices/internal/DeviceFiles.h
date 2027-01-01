@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The sound files Phazite's own devices play, which their states keep by path: a drum sampler's pads (DrumKit.h), a
-// synth's oscillators (Wavetables.h) and a sampler's sound (SamplerSound.h). A project keeps its own copy of each,
-// in its Audio folder
+// synth's oscillators (Wavetables.h), a sampler's sound (SamplerSound.h), a reverb's (ReverbSound.h) and an amp's capture
+// and cabinet (AmpSound.h). A project keeps its own copy of each, in its Audio folder
 // (model/arrangement/internal/Import.h), named by its path within the project's folder.
 #pragma once
 
@@ -29,15 +29,16 @@ juce::File findProjectFile (const Song&, const juce::String& path);
 // song holds it.
 juce::String getPresetSoundPath (const Song& from, const juce::Identifier& property, const juce::String& path);
 
-// Whether a path a preset names is a sound file a device can take from it: a full path to a file there, whose name says it
-// is audio (model/arrangement/internal/Import.h: getFileKind()), and never a network path, which isn't even looked at. A
+// Whether a path a preset names is a sound file a device can take from it for one of its sounds (a property of its type's,
+// schema::isSoundFileProperty()): a full path to a file there, whose name says it is audio, or for an amp's capture a
+// capture (model/arrangement/internal/Import.h: getFileKind()), and never a network path, which isn't even looked at. A
 // preset is a file from anyone: what it names is copied into the project, or played from where it is. And why one isn't,
 // as words that follow its name ("on a network share", "not found"), or nothing for one that is. Each judged by where the
 // path leads (model/base/WholeFile.h: readSongPath()), not by its text alone. And the file of one it takes, made as
 // readSongPath() makes it, never by juce::File of the text, or none.
-bool isSoundFileToTake (const juce::String& path);
-juce::String getWhySoundNotTaken (const juce::String& path);
-juce::File findSoundFileToTake (const juce::String& path);
+bool isSoundFileToTake (const juce::Identifier& property, const juce::String& path);
+juce::String getWhySoundNotTaken (const juce::Identifier& property, const juce::String& path);
+juce::File findSoundFileToTake (const juce::Identifier& property, const juce::String& path);
 
 // The other way, one of Phazite's own devices made from a preset (model/presets/Presets.cpp), its value not in the song yet:
 // its sounds' files copied into the project's Audio folder and named by their copies, and those that aren't there any more

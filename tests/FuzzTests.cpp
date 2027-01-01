@@ -13,6 +13,7 @@
 #include "RealPaths.h"
 #include "SfzCheck.h"
 #include "SongCheck.h"
+#include "TestCaptures.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
@@ -22,6 +23,9 @@
 #include "TestSongTrees.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
+#include "devices/amp/Amp.h"
+#include "devices/amp/Capture.h"
+#include "devices/amp/CaptureFile.h"
 #include "devices/core/OutsideXml.h"
 #include "devices/core/Processor.h"
 #include "devices/sampler/MeasuredInstrument.h"
@@ -32,6 +36,7 @@
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/arrangement/internal/Transients.h"
+#include "model/base/Json.h"
 #include "model/base/Utf8.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
@@ -42,6 +47,7 @@
 #include "model/commands/CommandValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/MeasuredInstrumentFile.h"
+#include "model/devices/internal/AmpSound.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/Mp3File.h"
@@ -2585,6 +2591,80 @@ TEST_CASE ("Fuzz: an SFZ instrument's long recording, read from disk as it plays
 
             return {};
         });
+}
+
+TEST_CASE ("Fuzz: an amp's capture is read into one that plays numbers, its texts and its rate within their limits, or refused with why")
+{
+    namespace amps = phazite::devices::amp;
+    using phazite::test::makeCaptureText;
+
+    // One of each network the Amp plays, one after another, at sizes and with every text; and the examples of the library that
+    // plays them, but for the large ones, which take too long a round.
+    const juce::String metadata = "{ \"name\": \"Plexi\", \"modeled_by\": \"Ada\", \"gear_make\": \"Works\", \"gear_model\": \"Mark I\", "
+                                  "\"tone_type\": \"crunch\", \"loudness\": -18.5 }";
+    const auto linear = phazite::test::makeLinearText ("48000", metadata), lstm = phazite::test::makeLstmText();
+    const auto waveNet = phazite::test::makeWaveNetText (phazite::test::waveNetWeights, metadata);
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto& text : { linear, lstm, waveNet, makeCaptureText ("Sequential", "{ \"models\": [" + linear + ", " + lstm + "] }", 0),
+                              makeCaptureText ("SlimmableContainer",
+                                               "{ \"submodels\": [{ \"max_value\": 0.5, \"model\": " + lstm
+                                                   + " }, { \"max_value\": 1.0, \"model\": " + waveNet + " }] }",
+                                               0) })
+        seeds.push_back (fuzz::toBlock (text));
+
+    for (const auto& file : juce::File (juce::String (PHAZITE_NAM_EXAMPLES)).findChildFiles (juce::File::findFiles, false, "*.nam"))
+        if (file.getSize() < 64 * 1024)
+            seeds.push_back (readBytes (file));
+
+    // Each seed is a capture as it is.
+    for (const auto& seed : seeds)
+        CHECK (amps::checkCapture (phazite::parseJson (seed.toString())).problem == amps::CaptureProblem::none);
+
+    fuzz::run ("captures", seeds, fuzz::Shape::json, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   // Checked first, for what the check says of it; and then read as a file is.
+                   const auto* bytes = static_cast<const char*> (input.getData());
+                   const auto size = (int) input.getSize();
+
+                   if (size > 0 && juce::CharPointer_UTF8::isValidString (bytes, size))
+                   {
+                       const auto checked = amps::checkCapture (phazite::parseJson (juce::String::fromUTF8 (bytes, size)));
+
+                       if (checked.problem == amps::CaptureProblem::none)
+                       {
+                           if (! checked.model.isObject())
+                               return "a capture taken has no model";
+
+                           if (const auto rate = checked.details.sampleRate; ! (rate >= 8000.0 && rate <= 384000.0))
+                               return "a capture's rate is " + std::to_string (rate);
+
+                           for (const auto& said :
+                                { checked.details.name, checked.details.author, checked.details.gear, checked.details.tone })
+                               if (said.length() > 401 || said.containsAnyOf ("\r\n"))
+                                   return "a text of a capture's is longer than an editor shows";
+                       }
+                   }
+
+                   const auto read = phazite::decodeCapture (input);
+
+                   if ((read.capture == nullptr) == (read.problem == amps::CaptureProblem::none))
+                       return "a capture and why there is none don't go together";
+
+                   if (read.capture == nullptr)
+                       return {};
+
+                   // In the Amp: numbers alone come out, whatever its weights.
+                   phazite::devices::Amp amp;
+                   const auto values = phazite::test::probe::getDefaultValues (phazite::devices::Amp::info);
+                   amp.setCapture (read.capture);
+                   amp.takeValuesBeforePrepare (values);
+                   amp.prepare (48000.0, 256);
+                   auto sound = phazite::test::probe::makeNoise (512, 1);
+                   phazite::test::playAmp (amp, values, sound, 256);
+                   return phazite::test::probe::isFinite (sound) ? std::string() : "what a capture plays isn't a number";
+               });
 }
 
 TEST_CASE ("Fuzz: a theme's token file is read into every colour, or refused with its mistake")

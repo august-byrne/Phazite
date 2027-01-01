@@ -2,7 +2,7 @@
 title: Reverb
 description: "Rooms, plates, halls and impulses: the controls, the map and reverbs made from a sound file."
 sidebar:
-  order: 30
+  order: 31
 ---
 
 The Reverb puts a space around a sound. Choose one of its four spaces at the top.

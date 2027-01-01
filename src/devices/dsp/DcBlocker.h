@@ -9,7 +9,8 @@
 // where an offset can arise, and otherwise leaves its samples as they are, bit for bit. Taken on in mid-sound it starts at
 // rest, passing the sound at first and settling, faded in over blendSeconds; let go, it fades out over as long and stops,
 // so neither clicks. Once playback has stopped and no note sounds (quiet), what it still rings with (the low part of what
-// it took away) fades out over quietSeconds, so that nothing sounds on after Stop.
+// it took away) fades out over quietSeconds, so that nothing sounds on after Stop. What gives an offset for silence too, an
+// amp's capture, starts settled at it (settleAt()), and so in silence.
 #pragma once
 
 #include <algorithm>
@@ -39,6 +40,13 @@ public:
     {
         s1 = s2 = 0.0;
         blend = 0.0f;
+    }
+
+    // As if it had heard this offset for ever: what comes next at it is silence, to the bit.
+    void settleAt (float offset) noexcept
+    {
+        s1 = 0.0;
+        s2 = (double) offset;
     }
 
     // Whether it plays at all now, or is fading out.

@@ -111,12 +111,7 @@ bool setImpulseFile (Song& song, DeviceID id, const juce::File& file, std::share
 
     // The sound as the project's copy's, which the engine asks for next: the copy is the file as it was read.
     if (copy != file)
-    {
-        auto& kept = getKept();
-        forgetUnheld (kept);
-        kept.read[makeKey (copy)] = sound;
-        kept.dropped = sound;
-    }
+        keepImpulseSound (copy, sound);
 
     const UndoStep step (song, words::steps::putOnReverb (copy.getFileNameWithoutExtension()));
     setDeviceSound (song, id, schema::samplerSampleFile, getProjectPath (song, copy));
@@ -154,6 +149,14 @@ std::shared_ptr<const devices::impulse::Sound> decodeImpulseSound (const juce::F
 
     clearWhatIsNotSound (sound->audio);
     return sound;
+}
+
+void keepImpulseSound (const juce::File& copy, std::shared_ptr<const devices::impulse::Sound> sound)
+{
+    auto& kept = getKept();
+    forgetUnheld (kept);
+    kept.read[makeKey (copy)] = sound;
+    kept.dropped = std::move (sound);
 }
 
 ImpulseDecodes countImpulseDecodes() noexcept

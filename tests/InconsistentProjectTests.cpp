@@ -1786,9 +1786,9 @@ TEST_CASE ("A path that leads out of where it starts, or to a root, a share or a
         CHECK_FALSE (phazite::isWholePath (from + "Kick.wav"));
 
         // A preset's sound so named: not taken, and not looked at.
-        CHECK_FALSE (phazite::isSoundFileToTake (from + "Kick.wav"));
-        CHECK (phazite::getWhySoundNotTaken (from + "Kick.wav").isNotEmpty());
-        CHECK (phazite::findSoundFileToTake (from + "Kick.wav") == juce::File());
+        CHECK_FALSE (phazite::isSoundFileToTake (phazite::schema::samplerSampleFile, from + "Kick.wav"));
+        CHECK (phazite::getWhySoundNotTaken (phazite::schema::samplerSampleFile, from + "Kick.wav").isNotEmpty());
+        CHECK (phazite::findSoundFileToTake (phazite::schema::samplerSampleFile, from + "Kick.wav") == juce::File());
 
         Edited edited;
         const auto project = edited.open (

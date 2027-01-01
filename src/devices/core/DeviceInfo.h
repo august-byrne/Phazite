@@ -139,7 +139,7 @@ enum class DeviceFamily
     instrument, // an instrument, or a device of none of these kinds (a plug-in)
     dynamics,   // the Compressor, the Multiband, the Limiter
     tone,       // the EQ, the Filter
-    drive,      // the Saturator, Age
+    drive,      // the Saturator, the Amp, Age
     space,      // the Delay, the Reverb
     motion,     // Motion
     stereo,     // the utilities, which leave the sound's character alone: Stereo, the Tuner

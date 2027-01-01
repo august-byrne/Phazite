@@ -63,6 +63,7 @@
       "instrumentMissing": "{{file}}, an instrument, missing: {{tracks}}",
       "missingInstrumentTip": "{{where}}: missing. Locate... (or a double-click) puts another SFZ file in its place, on every sampler that plays it",
       "missingFileTip": "{{where}}: missing. Locate... (or a double-click) puts a file in its place, in every clip and sound that plays it",
+      "missingCaptureTip": "{{where}}: missing. Locate... (or a double-click) puts another capture in its place, on every amp that plays it",
       "instrumentTip": "{{where}}: an instrument played by {{tracks}}",
       "fileTip": "{{where}}: played by {{tracks}}",
       "missingWord_note": "What a missing file's row shows at its right.",

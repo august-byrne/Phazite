@@ -201,6 +201,9 @@ FileKind getFileKind (const juce::File& file)
     if (endsAsInstrument (extension))
         return FileKind::instrument;
 
+    if (extension == ".nam")
+        return FileKind::capture;
+
     return FileKind::other;
 }
 
@@ -684,6 +687,7 @@ ClipID addImportedFile (Song& song, TrackID track, const ImportedFile& imported,
         }
 
         case FileKind::instrument: // played by a sampler (player/devices/internal/SamplerInstruments.h), never a clip
+        case FileKind::capture:    // played by an amp (model/devices/internal/AmpSound.h), never a clip
         case FileKind::other:
         default:
             return {};

@@ -2,7 +2,7 @@
 title: Time
 description: Half speed, stutters and tape stops.
 sidebar:
-  order: 32
+  order: 33
 ---
 
 Time slows a sound down, repeats a slice of it or stops it like a tape. Choose one of its three modes at the top.

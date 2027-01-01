@@ -2,6 +2,7 @@
 // What the open project holds, as the Project view shows it (src/model/project/ProjectContents.h): its notes, the audio files
 // its song plays and its plug-ins, by the project's context.
 #include "InstrumentFiles.h"
+#include "TestCaptures.h"
 #include "TestDeviceValues.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
@@ -14,6 +15,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/AmpSound.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/InstrumentPaths.h"
@@ -164,6 +166,52 @@ TEST_CASE ("A drum pad's missing file and a sampler's, found again: each device'
 
     locate (drums, padFile, "Audio/Kick.wav", "Found/Kick take 2.wav");
     locate (sampler, sampleFile, "Audio/Pluck.wav", "Found/Pluck take 2.wav");
+}
+
+TEST_CASE ("An amp's missing files found again: only a capture takes the capture's place, and only a sound the cabinet's")
+{
+    phazite::test::AmpScreen screen;
+    auto& song = screen.getSong();
+    auto& context = screen.song.context;
+    const auto sounds = screen.song.getSoundsFolder();
+    const juce::String capturePath ("Audio/Plexi.nam"), cabinetPath ("Audio/Closet.wav");
+    REQUIRE (phazite::setCaptureFile (song, screen.amp, screen.writeCapture ("Plexi.nam", phazite::test::makeLinearText())));
+    REQUIRE (phazite::setCabinetFile (song, screen.amp, phazite::test::writeSound (sounds.getChildFile ("Closet.wav"), 0.1)));
+
+    const auto files = phazite::getProjectAudioFiles (context);
+    REQUIRE (files.size() == 2);
+
+    for (const auto& file : files)
+    {
+        CAPTURE (file.path);
+        CHECK ((file.path == capturePath || file.path == cabinetPath));
+        CHECK (file.capture == (file.path == capturePath));
+        REQUIRE (file.file.deleteFile());
+    }
+
+    const auto capture = screen.writeCapture ("Bright.nam", phazite::test::makeLstmText());
+    const auto sound = phazite::test::writeSound (sounds.getChildFile ("Barn.wav"), 0.1);
+    const auto before = song.getHistory().getUndoName();
+
+    for (const auto locate : { &phazite::locateAudioFile, &phazite::locateAudioFileNow })
+    {
+        CHECK_FALSE (locate (context, capturePath, sound));
+        CHECK_FALSE (locate (context, cabinetPath, capture));
+    }
+
+    CHECK (song.getHistory().getUndoName() == before);
+    CHECK (phazite::getCaptureName (song, screen.amp) == juce::String ("Plexi"));
+    CHECK (phazite::getCabinetName (song, screen.amp) == juce::String ("Closet"));
+
+    CHECK (phazite::locateAudioFile (context, capturePath, capture));
+    phazite::test::waitForAudioWork (context); // copied into the project in the background
+    CHECK (phazite::getCaptureName (song, screen.amp) == juce::String ("Bright"));
+    CHECK (phazite::getCapture (song, screen.amp) != nullptr);
+    CHECK (song.getHistory().getUndoName() == juce::String ("Locate Audio File"));
+
+    CHECK (phazite::locateAudioFile (context, cabinetPath, sound));
+    phazite::test::waitForAudioWork (context);
+    CHECK (phazite::getCabinetName (song, screen.amp) == juce::String ("Barn"));
 }
 
 TEST_CASE (

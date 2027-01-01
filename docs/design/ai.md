@@ -3,8 +3,8 @@
 *Design section 16.*
 
 Phazite's generative features are to be suggestions made from what the project holds (its key, tempo, chords,
-melody and sections), which the user hears, accepts and then owns. None of them is built: the first two, chord
-suggestions and the [sound generator](sound-generator.md), are planned for after v1.
+melody and sections), which the user hears, accepts and then owns. None of them is built: the first two are the
+[sound generator](sound-generator.md), planned for v1, and chord suggestions, for after it.
 
 What is built lets a model the user chooses read and change the song through Phazite's commands, in two ways, both off
 until the user sets them up:
@@ -21,14 +21,14 @@ has no model of its own.
 | Feature | State | Note |
 | --- | --- | --- |
 | Chord suggestions: next chord, fill a section, replace, fit my melody | Planned | After v1 ([roadmap](../roadmap.md#after-10), "Chord suggestions") |
-| Sound generator | Planned | After v1 ([sound-generator.md](sound-generator.md)) |
+| Sound generator | Planned | Before v1 ([sound-generator.md](sound-generator.md)) |
 | A record in the project of what each generative feature made | Planned | With the first of them |
 | AI Assistant: a conversation inside Phazite with a model of the user's choice, which runs Phazite's commands | Built | The left panel; Settings > AI Assistant; off until a provider is chosen |
 | API keys kept in the system's store for passwords | Built | [privacy-licences.md](privacy-licences.md) |
 | AI Control: the user's own AI app runs Phazite's commands through MCP | Built | Settings > AI Control; off until turned on |
 | An AI's changes on a branch of their own, with who made each version | Built | [versions.md](versions.md) |
 | Commands with parameters and results, the AI's tools | Built | [commands-keys-help.md](commands-keys-help.md) |
-| Audio-to-MIDI | Planned | After v1 (item 10) |
+| Audio-to-MIDI | Planned | Before v1 (item 10) |
 | Automatic tags and "find similar" for the user's samples | Planned | After v1 (item 10; [browser.md](browser.md)) |
 | Sound generation by a trained model of Phazite's own | Planned | After v1 (item 9) |
 | A reference track's structure shown against the song's outline | Planned | No roadmap step |
@@ -225,7 +225,8 @@ the assistant's threads only read and write the network.
   could at most be an optional download that each user accepts separately, never bundled.
 - **Local and opt-in:** no feature sends anything off the machine by itself.
 - **What was generated is recorded in the project.**
-- **After v1,** not in it; but AI Control and the AI Assistant, which the owner asked for on 2026-12-23 and 2026-12-24.
+- **After v1,** not in it; but AI Control and the AI Assistant, which the owner asked for on 2026-12-23 and 2026-12-24,
+  and the sound generator, audio-to-MIDI and a check of the mix, on 2026-12-25 ([decisions.md](decisions.md)).
 - **The user's model, not Phazite's.** Phazite ships no model, has no servers of its own and takes no payment: the user
   picks the model, on their computer or a provider's with their own key, and Phazite talks to that provider directly.
 - **Both ways in.** AI Control alone asked the user for a second app before anything worked. The assistant needs none
@@ -238,11 +239,11 @@ the assistant's threads only read and write the network.
 
 ## Not built
 
-Everything on this page but the AI Assistant and AI Control is Planned, after v1, but text-to-song generation and stem
-separation, which are Declined. Of what an AI can do: writing the chord lane, automation, sends, modulation, tempo
-changes along the song and time signatures; exporting; and hearing the song (its loudness, its spectrum). Of the
-assistant: pictures and files in a message, and conversations kept. Of AI Control: MCP's revision of 2026-07-28 and its
-notifications of a changed tool list.
+Everything on this page but the AI Assistant and AI Control: the sound generator and audio-to-MIDI are Planned before v1,
+the rest after it, but text-to-song generation and stem separation, which are Declined. Of what an AI can do: writing
+the chord lane, automation, sends, modulation, tempo changes along the song and time signatures; exporting; and hearing
+the song (its loudness, its spectrum). Of the assistant: pictures and files in a message, and conversations kept. Of AI
+Control: MCP's revision of 2026-07-28 and its notifications of a changed tool list.
 
 ## In the code
 

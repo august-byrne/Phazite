@@ -250,7 +250,7 @@ namespace
         };
 
         for (const auto& file : files)
-            if (getFileKind (file) == FileKind::audio && used.count (getRealPath (file)) == 0 && ! isInInstrument (file))
+            if (isKeptInAudioFolder (getFileKind (file)) && used.count (getRealPath (file)) == 0 && ! isInInstrument (file))
                 found.files.push_back ({ file, file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), file.getSize() });
 
         std::sort (found.files.begin(), found.files.end(),

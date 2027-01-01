@@ -27,6 +27,54 @@
       "artifacts": "Artifacts"
     }
   },
+  "ampEditor": {
+    "texts": {
+      "dropACapture_note": "Under the button that chooses a file, while there is none. Every line of a file's row is best under 150 pixels wide in the small text size, the least its row narrows to.",
+      "dropACapture": "Drop a .nam capture here",
+      "dropACabinet": "Drop a cabinet's response here",
+      "captureChooser": "Choose a capture for the amp to play",
+      "cabinetChooser": "Choose an impulse response for the cabinet to play",
+      "howLoudTheGuitar": "How loud the sound comes in, after the Gain, and the level at which the gate opens. Set the Threshold above the hum and below the quietest note."
+    },
+    "titles": {
+      "capture": "Capture",
+      "cabinet": "Cabinet",
+      "chooseCapture": "Choose Capture",
+      "chooseCabinet": "Choose Cabinet",
+      "removeCapture": "Remove Capture",
+      "removeCabinet": "Remove Cabinet",
+      "inputLevel": "Input level"
+    },
+    "buttons": {
+      "choose": "Choose..."
+    },
+    "tooltips": {
+      "choosesACapture": "Chooses the capture of an amp or a pedal to play through: a Neural Amp Modeler file (.nam)",
+      "choosesACabinet": "Chooses the sound file of a speaker's response to play through. A capture of a whole rig, cabinet and microphone included, needs none",
+      "takesTheCaptureOff": "Takes the capture off the amp: the sound then passes through the rest of it as it is",
+      "takesTheCabinetOff": "Takes the cabinet's response off the amp"
+    },
+    "readouts_note": "The lines under a file's name: {{maker}} is who made a capture, {{sound}} what its file says of its tone (\"crunch\"), {{frequency}} a sample rate (\"48 kHz\"), {{delay}} and {{length}} a time (\"4.7 ms\", \"1.5 s\"). Whole pieces, joined with two spaces.",
+    "readouts": {
+      "author": "By {{maker}}",
+      "tone": "Tone: {{sound}}",
+      "rate": "Made at {{frequency}}",
+      "rateBehind": "Made at {{frequency}}: {{delay}} latency",
+      "captureUnread": "Missing, or can't be played",
+      "cabinetUnread": "Missing, or can't be read",
+      "response": "{{length}} long",
+      "longResponse": "Its first {{length}} play"
+    },
+    "parts_note": "Names of its parts and columns, some shown only where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "input": "Input",
+      "files": "Files",
+      "drive": "Drive",
+      "gate": "Gate",
+      "tone": "Tone",
+      "trim": "Trim"
+    }
+  },
   "compressorEditor": {
     "texts": {
       "cleanHearsEachPeak": "Clean: hears each peak and turns it as the curve says, with no color of its own",

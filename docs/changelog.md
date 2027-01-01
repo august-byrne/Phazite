@@ -11,6 +11,14 @@ entries that are new in that version, and the text under it, up to the next head
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Features with AI, from 2027-01-01
+
+Asked for by the owner: four of the features drafted on 2026-12-24.
+
+- **The Amp** (2027-01-01): a guitar or a bass played through a capture of a real amp, a `.nam` file that
+  [Neural Amp Modeler](https://www.neuralampmodeler.com) made, with a gate, a tone and a cabinet, the impulse response
+  of a speaker. You load both files, and the project keeps its own copy of them.
+
 ## Stems on a share link, 2027-01-01
 
 Worked on away from the owner's PC, and asked for by the owner. It shows in Phazite once the sharing server is online,

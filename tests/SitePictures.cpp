@@ -15,6 +15,7 @@
 #include "AppScreen.h"
 #include "GoldenFiles.h"
 #include "RealTimePlayback.h"
+#include "TestCaptures.h"
 #include "app/MainWindow.h"
 #include "devices/core/Clock.h"
 #include "devices/dsp/MultimodeFilter.h"
@@ -24,6 +25,7 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/AmpSound.h"
 #include "model/mixer/MixerModel.h"
 #include "model/modulation/ModulationModel.h"
 #include "model/notes/NotesModel.h"
@@ -245,6 +247,20 @@ struct Stage
     MenuNames menus;
     AppScreen screen;
 };
+
+// A capture and a cabinet put on an Amp, which comes with neither, as they are its user's: files made here, the capture's
+// saying of itself what those that people share say.
+void loadAmpFiles (Stage& stage, phazite::DeviceID amp)
+{
+    auto& song = *phazite::findSong (stage.context());
+    const auto& folder = stage.screen.temp.folder;
+    const auto capture = folder.getChildFile ("British Crunch.nam");
+    REQUIRE (capture.replaceWithText (
+        makeLinearText ("48000", R"({ "name": "Gain at 6", "gear_make": "Valve", "gear_model": "Combo 30 W", "tone_type": "crunch" })")));
+    REQUIRE (phazite::setCaptureFile (song, amp, capture));
+    REQUIRE (phazite::setCabinetFile (song, amp, writeSound (folder.getChildFile ("Closed Back 4x12.wav"), 0.2)));
+    dispatchPendingMessages();
+}
 } // namespace
 
 // As the README's picture (ReadmePicture.cpp), which the app's own presets make a little different: the devices as the
@@ -419,7 +435,7 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
         }
 
         // The others on a track of their own, each with the first of its presets, or as it starts where it has none (the
-        // Tuner, which has nothing to keep).
+        // Tuner, which has nothing to keep), and the Amp with files of its own.
         Stage stage (look, "houseGroove");
         const auto types = phazite::getDeviceTypes (stage.context());
         const auto devices = stage.screen.addEveryOwnDevice();
@@ -442,6 +458,9 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
 
             if (! presets.isEmpty())
                 REQUIRE (phazite::loadPresetInto (stage.context(), device, presets.getFirst()));
+
+            if (type.name == "Amp")
+                loadAmpFiles (stage, device);
 
             dispatchPendingMessages();
             stage.writeDevice (type.name, device);
@@ -837,7 +856,7 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
     }
 
     // The others after the effects of a track that plays, each with the first of its presets, or as it starts where it has
-    // none (the Tuner, which has nothing to keep).
+    // none (the Tuner, which has nothing to keep), and the Amp with files of its own.
     {
         Stage stage (look, "houseGroove");
         const auto track = stage.track ("Organ");
@@ -862,6 +881,9 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
 
             if (! presets.isEmpty())
                 REQUIRE (phazite::loadPresetInto (stage.context(), device, presets.getFirst()));
+
+            if (type.name == "Amp")
+                loadAmpFiles (stage, device);
 
             dispatchPendingMessages();
             writeDeviceViews (stage, type.name, device, on, 64.0);

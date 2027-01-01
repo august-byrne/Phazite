@@ -56,7 +56,9 @@ public:
 
     static constexpr double glideSeconds = 0.02; // the crossfade from one response to the next
 
-    ImpulseSpace();
+    // For responses up to so many seconds, which its convolution's memory follows: the Reverb's longest, or a cabinet's, which
+    // are far shorter (amp/Amp.h). A recipe's Decay asks for no longer one.
+    explicit ImpulseSpace (double longestResponseSeconds = impulse::longestSeconds);
     ~ImpulseSpace();
 
     // Message thread: the sound the Sound source plays (nullptr for none, and it plays silence), and the sound it holds
@@ -120,6 +122,8 @@ private:
     };
 
     class Worker;
+
+    const double longestResponse; // in seconds
 
     // Shared by the message thread, the worker and a render, under the lock; never the live audio thread's.
     mutable std::mutex lock;

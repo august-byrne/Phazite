@@ -183,7 +183,9 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **The engine, the sandbox, the devices and the helper are engine-neutral.** They know nothing of the song model, so
   that a part of the engine could be replaced without rewriting the rest. The devices use JUCE's `juce_core`,
   `juce_audio_basics` and `juce_dsp` only; the engine those and r8brain-free-src; the sandbox `juce_core`,
-  `juce_events` and `juce_audio_basics`.
+  `juce_events` and `juce_audio_basics`. Three libraries the devices use besides, none of which knows a song or an
+  engine: Rubber Band (`src/devices/stretch/`), r8brain-free-src (`src/devices/amp/RateMatch.cpp`) and
+  NeuralAmpModelerCore with Eigen, which `src/devices/amp/NamCapture.cpp` alone includes.
 - **The song's values stay in the model.** The immer library, which holds the song's areas as immutable values
   (`src/model/base/internal/ValueArea.h`), is included in `src/model/` alone (and the tests): what the window and the
   services get of the song is Phazite's own types, so that how the model holds it can change without them. The player

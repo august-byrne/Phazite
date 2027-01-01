@@ -6,6 +6,7 @@
 #pragma once
 
 #include "ParameterHandle.h"
+#include "devices/amp/Capture.h"
 #include "devices/core/DeviceInfo.h"
 #include "devices/reverb/ImpulseResponse.h"
 #include "devices/sampler/Sampler.h"
@@ -125,6 +126,20 @@ public:
     std::shared_ptr<const devices::impulse::Sound> getImpulseSound() const;
     bool canTakeImpulseFile (const juce::File&) const;
     bool setImpulseFile (const juce::File&) const;
+
+    // The amp's capture and its cabinet (model/devices/internal/AmpSound.h): their files' names (none without one), the capture
+    // for what the editor says of it (nullptr for none, one that can't be read, or another device), and putting a file on it or
+    // taking it off, each an undo step. canTakeAmpFile() tells by a file's name alone, reading nothing, whether the amp takes it:
+    // a capture (".nam") or a sound file, its cabinet's; setAmpFile() puts it where it goes, false for one it can't take, read
+    // and copied into the project in the background, the change made once both are done.
+    juce::String getCaptureName() const;
+    juce::String getCabinetName() const;
+    std::shared_ptr<const devices::amp::Capture> getCapture() const;
+    bool canTakeAmpFile (const juce::File&) const;
+    static bool isCaptureFile (const juce::File&); // by its name: which of the two a file it takes is
+    bool setAmpFile (const juce::File&) const;
+    void removeCapture() const;
+    void removeCabinet() const;
 
     // The sampler's instrument (model/devices/SamplerInstrumentModel.h): the one it names, whose load is asked of what plays
     // it (player/devices/InstrumentLoads.h); putting one on it (which plays it in Instrument mode) or taking it off, each an

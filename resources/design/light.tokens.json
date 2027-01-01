@@ -90,7 +90,7 @@
         "tone": { "$value": { "colorSpace": "srgb", "components": [0, 0.4392, 0.5412], "hex": "#00708a" },
             "$description": "The EQ, the Filter: cyan" },
         "drive": { "$value": { "colorSpace": "srgb", "components": [0.7686, 0.1451, 0.251], "hex": "#c42540" },
-            "$description": "The Saturator, Age: red" },
+            "$description": "The Saturator, the Amp, Age: red" },
         "space": { "$value": { "colorSpace": "srgb", "components": [0.1843, 0.3725, 0.8157], "hex": "#2f5fd0" },
             "$description": "The Delay, the Reverb: blue" },
         "motion": { "$value": { "colorSpace": "srgb", "components": [0.2314, 0.4902, 0.0706], "hex": "#3b7d12" },

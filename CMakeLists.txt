@@ -151,13 +151,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # --- Optimized in Debug builds too ---
-# The libraries that do nearly all of the work as Phazite plays, paints and makes its sounds, JUCE and the devices: not
-# optimized, they took most of the tests' time. Their assertions and the standard library's checks stay as in any Debug build;
-# stepping through one of them in the debugger needs PHAZITE_OPTIMIZE_IN_DEBUG off. MSVC's run-time checks (/RTC1) can't be had
-# with optimization: an older CMake, which keeps them among the build type's flags, leaves the libraries as they are. In
-# GCC's Debug builds their warnings aren't errors: it warns falsely of optimized code that keeps its assertions or a
-# sanitizer's checks (of JUCE's juce_FilterDesign.cpp, say); in every other build they are.
-option(PHAZITE_OPTIMIZE_IN_DEBUG "Optimize JUCE and the devices in Debug builds too" ON)
+# The libraries that do nearly all of the work as Phazite plays, paints and makes its sounds, JUCE, the devices and what
+# plays the Amp's captures: not optimized, they took most of the tests' time. Their assertions and the standard library's
+# checks stay as in any Debug build; stepping through one of them in the debugger needs PHAZITE_OPTIMIZE_IN_DEBUG off.
+# MSVC's run-time checks (/RTC1) can't be had with optimization: an older CMake, which keeps them among the build type's
+# flags, leaves the libraries as they are. In GCC's Debug builds their warnings aren't errors: it warns falsely of
+# optimized code that keeps its assertions or a sanitizer's checks (of JUCE's juce_FilterDesign.cpp, say); in every other
+# build they are.
+option(PHAZITE_OPTIMIZE_IN_DEBUG "Optimize JUCE, the devices and what plays the Amp's captures in Debug builds too" ON)
 
 # Linked after phazite_options, whose flags for a Debug build it takes the place of.
 add_library(phazite_optimized INTERFACE)
@@ -264,6 +265,16 @@ target_sources(phazite_devices PRIVATE
     src/devices/age/SurfaceNoise.h
     src/devices/age/TapeWear.cpp
     src/devices/age/TapeWear.h
+    src/devices/amp/Amp.cpp
+    src/devices/amp/Amp.h
+    src/devices/amp/Capture.h
+    src/devices/amp/CaptureFile.cpp
+    src/devices/amp/CaptureFile.h
+    src/devices/amp/CaptureStage.cpp
+    src/devices/amp/CaptureStage.h
+    src/devices/amp/NamCapture.cpp
+    src/devices/amp/RateMatch.cpp
+    src/devices/amp/RateMatch.h
     src/devices/core/AudioThreads.cpp
     src/devices/core/AudioThreads.h
     src/devices/core/Clock.h
@@ -721,6 +732,7 @@ target_sources(phazite_model PRIVATE
     src/model/commands/UndoHistory.h
     src/model/commands/internal/Undo.h
     src/model/commands/internal/UndoCommands.h
+    src/model/devices/AmpSound.cpp
     src/model/devices/DeviceHandle.cpp
     src/model/devices/DeviceHandle.h
     src/model/devices/DeviceFiles.cpp
@@ -739,6 +751,7 @@ target_sources(phazite_model PRIVATE
     src/model/devices/Swap.cpp
     src/model/devices/SwapModel.h
     src/model/devices/Wavetables.cpp
+    src/model/devices/internal/AmpSound.h
     src/model/devices/internal/DeviceFiles.h
     src/model/devices/internal/DeviceHandle.h
     src/model/devices/internal/DrumKit.h
@@ -1227,8 +1240,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT CMAKE_CXX_COMPILER_FRONTEND_VAR
 endif()
 
 # r8brain-free-src 7.6 (MIT), header-only, which resamples audio files at another rate than the engine's
-# (src/engine/audio/Resampler.cpp). Its code is third-party: its folder is a system one, so that GCC and Clang keep its
-# warnings to themselves, and Resampler.cpp turns MSVC's off around it.
+# (src/engine/audio/Resampler.cpp), and what the Amp's capture hears and plays at another (src/devices/amp/RateMatch.cpp).
+# Its code is third-party: its folder is a system one, so that GCC and Clang keep its warnings to themselves, and the two
+# files turn MSVC's off around it.
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/r8brain-free-src/CDSPResampler.h")
     message(FATAL_ERROR
         "external/r8brain-free-src is empty because the git submodules are not checked out. Run:\n"
@@ -1236,6 +1250,47 @@ if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/r8brain-free-src/CDSPResampler.h")
 endif()
 
 target_include_directories(phazite_engine SYSTEM PRIVATE external/r8brain-free-src)
+target_include_directories(phazite_devices SYSTEM PRIVATE external/r8brain-free-src)
+
+# NeuralAmpModelerCore 0.7.0 (MIT, with nlohmann's json.hpp 3.12.0, MIT, in it), which plays the Amp's captures
+# (src/devices/amp/NamCapture.cpp), and Eigen 5.0.1 (MPL-2.0), the matrices it works with, header-only. The library's code is
+# third-party, so it is a target of its own with its warnings off, and both folders are system ones, so that GCC and Clang
+# keep their headers' warnings to themselves; NamCapture.cpp turns MSVC's off around them. The library's CMakeLists.txt, with
+# its tools and the copy of Eigen it brings as a submodule of its own, isn't read.
+phazite_require_submodules(external/NeuralAmpModelerCore external/eigen)
+set(_phazite_nam_dir "${CMAKE_CURRENT_SOURCE_DIR}/external/NeuralAmpModelerCore")
+
+# Not container.cpp, convnet.cpp and standard/a2/, whose networks the Amp doesn't play (src/devices/amp/CaptureFile.h), nor
+# util.cpp, which nothing here calls.
+add_library(phazite_nam STATIC
+    "${_phazite_nam_dir}/NAM/activations.cpp"
+    "${_phazite_nam_dir}/NAM/conv1d.cpp"
+    "${_phazite_nam_dir}/NAM/dsp.cpp"
+    "${_phazite_nam_dir}/NAM/get_dsp.cpp"
+    "${_phazite_nam_dir}/NAM/linear.cpp"
+    "${_phazite_nam_dir}/NAM/lstm.cpp"
+    "${_phazite_nam_dir}/NAM/nam_file.cpp"
+    "${_phazite_nam_dir}/NAM/ring_buffer.cpp"
+    "${_phazite_nam_dir}/NAM/sequential.cpp"
+    "${_phazite_nam_dir}/NAM/wav.cpp"
+    "${_phazite_nam_dir}/NAM/wavenet/model.cpp"
+    "${_phazite_nam_dir}/NAM/wavenet/slimmable.cpp")
+
+target_compile_features(phazite_nam PUBLIC cxx_std_20)
+target_include_directories(phazite_nam SYSTEM PUBLIC
+    "${_phazite_nam_dir}"
+    "${_phazite_nam_dir}/Dependencies/nlohmann"
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/eigen")
+
+if(MSVC)
+    target_compile_definitions(phazite_nam PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_options(phazite_nam PRIVATE /w /bigobj)
+else()
+    target_compile_options(phazite_nam PRIVATE -w)
+endif()
+
+phazite_optimize_in_debug(phazite_nam)
+target_link_libraries(phazite_devices PRIVATE phazite_nam)
 
 # LAME 4.0 (LGPL-2.0-or-later), which encodes the MP3s an export writes (src/player/project/Mp3Writer.cpp, the one file that
 # includes its header). Its makers keep no git repository to make a submodule of, so its encoder's files are in this one, as
@@ -1330,7 +1385,7 @@ endif()
 set(PHAZITE_STRINGS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources/strings/en")
 set(PHAZITE_TEXT_AREAS
     lists
-    devices-age devices-chorus devices-compressor devices-curves devices-delay devices-drums devices-drumsampler
+    devices-age devices-amp devices-chorus devices-compressor devices-curves devices-delay devices-drums devices-drumsampler
     devices-dsp devices-equalizer devices-filter devices-flanger devices-fmsynth devices-limiter devices-modulators
     devices-motion devices-multiband devices-phaser devices-reverb devices-sampler devices-samples devices-saturator
     devices-stereo devices-synth devices-time devices-tuner devices-vocoder devices-wavetables
@@ -1434,12 +1489,13 @@ target_link_libraries(phazite_services
 # (ccache) serves instead, which documents no support for MSVC's precompiled headers and needs its checks loosened for
 # GCC's, and a build without them shows on every push that every file includes what it uses. Each library's headers are
 # modules its layer may use and its files include, so that one it may not use isn't there unasked; JUCE's library, the
-# text's and the helper's have none, and Rubber Band's unit and r8brain's (which turn warnings off around what they
-# include) compile without, as do those that take the X headers with JUCE's own (WindowHints, LinuxWindow and HeldKeys
-# with their tests, AppInFrontTests). ---
+# text's and the helper's have none, and Rubber Band's unit, r8brain's two and the captures' library's (which turn
+# warnings off around what they include) compile without, as do those that take the X headers with JUCE's own (WindowHints,
+# LinuxWindow and HeldKeys with their tests, AppInFrontTests). ---
 option(PHAZITE_PRECOMPILED_HEADERS "Precompile JUCE's module headers for Phazite's own files" ON)
 
 set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
+    src/devices/amp/NamCapture.cpp src/devices/amp/RateMatch.cpp
     src/ui/components/LinuxWindow.cpp src/ui/input/HeldKeys.cpp src/ui/theme/WindowHints.cpp
     tests/AppInFrontTests.cpp tests/HeldKeysTests.cpp tests/LinuxWindowTests.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
@@ -1573,6 +1629,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/WrappedLabel.h
     src/ui/devices/AgeEditor.cpp
     src/ui/devices/AgeEditor.h
+    src/ui/devices/AmpEditor.cpp
+    src/ui/devices/AmpEditor.h
     src/ui/devices/CompressorEditor.cpp
     src/ui/devices/CompressorEditor.h
     src/ui/devices/DelayEditor.cpp
@@ -2229,6 +2287,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/AiToolsTests.cpp
         tests/AliasAudioTests.cpp
         tests/AliasNotesTests.cpp
+        tests/AmpCaptureTests.cpp
+        tests/AmpTests.cpp
         tests/AntialiasingTests.cpp
         tests/AppInfoTests.cpp
         tests/ApplyAlike.cpp
@@ -2608,6 +2668,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestAudioDevice.cpp
         tests/TestAudioDevice.h
         tests/TestCataloguePacks.h
+        tests/TestCaptures.h
         tests/TestClips.h
         tests/TestDeviceValues.cpp
         tests/TestDeviceValues.h
@@ -2711,6 +2772,11 @@ if(PHAZITE_BUILD_TESTS)
     target_link_libraries(phazite_tests PRIVATE
         phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_sandbox phazite_engine phazite_devices
         phazite_text phazite_juce)
+
+    # The Amp's tests compare it with the library that plays its captures, on the library's own example models.
+    target_link_libraries(phazite_tests PRIVATE phazite_nam)
+    target_compile_definitions(phazite_tests PRIVATE PHAZITE_NAM_EXAMPLES="${_phazite_nam_dir}/example_models")
+
     phazite_precompile_juce(phazite_tests ${PHAZITE_UI_MODULES} juce_cryptography)
 
     # Whoever builds phazite_tests has the small programs too, so that ctest runs none made before.

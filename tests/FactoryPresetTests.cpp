@@ -15,6 +15,7 @@
 #include "TestSong.h"
 #include "UndoCheck.h"
 #include "devices/age/Age.h"
+#include "devices/amp/Amp.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/drums/FactoryDrums.h"
@@ -423,12 +424,13 @@ TEST_CASE ("Phazite's presets: each a device's, in its folder, with parameters a
 
     // A good few for each instrument, and some for each effect and for each sampler, whose presets set up the ways to play
     // the sounds that come with Phazite (the user's own sounds aren't in its repository); none for the Tuner, which changes
-    // no sound and whose one setting, its Reference, is a number typed in.
+    // no sound and whose one setting, its Reference, is a number typed in, nor for the Amp, whose sound is the capture and the
+    // cabinet its user loads, neither of which comes with Phazite.
     for (const auto* info : phazite::getOwnDevices())
     {
         CAPTURE (std::string (info->name));
 
-        if (toString (info->typeID) == devices::Tuner::typeID)
+        if (toString (info->typeID) == devices::Tuner::typeID || toString (info->typeID) == devices::Amp::typeID)
         {
             CHECK (perDevice[toString (info->name)] == 0);
             continue;

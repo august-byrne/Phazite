@@ -1,0 +1,14 @@
+{
+  "name": "Amp",
+  "parameters": {
+    "inputGain": "Gain",
+    "gate": "Gate",
+    "gateThreshold": "Gate Threshold",
+    "gateRelease": "Gate Release",
+    "bass": "Bass",
+    "middle": "Middle",
+    "treble": "Treble",
+    "cabinet": "Cabinet",
+    "outputGain": "Output"
+  }
+}

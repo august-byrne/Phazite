@@ -3,7 +3,7 @@
 *Design section 9.*
 
 A device is an instrument, which turns a track's notes into sound, or an effect, which changes the sound that comes
-into it. Phazite has eighteen devices of its own and hosts plug-ins as devices beside them. A container groups devices
+into it. Phazite has nineteen devices of its own and hosts plug-ins as devices beside them. A container groups devices
 into one device with parallel chains and eight macros, and a preset keeps a device, a container or a whole track in a
 file that any project can take in.
 
@@ -11,13 +11,14 @@ file that any project can take in.
 
 | Feature | State | Note |
 | --- | --- | --- |
-| Phazite's own devices: 4 instruments, 14 effects | Built | Each has a page of its own, below |
+| Phazite's own devices: 4 instruments, 15 effects | Built | Each has a page of its own, below |
 | Many recordings across the keys (pianos, strings), in the Sampler | Built | Roadmap step 4.10: the SFZ reader, Instrument mode, a song's instrument loaded in the background with its long recordings read from disk, the instrument in the window, and the Grand Piano with its pack ([sampler.md](devices/sampler.md), "Instruments"). No Multisampler of its own |
 | Sixteen devices in place of twenty: one synth; Motion; the Exciter in the Saturator; Stereo; Age | Built | Roadmap stage 6 (S6.6, S6.7, S6.10 to S6.12), after the audit of 2026-11-17 |
 | Time (Half Speed, Stutter, Tape Stop) and the Tuner | Built | |
+| The Amp: captures of real amps and a cabinet | Built | |
 | An instrument first, then any number of effects, on every track | Built | No limit |
 | Effects moved by dragging | Built | Within a channel or a container; not from one channel to another |
-| A switch and a Mix for every effect, plug-ins included | Built | The Limiter, the Multiband, Stereo and the Tuner have no Mix |
+| A switch and a Mix for every effect, plug-ins included | Built | The Limiter, the Multiband, the Amp, Stereo and the Tuner have no Mix |
 | A/B comparison of a device's settings | Planned | |
 | The Devices view: a track's instrument and effects in one column | Built | |
 | One of Phazite's devices in a window of its own | Built | Containers show in the Devices view only |
@@ -61,7 +62,8 @@ real-time audit ([realtime-audit.md](../realtime-audit.md)): steady playback thr
 
 While Low Latency is on, a device that is on and delays its sound by more than 1 ms is left out of what plays, and the
 sound passes as it comes: the Limiter, the Multiband, Age, a Compressor set to Duck, one set to
-Compress with a Look-Ahead that, with its drive's 6 samples, makes it more than 1 ms late, and an EQ in Linear phase.
+Compress with a Look-Ahead that, with its drive's 6 samples, makes it more than 1 ms late, an EQ in Linear phase, and an
+Amp whose capture was made at another rate than the audio output's.
 
 ## Phazite's own devices
 
@@ -79,6 +81,7 @@ Menus list them in this order: the instruments, then the effects by what they do
 | [Multiband](devices/multiband.md) | Effect | Three bands of dynamics and saturation, then a master band |
 | [Limiter](devices/limiter.md) | Effect | A look-ahead limiter that keeps true peaks under a ceiling |
 | [Saturator](devices/saturator.md) | Effect | Drive into one of six curves, Crush among them, with a colour, a tone tilt and a band, which makes it an exciter too |
+| [Amp](devices/amp.md) | Effect | A guitar or a bass through a capture of a real amp that you load, after a gate, then a tone and a cabinet |
 | [Age](devices/age.md) | Effect | What a medium does to a sound, a record or a tape, each of its parts switched on or off |
 | [Delay](devices/delay.md) | Effect | Echoes on a note value or a time for each side, with ping-pong, cuts and a Tape or Clean character in the loop, feedback to 110 %, modulation, ducking, a freeze, and a change of time that glides or fades |
 | [Reverb](devices/reverb.md) | Effect | A room, a plate, a hall for long tails that don't ring, or an impulse: a sound file of a space, a reverse swell or a gate, by convolution at no latency |
@@ -329,7 +332,7 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   too, and its values in the panel's tab row; what edits one band of the EQ or the Multiband is in that band's colour,
   as its curve and its tab's line are (`applyPartTint()`: deepened in the light mode until it reads 3:1). The colour is by kind: each device's description says its family (`devices::DeviceFamily`,
   `src/devices/core/DeviceInfo.h`), whose colours are design tokens (`src/ui/theme/DesignTokens.h`): dynamics; tone
-  (the EQ and the Filter); drive (the Saturator and Age); space (the Delay and the Reverb); motion (Motion and Time); the utilities' (Stereo and the Tuner); the Vocoder's. Instruments take the accent.
+  (the EQ and the Filter); drive (the Saturator, the Amp and Age); space (the Delay and the Reverb); motion (Motion and Time); the utilities' (Stereo and the Tuner); the Vocoder's. Instruments take the accent.
 - **Pictures are controls.** A handle on a picture is a second grip on a parameter that also has a knob, so that
   everything also works from the keyboard and for screen readers. A drag is one undo step. Every picture takes a
   handle the same way (`graph::HandleDrag`, `src/ui/devices/DeviceGraph.h`), as Ableton Live's and FabFilter's do: a
@@ -537,9 +540,10 @@ phase, and a change ramped so that a fast move does not click.
   knob goes back to the device's own default.
 - A track made with an effect to send to has the effect at 100 %: the dry sound goes on through the sending track's
   own output.
-- The Limiter, the Multiband, Stereo and the Tuner have no Mix: a limiter mixed with what came in would let peaks past
-  its ceiling, the Multiband has a blend of its own before its master band, Stereo changes nothing until a control is
-  turned, and the Tuner passes the sound untouched.
+- The Limiter, the Multiband, the Amp, Stereo and the Tuner have no Mix: a limiter mixed with what came in would let
+  peaks past its ceiling, the Multiband has a blend of its own before its master band, a guitar is heard through its amp,
+  not beside it (a container blends the two where that is wanted), Stereo changes nothing until a control is turned, and
+  the Tuner passes the sound untouched.
 - A drag of the knob is one undo step ("Change Mix").
 
 ## Sidechain

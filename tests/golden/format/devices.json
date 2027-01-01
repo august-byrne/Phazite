@@ -37937,6 +37937,86 @@
     ]
   },
   {
+    "type": "phaziteAmp",
+    "name": "Amp",
+    "kind": "effect",
+    "parameters": [
+      {
+        "id": "inputGain",
+        "name": "Gain",
+        "unit": "decibels",
+        "minimum": -24.0,
+        "maximum": 24.0,
+        "default": 0.0
+      },
+      {
+        "id": "gate",
+        "name": "Gate",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
+        "id": "gateThreshold",
+        "name": "Gate Threshold",
+        "unit": "decibels",
+        "minimum": -90.0,
+        "maximum": 0.0,
+        "default": -60.0
+      },
+      {
+        "id": "gateRelease",
+        "name": "Gate Release",
+        "unit": "milliseconds",
+        "minimum": 10.0,
+        "maximum": 1000.0,
+        "default": 100.0,
+        "midpoint": 100.0
+      },
+      {
+        "id": "bass",
+        "name": "Bass",
+        "unit": "decibels",
+        "minimum": -12.0,
+        "maximum": 12.0,
+        "default": 0.0
+      },
+      {
+        "id": "middle",
+        "name": "Middle",
+        "unit": "decibels",
+        "minimum": -12.0,
+        "maximum": 12.0,
+        "default": 0.0
+      },
+      {
+        "id": "treble",
+        "name": "Treble",
+        "unit": "decibels",
+        "minimum": -12.0,
+        "maximum": 12.0,
+        "default": 0.0
+      },
+      {
+        "id": "cabinet",
+        "name": "Cabinet",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 1.0
+      },
+      {
+        "id": "outputGain",
+        "name": "Output",
+        "unit": "decibels",
+        "minimum": -36.0,
+        "maximum": 24.0,
+        "default": 0.0
+      }
+    ]
+  },
+  {
     "type": "phaziteAge",
     "name": "Age",
     "kind": "effect",

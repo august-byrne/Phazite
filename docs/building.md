@@ -79,7 +79,7 @@ The last line states the result, such as `Result: exit code 0 (done)`:
 
 ### 3. Fetch the submodules
 
-The submodules are the other git repositories Phazite builds with, pinned at exact commits: JUCE, Rubber Band Library, r8brain-free-src, immer, doctest and WindowsToolchain, about 0.1 GB (immer brings two of its own, for its Python bindings and its documentation, which Phazite doesn't build). `--depth 1` skips their history:
+The submodules are the other git repositories Phazite builds with, pinned at exact commits: JUCE, Rubber Band Library, r8brain-free-src, immer, NeuralAmpModelerCore, Eigen, doctest and WindowsToolchain, about 0.2 GB. Two bring some of their own, which Phazite doesn't build: immer two, for its Python bindings and its documentation, and NeuralAmpModelerCore its audio tools and two more copies of Eigen. `--depth 1` skips their history:
 
 ```powershell
 git submodule update --init --recursive --depth 1
@@ -115,7 +115,7 @@ Each build also makes the folder next to the app what the sources have now (`fon
 
 **Precompiled headers.** JUCE's headers are read once for each of Phazite's libraries rather than again for every file (CMake's precompiled headers, the `PHAZITE_PRECOMPILED_HEADERS` option, on by default): a full `windows-debug` build compiles in about a fifth of the time. CI builds without them, which shows that every file includes what it uses; to check that yourself, configure a folder with `-DPHAZITE_PRECOMPILED_HEADERS=OFF`.
 
-**Optimized in Debug builds too.** JUCE and the devices (`src/devices/`) do nearly all of the work as Phazite plays, paints and makes its sounds, so a Debug build optimizes these two libraries (`phazite_optimize_in_debug()` in `CMakeLists.txt`): the whole test run takes a little over half as long. Their assertions, and the standard library's checks, stay as in the rest. To step through one of them in the debugger, configure with `-DPHAZITE_OPTIMIZE_IN_DEBUG=OFF`.
+**Optimized in Debug builds too.** JUCE, the devices (`src/devices/`) and the library that plays the Amp's captures do nearly all of the work as Phazite plays, paints and makes its sounds, so a Debug build optimizes these three (`phazite_optimize_in_debug()` in `CMakeLists.txt`): the whole test run takes a little over half as long. Their assertions, and the standard library's checks, stay as in the rest. To step through one of them in the debugger, configure with `-DPHAZITE_OPTIMIZE_IN_DEBUG=OFF`.
 
 ## Running Phazite
 

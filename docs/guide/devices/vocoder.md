@@ -2,7 +2,7 @@
 title: Vocoder
 description: "Making another sound speak with a voice: the carrier and the controls."
 sidebar:
-  order: 33
+  order: 34
 ---
 
 The Vocoder makes another sound speak with a voice. Put it on the voice's track. The sound that speaks is called the carrier.

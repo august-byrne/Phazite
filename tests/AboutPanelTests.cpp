@@ -35,10 +35,31 @@ TEST_CASE ("The notices name everything from others that Phazite is built with, 
     const auto notices = phazite::getThirdPartyNotices();
     REQUIRE (notices.size() > 20);
 
-    for (const auto* name :
-         { "JUCE",      "zlib",       "HarfBuzz",  "SheenBidi",           "LunaSVG",          "libpng",    "libjpeg", "libwebp",    "FLAC",
-           "libvorbis", "Opus",       "VST 3 SDK", "Rubber Band Library", "r8brain-free-src", "Ooura FFT", "immer",   "libebur128", "LAME",
-           "Inter",     "Newsreader", "Lucide",    "Code - OSS" })
+    for (const auto* name : { "JUCE",
+                              "zlib",
+                              "HarfBuzz",
+                              "SheenBidi",
+                              "LunaSVG",
+                              "libpng",
+                              "libjpeg",
+                              "libwebp",
+                              "FLAC",
+                              "libvorbis",
+                              "Opus",
+                              "VST 3 SDK",
+                              "Rubber Band Library",
+                              "r8brain-free-src",
+                              "Ooura FFT",
+                              "immer",
+                              "NeuralAmpModelerCore",
+                              "JSON for Modern C++",
+                              "Eigen",
+                              "libebur128",
+                              "LAME",
+                              "Inter",
+                              "Newsreader",
+                              "Lucide",
+                              "Code - OSS" })
     {
         INFO (name);
         CHECK (findNotice (notices, name) != nullptr);
@@ -99,6 +120,17 @@ TEST_CASE ("The licenses' texts are what their licenses ask to go with every cop
     CHECK (read ("r8brain-free-src.txt").contains ("Aleksey Vaneev"));
     CHECK (read ("Ooura-FFT.txt").contains ("Takuya OOURA"));
     CHECK (read ("immer.txt").contains ("Boost Software License - Version 1.0"));
+
+    // The library that plays the Amp's captures, and the JSON reader it bundles, which holds two others' code; and Eigen: the
+    // MPL's text, those of the two other licenses some of its headers are under, and where its source is, as the MPL asks.
+    CHECK (read ("NeuralAmpModelerCore.txt").contains ("Copyright (c) 2023 Steven Atkinson"));
+    CHECK (read ("nlohmann-json.txt").contains ("Niels Lohmann"));
+    CHECK (read ("nlohmann-json.txt").contains ("Bjoern Hoehrmann"));
+    CHECK (read ("nlohmann-json.txt").contains ("Florian Loitsch"));
+    CHECK (read ("Eigen.txt").contains ("Mozilla Public License Version 2.0"));
+    CHECK (read ("Eigen.txt").contains ("Redistributions in binary form must reproduce the above copyright notice"));
+    CHECK (read ("Eigen.txt").contains ("Apache License"));
+    CHECK (getNoticesFolder().getChildFile ("NOTICES.txt").loadFileAsString().contains ("https://gitlab.com/libeigen/eigen"));
 
 #if JUCE_WINDOWS
     CHECK (read ("ASIO-SDK.txt").contains ("Steinberg ASIO License"));

@@ -3,16 +3,19 @@
 // the browser's and source control's, the song's notes typed into it, and the song's audio files and plug-ins listed in it.
 #include "AppScreen.h"
 #include "InstrumentFiles.h"
+#include "TestCaptures.h"
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "devices/amp/Amp.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/AmpSound.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/midi/MidiLinkModel.h"
 #include "model/mixer/MixerModel.h"
@@ -272,6 +275,57 @@ TEST_CASE ("The Project view lists the song's audio files, a missing one with it
     REQUIRE (phazite::test::waitForVersionHistory (screen.session.getContext()));
     view.refreshNow();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return view.getCleanUpButton().isEnabled(); }));
+}
+
+TEST_CASE ("The Project view lists an amp's capture among the audio files, a missing one with its Locate, which another capture answers")
+{
+    Screen screen;
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    auto& song = screen.getSong();
+    const auto track = screen.addTrack();
+    const auto captures = screen.temp.folder.getChildFile ("Captures");
+    const auto plexi = captures.getChildFile ("Plexi.nam"), bright = captures.getChildFile ("Bright.nam");
+    REQUIRE (captures.createDirectory());
+    REQUIRE (plexi.replaceWithText (phazite::test::makeLinearText()));
+    REQUIRE (bright.replaceWithText (phazite::test::makeLstmText()));
+    phazite::DeviceID amp;
+
+    {
+        const phazite::UndoStep step (song, "Amp");
+        amp = phazite::test::addOwnDevice (song, track, phazite::devices::Amp::typeID);
+        REQUIRE (phazite::setCaptureFile (song, amp, plexi));
+    }
+
+    auto& view = screen.showView();
+    REQUIRE (view.getNumAudioFiles() == 1);
+    const auto trackName = phazite::getTrackName (song, track);
+    CHECK (view.describeAudioFile (0) == "Plexi.nam: " + trackName);
+
+    REQUIRE (song.getFile().getParentDirectory().getChildFile ("Audio/Plexi.nam").deleteFile());
+    view.refreshNow();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return view.describeAudioFile (0) == "Plexi.nam, missing: " + trackName; }));
+
+    auto& list = view.getAudioList();
+    REQUIRE (list.getListBoxModel() != nullptr);
+    CHECK (list.getListBoxModel()->getTooltipForRow (0).contains ("another capture"));
+    phazite::test::Mouse mouse (list);
+    mouse.moveTo (list.getRowPosition (0, true).getCentre());
+    const auto locate = view.getLocatePosition (0);
+    REQUIRE_FALSE (locate.isEmpty());
+
+    view.chooseReplacement = [&bright] (const phazite::ProjectAudioFile& missing, std::function<void (const juce::File&)> put)
+    {
+        CHECK (missing.capture);
+        put (bright);
+    };
+
+    mouse.click (locate.getCentre());
+    phazite::test::waitForAudioWork(); // the capture found copied into the project in the background
+    view.refreshNow();
+    REQUIRE (view.getNumAudioFiles() == 1);
+    CHECK (view.describeAudioFile (0) == "Bright.nam: " + trackName);
+    CHECK (phazite::getCaptureName (song, amp) == juce::String ("Bright"));
 }
 
 TEST_CASE ("The Project view lists an SFZ instrument after the audio files, a missing one with its Locate, which another SFZ file answers")

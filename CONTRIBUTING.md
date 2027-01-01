@@ -61,7 +61,7 @@ Build Phazite first, as [docs/building.md](docs/building.md) describes: on Windo
 | `tests/` | The unit, golden and real-time tests, and the benchmarks (`phazite_tests`, with doctest), the engine tested with nothing above it (`phazite_engine_tests`), and the song with no player (`phazite_song_tests`) |
 | `docs/` | The design, the plans, the references and the user guide ([docs/README.md](docs/README.md) lists them) |
 | `tools/` | Machine setup, `format.sh`, `check-architecture.sh`, and `soundkit/`, which makes [Phazite Sounds](https://github.com/august-byrne/phazite-sounds) |
-| `external/` | The submodules: JUCE, Rubber Band Library, r8brain-free-src, immer, doctest and WindowsToolchain; and the MP3 encoder LAME, as plain files. Read-only |
+| `external/` | The submodules: JUCE, Rubber Band Library, r8brain-free-src, immer, NeuralAmpModelerCore, Eigen, doctest and WindowsToolchain; and the MP3 encoder LAME, as plain files. Read-only |
 | `.githooks/`, `.github/` | The git hooks, and the continuous integration (CI) on GitHub Actions |
 
 Each folder under `src/`, and `tests/`, `tools/` and `resources/`, has a `README.md` that lists its files and what each holds.
@@ -155,7 +155,7 @@ Every push and pull request runs [CI](.github/workflows/ci.yml) on GitHub's mach
 
 ### Licenses
 
-Phazite is AGPL-3.0-or-later. Only add code under licenses compatible with it: GPL-3.0, AGPL-3.0, LGPL-2.1-or-later, LGPL-3.0, MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib or BSL-1.0, the Boost Software License (not the 4-clause BSD license); fonts may also be under the SIL Open Font License 1.1. Never compile in code that is under a proprietary license alone. No sounds or samples go in this repository: they belong in [phazite-sounds](https://github.com/august-byrne/phazite-sounds), under CC0. Add every new dependency to [docs/third-party.md](docs/third-party.md), and one that ships (compiled in, or a font next to the app) to [resources/licenses/notices.json](resources/licenses/notices.json) too, with the files its notice is made of: the build puts the notices next to the app, and **Help > About Phazite** and the installer show them.
+Phazite is AGPL-3.0-or-later. Only add code under licenses compatible with it: GPL-3.0, AGPL-3.0, LGPL-2.1-or-later, LGPL-3.0, MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, BSL-1.0 (the Boost Software License) or MPL-2.0 (the Mozilla Public License, but for files marked "Incompatible With Secondary Licenses"); not the 4-clause BSD license. Fonts may also be under the SIL Open Font License 1.1. Never compile in code that is under a proprietary license alone. No sounds or samples go in this repository: they belong in [phazite-sounds](https://github.com/august-byrne/phazite-sounds), under CC0. Add every new dependency to [docs/third-party.md](docs/third-party.md), and one that ships (compiled in, or a font next to the app) to [resources/licenses/notices.json](resources/licenses/notices.json) too, with the files its notice is made of: the build puts the notices next to the app, and **Help > About Phazite** and the installer show them.
 
 ### No secrets
 
@@ -213,6 +213,10 @@ The hooks don't replace reading the diff: gitleaks can't recognize personal data
 | `external/JUCE` | `d60b7a78` (JUCE 9.0.5) |
 | `external/doctest` | `ae7a1353` (doctest 2.4.11) |
 | `external/rubberband` | `1d95888b` (Rubber Band Library 4.0) |
+| `external/r8brain-free-src` | `cb2abb99` (r8brain-free-src 7.6) |
+| `external/immer` | `160f0d70` (immer 0.9.1) |
+| `external/NeuralAmpModelerCore` | `98e68362` (NeuralAmpModelerCore 0.7.0, which has no tag) |
+| `external/eigen` | `bc3b3987` (Eigen 5.0.1) |
 | `external/WindowsToolchain` | `1373361e` (v0.14.0 plus 11 commits) |
 
 - Run `git submodule update --init --recursive --depth 1` after every pull or branch switch. Never run `git submodule update --remote`: it would move the dependencies off the commits Phazite pins.

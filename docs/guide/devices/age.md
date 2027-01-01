@@ -2,7 +2,7 @@
 title: Age
 description: "The sound of old records and worn tapes: wobble, drive, noise, stereo and tone."
 sidebar:
-  order: 28
+  order: 29
 ---
 
 Age makes a sound seem to come from an old record or a worn tape. Choose **Record** or **Tape** at the top.

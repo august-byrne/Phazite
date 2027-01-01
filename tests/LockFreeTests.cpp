@@ -4,7 +4,8 @@
 // can hold it (devices/core/Retiring.h), an audio file's chunks let go of (AudioFile.h), the playhead's stamps (PlayheadClock.h),
 // the transport the message thread asks for (Engine.h), a device's sample tap made as a display listens (SampleTap.h) and a
 // dynamics device's trail (LevelTrail.h), and the sounds the synth, the sampler and the drum sampler let go of once the
-// audio thread can't be reading them; a song's state (model/base/internal/SongState.h) written on another thread while the
+// audio thread can't be reading them, and the models of the Amp's captures (devices/amp/CaptureStage.h); a song's state
+// (model/base/internal/SongState.h) written on another thread while the
 // song changes; and the song's values (model/base/internal/Immer.h) built and dropped on several threads at once.
 // Each race runs a fixed count of operations, never for a time, and waits only for what the other threads do, so that it
 // says the same on one core as on many; ThreadSanitizer (linux-tsan) sees each access the threads share. What a thread
@@ -18,6 +19,8 @@
 #include "TestSong.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
+#include "devices/amp/Capture.h"
+#include "devices/amp/CaptureStage.h"
 #include "devices/core/LevelTrail.h"
 #include "devices/core/Retiring.h"
 #include "devices/core/SampleTap.h"
@@ -1751,6 +1754,166 @@ TEST_CASE ("The drum sampler's sounds swapped as it plays raced: none is let go 
 
     CHECK (raced.notNumbers == 0);
     CHECK (raced.letGo > 100); // most of them, while it played
+}
+
+namespace
+{
+// An Amp's capture whose models say how they fared: how many were made and freed, how many freed while a block played them,
+// and how often one played once it was freed (its gain is then no number, for as long as its memory is there to read).
+struct ModelCounts
+{
+    std::atomic<int> made { 0 }, freed { 0 }, freedAsPlayed { 0 }, playedOnceFreed { 0 };
+};
+
+class RacedCapture final : public phazite::devices::amp::Capture
+{
+public:
+    RacedCapture (double gainOfModels, double sampleRate, ModelCounts& shared)
+        : gain (gainOfModels),
+          counts (shared)
+    {
+        details.sampleRate = sampleRate;
+    }
+
+    const phazite::devices::amp::CaptureDetails& getDetails() const noexcept override { return details; }
+
+    std::unique_ptr<phazite::devices::amp::Model> makeModel() const override
+    {
+        ++counts.made;
+        return std::make_unique<Player> (gain, counts);
+    }
+
+private:
+    class Player final : public phazite::devices::amp::Model
+    {
+    public:
+        Player (double ownGain, ModelCounts& shared)
+            : playedGain (ownGain),
+              told (shared)
+        {
+        }
+
+        ~Player() override
+        {
+            if (isPlayed)
+                ++told.freedAsPlayed;
+
+            playedGain = std::numeric_limits<double>::quiet_NaN();
+            ++told.freed;
+        }
+
+        void process (const double* in, double* out, int numSamples) noexcept override
+        {
+            isPlayed = true;
+            const auto now = playedGain.load();
+
+            if (std::isnan (now))
+                ++told.playedOnceFreed;
+
+            for (int i = 0; i < numSamples; ++i)
+                out[i] = now * in[i];
+
+            isPlayed = false;
+        }
+
+    private:
+        std::atomic<double> playedGain;
+        std::atomic<bool> isPlayed { false };
+        ModelCounts& told;
+    };
+
+    const double gain;
+    ModelCounts& counts;
+    phazite::devices::amp::CaptureDetails details {};
+};
+} // namespace
+
+TEST_CASE ("The Amp's captures changed as it plays raced: no model is freed while a block still plays it, and all are in the end")
+{
+    // One capture after another, each given while the model of the one before may still be made, wait for the audio thread,
+    // fade in or fade out: most once their model is made, every fourth with the next hard on its heels. The audio thread
+    // plays blocks of one sample, and forgets what it heard every so often, as at a jump, which takes the model kept ready
+    // for that. At a rate whose fades (10 ms) take fewer blocks than there often are between two captures, so that some play
+    // alone before the next comes.
+    constexpr double sampleRate = 12000.0;
+    constexpr int numCaptures = 200;
+    const auto getGain = [] (int capture) { return 0.1 + 0.001 * capture; };
+    ModelCounts counts;
+
+    {
+        phazite::devices::amp::CaptureStage stage;
+        stage.prepare (sampleRate);
+        std::atomic<std::uint64_t> blocksPlayed { 0 };
+        std::atomic<bool> allGiven { false };
+
+        // The message thread's part: it gives the captures, frees what was let go of, and has what is wanted made.
+        std::thread giver (
+            [&]
+            {
+                for (int n = 0; n < numCaptures; ++n)
+                {
+                    const auto madeBefore = stage.getModelsMade();
+                    stage.setCapture (std::make_shared<const RacedCapture> (getGain (n), sampleRate, counts));
+
+                    while (n % 4 != 0 && stage.getModelsMade() == madeBefore)
+                    {
+                        stage.releaseUnused();
+                        std::this_thread::yield();
+                    }
+
+                    const auto until = blocksPlayed.load() + (std::uint64_t) (n * 37 % 300);
+
+                    while (blocksPlayed.load() < until)
+                    {
+                        stage.releaseUnused();
+                        std::this_thread::yield();
+                    }
+                }
+
+                allGiven = true;
+            });
+
+        auto loudest = 0.0f, last = 0.0f;
+        const auto playBlock = [&]
+        {
+            auto left = 0.5f, right = 0.5f;
+            float* const channels[] = { &left, &right };
+            stage.process (channels, 2, 1, false);
+            loudest = std::max (loudest, std::abs (left));
+            last = right;
+            ++blocksPlayed;
+        };
+
+        for (std::uint64_t block = 1; ! allGiven.load(); ++block)
+        {
+            if (block % 97 == 0)
+                stage.reset();
+
+            playBlock();
+        }
+
+        giver.join();
+        CHECK (counts.freed.load() > 100); // most of them, while it played
+        CHECK (loudest <= 0.5f);           // the sound as it is, before the first; none makes it louder
+
+        // The last one is what plays, once everything is made and taken and the fade is over.
+        REQUIRE (phazite::test::runTimersUntil (
+            [&]
+            {
+                stage.releaseUnused();
+                playBlock();
+                return stage.isSettled();
+            }));
+
+        for (int block = 0; block < 480; ++block)
+            playBlock();
+
+        CHECK (last == doctest::Approx (0.5 * getGain (numCaptures - 1)));
+    }
+
+    CHECK (counts.freedAsPlayed.load() == 0);
+    CHECK (counts.playedOnceFreed.load() == 0);
+    CHECK (counts.freed.load() == counts.made.load());
 }
 
 TEST_CASE (

@@ -22,6 +22,10 @@
     "swapPad": "Swap Pad {{pad}}",
     "swapPreset": "Swap Preset",
     "putOnReverb": "Put {{sound}} on the Reverb",
+    "putOnAmp": "Put {{file}} on the Amp",
+    "putOnAmp_note": "A capture or a cabinet put on the Amp: its file's name.",
+    "takeCaptureOff": "Take the Capture off the Amp",
+    "takeCabinetOff": "Take the Cabinet off the Amp",
     "takeInstrumentOff": "Take the Instrument off the Sampler",
     "addDevice": "Add {{device}}",
     "addDevice_note": "A device added with what it holds, such as a sampler with an instrument: the device's or the instrument's name.",
@@ -49,6 +53,8 @@
     "notWavetable": "{{file}} wasn't made a wavetable: its synth went before it was copied into the project.",
     "notOnSampler": "{{file}} wasn't put on the sampler: it went before the sound was copied into the project, or the sound can't be read.",
     "notOnReverb": "{{file}} wasn't put on the reverb: it went before the sound was copied into the project, or the sound can't be read.",
+    "captureNotOnAmp": "{{file}} wasn't put on the amp: it isn't a capture the Amp can play, or the amp went before it was copied into the project.",
+    "cabinetNotOnAmp": "{{file}} wasn't put on the amp: the sound can't be read, or the amp went before it was copied into the project.",
     "swapKeptOutside": "What the swap kept plays its sounds from where they are: its device went before they were copied into the project.",
     "swapNotKept": "What the swap tried wasn't kept."
   },
@@ -57,6 +63,7 @@
     "onNetworkShare": "on a network share",
     "notBesideThePreset": "not beside the preset",
     "notASoundFile": "not a sound file",
+    "notACapture": "not an amp capture",
     "notFound": "not found"
   }
 }

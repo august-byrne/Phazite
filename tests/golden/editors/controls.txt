@@ -667,6 +667,23 @@ column 3 (named: Options)
 column 1
   part: (untitled: Quality)
     Quality | quality | buttons
+== Amp (phaziteAmp)
+column 1 (named: Input)
+  part: (untitled: Drive)
+    Gain | inputGain | knob
+  part: Gate [Gate | gate | part switch | own tooltip]
+    Threshold | gateThreshold | knob
+    Release | gateRelease | knob
+column 2 (named: Files)
+  part: Capture
+  part: Cabinet [Cabinet | cabinet | part switch | own tooltip]
+column 3
+  part: Tone
+    Bass | bass | knob
+    Middle | middle | knob
+    Treble | treble | knob
+  part: (untitled: Trim)
+    Output | outputGain | knob
 == Age (phaziteAge)
 modes: Medium | medium | tabs
 -- mode 1: Record

@@ -52,7 +52,7 @@ juce::String getPresetSoundPath (const Song& song, const juce::Identifier& prope
     return path;
 }
 
-juce::String getWhySoundNotTaken (const juce::String& path)
+juce::String getWhySoundNotTaken (const juce::Identifier& property, const juce::String& path)
 {
     // Judged by where the path leads (WholeFile.h: readSongPath()) before anything is asked of the file: never a network
     // path, which Windows would connect to as it is asked whether the file is there ("\\server\share", "//server/share",
@@ -69,20 +69,27 @@ juce::String getWhySoundNotTaken (const juce::String& path)
     if (file == juce::File())
         return words::soundsNotTaken::notBesideThePreset;
 
-    if (getFileKind (file) != FileKind::audio)
+    if (schema::isCaptureFileProperty (property))
+    {
+        if (getFileKind (file) != FileKind::capture)
+            return words::soundsNotTaken::notACapture;
+    }
+    else if (getFileKind (file) != FileKind::audio)
+    {
         return words::soundsNotTaken::notASoundFile;
+    }
 
     return file.existsAsFile() ? juce::String() : juce::String (words::soundsNotTaken::notFound);
 }
 
-juce::File findSoundFileToTake (const juce::String& path)
+juce::File findSoundFileToTake (const juce::Identifier& property, const juce::String& path)
 {
-    return isSoundFileToTake (path) ? readSongPath (path) : juce::File();
+    return isSoundFileToTake (property, path) ? readSongPath (path) : juce::File();
 }
 
-bool isSoundFileToTake (const juce::String& path)
+bool isSoundFileToTake (const juce::Identifier& property, const juce::String& path)
 {
-    return getWhySoundNotTaken (path).isEmpty();
+    return getWhySoundNotTaken (property, path).isEmpty();
 }
 
 void nameInstrumentIn (const Song& song, DeviceValue& device)
@@ -134,7 +141,7 @@ void copyDeviceFilesInto (Song& song, DeviceValue& device)
         const auto path = *sound;
 
         // A file that isn't there any more, or that the device can't take: it plays its own sound.
-        if (const auto file = findSoundFileToTake (path); file != juce::File())
+        if (const auto file = findSoundFileToTake (properties[i], path); file != juce::File())
             device.sounds = device.sounds.set (index, getProjectPath (song, copyIntoProject (song, file)));
         else
             device.sounds = device.sounds.erase (index);

@@ -39,6 +39,10 @@ std::shared_ptr<const devices::impulse::Sound> readImpulseSound (const juce::Fil
 // The same read, every time, from any thread, kept by nothing: what a drop reads in the background.
 std::shared_ptr<const devices::impulse::Sound> decodeImpulseSound (const juce::File&);
 
+// A sound decodeImpulseSound() read, kept as its project's copy's until the first ask for it, so that what plays the copy
+// doesn't read it again: for what puts one on a device.
+void keepImpulseSound (const juce::File& copy, std::shared_ptr<const devices::impulse::Sound>);
+
 // For tests: the sound files decoded for reverbs since the program started, and those of them decoded on the message thread.
 struct ImpulseDecodes
 {

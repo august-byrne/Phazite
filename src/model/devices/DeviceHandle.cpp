@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceHandle.h"
+#include "internal/AmpSound.h"
 #include "internal/DeviceHandle.h"
 #include "internal/DrumKit.h"
 #include "internal/InstrumentPaths.h"
@@ -402,6 +403,84 @@ bool DeviceHandle::setImpulseFile (const juce::File& file) const
                                                auto* s = weak.get();
                                                return s != nullptr && phazite::setImpulseFile (*s, id, file, *sound);
                                            } });
+}
+
+juce::String DeviceHandle::getCaptureName() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getCaptureName (*song, impl->id) : juce::String();
+}
+
+juce::String DeviceHandle::getCabinetName() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getCabinetName (*song, impl->id) : juce::String();
+}
+
+std::shared_ptr<const devices::amp::Capture> DeviceHandle::getCapture() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getCapture (*song, impl->id) : nullptr;
+}
+
+bool DeviceHandle::canTakeAmpFile (const juce::File& file) const
+{
+    auto* song = songOf (impl);
+    const auto kind = getFileKind (file);
+    return song != nullptr && isAmp (*song, impl->id) && (kind == FileKind::capture || kind == FileKind::audio);
+}
+
+bool DeviceHandle::isCaptureFile (const juce::File& file)
+{
+    return getFileKind (file) == FileKind::capture;
+}
+
+bool DeviceHandle::setAmpFile (const juce::File& file) const
+{
+    auto* song = songOf (impl);
+
+    if (song == nullptr || ! file.existsAsFile() || ! canTakeAmpFile (file))
+        return false;
+
+    // Read and copied into the project in the background, the amp given it once both are done, as the reverb's sound is.
+    if (getFileKind (file) == FileKind::capture)
+    {
+        auto read = std::make_shared<devices::amp::ReadCapture>();
+        return bringFilesIntoProject (*song, { .files = { file },
+                                               .title = words::copies::copying (file.getFileName()),
+                                               .problem = words::copies::captureNotOnAmp (file.getFileName()),
+                                               .prepare = [file, read] { *read = decodeCapture (file); },
+                                               .apply =
+                                                   [weak = impl->song, id = impl->id, file, read]
+                                               {
+                                                   auto* s = weak.get();
+                                                   return s != nullptr && setCaptureFile (*s, id, file, read->capture);
+                                               } });
+    }
+
+    auto sound = std::make_shared<std::shared_ptr<const devices::impulse::Sound>>();
+    return bringFilesIntoProject (*song, { .files = { file },
+                                           .title = words::copies::copying (file.getFileName()),
+                                           .problem = words::copies::cabinetNotOnAmp (file.getFileName()),
+                                           .prepare = [file, sound] { *sound = decodeImpulseSound (file); },
+                                           .apply =
+                                               [weak = impl->song, id = impl->id, file, sound]
+                                           {
+                                               auto* s = weak.get();
+                                               return s != nullptr && setCabinetFile (*s, id, file, *sound);
+                                           } });
+}
+
+void DeviceHandle::removeCapture() const
+{
+    if (auto* song = songOf (impl))
+        phazite::removeCapture (*song, impl->id);
+}
+
+void DeviceHandle::removeCabinet() const
+{
+    if (auto* song = songOf (impl))
+        phazite::removeCabinet (*song, impl->id);
 }
 
 juce::File DeviceHandle::getInstrumentFile() const

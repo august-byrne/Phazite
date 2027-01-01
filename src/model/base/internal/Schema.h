@@ -413,7 +413,8 @@ inline const Property<int> deviceWindowY { "windowY", on (DEVICE), Kind::view, u
 // automation or a modulator moves them), each a property named by the parameter's ID in the device's description, none
 // for one that was never set (at its default); and SOUNDS, the factory sounds, files, tables and slices it plays, as
 // properties named by getPadSound(), getPadSoundFile(), getOscillatorWavetable(), getOscillatorWavetableFile(),
-// samplerSample, samplerSampleFile, samplerSlices and samplerSlicesRemoved (below). Both as the song holds them from the
+// samplerSample, samplerSampleFile, samplerSlices, samplerSlicesRemoved, samplerInstrument, ampCaptureFile and
+// ampCabinetFile (below). Both as the song holds them from the
 // moment it opens (DevicesValue.h: readHeldDevice(), what the song reads a file's devices with): no value at its
 // parameter's default, no sound of a property the device's type hasn't nor an empty one, no VALUES or SOUNDS left empty,
 // nothing Phazite doesn't know in either; a plug-in has neither. The devices' values (DevicesValue.h) hold them by their
@@ -1255,12 +1256,16 @@ inline const juce::Identifier& getOscillatorWavetableFile (int osc)
 // whole. Its name ends in ".sfz" or ".phaziteinstrument", in any case. None for none: Instrument mode then plays nothing.
 // Its sample stays named beside it, which the other modes play. Phazite's reverb (devices/reverb/Reverb.h) keeps the sound
 // file its Impulse space plays under "sampleFile" too, the same way (its only sound).
+// Phazite's amp (devices/amp/Amp.h) keeps two files so: "captureFile", the capture of an amp it plays (".nam", no sound
+// file but a trained network in JSON), and "cabinetFile", the sound file its cabinet plays.
 inline const Property<juce::String> samplerSample { "sample", on (SOUNDS), Kind::song };
 inline const Property<juce::String> samplerSampleFile { "sampleFile", on (SOUNDS), Kind::song };
 inline const Property<juce::String> samplerSlices { "sampleSlices", on (SOUNDS), Form::numbers, within (0.0, 1.0), Kind::song };
 inline const Property<juce::String> samplerSlicesRemoved { "sampleSlicesRemoved", on (SOUNDS), Form::numbers, within (0.0, 1.0),
                                                            Kind::song };
 inline const Property<juce::String> samplerInstrument { "instrument", on (SOUNDS), Kind::song };
+inline const Property<juce::String> ampCaptureFile { "captureFile", on (SOUNDS), Kind::song };
+inline const Property<juce::String> ampCabinetFile { "cabinetFile", on (SOUNDS), Kind::song };
 
 // What of a SOUNDS element names an instrument's file, which is named where it is and never copied, hashed or swept as
 // the project's audio: the sampler's instrument. Not a sound file (isSoundFileProperty()).
@@ -1269,8 +1274,15 @@ inline bool isInstrumentFileProperty (const juce::Identifier& property)
     return property == samplerInstrument;
 }
 
+// What of a SOUNDS element names a capture of an amp, which is no sound file, but is copied, hashed and swept as one:
+// isSoundFileProperty() holds of it too, and only who takes a file for it asks which kind it is.
+inline bool isCaptureFileProperty (const juce::Identifier& property)
+{
+    return property == ampCaptureFile;
+}
+
 // What of a SOUNDS element names a sound file, rather than a factory sound, a table or an instrument: a pad's file, an
-// oscillator's or the sampler's (and the reverb's), each of which the project keeps a copy of.
+// oscillator's, the sampler's (and the reverb's) or the amp's two, each of which the project keeps a copy of.
 inline bool isSoundFileProperty (const juce::Identifier& property)
 {
     for (int pad = 0; pad < drumPads; ++pad)
@@ -1278,7 +1290,8 @@ inline bool isSoundFileProperty (const juce::Identifier& property)
             if (property == getPadSoundFile (pad, layer))
                 return true;
 
-    return property == getOscillatorWavetableFile (0) || property == getOscillatorWavetableFile (1) || property == samplerSampleFile;
+    return property == getOscillatorWavetableFile (0) || property == getOscillatorWavetableFile (1) || property == samplerSampleFile
+           || property == ampCaptureFile || property == ampCabinetFile;
 }
 
 //==============================================================================
@@ -1296,7 +1309,8 @@ inline bool isSoundFileProperty (const juce::Identifier& property)
 //       "parameters": { parameter ID: value, ... }, every one of them, its mix too,
 //       "sounds": { what names a file, a factory sound, a table or slices (getPadSound(), getPadSoundFile(),
 //                   getOscillatorWavetable(), getOscillatorWavetableFile(), samplerSample, samplerSampleFile,
-//                   samplerSlices, samplerSlicesRemoved, samplerInstrument): a file's path from the preset's folder (the
+//                   samplerSlices, samplerSlicesRemoved, samplerInstrument, ampCaptureFile, ampCabinetFile): a file's
+//                   path from the preset's folder (the
 //                   file in a folder beside it, named after it: "Kit Sounds/Boom.wav"), the factory sound's or table's
 //                   name, or the slices; an instrument's file, never copied, by its pack's form for one in a sound
 //                   pack, else from the preset's folder where it is under it, else whole } }

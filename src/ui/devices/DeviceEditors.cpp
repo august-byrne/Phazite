@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceEditors.h"
 #include "AgeEditor.h"
+#include "AmpEditor.h"
 #include "CompressorEditor.h"
 #include "DelayEditor.h"
 #include "DeviceEditorBase.h"
@@ -20,6 +21,7 @@
 #include "TunerEditor.h"
 #include "VocoderEditor.h"
 #include "devices/age/Age.h"
+#include "devices/amp/Amp.h"
 #include "devices/core/DeviceInfo.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
@@ -136,6 +138,7 @@ namespace
         { devices::Multiband::typeID, makeEditorWithProject<MultibandEditor> },
         { devices::Limiter::typeID, makeEditor<LimiterEditor> },
         { devices::Saturator::typeID, makeEditor<SaturatorEditor> },
+        { devices::Amp::typeID, makeEditor<AmpEditor> },
         { devices::Age::typeID, makeEditor<AgeEditor> },
         { devices::Delay::typeID, makeEditor<DelayEditor> },
         { devices::Reverb::typeID, makeEditor<ReverbEditor> },

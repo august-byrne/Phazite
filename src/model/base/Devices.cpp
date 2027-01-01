@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Devices.h"
 #include "devices/age/Age.h"
+#include "devices/amp/Amp.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
@@ -47,9 +48,9 @@ namespace
     constexpr OwnDevice ownDevices[] = {
         own<devices::Synth>(),     own<devices::FmSynth>(),      own<devices::Sampler>(),    own<devices::DrumSampler>(),
         own<devices::Equalizer>(), own<devices::FilterEffect>(), own<devices::Compressor>(), own<devices::Multiband>(),
-        own<devices::Limiter>(),   own<devices::Saturator>(),    own<devices::Age>(),        own<devices::Delay>(),
-        own<devices::Reverb>(),    own<devices::Motion>(),       own<devices::Time>(),       own<devices::Vocoder>(),
-        own<devices::Stereo>(),    own<devices::Tuner>(),
+        own<devices::Limiter>(),   own<devices::Saturator>(),    own<devices::Amp>(),        own<devices::Age>(),
+        own<devices::Delay>(),     own<devices::Reverb>(),       own<devices::Motion>(),     own<devices::Time>(),
+        own<devices::Vocoder>(),   own<devices::Stereo>(),       own<devices::Tuner>(),
     };
 
     constexpr auto ownInfos = []

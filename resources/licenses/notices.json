@@ -233,6 +233,36 @@
             "sources": [ "external/immer/LICENSE" ]
         },
         {
+            "name": "NeuralAmpModelerCore",
+            "version": "0.7.0",
+            "licence": "MIT",
+            "copyright": "Copyright (c) 2023 Steven Atkinson",
+            "use": "Plays the Amp's captures",
+            "url": "https://github.com/sdatkinson/NeuralAmpModelerCore",
+            "file": "NeuralAmpModelerCore.txt",
+            "sources": [ "external/NeuralAmpModelerCore/LICENSE" ]
+        },
+        {
+            "name": "JSON for Modern C++",
+            "version": "3.12.0",
+            "licence": "MIT",
+            "copyright": "Copyright (c) 2013-2025 Niels Lohmann",
+            "use": "The JSON reader that NeuralAmpModelerCore bundles",
+            "url": "https://github.com/nlohmann/json",
+            "file": "nlohmann-json.txt",
+            "sources": [ "resources/licenses/nlohmann-json.txt" ]
+        },
+        {
+            "name": "Eigen",
+            "version": "5.0.1",
+            "licence": "MPL-2.0 AND BSD-3-Clause AND Apache-2.0",
+            "copyright": "Copyright (C) the Eigen authors",
+            "use": "The matrices NeuralAmpModelerCore works with; its source code, unmodified, is at https://gitlab.com/libeigen/eigen",
+            "url": "https://gitlab.com/libeigen/eigen",
+            "file": "Eigen.txt",
+            "sources": [ "external/eigen/COPYING.MPL2", "external/eigen/COPYING.BSD", "external/eigen/COPYING.APACHE" ]
+        },
+        {
             "name": "libebur128",
             "version": "",
             "licence": "MIT",

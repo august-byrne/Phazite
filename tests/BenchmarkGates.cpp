@@ -217,13 +217,14 @@ const std::map<std::string, double> deviceBounds {
     { "phaziteSynth",      3.9  }, // 1.905; 2.875 on 2026-12-07
     { "phaziteFM",            15.0  }, // 7.489
     { "phaziteSampler",        0.1  }, // 0.042
-    { "phaziteDrums",          0.8  }, // 0.397
+    { "phaziteDrums",          1.7  }, // 0.821, on 2027-01-01, with a default kit measured from real drums; 0.397 before it
     { "phaziteEq",             0.1  }, // 0.039; 0.054 on 2026-12-07
     { "phaziteFilter",         0.27 }, // 0.133; 0.187 on 2026-12-07
     { "phaziteCompressor",     1.1  }, // 0.502; 0.654 on 2026-12-07
     { "phaziteMultiband",      5.0  }, // 2.458; 1.413 on 2026-12-07
     { "phaziteLimiter",        1.0  }, // 0.484
     { "phaziteSaturator",      2.4  }, // 1.155; 1.700 on 2026-12-07
+    { "phaziteAmp",            0.35 }, // 0.173, on 2027-01-01, with nothing loaded
     { "phaziteAge",            4.1  }, // 2.040
     { "phaziteDelay",          0.43 }, // 0.213; 0.332 on 2026-12-07
     { "phaziteReverb",         2.6  }, // 1.282

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "model/base/internal/DevicesValue.h"
+#include "devices/amp/Amp.h"
 #include "devices/core/Values.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
@@ -333,6 +334,12 @@ namespace
         {
             static const SoundTable reverb (std::vector<juce::Identifier> { schema::samplerSampleFile });
             return &reverb;
+        }
+
+        if (typeID == std::string_view (devices::Amp::typeID))
+        {
+            static const SoundTable amp (std::vector<juce::Identifier> { schema::ampCaptureFile, schema::ampCabinetFile });
+            return &amp;
         }
 
         return nullptr;

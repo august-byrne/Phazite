@@ -76,7 +76,7 @@ instruments hold their notes. The figure is the share of one core's time.
 | Synth: 1 note at 2x / at 4x | 0.57 / 1.15 | 2026-12-09 |
 | Synth: 16 notes at 1x / 2x / 4x | 3.31 / 6.45 / 13.0 | 2026-12-09 |
 | Synth: 1 note Driven at 1x / 2x / 4x; 16 notes Driven | 0.55 / 1.22 / 2.41; 8.30 | 2026-12-09 |
-| Drum Sampler: 4 pads every 16th / idle | 0.338 / 0.005 | 2026-12-09 |
+| Drum Sampler: 4 pads every 16th / idle | 0.695 / 0.006 | 2027-01-01 |
 | Sampler: 1 note / 8 notes / 16 notes filtered, looping | 0.103 / 4.36 / 12.0 | 2026-12-09 |
 | Sampler, idle | 0.035 | 2026-12-09 |
 | FM: 1 note / 8 notes / 16 notes filtered, held | 0.62 / 5.15 / 11.4 | 2026-12-09 |
@@ -89,6 +89,7 @@ instruments hold their notes. The figure is the share of one core's time.
 | Multiband: sound in / every band saturating / silence in | 0.97 / 2.42 / 0.79 | 2026-12-09 |
 | Limiter | 0.34 | 2026-12-09 |
 | Saturator / its Band from 1 to 8 kHz, Tube with Colour | 0.73 / 1.84 | 2026-12-09 |
+| Amp, nothing loaded / its Gate and its Tone on (what a capture adds: [below](#benchmark-the-amps-captures-each-of-its-librarys-example-models-at-48-and-441-khz-in-blocks-of-128-samples-and-a-model-made-of-the-heaviest-captures-it-plays-too)) | 0.12 / 0.12 | 2027-01-01 |
 | Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.34 / 1.44 / 0.012; 1.74 | 2026-12-09 |
 | Delay | 0.23 | 2026-12-09 |
 | Reverb: room / plate / room with silence in | 0.88 / 0.40 / 0.89 | 2026-12-09 |
@@ -122,6 +123,9 @@ times, gave the Multiband 1.03 to 1.10 with the fast maths and 0.96 to 0.98 with
 either way, so the curves' decibels are the C library's again (the Multiband's row is that build's). The Limiter, whose
 code neither touches, was 0.35 against 0.34 in those turns: a change in one file moves another device's figure by a
 few percent through where the linker puts its code, so read a change under 5 % only beside the build before.
+
+The Drum Sampler's beat costs twice what it did in that run (0.338), with its code as it was: the default kit's drums
+are measured from real ones since 2026-12-25, which ring longer, so more hits sound at once.
 
 The run of 2026-12-01 is the median of three on a quiet machine, taken to check the layer audit's work on the devices
 (their parameters' tables and readers, the shared glides and voice pools, what a device says of resting after each
@@ -444,6 +448,7 @@ played a while (8 notes held, or noise in), at 48 kHz in blocks of 128; the medi
 | Drum Sampler / Sampler | 0.01 / 0.01 | 2026-11-16 |
 | EQ / Filter / Compressor / Limiter / Stereo / Phaser (now Motion's mode) / Vocoder | 0.00 | 2026-11-16 |
 | Multiband / Saturator / Chorus (now Motion's mode) | 0.01 | 2026-11-16 |
+| Amp, nothing loaded | 0.00 | 2027-01-01 |
 | Age, a record (then the Vinyl) | 0.02 | 2026-11-16 |
 | Delay | 0.32 | 2026-11-16 |
 | Reverb | 0.17 | 2026-11-16 |
@@ -505,6 +510,40 @@ the system now and then; the benchmark checks the block one in a thousand is slo
 (the transforms', the products' and the copies', `tests/ConvolutionTests.cpp`), which no other program on the machine
 can disturb, its largest block of 128 carries 1.15 times the mean (1.41 when the transforms were split from 4,096
 points, where the stage of 1,024-sample partitions did its 2,048-point transforms whole).
+
+### Benchmark: the Amp's captures, each of its library's example models at 48 and 44.1 kHz in blocks of 128 samples, and a model made, of the heaviest captures it plays too
+
+A capture is nearly all that an Amp costs, and its network says how much: `wavenet_a1_standard` and `my_model` are the
+trainer's standard network, `A2` its newer one, of which the largest of its sizes plays. 20 s of noise through each. All
+of them were made at 48 kHz, so at 44.1 kHz the sound goes to that rate and back, 4.6 ms late. The medians of three runs
+on a quiet machine.
+
+| Capture | % of a core at 48 kHz | At 44.1 kHz | Its model made | From |
+|---|---|---|---|---|
+| wavenet_a1_standard | 9.2 | 9.5 | 8.5 ms | 2027-01-01 |
+| my_model | 9.2 | 9.6 | 8.3 ms | 2027-01-01 |
+| A2 | 9.8 | 10.0 | 12.0 ms | 2027-01-01 |
+| wavenet_a2_feature_test | 6.2 | 6.4 | 1.1 ms | 2027-01-01 |
+| slimmable_container | 2.5 | 2.6 | 2.4 ms | 2027-01-01 |
+| slimmable_wavenet | 1.6 | 1.8 | 0.7 ms | 2027-01-01 |
+| wavenet_condition_dsp | 1.2 | 1.4 | 0.2 ms | 2027-01-01 |
+| lstm | 0.7 | 0.9 | 2.5 ms | 2027-01-01 |
+| wavenet | 0.6 | 0.9 | 0.1 ms | 2027-01-01 |
+
+A file may ask for no more warming up than these three, made to ask for nearly all that the Amp lets one ask for
+(`src/devices/amp/CaptureFile.cpp`), each on the Amp's own thread:
+
+| The heaviest | Its model made | From |
+|---|---|---|
+| Two LSTM layers of 90 cells | 347 ms | 2027-01-01 |
+| 20 layers of 64 channels, 3 taps 320 samples apart | 292 ms | 2027-01-01 |
+| 64 layers of 128 channels, each channel alone | 223 ms | 2027-01-01 |
+
+The functions between a network's layers were most of the standard capture's cost. With the library alone, outside
+Phazite, it took 21.7 % of a core with the library's own, which work out a sample at a time, and 9.6 % with Eigen's,
+which work out four (`src/devices/amp/NamCapture.cpp`); the two sounds differ by something 130 dB quieter than they
+are. MSVC's `/fp:fast` gained nothing (9.7 %). Built for AVX2 the standard capture took 5.3 % and A2 6.2 %, which is in
+the [backlog](backlog.md).
 
 ### Benchmark: a sound made ready for the sampler as it loads, a minute of it in stereo
 

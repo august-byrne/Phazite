@@ -2,7 +2,7 @@
 title: Motion
 description: "Chorus, flanger and phaser: the picture, the controls they share and those of each."
 sidebar:
-  order: 31
+  order: 32
 ---
 
 Motion makes a sound move by sweeping it back and forth. Choose one of its three modes at the top. A new Motion is a chorus.

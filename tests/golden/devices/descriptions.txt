@@ -4080,6 +4080,16 @@ device phaziteSaturator name="Saturator" kind=effect sidechain=no findByID=no ta
 8 id=bandHigh name="Band High Cut" unit=hertz min=200 max=20000 default=20000 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 9 id=quality name="Quality" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[2x|4x|8x] choiceIDs=[] aScale=yes
 10 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+device phaziteAmp name="Amp" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=9
+0 id=inputGain name="Gain" unit=decibels min=-24 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+1 id=gate name="Gate" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+2 id=gateThreshold name="Gate Threshold" unit=decibels min=-90 max=0 default=-60 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+3 id=gateRelease name="Gate Release" unit=milliseconds min=10 max=1000 default=100 midpoint=100 step=- scale=linear choices=[] choiceIDs=[]
+4 id=bass name="Bass" unit=decibels min=-12 max=12 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+5 id=middle name="Middle" unit=decibels min=-12 max=12 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+6 id=treble name="Treble" unit=decibels min=-12 max=12 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+7 id=cabinet name="Cabinet" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+8 id=outputGain name="Output" unit=decibels min=-36 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 device phaziteAge name="Age" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=yes parameters=20
 0 id=medium name="Medium" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Record|Tape] choiceIDs=[]
 1 id=wobble name="Wobble" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]

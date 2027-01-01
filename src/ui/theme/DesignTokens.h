@@ -176,8 +176,9 @@ struct Palette
 
 // Each family of built-in device's colour (its description says its family: devices::DeviceFamily; ui/devices/DeviceTint.h), so
 // that each has a character of its own and its kind shows at a glance: the dynamics warm, the EQ and the filter cyan, the
-// saturator and Age red, the delay and the reverb blue, Motion green, Stereo teal and the vocoder pink; instruments keep the
-// accent. Each is at least 3:1 against the surface in every theme, and apart from the modulation colour, which rings their knobs.
+// saturator, the Amp and Age red, the delay and the reverb blue, Motion green, Stereo teal and the vocoder pink; instruments
+// keep the accent. Each is at least 3:1 against the surface in every theme, and apart from the modulation colour, which rings
+// their knobs.
 using DeviceFamily = devices::DeviceFamily;
 
 // The changes since a commit (ui/versions/VersionsView.h), as VS Code colors what git finds changed: what was added green,

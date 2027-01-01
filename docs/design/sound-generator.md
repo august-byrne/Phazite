@@ -3,16 +3,16 @@
 *Design section 15.*
 
 The sound generator is to make new kicks, snares and other drum sounds a set at a time, for the user to try in the
-song and keep or favourite the ones they like. None of it is built: it is planned for after v1.
+song and keep or favourite the ones they like. None of it is built: it is planned for before v1 since 2026-12-25.
 
 ## Status
 
 | Feature | State | Note |
 | --- | --- | --- |
-| The generator panel: a grid of sounds by drum type and character | Planned | After v1 ([roadmap](../roadmap.md#after-10), "Sound generator") |
-| Keep, favourite, lock, more like this, history | Planned | After v1 |
-| Sounds fitted to the project: key, tempo, loudness | Planned | After v1 |
-| A recipe kept with every sound | Planned | After v1 |
+| The generator panel: a grid of sounds by drum type and character | Planned | Before v1 |
+| Keep, favourite, lock, more like this, history | Planned | Before v1 |
+| Sounds fitted to the project: key, tempo, loudness | Planned | Before v1 |
+| A recipe kept with every sound | Planned | Before v1 |
 | A drum synthesizer as an instrument | Planned | After v1 |
 | Breeding two favourites; generation that complements the kit in use | Planned | After v1, after the first version |
 | A trained (neural) model as the engine | Planned | After v1; no model with a licence that fits Phazite's exists |
@@ -60,11 +60,11 @@ song and keep or favourite the ones they like. None of it is built: it is planne
   exists, synthesized drums are a staple of electronic music anyway, and a recipe is small, repeatable and editable.
   A trained model would add most for realistic acoustic drums, later, behind the same interface.
 - **Every sound keeps its recipe,** so results can be reproduced and labelled accurately ([ai.md](ai.md)).
-- **After v1,** not in it.
+- **Before v1** (the owner, 2026-12-25): its first version; the drum synthesizer, breeding and a trained model after it.
 
 ## Not built
 
-Everything on this page: Planned, after v1.
+Everything on this page: Planned.
 
 ## In the code
 

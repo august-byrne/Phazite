@@ -69,6 +69,10 @@ beta): the song's schema as data (S5.19) and the song as an immutable value (S5.
 first and taken once it was measured ([decisions.md](design/decisions.md), "Engineering"). Both are built, before the
 stage's other steps that add to the model, which write through them.
 
+Added on 2026-12-25 (the owner's decision): four features that were drafted on 2026-12-24, which had been left for after
+1.0. The Amp, which plays captures of real amps, is built. Audio to MIDI with the chords of a sound, generated sounds and
+a check of the mix follow, one after another; each is in the [changelog](changelog.md) as it is done.
+
 ### Stage 1. Safe: the bugs that lose work or sound
 
 Built on Windows (2026-11-14): every step, S1.1 to S1.17, each in the [changelog](changelog.md), each bug with a test
@@ -201,12 +205,12 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.md).
 
 - **From the first plan:** more usability rounds with new people (was 3.8); the browser's analysis of the user's own sounds,
-  with Show Similar (the second part of issue #24); chord suggestions (was 3.1); the sound generator and a drum synth
-  device (was 3.2); the AI assistant (its first parts built on 2026-12-23 and 24, as the owner asked: AI Control, the
+  with Show Similar (the second part of issue #24); chord suggestions (was 3.1); a drum synth device (was in 3.2, with
+  the sound generator); the AI assistant (its first parts built on 2026-12-23 and 24, as the owner asked: AI Control, the
   user's own AI app running Phazite's commands through MCP, and the AI Assistant, a conversation inside Phazite with a
   model of the user's choice, the changes of both on a branch of their own); articulations in the piano roll; guitars,
   and a synthesized organ, electric piano and plucked strings; a DAWproject's plug-ins and sends imported; neural sound
-  generation; audio-to-MIDI; MPE; Linux screen readers.
+  generation; MPE; Linux screen readers.
 - **Out of 1.0 by the plan:** video, notation, a clip launcher, scripting, CLAP, ARA, macOS with Audio Units,
   translations, Ableton Link and control surfaces.
 - **From the comparison with another DAW (2026-11-17):** sound packs installed from inside Phazite as the catalogue's

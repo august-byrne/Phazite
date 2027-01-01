@@ -2,7 +2,7 @@
 title: Delay
 description: "Echoes: the picture, their time, their sound and ducking."
 sidebar:
-  order: 29
+  order: 30
 ---
 
 The Delay repeats a sound as echoes. Each echo is quieter, darker and thinner than the one before. A new Delay plays them a dotted eighth apart.

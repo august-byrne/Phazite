@@ -89,14 +89,14 @@ std::vector<ProjectAudioFile> getProjectAudioFiles (const ProjectContext& contex
 
     for (const auto& channel : getChannels (*song))
     {
-        const auto use = [&] (const juce::String& path)
+        const auto use = [&] (const juce::String& path, bool isCapture)
         {
             auto [place, isNew] = places.try_emplace (path, files.size());
 
             if (isNew)
             {
                 const auto file = findProjectFile (*song, path);
-                files.push_back ({ .path = path, .file = file, .missing = missing.count (file) > 0 });
+                files.push_back ({ .path = path, .file = file, .missing = missing.count (file) > 0, .capture = isCapture });
             }
 
             auto& used = files[place->second];
@@ -107,10 +107,10 @@ std::vector<ProjectAudioFile> getProjectAudioFiles (const ProjectContext& contex
         // Its clips' files, in its clips' order, then its devices' sounds (a track that plays audio clips has no instrument).
         for (const auto& clip : getClipValues (*song, channel.id))
             if (clip.sound.file.isNotEmpty())
-                use (clip.sound.file);
+                use (clip.sound.file, false);
 
         for (const auto& sound : getDeviceSoundFiles (*song, channel.id))
-            use (sound.path);
+            use (sound.path, schema::isCaptureFileProperty (sound.property));
     }
 
     return files;
@@ -239,19 +239,26 @@ void MissingAudioCheck::ended (bool stopped, std::set<juce::File> found)
 }
 
 //==============================================================================
+namespace
+{
+    // Whether the song plays the path, and a file by its name can play in its place: a capture in a capture's, a sound in a
+    // sound's.
+    bool canReplace (const ProjectContext& context, const juce::String& path, const juce::File& found)
+    {
+        const auto files = getProjectAudioFiles (context);
+        const auto played = std::find_if (files.begin(), files.end(), [&path] (const ProjectAudioFile& file) { return file.path == path; });
+        return played != files.end() && getFileKind (found) == (played->capture ? FileKind::capture : FileKind::audio);
+    }
+} // namespace
+
 bool locateAudioFile (ProjectContext& context, const juce::String& path, const juce::File& found)
 {
     auto* song = findSong (context);
 
     noteProjectDiskQuery(); // the file found: one question, as the user chose it
 
-    if (song == nullptr || path.isEmpty() || ! found.existsAsFile())
-        return false;
-
-    // Nothing to copy for a path the song doesn't play.
-    const auto files = getProjectAudioFiles (context);
-
-    if (std::none_of (files.begin(), files.end(), [&path] (const ProjectAudioFile& file) { return file.path == path; }))
+    // Nothing is copied for a file that takes no place.
+    if (song == nullptr || path.isEmpty() || ! found.existsAsFile() || ! canReplace (context, path, found))
         return false;
 
     // Copied into the project in the background, as an import copies a file (known bug 123); the path replaced once it is.
@@ -267,25 +274,7 @@ bool locateAudioFileNow (ProjectContext& context, const juce::String& path, cons
 
     noteProjectDiskQuery();
 
-    if (song == nullptr || path.isEmpty() || ! found.existsAsFile())
-        return false;
-
-    // Where the song plays the path now: its clips and its devices' sounds, by their IDs.
-    std::vector<ClipID> clips;
-    std::vector<DeviceSoundFile> uses;
-
-    for (const auto& channel : getChannels (*song))
-    {
-        for (const auto& clip : getClipValues (*song, channel.id))
-            if (clip.sound.file == path)
-                clips.push_back (clip.id);
-
-        for (const auto& sound : getDeviceSoundFiles (*song, channel.id))
-            if (sound.path == path)
-                uses.push_back (sound);
-    }
-
-    if (clips.empty() && uses.empty())
+    if (song == nullptr || path.isEmpty() || ! found.existsAsFile() || ! canReplace (context, path, found))
         return false;
 
     // The project's own copy of the file found, by the path the song keeps for it.
@@ -298,8 +287,9 @@ bool locateAudioFileNow (ProjectContext& context, const juce::String& path, cons
 
     setClipFiles (*song, path, newPath);
 
-    for (const auto& sound : uses)
-        setDeviceSound (*song, sound.device, sound.property, newPath);
+    for (const auto& sound : getDeviceSoundFiles (*song))
+        if (sound.path == path)
+            setDeviceSound (*song, sound.device, sound.property, newPath);
 
     return true;
 }

@@ -21,6 +21,7 @@
 #include "ReferenceMerge.h"
 #include "SamplingProfile.h"
 #include "SandboxedPlugins.h"
+#include "TestCaptures.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
@@ -31,6 +32,8 @@
 #include "TestSongTrees.h"
 #include "TreeForm.h"
 #include "devices/age/Age.h"
+#include "devices/amp/Amp.h"
+#include "devices/amp/Capture.h"
 #include "devices/core/Spectrum.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
@@ -73,6 +76,7 @@
 #include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/ParameterHandle.h"
+#include "model/devices/internal/AmpSound.h"
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/ReverbSound.h"
 #include "model/devices/internal/SamplerSound.h"
@@ -138,6 +142,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace
@@ -431,6 +436,15 @@ TEST_CASE ("Benchmark: each device's CPU, latency and time to sound" * doctest::
               v[dev::Saturator::bandHigh] = 8000.0f;
               v[dev::Saturator::shape] = (float) dev::Saturator::Shape::tube;
               v[dev::Saturator::colour] = 0.5f;
+          } },
+        { "Amp, nothing loaded", maker<dev::Amp>(), &dev::Amp::info },
+        { "Amp, nothing loaded, its gate and its tone on", maker<dev::Amp>(), &dev::Amp::info, 0,
+          [] (std::vector<float>& v)
+          {
+              v[dev::Amp::gate] = 1.0f;
+              v[dev::Amp::bass] = 3.0f;
+              v[dev::Amp::middle] = -3.0f;
+              v[dev::Amp::treble] = 3.0f;
           } },
         { "Age", maker<dev::Age>(), &dev::Age::info },
         { "Age, playing, everything on", maker<dev::Age>(), &dev::Age::info, 0,
@@ -1205,6 +1219,7 @@ TEST_CASE ("Benchmark: each device's reset, as Play and a jump reset every devic
         { &dev::Multiband::info, maker<dev::Multiband>() },
         { &dev::Limiter::info, maker<dev::Limiter>() },
         { &dev::Saturator::info, maker<dev::Saturator>() },
+        { &dev::Amp::info, maker<dev::Amp>() },
         { &dev::Age::info, maker<dev::Age>() },
         { &dev::Delay::info, maker<dev::Delay>() },
         { &dev::Reverb::info, maker<dev::Reverb>() },
@@ -1615,6 +1630,84 @@ TEST_CASE ("Benchmark: the Reverb's Impulse space, a 4 s stereo response at 48 k
              << milliseconds (made, 1) << " |\n");
     CHECK (percent < 10.0);    // in windows-profile
     CHECK (rare < 3.0 * mean); // in windows-profile, on a quiet machine
+}
+
+TEST_CASE ("Benchmark: the Amp's captures, each of its library's example models at 48 and 44.1 kHz in blocks of 128 samples, and a model "
+           "made, of the heaviest captures it plays too"
+           * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // A capture is nearly all that an Amp costs, and its network says how much. Each plays 20 s of noise as it does live, its
+    // model made off the audio thread first: at 48 kHz, which the examples were made at, and at 44.1 kHz, where the sound goes
+    // to the capture's rate and back (devices/amp/RateMatch.h). And a model made and warmed up, as one is for a capture loaded
+    // and for a render that starts; this of files made to ask for nearly all the warming up that the Amp lets one ask for
+    // (devices/amp/CaptureFile.cpp), each in a way of its own: matrices, long convolutions and activations.
+    constexpr int block = 128;
+    constexpr double seconds = 20.0;
+    const auto values = phazite::test::probe::getDefaultValues (dev::Amp::info);
+    auto files = juce::File (juce::String (PHAZITE_NAM_EXAMPLES)).findChildFiles (juce::File::findFiles, false, "*.nam");
+    files.sort();
+    juce::String report ("\n| Capture | % of a core at 48 kHz | At 44.1 kHz | Latency there | A model made |\n|---|---|---|---|---|\n");
+
+    for (const auto& file : files)
+    {
+        CAPTURE (file.getFileName());
+        const auto capture = phazite::decodeCapture (file).capture;
+        REQUIRE (capture != nullptr);
+        std::unique_ptr<dev::amp::Model> model;
+        const auto made = millisecondsOf ([&] { model = capture->makeModel(); });
+        REQUIRE (model != nullptr);
+        report << "| " << file.getFileNameWithoutExtension();
+        auto latency = 0.0;
+
+        for (const auto rate : { 48000.0, 44100.0 })
+        {
+            const auto amp = std::make_unique<dev::Amp>();
+            amp->setCapture (capture);
+            amp->prepare (rate, block);
+            const auto noise = phazite::test::probe::makeNoise ((int) (seconds * rate), 7, 0.25f);
+            REQUIRE (phazite::test::runTimersUntil (
+                [&]
+                {
+                    amp->releaseUnused();
+                    auto start = phazite::test::probe::getPart (noise, 0, block);
+                    phazite::test::playAmp (*amp, values, start, block, false);
+                    return amp->getCaptureStage().isSettled();
+                }));
+
+            auto sound = noise;
+            const auto took = millisecondsOf ([&] { phazite::test::playAmp (*amp, values, sound, block, false); });
+            REQUIRE (phazite::test::probe::getPeak (sound) > 0.0);
+            report << " | " << juce::String (took / 10.0 / seconds, 2); // milliseconds of so many seconds, in percent
+            latency = 1000.0 * amp->getLatencySamples() / rate;
+        }
+
+        report << " | " << milliseconds (latency, 1) << " | " << milliseconds (made, 1) << " |\n";
+    }
+
+    const std::pair<const char*, juce::String> heaviest[] {
+        { "Two LSTM layers of 90 cells",
+          phazite::test::makeCaptureText ("LSTM", "{ \"num_layers\": 2, \"hidden_size\": 90, \"input_size\": 1 }", 98731) },
+        { "20 layers of 64 channels, 3 taps 320 samples apart",
+          phazite::test::makeLayersText ({ .count = 20, .channels = 64, .kernel = 3, .spacing = 320 }) },
+        { "64 layers of 128 channels, each channel alone",
+          phazite::test::makeLayersText ({ .count = 64, .channels = 128, .spacing = 120, .groups = 128 }) },
+    };
+
+    report << "\n| The heaviest | A model made |\n|---|---|\n";
+
+    for (const auto& heavy : heaviest)
+    {
+        CAPTURE (heavy.first);
+        const auto capture =
+            phazite::decodeCapture (juce::MemoryBlock (heavy.second.toRawUTF8(), heavy.second.getNumBytesAsUTF8())).capture;
+        REQUIRE (capture != nullptr);
+        std::unique_ptr<dev::amp::Model> model;
+        const auto made = millisecondsOf ([&] { model = capture->makeModel(); });
+        REQUIRE (model != nullptr);
+        report << "| " << heavy.first << " | " << milliseconds (made, 1) << " |\n";
+    }
+
+    MESSAGE (report);
 }
 
 TEST_CASE ("Benchmark: a sound file of 20 s at 192 kHz in stereo read for the Reverb and for the Sampler, as a project that plays it "

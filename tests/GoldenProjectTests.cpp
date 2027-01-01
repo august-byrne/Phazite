@@ -868,6 +868,7 @@ juce::StringArray getHolders (const juce::String& declared)
         { "control", { "CONTROL" } },
         { "warp", { "WARP" } },
         { "sampler", { "SOUNDS" } },
+        { "amp", { "SOUNDS" } },
     };
 
     if (const auto found = byName.find (declared); found != byName.end())
@@ -891,6 +892,9 @@ const std::map<juce::String, juce::String>& getNamesNotInTheProject()
         { "PHAZITE@idNumbering", "only the loader writes it, as it gives a song's IDs anew, which no song Phazite numbers itself reaches: "
                                  "tests/InconsistentProjectTests.cpp opens files that cross the mark and saves and opens them again" },
         { "ownDeviceFormat", "the format a device of Phazite's own names in the device lists, never saved" },
+        { "SOUNDS@captureFile", "the representative project holds no Amp, and the golden project changes with none: "
+                                "tests/AmpTests.cpp saves and opens one with both its files" },
+        { "SOUNDS@cabinetFile", "as SOUNDS@captureFile" },
         { "fadeIsCurve", "the shape of a fade without a shape of its own, which no clip writes" },
         { "modulatorIsEnvelopeFollower", "the representative project holds an LFO and a step sequencer, as it did before a "
                                          "modulator's type had its words, and the golden project changes "

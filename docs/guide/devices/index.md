@@ -1,12 +1,12 @@
 ---
 title: Phazite's devices
-description: The four instruments and 14 effects that come with Phazite, and what works the same in all of them.
+description: The four instruments and 15 effects that come with Phazite, and what works the same in all of them.
 sidebar:
   label: Overview
   order: 19
 ---
 
-Phazite comes with four instruments and 14 effects. Add them with **+ Instrument** and **+ Effect** in [the Devices view](../mixer.md#the-devices-view) or drag them in from the browser.
+Phazite comes with four instruments and 15 effects. Add them with **+ Instrument** and **+ Effect** in [the Devices view](../mixer.md#the-devices-view) or drag them in from the browser.
 
 ## Instruments
 
@@ -29,6 +29,7 @@ The Sampler and the Drum Sampler don't have pages of their own yet.
 | [Multiband](multiband.md) | Compressing the lows, mids and highs apart |
 | [Limiter](limiter.md) | Keeping the song's peaks under a ceiling |
 | [Saturator](saturator.md) | Warmth, grit and distortion |
+| [Amp](amp.md) | Playing a guitar or a bass through a real amp's sound |
 | [Age](age.md) | The sound of old records and worn tapes |
 | [Delay](delay.md) | Echoes |
 | [Reverb](reverb.md) | Putting a sound in a room, a hall or a plate |
@@ -54,10 +55,10 @@ The Sampler and the Drum Sampler don't have pages of their own yet.
 
 An effect on a track you [send](../mixer.md#sends) to should be at 100 %. **New Track with an Effect** sets it for you.
 
-The Limiter, the Multiband, Stereo and the Tuner have no **Mix**.
+The Limiter, the Multiband, the Amp, Stereo and the Tuner have no **Mix**.
 
 ## Low latency
 
 Some effects look ahead, which delays the sound. Phazite delays the other tracks to match, so the song stays in time.
 
-Turn on **Low latency** in the status bar when you play or record live. It bypasses these effects until you turn it off again. They are the Limiter, the Multiband, Age and an EQ set to **Lin**. A Compressor is one too when it ducks, or when it looks ahead by about 1 ms or more.
+Turn on **Low latency** in the status bar when you play or record live. It bypasses these effects until you turn it off again. They are the Limiter, the Multiband, Age and an EQ set to **Lin**. A Compressor is one too when it ducks, or when it looks ahead by about 1 ms or more. So is an Amp with a capture [made at another sample rate](amp.md#playing-live).

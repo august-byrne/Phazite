@@ -88,7 +88,7 @@ Needs one with an ASIO® driver, and a microphone or a guitar.
 | 26 | Record the metronome from a speaker, then set Recording Correction (Settings, Recording) until the recording is on the grid; record it again | The second lands on the beat | H7 | |
 | 27 | Change the interface's buffer size during a take; then pull its cable while the song plays, and plug it in | Recording stops with a notice and what was recorded plays right; Phazite carries on, says within two seconds that there is no output where none is left, and offers the interface back | H8, G95 | |
 | 28 | Record into a project on a USB stick and pull the stick out during the take; then close Phazite | Recording stops with a notice; closing offers Save As, and the song is in the copy | G94, F8 | |
-| 29 | Tune a guitar or a bass with the Tuner | The right string at once, steady once in tune; a chord shows a dash | TT1 to TT3 | |
+| 29 | Tune a guitar or a bass with the Tuner. Then put an Amp on its track, drop a capture (`.nam`) of an amp you know and a cabinet's response on it, turn its Gate on and play | The right string at once, steady once in tune; a chord shows a dash. It sounds like the amp, each note begins whole, and it is silent between them | TT1 to TT3 | |
 
 ### A MIDI keyboard (S3.1)
 

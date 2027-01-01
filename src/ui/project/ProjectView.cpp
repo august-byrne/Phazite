@@ -32,6 +32,7 @@ namespace
     constexpr juce::uint32 typingPause = 1500;            // milliseconds without a key that end a burst of typing
     constexpr int fewestNoteLines = 3, mostNoteLines = 12;
     const juce::String audioFilePattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    const juce::String captureFilePattern ("*.nam");
     const juce::String instrumentFilePattern ("*.sfz");
 
     // A row's parts in its list, which is as wide as the panel (SideBar): its icon where a first level's chevron is, its text
@@ -260,6 +261,9 @@ public:
 
         if (file.missing && file.instrument)
             return says::missingInstrumentTip (where);
+
+        if (file.missing && file.capture)
+            return says::missingCaptureTip (where);
 
         if (file.missing)
             return says::missingFileTip (where);
@@ -731,7 +735,9 @@ void ProjectView::locate (int row)
 
     chooser = std::make_unique<juce::FileChooser> (words::projectView::audioRows::locate (showable (missing, missing.file.getFileName())),
                                                    missing.file.getParentDirectory(),
-                                                   missing.instrument ? instrumentFilePattern : audioFilePattern);
+                                                   missing.instrument ? instrumentFilePattern
+                                                   : missing.capture  ? captureFilePattern
+                                                                      : audioFilePattern);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [put] (const juce::FileChooser& chosen)
                           {

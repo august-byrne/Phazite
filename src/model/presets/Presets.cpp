@@ -720,8 +720,8 @@ namespace
                 if (! schema::isSoundFileProperty (properties[index]))
                     continue;
 
-                if (isSoundFileToTake (path))
-                    device.sounds = device.sounds.set (index, getProjectPath (song, findSoundFileToTake (path)));
+                if (isSoundFileToTake (properties[index], path))
+                    device.sounds = device.sounds.set (index, getProjectPath (song, findSoundFileToTake (properties[index], path)));
                 else
                     device.sounds = device.sounds.erase (index);
             }
@@ -798,7 +798,7 @@ namespace
             return;
 
         for (const auto& file : folder.findChildFiles (juce::File::findFiles, false))
-            if (getFileKind (file) == FileKind::audio && ! named.contains (file))
+            if (isKeptInAudioFolder (getFileKind (file)) && ! named.contains (file))
                 removePresetFile (file);
 
         folder.deleteFile(); // only an empty folder goes
@@ -871,7 +871,7 @@ namespace
             return {};
 
         const auto file = readSongPath (path.substring (start.length() + 1), projectFolder);
-        return file != juce::File() && getFileKind (file) == FileKind::audio && file.existsAsFile() ? file : juce::File();
+        return file != juce::File() && isKeptInAudioFolder (getFileKind (file)) && file.existsAsFile() ? file : juce::File();
     }
 
     // A preset made by makeDevicePreset() or makeTrackPreset() as its file keeps it: its sounds copied beside it and named
@@ -923,7 +923,7 @@ namespace
 
                     // One it can't take is left out, and told (notTaken); a file of its name in its folder of sounds, which may be
                     // the last copy of it (its project's gone), counts as named, so that a save over itself keeps it.
-                    if (const auto why = own == juce::File() ? getWhySoundNotTaken (path) : juce::String(); why.isNotEmpty())
+                    if (const auto why = own == juce::File() ? getWhySoundNotTaken (name, path) : juce::String(); why.isNotEmpty())
                     {
                         const auto fileName = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
 
@@ -937,7 +937,7 @@ namespace
                         continue;
                     }
 
-                    const auto sound = own != juce::File() ? own : findSoundFileToTake (path);
+                    const auto sound = own != juce::File() ? own : findSoundFileToTake (name, path);
 
                     if (const auto copied = copyBeside (sound, folder, made); copied != juce::File())
                     {
@@ -1072,7 +1072,7 @@ namespace
                 if (const auto* sounds = object.getProperty (keys::sounds).getDynamicObject())
                     for (const auto& name : getSoundFileNames (*sounds))
                         if (const auto path = sounds->getProperty (name).toString(); path.isNotEmpty())
-                            if (const auto why = getWhySoundNotTaken (path); why.isNotEmpty())
+                            if (const auto why = getWhySoundNotTaken (name, path); why.isNotEmpty())
                                 notTaken.addIfNotAlreadyThere (words::soundNotTaken (
                                     path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false), why));
             });
@@ -1094,8 +1094,8 @@ namespace
                        {
                            if (const auto* sounds = object.getProperty (keys::sounds).getDynamicObject())
                                for (const auto& name : getSoundFileNames (*sounds))
-                                   if (const auto path = sounds->getProperty (name).toString(); isSoundFileToTake (path))
-                                       files.addIfNotAlreadyThere (findSoundFileToTake (path));
+                                   if (const auto path = sounds->getProperty (name).toString(); isSoundFileToTake (name, path))
+                                       files.addIfNotAlreadyThere (findSoundFileToTake (name, path));
                        });
 
         return files;

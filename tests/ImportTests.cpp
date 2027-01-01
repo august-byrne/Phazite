@@ -73,10 +73,11 @@ std::unique_ptr<phazite::Project> createProject (const juce::File& folder)
 }
 } // namespace
 
-TEST_CASE ("Files are imported by kind: audio, MIDI, or nothing")
+TEST_CASE ("Files are imported by kind: audio, MIDI, or nothing; a capture is known, for the Amp, and is no clip")
 {
     CHECK (phazite::getFileKind (juce::File::getCurrentWorkingDirectory().getChildFile ("Kick.wav")) == phazite::FileKind::audio);
     CHECK (phazite::getFileKind (juce::File::getCurrentWorkingDirectory().getChildFile ("Song.mid")) == phazite::FileKind::midi);
+    CHECK (phazite::getFileKind (juce::File::getCurrentWorkingDirectory().getChildFile ("Plexi.nam")) == phazite::FileKind::capture);
     CHECK (phazite::getFileKind (juce::File::getCurrentWorkingDirectory().getChildFile ("Notes.txt")) == phazite::FileKind::other);
 }
 

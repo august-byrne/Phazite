@@ -171,9 +171,13 @@ that may go to its server.
 
 - **Phazite is AGPL-3.0-or-later.** Every C and C++ file starts with its SPDX line.
 - **Compatibility:** only code under licences compatible with it is added: GPL-3.0, AGPL-3.0, LGPL-2.1-or-later,
-  LGPL-3.0, MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib and BSL-1.0 (the Boost Software License, a lax
-  licence the FSF lists as compatible with the GPL; the owner, 2026-11-21, for the immer library). The 4-clause BSD
+  LGPL-3.0, MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, BSL-1.0 (the Boost Software License, a lax
+  licence the FSF lists as compatible with the GPL; the owner, 2026-11-21, for the immer library) and MPL-2.0 (the
+  Mozilla Public License; the owner, 2026-12-24, for Eigen, the matrices behind the Amp's captures). The 4-clause BSD
   licence is not.
+- **MPL-2.0's copyleft is by the file.** Its files stay under it, changed or not, and may be part of a work under the
+  AGPL, as its section 3.3 says; not those marked "Incompatible With Secondary Licenses", of which Eigen has none. Its
+  text goes with every copy, and whoever gets one is told where the source is (section 3.2): `NOTICES.txt` does.
 - **No proprietary code:** nothing under a proprietary licence alone is compiled in, and no dependency's proprietary
   option is turned on. The ASIO SDK headers bundled with JUCE are used under Steinberg's GPLv3 option, and the
   VST 3 SDK under the MIT licence.

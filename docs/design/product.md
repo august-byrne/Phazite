@@ -22,8 +22,8 @@ built on JUCE. This page says what it aims to be, who it is for and the principl
 | macOS, with Audio Units | Planned | After version 1 |
 | A beta whose projects may not open later | Planned | Release process, roadmap step 4.5 |
 | Chord suggestions | Planned | After version 1: [chords.md](chords.md) |
-| Sound generator | Planned | After version 1: [sound-generator.md](sound-generator.md) |
-| AI and generative features that know the project | Planned | After version 1: [ai.md](ai.md) |
+| Sound generator | Planned | Before version 1: [sound-generator.md](sound-generator.md) |
+| AI and generative features that know the project | Planned | Audio to MIDI and a check of the mix before version 1, the rest after it: [ai.md](ai.md) |
 
 ## What Phazite aims to be
 
@@ -33,7 +33,7 @@ built on JUCE. This page says what it aims to be, who it is for and the principl
 - **Fast and lean:** low CPU and memory use, in the audio engine and in the window.
 - **Local and open:** no account, no cloud requirement, and projects that stay on the user's machine.
 - **Smart in context (planned):** generative features that are useful because they run inside a project and know its
-  key, chords, sections and sounds. None is built; all of it is after version 1.
+  key, chords, sections and sounds. None is built.
 
 In one line: FL Studio's speed without FL Studio's split. Phazite keeps the playlist, piano roll and mixer that
 electronic producers work in, and has no channel rack and no mixer that is unlinked from its tracks.
@@ -44,10 +44,11 @@ electronic producers work in, and has no channel rack and no mixer that is unlin
 - built-in instruments and effects for electronic music;
 - automation and modulation;
 - song outlines, chord progressions and the Genre Guide;
+- captures of real amps, audio to MIDI, generated sounds and a check of the mix (added on 2026-12-25);
 - VST3 hosting on Windows.
 
-Versions of a project and DAWproject export and import are built as well, ahead of that list. Chord suggestions and the
-sound generator are after version 1. What else waits is in the [roadmap](../roadmap.md#after-10).
+Versions of a project and DAWproject export and import are built as well, ahead of that list. Chord suggestions are
+after version 1. What else waits is in the [roadmap](../roadmap.md#after-10).
 
 ## Who Phazite is for
 
@@ -106,19 +107,19 @@ project's owner says that compatibility starts, there are no format versions and
 - Version 1.0 is for music professionals in general, geared towards music production, rather than for electronic
   producers on Windows alone or for newcomers first.
 - A beta comes before 1.0 and makes no promise about opening its projects later: the formats may still change freely.
-- Chord suggestions, the sound generator and every AI feature wait until after version 1, so that version 1 is the
-  editing, mixing and hosting that a producer needs every day.
+- Chord suggestions and the other AI features wait until after version 1, so that version 1 is the editing, mixing and
+  hosting that a producer needs every day, but for four that come before it (the owner, 2026-12-25):
+  [decisions.md](decisions.md) names them.
 - Windows first, then Linux, then macOS: most of the people Phazite is for use Windows.
 
 ## Not built
 
-- Smart, generative features in context (chord suggestions, the sound generator, an assistant): Planned, after
-  version 1.
+- Smart, generative features in context: the sound generator, audio to MIDI and a check of the mix are Planned before
+  version 1, chord suggestions after it.
 - macOS and Audio Units: Planned, after version 1.
 - Layouts of the user's own: Planned without a roadmap step. Three layouts ship, and the window opens as it was left.
-- Commands chained into macros by the user, scripts and an assistant that call commands: Planned (scripting and the
-  assistant after version 1). The command registry can run a list of commands as one undo step, but nothing in the
-  window makes one.
+- Commands chained into macros by the user, and scripts that call commands: Planned (scripting after version 1). The
+  command registry can run a list of commands as one undo step, but nothing in the window makes one.
 - A routing view that draws cables: Declined; routing is set on the mixer's strips and shows from the selection.
 - A CPU readout in each playlist track header: Planned without a roadmap step; the mixer's strips have one.
 

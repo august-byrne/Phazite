@@ -4,6 +4,7 @@
 // (MotionEffectTests.cpp), the multiband's (MultibandTests.cpp) and the saturator's (SaturatorTests.cpp).
 #include "MotionTestHelpers.h"
 #include "TestHelpers.h"
+#include "devices/amp/Amp.h"
 #include "devices/dsp/Filters.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/dynamics/Multiband.h"
@@ -100,6 +101,9 @@ TEST_CASE ("The devices of step 2.10 describe themselves, with type and paramete
 
     // Nor has the Tuner, which passes the sound untouched.
     CHECK (devices::findParameter (devices::Tuner::info, devices::mixParameterID) < 0);
+
+    // Nor has the Amp, which the guitar plays through whole, as it does a real one.
+    CHECK (devices::findParameter (devices::Amp::info, devices::mixParameterID) < 0);
 }
 
 TEST_CASE ("The synth's unison: one voice the same on both sides; seven spread across them")

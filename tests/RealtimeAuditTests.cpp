@@ -14,6 +14,7 @@
 #include "AudioThreadMonitor.h"
 #include "SandboxedPlugins.h"
 #include "TestAudioDevice.h"
+#include "TestCaptures.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
@@ -25,6 +26,7 @@
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "devices/age/Age.h"
+#include "devices/amp/Amp.h"
 #include "devices/core/AudioThreads.h"
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/Processor.h"
@@ -59,6 +61,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/internal/AmpSound.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/InstrumentPaths.h"
@@ -2981,6 +2984,149 @@ TEST_SUITE ("realtime-audit")
         CHECK (played->getImpulseSpace().getResponsesMade() >= 2); // the first, and the one for the new Decay (and any for the
                                                                    // values its glide to 2.5 s passed through, as the timer woke it)
         CHECK (played->getImpulseSpace().plays ({ .source = Source::reverse, .decay = 2.5f, .size = 0.5f }));
+    }
+
+    TEST_CASE (
+        "Real-time audit: Phazite's amp with its gate, tone and cabinet on, its capture and its cabinet changed for others while it plays")
+    {
+        TestSong song;
+        const phazite::test::TemporaryFolder temp;
+        const auto track = song.firstTrack;
+        addTone (song, track);
+        const auto amp = phazite::test::addOwnDevice (getSong (song), track, phazite::devices::Amp::typeID);
+        REQUIRE (amp.isValid());
+
+        // The captures' models are made here (TestCaptures.h), so that what the scenario measures is the Amp's own; the scenario
+        // below plays the library's. Each file says another name, so that the project keeps a copy of each.
+        const auto writeCapture = [&temp] (const juce::String& name, const juce::String& rate)
+        {
+            const auto file = temp.folder.getChildFile (name + ".nam");
+            REQUIRE (file.replaceWithText (phazite::test::makeLinearText (rate, "{ \"name\": \"" + name + "\" }")));
+            return file;
+        };
+
+        const auto first = phazite::test::makeDrivenCapture();
+        const auto second = phazite::test::makeDrivenCapture (48000.0, 6.0);
+        const auto otherRate = phazite::test::makeDrivenCapture (44100.0);
+        const auto secondFile = writeCapture ("Second", "48000"), otherRateFile = writeCapture ("Other Rate", "44100");
+
+        // It rings at the tone's own pitch, as the first does: at 330 Hz it would take the tone out.
+        const auto otherCabinet = phazite::test::writeSound (temp.folder.getChildFile ("Other.wav"), 0.2);
+        REQUIRE (phazite::setCaptureFile (getSong (song), amp, writeCapture ("First", "48000"), first));
+        REQUIRE (phazite::setCabinetFile (getSong (song), amp, phazite::test::writeSound (temp.folder.getChildFile ("One.wav"), 0.1)));
+        song.setParameter (amp, "gate", 1.0f);
+        song.setParameter (amp, "bass", 6.0f);
+        song.setParameter (amp, "middle", -3.0f);
+        song.setParameter (amp, "treble", 4.0f);
+
+        // The audio thread waits (outside what is measured) until the Amp's own threads have made what an edit asked for, and
+        // plays on long enough after for it to be taken and faded to. A capture at another rate makes the Amp anew, so its
+        // processor is asked for each time.
+        const auto device = phazite::makeDeviceHandle (getSong (song), amp);
+        const auto waitUntilMade = [device] (const phazite::test::TestCapture& capture, int models)
+        {
+            REQUIRE (phazite::test::runTimersUntil (
+                [&]
+                {
+                    auto* played = phazite::findProcessor<phazite::devices::Amp> (device);
+
+                    if (played == nullptr)
+                        return false;
+
+                    played->releaseUnused();
+                    return played->getCapture().get() == &capture && capture.getModelsMade() >= models
+                           && played->getCabinetSpace().hasMade (phazite::devices::Amp::getCabinetRecipe());
+                }));
+        };
+
+        auto modelsBeforeUndo = 0;
+        const auto m = playProjectAndMeasure (
+            song.context,
+            Playing {
+                .edits = { Edit { .atBlock = 8, .what = "the first capture's model made", .make = [&] { waitUntilMade (*first, 1); } },
+                           Edit { .atBlock = 40,
+                                  .what = "another capture and another cabinet put on it",
+                                  .make =
+                                      [&]
+                                  {
+                                      REQUIRE (phazite::setCaptureFile (getSong (song), amp, secondFile, second));
+                                      REQUIRE (phazite::setCabinetFile (getSong (song), amp, otherCabinet));
+                                  } },
+                           Edit { .atBlock = 41, .what = "both made", .make = [&] { waitUntilMade (*second, 1); } },
+                           Edit { .atBlock = 80,
+                                  .what = "a capture at another rate put on it",
+                                  .make = [&] { REQUIRE (phazite::setCaptureFile (getSong (song), amp, otherRateFile, otherRate)); } },
+                           Edit { .atBlock = 81, .what = "its model made", .make = [&] { waitUntilMade (*otherRate, 1); } },
+                           Edit { .atBlock = 120,
+                                  .what = "its undo",
+                                  .make =
+                                      [&]
+                                  {
+                                      modelsBeforeUndo = second->getModelsMade();
+                                      phazite::undo (getSong (song));
+                                  } },
+                           Edit { .atBlock = 121,
+                                  .what = "the capture before it made again",
+                                  .make = [&] { waitUntilMade (*second, modelsBeforeUndo + 1); } } } });
+        report ("Phazite's amp with its gate, tone and cabinet on, its capture and its cabinet changed for others while it plays", m);
+        CHECK (m.peakLevel > 0.01f);
+        CHECK (m.lastLevel > 0.01f);
+        checkPlaybackStaysClean (m);
+    }
+
+    TEST_CASE (
+        "Real-time audit: Phazite's amp on each of the example models of the library that plays its captures, on a long response and on "
+        "networks in a row")
+    {
+        // The library's own code on the audio thread: what it allocates it must allocate as a model is made
+        // (devices/amp/Capture.h). At 48 kHz, which every one of them is made at, so that nothing resamples. Its examples have no
+        // response, which it plays through FFTs from 1,025 taps on, and no networks in a row, so those two are made here.
+        const phazite::test::TemporaryFolder temp;
+        auto files = juce::File (juce::String (PHAZITE_NAM_EXAMPLES)).findChildFiles (juce::File::findFiles, false, "*.nam");
+        const auto addCapture = [&temp, &files] (const juce::String& name, const juce::String& text)
+        {
+            const auto file = temp.folder.getChildFile (name + ".nam");
+            REQUIRE (file.replaceWithText (text));
+            files.add (file);
+        };
+
+        const auto response = phazite::test::makeCaptureText ("Linear", "{ \"receptive_field\": 3000, \"bias\": false }", 3000);
+        addCapture ("Long Response", response);
+        addCapture ("In A Row", phazite::test::makeCaptureText (
+                                    "Sequential", "{ \"models\": [" + phazite::test::makeLstmText() + ", " + response + "] }", 0));
+
+        for (const auto& file : files)
+        {
+            const auto name = file.getFileNameWithoutExtension();
+            CAPTURE (name);
+            const auto read = phazite::decodeCapture (file);
+            REQUIRE (read.capture != nullptr);
+            TestSong song;
+            const auto track = song.firstTrack;
+            addTone (song, track);
+            const auto amp = phazite::test::addOwnDevice (getSong (song), track, phazite::devices::Amp::typeID);
+            REQUIRE (amp.isValid());
+            REQUIRE (phazite::setCaptureFile (getSong (song), amp, file, read.capture));
+
+            const auto device = phazite::makeDeviceHandle (getSong (song), amp);
+            const auto waitForModel = [device]
+            {
+                auto* played = phazite::findProcessor<phazite::devices::Amp> (device);
+                REQUIRE (played != nullptr);
+                REQUIRE (phazite::test::runTimersUntil (
+                    [played]
+                    {
+                        played->releaseUnused();
+                        return played->getCaptureStage().getModelsMade() >= 1;
+                    }));
+            };
+
+            const auto m = playProjectAndMeasure (
+                song.context, Playing { .edits = { Edit { .atBlock = 8, .what = "its model made", .make = waitForModel } } });
+            report ("Phazite's amp on the capture " + name, m);
+            CHECK (m.peakLevel > 0.0f);
+            checkPlaybackStaysClean (m);
+        }
     }
 
     TEST_CASE (

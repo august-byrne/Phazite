@@ -248,6 +248,7 @@ TEST_CASE ("Saved names: a device's presets are kept in a folder named by a lite
     // table neither moves a preset nor fails this.
     const std::pair<std::string_view, std::string_view> wanted[] = {
         { "phaziteAge", "Age" },
+        { "phaziteAmp", "Amp" },
         { "phaziteCompressor", "Compressor" },
         { "phaziteDelay", "Delay" },
         { "phaziteDrums", "Drum Sampler" },

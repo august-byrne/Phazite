@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongPlayer.h"
+#include "devices/amp/Amp.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
@@ -21,6 +22,7 @@
 #include "model/base/internal/TracksArea.h"
 #include "model/base/internal/TracksValue.h"
 #include "model/base/internal/ValueList.h"
+#include "model/devices/internal/AmpSound.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/InstrumentPaths.h"
@@ -164,8 +166,9 @@ namespace
     // or a strip's, for what comes into it (Plan::Strip::ownSoundDelay). No strip has it as its ID.
     constexpr std::int64_t ownSound = -1;
 
-    // Whether these values set by hand would make a device's sound come later or sooner than the latency it was prepared
-    // with (the compressor looks ahead only while it ducks: devices/core/Processor.h).
+    // Whether these values set by hand, with the sounds it holds, would make a device's sound come later or sooner than the
+    // latency it was prepared with (the compressor looks ahead only while it ducks, and an amp's capture at another rate than
+    // the engine's is behind: devices/core/Processor.h).
     bool changesLatency (const engine::DeviceNode& node, std::span<const float> values)
     {
         const auto latency = node.getRunner().getProcessor().getLatencySamplesFor (values);
@@ -873,33 +876,44 @@ std::shared_ptr<engine::DeviceNode> SongPlayer::getDevice (Compiling& compiling,
     if (const auto from = deviceFrom.find (id);
         node != nullptr && &node->getDeviceInfo() == info && from != deviceFrom.end() && from->second == deviceState)
     {
-        if (fileWritten)
-            loadSounds (*node, deviceState);
+        if (! fileWritten)
+            return node;
 
-        return node;
+        loadSounds (*node, deviceState);
+
+        if (! changesLatency (*node, readValuesSetByHand (*node)))
+            return node;
     }
 
     const auto values = readValues (*info, deviceState);
     ++devicesRead;
 
-    // Made anew for another kind of device, and for values set by hand that make its sound come later or sooner (the
-    // compressor looks ahead only while it ducks): its runner takes the latency as it is prepared, as a plug-in's does.
+    // Its sounds changed since the plan before: as the song holds them now. Not a sound set by hand that its session loaded
+    // at once (takeValue()): read again, every pad's or oscillator's, a sound file's comes back as a new sound, and every hit
+    // of it still ringing fades out. Sounds that came whole (an undo, a song applied), and a player's without a session (a
+    // render's), are loaded here.
+    if (node != nullptr && &node->getDeviceInfo() == info
+        && (fileWritten || compiling.changes.sounds.contains (id)
+            || (compiling.changes.soundsSet.contains (id) && ! compiling.changes.soundsTaken.contains (id))))
+        loadSounds (*node, deviceState);
+
+    // Made anew for another kind of device, and for values set by hand or a sound that make its sound come later or sooner
+    // (changesLatency()): its runner takes the latency as it is prepared, as a plug-in's does.
     if (node == nullptr || &node->getDeviceInfo() != info || changesLatency (*node, values))
     {
-        auto processor = createOwnDevice (info->typeID);
-        processor->takeValuesBeforePrepare (values);
-        node = std::make_shared<engine::DeviceNode> (*info, std::move (processor));
+        node = std::make_shared<engine::DeviceNode> (*info, createOwnDevice (info->typeID));
+
+        // An amp's capture before it is prepared, as its latency is the capture's; the others' sounds after it.
+        const auto soundsFirst = info->typeID == devices::Amp::typeID;
+
+        if (soundsFirst)
+            loadSounds (*node, deviceState);
+
+        node->getRunner().getProcessor().takeValuesBeforePrepare (values);
         node->getRunner().prepare (preparedRate, preparedBlockSize);
-        loadSounds (*node, deviceState);
-    }
-    else if (fileWritten || compiling.changes.sounds.contains (id)
-             || (compiling.changes.soundsSet.contains (id) && ! compiling.changes.soundsTaken.contains (id)))
-    {
-        // Its sounds changed since the plan before: as the song holds them now. Not a sound set by hand that its session loaded
-        // at once (takeValue()): read again, every pad's or oscillator's, a sound file's comes back as a new sound, and every hit
-        // of it still ringing fades out. Sounds that came whole (an undo, a song applied), and a player's without a session (a
-        // render's), are loaded here.
-        loadSounds (*node, deviceState);
+
+        if (! soundsFirst)
+            loadSounds (*node, deviceState);
     }
 
     // Those set by hand, the others at their defaults; and what they were set from.
@@ -1547,8 +1561,8 @@ bool SongPlayer::isMoved (const ParameterRef& parameter) const
 
 void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& deviceState)
 {
-    // What a drum sampler's pads, a synth's oscillators, a sampler and a reverb's Impulse space play: the song's SOUNDS name it as the
-    // plug-in's state does.
+    // What a drum sampler's pads, a synth's oscillators, a sampler, a reverb's Impulse space and an amp play: the song's
+    // SOUNDS name it as the plug-in's state does.
     soundLoads.fetch_add (1, std::memory_order_relaxed);
     auto& processor = node.getRunner().getProcessor();
     const auto type = node.getDeviceInfo().typeID;
@@ -1576,6 +1590,10 @@ void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& device
     // The reverb's sound file, for its Impulse space.
     if (type == devices::Reverb::typeID)
         loadReverbSound (static_cast<devices::Reverb&> (processor), song, deviceState);
+
+    // An amp's capture and its cabinet's response.
+    if (type == devices::Amp::typeID)
+        loadAmpSounds (static_cast<devices::Amp&> (processor), song, deviceState);
 }
 
 void SongPlayer::takeInstrument (const juce::File& file, std::shared_ptr<const devices::SamplerInstrument> instrument)
@@ -1766,6 +1784,9 @@ SongPlayer::DeviceTaken SongPlayer::takeDevice (const SongValues::DeviceChange& 
         {
             loadSoundsChanged (*node, was, now);
             changes.soundsTaken.insert (id);
+
+            // An amp's capture at another rate: heard once the device is made anew, with its latency (getDevice()).
+            taken.changesLatency = taken.changesLatency || changesLatency (*node, readValuesSetByHand (*node));
         }
 
         taken.atOnce = true;
@@ -1801,7 +1822,7 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
     soundLoads.fetch_add (1, std::memory_order_relaxed);
 
     // What a loader reads of the device's sounds: the value after, nothing of the song read (DrumKit.h, Wavetables.h,
-    // SamplerSound.h, ReverbSound.h).
+    // SamplerSound.h, ReverbSound.h, AmpSound.h).
     auto& processor = node.getRunner().getProcessor();
     const auto type = node.getDeviceInfo().typeID;
 
@@ -1849,6 +1870,10 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
     // The reverb's sound file, for its Impulse space.
     if (type == devices::Reverb::typeID)
         loadReverbSound (static_cast<devices::Reverb&> (processor), song, now);
+
+    // An amp's capture and its cabinet's response: the one that didn't change is the one it holds, which it goes on with.
+    if (type == devices::Amp::typeID)
+        loadAmpSounds (static_cast<devices::Amp&> (processor), song, now);
 }
 
 std::optional<float> SongPlayer::getPlayedValue (const ParameterRef& parameter, bool withModulation) const

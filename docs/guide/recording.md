@@ -38,6 +38,10 @@ Beside the input's name, a meter shows how loud the sound comes in. Play or sing
 
 A red dot at the meter's end means that the input clipped. The distortion is in the recording then, so turn the gain down and record again. Click the dot to put it out. It also goes out when the song starts playing.
 
+## Play through an amp
+
+Put an [Amp](devices/amp.md) on the track to hear your guitar or bass through a real amp's sound. The recording holds the guitar as it came in, so you can change the amp later.
+
 ## Record
 
 Press **Record** (**R**) to start and again to stop. Recording begins where playback starts. Undo takes back a whole recording. If you move the playhead, Phazite keeps what you have so far and goes on recording from the new place.
