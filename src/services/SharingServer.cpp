@@ -907,7 +907,7 @@ SharingServer::Answer SharingServer::ask (const Request& request)
    #if JUCE_WINDOWS
     // Windows' own client makes two connections to a server and no more, unless it is told otherwise, and what else is asked
     // waits: one that listens would take one of them for as long as that lasts, and a song on its way the other. JUCE
-    // workaround W109 (docs/juce-workarounds.md).
+    // workaround W115 (docs/juce-workarounds.md).
     static const auto hasRoom = []
     {
         DWORD most = 8;

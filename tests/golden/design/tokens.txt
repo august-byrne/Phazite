@@ -354,6 +354,7 @@ Porcelain::tileLight float 0.88
 Porcelain::tileLightOver float 1
 Porcelain::veilDown float 0.1
 Porcelain::veilOver float 0.055
+QuestionBoxTint::iconSize int 32
 RecordingTint::edge float 2
 RecordingTint::reach int 32
 RenderingTint::barHeight float 3

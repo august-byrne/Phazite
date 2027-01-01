@@ -850,6 +850,10 @@
         "shownSeconds": { "$type": "duration", "$value": { "value": 15.0, "unit": "s" }, "$extensions": { "phazite": { "cpp": "double", "unit": "s" } } },
         "mostShown": { "$type": "dimension", "$value": { "value": 3, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
+    "QuestionBoxTint": {
+        "$description": "A box of its own that asks or tells something (juce::AlertWindow, as LookAndFeel::drawAlertBox() draws it: ui/theme/LookAndFeelWindows.cpp): its icon beside the text, so big.",
+        "iconSize": { "$type": "dimension", "$value": { "value": 32, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
+    },
     "LessonTint": {
         "$description": "The lesson card (ui/shell/LessonCard.h), a notice card as above: the dots of how far the lesson has come; and the ring around the control a step is about: its width and how far outside the control (pixels); as a step starts, so many rings that spread out this far and fade, over so many seconds, drawn so many times a second; and after, how many times a second the card looks whether the control moved and whether the song shows the step done.",
         "dot": { "$type": "dimension", "$value": { "value": 6.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },

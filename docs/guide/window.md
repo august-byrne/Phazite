@@ -29,7 +29,11 @@ inspector, each lit while its panel shows, then the **Layout** menu and the wind
   row shows the command's keys. The arrow keys move through the list, **Enter** runs the command, **Escape** closes it.
 - **F10** opens the menus, for the arrow keys to move through them.
 - In a narrow window the menus fold into one button.
-- The empty parts of the bar drag the window, and a double-click there maximizes it.
+- The empty parts of the bar drag the window, and a double-click there maximizes it. On Linux a right-click there opens
+  your desktop's menu for the window.
+- Phazite's other windows (a dialog, a plug-in's window, a panel in its own window) have the same title bar. On Linux you
+  can have your desktop's own on all of them instead: turn on **Use the System's Title Bars** in **Settings >
+  Appearance**, and start Phazite again.
 
 There is no Options menu: the settings are in the menu of the gear at the bottom of the activity bar (below).
 

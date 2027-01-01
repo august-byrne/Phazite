@@ -67,7 +67,7 @@ namespace
     constexpr int millisecondsBetweenTries = 5000;
 
     // Where the sound starts in a take's file, in bytes: JUCE's WAV writer leaves room before the format for the lengths of a
-    // file past 4 GB. JUCE workaround W108 (docs/juce-workarounds.md).
+    // file past 4 GB. JUCE workaround W114 (docs/juce-workarounds.md).
     constexpr juce::int64 startOfTakesSound = 104;
 
     //==========================================================================
@@ -629,7 +629,7 @@ namespace
 
     // Has the system write out to the drive what a file holds so far, through a hand on it of our own, as JUCE's stream that
     // writes the file does so on its own thread alone. On Windows that stream lets nobody have one, and the system writes the
-    // file out by itself within seconds. JUCE workaround W107 (docs/juce-workarounds.md).
+    // file out by itself within seconds. JUCE workaround W113 (docs/juce-workarounds.md).
     void writeOutToDrive ([[maybe_unused]] const juce::File& file)
     {
 #if JUCE_LINUX || JUCE_BSD || JUCE_MAC

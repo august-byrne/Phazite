@@ -7,6 +7,7 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "ui/shell/TitleBar.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/WindowButton.h"
 
 #include <iterator>
 #include <vector>
@@ -154,9 +155,24 @@ TEST_CASE ("The title bar's menus fold into one button in a narrow window, and i
     CHECK (findButton (bar, "Menus") != nullptr);
     phazite::test::checkChildrenApart (bar);
 
-    // Without the window's buttons (Linux and macOS keep the system's title bar), the bar has none.
+    // Without them (in full screen, and where the system's title bar is above it), the bar has none; back while another window is in
+    // front, they are as faint as the rest of the bar, and work.
     bar.setWindowActions (std::nullopt);
     CHECK (findButton (bar, "Close") == nullptr);
+    bar.setWindowActive (false);
+    bar.setWindowActions (actions.get());
+
+    for (const auto* title : { "Close", "Maximize", "Minimize" })
+    {
+        const auto* button = dynamic_cast<phazite::ui::WindowButton*> (findButton (bar, title));
+        REQUIRE (button != nullptr);
+        CHECK (button->isDimmed());
+        CHECK (button->isEnabled());
+    }
+
+    bar.setWindowActive (true);
+    CHECK_FALSE (dynamic_cast<phazite::ui::WindowButton*> (findButton (bar, "Close"))->isDimmed());
+    bar.setWindowActions (std::nullopt);
     bar.setMenus (nullptr);
     screen.window.setLookAndFeel (nullptr);
 }
@@ -208,7 +224,7 @@ TEST_CASE ("The panels keep out of the band along a restored window's sides, and
     auto& shell = screen.shell;
     const auto inset = phazite::ui::Shell::edgeInset;
 
-    shell.setEdgeInset (inset); // as the main window sets it on Windows, while it isn't maximized
+    shell.setEdgeInset (inset); // as the main window sets it with Phazite's title bar, while it isn't maximized
     CHECK (shell.getPanel (Panel::left).getX() == inset + phazite::ui::Shell::activityBarWidth); // beside the activity bar
     CHECK (shell.getPanel (Panel::inspector).getRight() == shell.getWidth() - inset);
     CHECK (shell.getTitleBar().getWidth() == shell.getWidth());

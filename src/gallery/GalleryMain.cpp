@@ -7,6 +7,7 @@
 #include "Gallery.h"
 
 #include "services/JuceMainThread.h"
+#include "ui/components/WindowFrame.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -73,13 +74,12 @@ namespace
         return juce::File (PHAZITE_DESIGN_TOKENS_SOURCE);
     }
 
-    class GalleryWindow final : public juce::DocumentWindow
+    class GalleryWindow final : public ui::FramedWindow<juce::DocumentWindow>
     {
     public:
         explicit GalleryWindow (Gallery& gallery)
-            : juce::DocumentWindow ("Phazite Gallery", ui::getPalette (gallery).surface, juce::DocumentWindow::allButtons)
+            : FramedWindow ("Phazite Gallery", ui::getPalette (gallery).surface, juce::DocumentWindow::allButtons)
         {
-            setUsingNativeTitleBar (true);
             setContentNonOwned (&gallery, false);
             setResizable (true, false);
             centreWithSize (ui::Shell::leftPanelWidth * 5, ui::Shell::leftPanelWidth * 3);

@@ -601,17 +601,11 @@ ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const 
     computerKeyboard.releaseAll();
     shortcutKeys.releaseHeldKeys();
 
-#if JUCE_WINDOWS
-    const auto titleBarHeight = Shell::titleBarHeight; // Phazite's own title bar, which the card dims and keeps clear of
-#else
-    const auto titleBarHeight = 0; // the system draws it, above this
-#endif
-
     modal = std::make_unique<ModalCard> (
         std::move (content),
         ModalCard::Options { .title = title,
                              .icon = icon,
-                             .titleBarHeight = titleBarHeight,
+                             .titleBarHeight = drawsTitleBars (*this) ? Shell::titleBarHeight : 0, // the system's is above this
                              .fitsContent = fitsContent,
                              .passKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressed (key, nullptr); },
                              .keysChanged = [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); },

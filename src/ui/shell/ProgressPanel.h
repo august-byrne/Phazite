@@ -20,7 +20,7 @@ public:
     explicit ProgressPanel (std::unique_ptr<ProgressItem>);
     ~ProgressPanel() override;
 
-    static constexpr int width = 420, height = 128;
+    static constexpr int width = 420, height = 156;
 
     // Cancel stops what it shows (which goes) and closes the dialog window it is in; the second way out, where what it
     // shows has one (getGoOnName()), does what it does first; Escape is Cancel there.

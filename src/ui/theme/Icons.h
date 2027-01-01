@@ -89,9 +89,12 @@ enum class Icon
     minimiseWindow,
     maximiseWindow,
     restoreWindow,
-    // The notices (ui/shell/Notices.h), as VS Code marks its notifications: something done, and something that went wrong
+    // The notices (ui/shell/Notices.h), as VS Code marks its notifications: something done, and something that went wrong; and
+    // the boxes that ask or tell something (LookAndFeel::drawAlertBox()): news as a notice's, a question, and a warning
     info,
     error,
+    question,
+    warning,
     // The settings' search (ui/shell/SettingsPanel.h), as VS Code's: Clear (a list with an x) and Filter (a funnel)
     clearSearch,
     filter

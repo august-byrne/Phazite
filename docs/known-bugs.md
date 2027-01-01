@@ -24,7 +24,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303, 304, 307, 308 and 313.
+  271, 284, 285, 288, 289, 302, 303, 304, 307, 308 and 315.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -35,6 +35,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
 - **Found by a review, seen in a test, and rare in use** (2026-12-30): 309.
 - **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
+- **Seen as something else was tried, and harmless** (2026-12-31): 313 and 314.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -180,7 +181,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   renamed since the export always did the same. An Undo puts all of it back, and an import against the version it was
   exported from is safe. To fix it: match what a name leaves by the tracks' order and what they hold, or write a name of
   each track's own that both files keep.
-- **313. A project file renamed to begin with "~" has its autosave and backups written elsewhere on Linux and macOS**
+- **315. A project file renamed to begin with "~" has its autosave and backups written elsewhere on Linux and macOS**
   (2026-12-31, found by reading). There `juce::File::getChildFile()` takes a name that begins with "~" for the path of a
   user's home folder, whatever folder it is asked of. Phazite gives no file such a name (`makeUsableFileName()`,
   `src/model/base/WholeFile.h`), but a user can rename `Song.phazite` to `~Song.phazite`. Its autosave
@@ -450,8 +451,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   for the file. To fix: the length and the format from what the library's listing knows; the readers made on a job, as
   the clips' waveforms' are; the preview and the details started once the selection has rested a moment.
 - **215. While the settings show, the system's own Close of the window does nothing** (the taskbar's Close and the
-  window's menu on Windows, the window manager's close button on Linux), a click on its taskbar button or Win+Down
-  doesn't minimize it, and its sides and bottom don't resize it: each only brings the window forward; Alt+F4 quits,
+  window's menu on Windows, on Linux the taskbar's and the system's title bar's), a click on its taskbar button or Win+Down
+  doesn't minimize it, and on Windows its sides and bottom don't resize it: each only brings the window forward; Alt+F4 quits,
   and macOS's close button does. JUCE ignores a close request for a window that holds a modal component (`WM_CLOSE` and `WM_DELETE_WINDOW` call nothing; `SC_CLOSE` calls `inputAttemptWhenModal()`, which
   a click on another window calls too), and its resize border takes no input under a modal component. To fix: take the close request in
   the window's own message handling while a card shows (a JUCE workaround), or show the card without JUCE's modal
@@ -549,6 +550,20 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   button would get it, nor later. Taking it away for about a millisecond, at a moment up to 6 ms after it came, didn't do
   that in 60 openings of the About window. To find it: log both, and what has the keyboard, in a loop that opens the
   question while a song is exported.
+- **313. Ctrl+K pressed twice opens the command search twice,** one over the other (2026-12-31, seen as the window's title bar
+  was tried on Linux; the code is every system's). Escape closes one, then the other. The search's own keys don't hold the
+  shortcut back, and `CommandPalette::show()` (`src/ui/shell/CommandPalette.cpp`) opens a box without looking for one that is
+  open. To fix: with one open, `show()` gives it the keys, its text selected, and opens no other. With a test in
+  `tests/CommandPaletteTests.cpp`.
+- **314. On Linux a scan for plug-ins shows its progress before it begins** (2026-12-31, seen as the window's title bar was
+  tried): "Scanning for plug-ins..." shows while the box that asks which folders to scan still waits for its answer. It is
+  under that box with most window managers, over it with GNOME's, and on sway the box that asks is behind the window of the
+  plug-ins; Return still answers it. Until the scan begins, the progress has no icon in the taskbar, and on labwc and sway it
+  has their title bar. Both boxes are JUCE's (`juce_PluginListComponent.cpp`), made at once. Why: JUCE makes a box's window
+  anew once the box knows what it belongs to, and brings it to the front (`TopLevelWindow::recreateDesktopWindow()`), which on
+  Linux shows a window that was hidden (`LinuxComponentPeer::toFront()`, `juce_Windowing_linux.cpp`). To fix: as a scan is
+  asked for, from the command and from the list's own menu, `PluginList` (`src/app/MainWindow.cpp`) hides the window of each
+  box that JUCE itself takes for hidden (a JUCE workaround); or a scan has boxes of Phazite's own.
 
 ## Tests
 

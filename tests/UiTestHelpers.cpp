@@ -194,8 +194,8 @@ namespace
     class HeadlessPeer final : public juce::ComponentPeer
     {
     public:
-        HeadlessPeer (juce::Component& c, int flags)
-            : juce::ComponentPeer (c, flags)
+        HeadlessPeer (juce::Component& c, const juce::DesktopWindowOptions& options)
+            : juce::ComponentPeer (c, options.getStyleFlags(), options.getAssociatedComponent())
         {
         }
 
@@ -326,12 +326,12 @@ DraggedImageWindow::DraggedImageWindow()
 
 juce::ComponentPeer* createHeadlessPeer (juce::Component& component, const juce::DesktopWindowOptions& options)
 {
-    return new HeadlessPeer (component, options.getStyleFlags());
+    return new HeadlessPeer (component, options);
 }
 
 juce::ComponentPeer* TestWindow::createNewPeer (const juce::DesktopWindowOptions& options)
 {
-    return new HeadlessPeer (*this, options.getStyleFlags());
+    return new HeadlessPeer (*this, options);
 }
 
 void TestWindow::pressKey (const juce::KeyPress& key)

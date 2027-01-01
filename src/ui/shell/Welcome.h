@@ -7,6 +7,7 @@
 
 #include "PackRow.h"
 #include "UsagePanels.h"
+#include "ui/components/WrappedLabel.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -116,7 +117,7 @@ private:
     const std::function<void (const juce::String&)> run;
     juce::Label title, about, examplesHeading, lessonsHeading;
     juce::OwnedArray<juce::TextButton> examples, lessons;
-    juce::OwnedArray<juce::Label> exampleDescriptions;
+    juce::OwnedArray<WrappedLabel> exampleDescriptions;
 };
 
 //==============================================================================

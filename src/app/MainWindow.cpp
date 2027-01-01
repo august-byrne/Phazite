@@ -17,6 +17,7 @@
 #include "player/project/internal/SharedSong.h"
 #include "ui/components/DialogKeys.h"
 #include "ui/components/ParameterText.h"
+#include "ui/components/WindowFrame.h"
 #include "ui/input/AppInFront.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/KeymapStore.h"
@@ -186,22 +187,19 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
       windowServices { [&context = s.getContext()] (const juce::String& title, ProjectContext::Cancel cancel)
                        { return context.holdForWork (title, std::move (cancel)); } }
 {
-    // Phazite's own title bar on Windows (ui/shell/TitleBar.h), in the bar Windows would draw: the content fills the window,
-    // and findControlAtPoint() tells Windows which of its parts are the caption and the buttons. Linux and macOS keep the
-    // system's (docs/design.md, section 4). setResizable(), below, makes the window again with getDesktopWindowStyleFlags().
-#if JUCE_WINDOWS
-    setTitleBarButtonsRequired (0, false);
-    setTitleBarHeight (0);
-    setUsingNativeTitleBar (false);
-#else
-    setUsingNativeTitleBar (true);
-#endif
+    // Phazite's own title bar on Windows and Linux (ui/shell/TitleBar.h), in the bar the system would draw: the content fills the
+    // window, and findControlAtPoint() says which of its parts are the caption and the buttons. macOS keeps the system's, as
+    // Linux does where the settings ask for it (docs/design.md, section 4). setResizable(), below, makes the window again with
+    // getDesktopWindowStyleFlags().
+    lookAndFeel.setTitleBarsDrawn (! services.settings.get (Settings::systemTitleBars));
 
-    // Phazite's logo as the window's icon, where the system takes it from the window; Windows and macOS take the app's
-    // own, which is made from the same drawing (CMakeLists.txt).
-#if JUCE_LINUX || JUCE_BSD
-    setIcon (ui::createLogoImage (ui::Shell::windowIconSize));
-#endif
+    if (lookAndFeel.drawsTitleBars())
+    {
+        setTitleBarButtonsRequired (0, false);
+        setTitleBarHeight (0);
+    }
+
+    setUsingNativeTitleBar (! lookAndFeel.drawsTitleBars());
     setInterfaceScale ((float) services.settings.get (Settings::interfaceScale));
 
     auto content = std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, inputGate,
@@ -260,9 +258,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
 #endif
     setApplicationCommandManagerToWatch (&commands.getCommandManager());
 
-#if JUCE_WINDOWS
-    shell->getTitleBar().setWindowActions (getWindowActions());
-#endif
+    if (! isUsingNativeTitleBar())
+        shell->getTitleBar().setWindowActions (getWindowActions());
 
     // Shortcuts work anywhere in the window, and the computer keyboard gets its letters before they do.
     computerKeyboard.leaveKeysOf (&commands); // the key that turns it off stays that command's
@@ -411,14 +408,12 @@ juce::DialogWindow* MainWindow::launch (juce::Component* content, const juce::St
     options.dialogTitle = title;
     options.dialogBackgroundColour = lookAndFeel.getPalette().surface;
     options.escapeKeyTriggersCloseButton = shape.escapeCloses;
-    options.useNativeTitleBar = true;
     options.resizable = shape.resizable;
-    options.useBottomRightCornerResizer = shape.cornerResizer;
     options.componentToCentreAround = this;
     options.associatedComponent = this; // which it stays above, and is minimised and moved with
     options.content.setOwned (content);
 
-    auto* dialog = surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : options.launchAsync();
+    auto* dialog = surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : ui::launchDialog (options);
     ui::giveKeysToContent (*dialog);
     return dialog;
 }
@@ -453,51 +448,35 @@ auto MainWindow::findControlAtPoint (juce::Point<float> point) const -> WindowCo
     using Kind = WindowControlKind;
 
     // Filling the screen, it neither moves nor resizes.
-    if (isKioskMode())
+    if (isFullScreenMode())
         return Kind::client;
 
     // A band along the top resizes the window, as Windows 11 expects it inside the window, and along the title bar's
     // sides; below the title bar, JUCE gives the content's edges and corners a band of their own. Not while it is maximized.
     if (! isFullScreen())
-    {
-        const auto band = (float) ui::Shell::resizeBand;
-        const auto left = point.x < band, right = point.x >= (float) getWidth() - band;
+        if (const auto edge = ui::findTitleBarEdgeAt (point, getWidth(), ui::Shell::titleBarHeight); edge != Kind::client)
+            return edge;
 
-        if (point.y < band)
-            return left ? Kind::sizeTopLeft : right ? Kind::sizeTopRight : Kind::sizeTop;
+    if (ui::isPopUpAt (*this, point))
+        return Kind::client;
 
-        if (point.y < (float) ui::Shell::titleBarHeight && (left || right))
-            return left ? Kind::sizeLeft : Kind::sizeRight;
-    }
-
-    // What pops up inside the window (a menu, the command search, a tooltip: ui/theme/Popups.h) takes the mouse where it is,
-    // over the title bar too. By its bounds alone: contains() could ask Windows, which would ask this again.
-    for (const auto* child : getChildren())
-    {
-        auto clicks = false, clicksChildren = false;
-        child->getInterceptsMouseClicks (clicks, clicksChildren);
-
-        if (child != shell && clicks && child->isVisible() && dynamic_cast<const juce::ResizableBorderComponent*> (child) == nullptr
-            && dynamic_cast<const juce::ResizableCornerComponent*> (child) == nullptr && child->getBounds().toFloat().contains (point))
-            return Kind::client;
-    }
-
-    // The title bar's empty parts are the caption, which moves the window, and its window buttons are Windows' own.
+    // The title bar's empty parts are the caption, which moves the window, and its window buttons are the system's to press on
+    // Windows.
     return shell != nullptr ? shell->getWindowControlAt (shell->getLocalPoint (this, point.roundToInt())) : Kind::client;
 }
 
 void MainWindow::resized()
 {
     juce::DocumentWindow::resized();
-
-    // On Windows the band along a restored window's sides that resizes it is inside the window: the panels keep out of it,
-    // so that their scroll bars there can be dragged.
-#if JUCE_WINDOWS
-    if (shell != nullptr)
-        shell->setEdgeInset (isFullScreen() || isKioskMode() ? 0 : ui::Shell::edgeInset);
-#endif
-
+    ui::raiseResizingEdges (resizableBorder.get());
+    followFullScreen();
     keepPlace();
+}
+
+void MainWindow::maximiseButtonPressed()
+{
+    if (! onLinux.setMaximised (! isFullScreen()))
+        juce::DocumentWindow::maximiseButtonPressed();
 }
 
 void MainWindow::moved()
@@ -550,8 +529,12 @@ void MainWindow::maximizeIfWaiting()
     if (! maximizeWhenOnDesktop || peer == nullptr)
         return;
 
-    // As JUCE puts a maximized window on the desktop again: maximized, then where it goes back to.
     maximizeWhenOnDesktop = false;
+
+    if (onLinux.setMaximised (true)) // the window manager knows where it goes back to: where it is
+        return;
+
+    // As JUCE puts a maximized window on the desktop again: maximized, then where it goes back to.
     const auto restored = getBounds();
     setFullScreen (true);
     peer->setNonFullScreenBounds (restored);
@@ -566,7 +549,7 @@ void MainWindow::parentHierarchyChanged()
 void MainWindow::keepPlace()
 {
     // Not while it is made, minimized, or fills the screen (View > Full Screen, which isn't kept).
-    if (! placeRestored || isMinimised() || isKioskMode())
+    if (! placeRestored || isMinimised() || isFullScreenMode())
         return;
 
     if (isFullScreen())
@@ -645,13 +628,10 @@ juce::Rectangle<int> keepRestoredOnScreen (juce::Rectangle<int> restored, juce::
 
 int MainWindow::getDesktopWindowStyleFlags() const
 {
-    // Phazite draws the window's buttons, but Windows needs to know it has them, for their clicks and its snap layouts.
-    auto styleFlags = juce::DocumentWindow::getDesktopWindowStyleFlags();
-#if JUCE_WINDOWS
-    styleFlags |= juce::ComponentPeer::windowHasMinimiseButton | juce::ComponentPeer::windowHasMaximiseButton
-                  | juce::ComponentPeer::windowHasCloseButton;
-#endif
-    return styleFlags;
+    // The window has these buttons where Phazite draws them too, and the system needs to know it: Windows for their clicks and its
+    // snap layouts, and LinuxWindow.h for a double click on the title bar.
+    return juce::DocumentWindow::getDesktopWindowStyleFlags() | juce::ComponentPeer::windowHasMinimiseButton
+           | juce::ComponentPeer::windowHasMaximiseButton | juce::ComponentPeer::windowHasCloseButton;
 }
 
 ui::TitleBar::WindowActions MainWindow::getWindowActions()
@@ -830,6 +810,17 @@ void MainWindow::addCommands()
                     .perform = [this] { setStartupSound (! services.settings.get (Settings::startupSound)); },
                     .isTicked = [this] { return services.settings.get (Settings::startupSound); } });
 
+    // Where there is a choice: Windows' own can't hold the menus, and Phazite draws none on macOS.
+#if JUCE_LINUX || JUCE_BSD
+    registry.add ({ .id = "options.systemTitleBars",
+                    .name = words::commands::options::systemTitleBars::name,
+                    .category = categories::options,
+                    .description = words::commands::options::systemTitleBars::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::systemTitleBars::synonyms),
+                    .perform = [this] { setSystemTitleBars (! services.settings.get (Settings::systemTitleBars)); },
+                    .isTicked = [this] { return services.settings.get (Settings::systemTitleBars); } });
+#endif
+
     registry.add ({ .id = "options.renderAhead",
                     .name = words::commands::options::renderAhead::name,
                     .category = categories::options,
@@ -1004,7 +995,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
 
         safeThis->shell->showCatalogue (ui::CataloguePage::Show::soundPacks);
     };
-    panel->setSize (600, 560);
+    panel->setSize (600, 588);
     panel->showPage (page);
     welcomePanel = panel;
     welcomeWindow = launch (panel, ::phazite::text::ui::shell::welcome::labels::welcomeToPhazite);
@@ -1422,7 +1413,7 @@ void MainWindow::showPluginList()
     // One scanning thread (JUCE's default here): the scanner has one helper, which scans a file at a time.
     list->setNumberOfThreadsForScanning (1);
     list->setSize (800, 600);
-    pluginListWindow = launch (list, words::mainWindow::windows::plugins, { .resizable = true, .cornerResizer = true });
+    pluginListWindow = launch (list, words::mainWindow::windows::plugins, { .resizable = true });
 
     // Start a VST3 scan, as the list's "Options... > Scan for new or updated VST3 plug-ins" would, in the folders it keeps
     // and the catalogue's plug-ins' folder.
@@ -1584,28 +1575,65 @@ void MainWindow::setKeymap (const juce::String& name)
 
 bool MainWindow::isFullScreenMode() const
 {
-    return juce::Desktop::getInstance().getKioskModeComponent() == this;
+    return juce::Desktop::getInstance().getKioskModeComponent() == this || onLinux.isFillingScreen();
 }
 
 void MainWindow::setFullScreenMode (bool on)
 {
-    // Over the whole screen, the taskbar too, or back where it was. The title bar stays, its menus and search with it, but
-    // not the window's buttons.
-    juce::Desktop::getInstance().setKioskModeComponent (on ? this : nullptr, false);
+    // Over the whole screen, the taskbar too, or back where it was.
+    if (! onLinux.setFillingScreen (on))
+        juce::Desktop::getInstance().setKioskModeComponent (on ? this : nullptr, false);
 
-#if JUCE_WINDOWS
-    shell->getTitleBar().setWindowActions (on ? std::nullopt : std::optional (getWindowActions()));
-#endif
+    followFullScreen();
+}
 
-    // Nor the logo, as VS Code hides its own there (none on macOS: ui/shell/TitleBar.h).
+void MainWindow::followFullScreen()
+{
+    if (shell == nullptr)
+        return;
+
+    if (const auto fills = isFullScreenMode(); fills != std::exchange (fillsScreen, fills))
+    {
+        // The title bar stays, its menus and search with it, but not the window's buttons.
+        if (! isUsingNativeTitleBar())
+            shell->getTitleBar().setWindowActions (fills ? std::nullopt : std::optional (getWindowActions()));
+
+        // Nor the logo, as VS Code hides its own there (none on macOS: ui/shell/TitleBar.h).
 #if ! JUCE_MAC
-    shell->getTitleBar().setLogoShown (! on);
+        shell->getTitleBar().setLogoShown (! fills);
 #endif
+    }
+
+    if (isUsingNativeTitleBar())
+        return;
+
+    // With Phazite's title bar the band along a restored window's sides that resizes it is inside the window: the panels keep
+    // out of it, so that their scroll bars there can be dragged.
+    const auto resizes = ! fillsScreen && ! isFullScreen();
+    shell->setEdgeInset (resizes ? ui::Shell::edgeInset : 0);
+
+    if (resizableBorder != nullptr)
+        resizableBorder->setVisible (resizes);
 }
 
 void MainWindow::setRenderAhead (bool on)
 {
     services.settings.set (Settings::renderAhead, on); // which the services set on the engine (AppServices::followRenderAhead())
+}
+
+void MainWindow::setSystemTitleBars (bool on)
+{
+    namespace says = words::mainWindow::notices::titleBars;
+    services.settings.set (Settings::systemTitleBars, on);
+
+    // Said while the windows open now wear the other, and so no longer than until it is set back.
+    const auto isWaiting = [this] { return services.settings.get (Settings::systemTitleBars) == lookAndFeel.drawsTitleBars(); };
+    auto& notices = shell->getNotices();
+
+    if (isWaiting())
+        notices.show ({ .title = says::title, .text = says::message, .lasts = isWaiting });
+    else
+        notices.closeThoseEnded();
 }
 
 void MainWindow::setStartupSound (bool on)

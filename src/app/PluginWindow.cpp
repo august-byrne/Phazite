@@ -13,6 +13,7 @@
 #include "services/Library.h"
 #include "services/Settings.h"
 #include "ui/browser/Browser.h"
+#include "ui/components/WindowFrame.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/devices/DrumSamplerEditor.h"
 #include "ui/devices/SidechainMenus.h"
@@ -380,19 +381,18 @@ namespace
     // What a device's window does, a plug-in's or one of Phazite's own devices': it opens where it was last (kept as view
     // state in the song: model/mixer/internal/Mixer.h), on a screen that is there; it floats over the main window; and it
     // closes through its owner, as its close button is pressed and as what it shows goes.
-    class DeviceWindowFrame : public juce::DocumentWindow,
+    class DeviceWindowFrame : public ui::FramedWindow<juce::DocumentWindow>,
                               private juce::Timer
     {
     public:
         DeviceWindowFrame (DeviceWindows& windows, const PluginWindowServices* given, Song& s, DeviceID d)
-            : juce::DocumentWindow ({}, {}, juce::DocumentWindow::closeButton, false), // on the desktop once placed
+            : FramedWindow (juce::String(), juce::Colour(), juce::DocumentWindow::closeButton, false), // on the desktop once placed
               owner (windows),
               services (given),
               song (&s),
               id (d)
         {
             setBackgroundColour (ui::getPalette (*this).surface);
-            setUsingNativeTitleBar (true);
             getConstrainer()->setMinimumOnscreenAmounts (0x10000, 50, 30, 50);
         }
 
@@ -421,7 +421,7 @@ namespace
 
         void lookAndFeelChanged() override // the theme changed
         {
-            juce::DocumentWindow::lookAndFeelChanged();
+            FramedWindow::lookAndFeelChanged();
             setBackgroundColour (ui::getPalette (*this).surface);
         }
 
@@ -638,7 +638,7 @@ namespace
             setName (getTitleOf (s, d));
             setContentNonOwned (&content, true);
             setResizable (true, false);
-            setResizeLimits (content.getMinimumWidth(), std::min (content.getHeight(), content.getMinimumHeight()), 8192, 8192);
+            setContentLimits (content.getMinimumWidth(), std::min (content.getHeight(), content.getMinimumHeight()), 8192, 8192);
 
             // A drum sampler's pads swap their sounds from the main window's browser.
             if (auto* drums = dynamic_cast<ui::DrumSamplerEditor*> (content.getEditor());

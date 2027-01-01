@@ -261,6 +261,7 @@ and nothing is listed in both.
 | The Devices view's Presets menu reads the presets' folders from the disk on the message thread as it opens: built from what the library knows, and made fresh in the background, as the plug-in window's menu is | `src/ui/browser/Browser.cpp` | S | — | the backlog's sweep, 2026-12-03 |
 | The text the user reads in a strings table, with one term and one spelling for each thing (architecture phase A4; the design tokens' files and the gallery are built) | `src/ui/` | L | 8 | ui-shell-browser 11, docs 5 |
 | A session with Narrator, and what it finds fixed | `docs/hand-checks.md` | M | 3 | plan |
+| The window's buttons on Linux at the side the desktop's settings put them, and only those they name (`Gtk/DecorationLayout` in the X settings, which GTK's own windows follow: GNOME as it comes shows Close alone, and some desktops put them at the left) | `src/ui/theme/LookAndFeelWindows.cpp`, `src/ui/shell/TitleBar.cpp` | S | — | the title bar on Linux, 2026-12-31 |
 | Clips, notes, automation points and graphs' handles in a form a screen reader finds | `src/ui/playlist/ClipComponent.cpp` | L | 7 | tests-ui 5 |
 | The Project view (`ProjectView.cpp`, about line 967) and the Versions view (`VersionsView.cpp`, about line 1692) work out a text field's line height as its font's height times 1.2, a literal: take it from the text sizes' tokens (a line height token beside them), so that it follows the scale | `src/ui/project/ProjectView.cpp` | S | — | the three looks' second step (TH2b), 2026-12-12 |
 

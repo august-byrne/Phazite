@@ -6,6 +6,7 @@
 #include "ProjectSession.h"
 #include "model/base/Progress.h"
 #include "services/SharedVersions.h"
+#include "ui/components/LinuxWindow.h"
 #include "ui/components/WindowServices.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/PluginKeys.h"
@@ -34,7 +35,7 @@ class AiControl;
 struct MainWindowSurroundings
 {
     bool addToDesktop = true; // false: whoever made it adds it, once it is made
-    std::function<juce::DialogWindow*(juce::DialogWindow::LaunchOptions&)> launchDialog {}; // null: launchAsync()
+    std::function<juce::DialogWindow*(juce::DialogWindow::LaunchOptions&)> launchDialog {}; // null: ui::launchDialog()
     std::function<void()> quit {}; // null: the application's systemRequestedQuit(), which asks to save first (Main.cpp)
     std::function<juce::Array<juce::Rectangle<int>>()> screens {}; // the screens' areas for windows; null: the desktop's
     std::function<bool()> isInFront {}; // the user is at Phazite, for a question that comes by itself; null: the system says
@@ -93,10 +94,11 @@ public:
     void activeWindowStatusChanged() override;
     bool keyPressed (const juce::KeyPress&) override;
 
-    // Phazite's own title bar, on Windows (ui/shell/TitleBar.h): the content fills the window, edges and all, the bar's empty
-    // parts move it, and Windows hears that it has the buttons the bar draws.
+    // Phazite's own title bar, on Windows and Linux (ui/shell/TitleBar.h): the content fills the window, edges and all, the bar's
+    // empty parts move it, and the system hears that it has the buttons the bar draws.
     WindowControlKind findControlAtPoint (juce::Point<float>) const override;
     int getDesktopWindowStyleFlags() const override;
+    void maximiseButtonPressed() override;  // by the window manager on Linux
     void resized() override;                // the panels keep out of the band along a restored window's sides; and keepPlace()
     void moved() override;                  // keepPlace()
     void parentHierarchyChanged() override; // put on the desktop: maximized if it was closed so
@@ -121,6 +123,7 @@ private:
     std::unique_ptr<DeviceWindows> deviceWindows; // the open project's devices' windows, which use the keys above
     ui::ClipWaveforms clipWaveforms;              // the audio clips' waveforms in the shell's views, and their files' levels
     ui::AppShell* shell = nullptr;                // owned by the window as its content
+    ui::LinuxWindow onLinux { *this };            // what Windows does by itself, with the title bar and the taskbar
 
     // Which version of the song each mix is that goes to a share link, for what its listeners write about it.
     SharedVersions sharedVersions { session.getContext(), services.songLinks };
@@ -145,14 +148,13 @@ private:
     std::deque<std::unique_ptr<ProgressItem>> progressWaiting;
     void showNextProgress();
 
-    // A dialog, modal, over this window, in the app's look, with a title bar of the system's: its content (which it owns
-    // from here on), its title, and where it differs from most dialogs, how it closes and resizes (without a shape, as
-    // most: Escape closes it, and its size is its content's).
+    // A dialog, modal, over this window, in the app's look, with a title bar as this window's (ui/components/WindowFrame.h): its
+    // content (which it owns from here on), its title, and where it differs from most dialogs, how it closes and resizes
+    // (without a shape, as most: Escape closes it, and its size is its content's).
     struct DialogShape
     {
         bool escapeCloses = true; // false: only its own buttons close it
         bool resizable = false;
-        bool cornerResizer = false; // resized by a corner of its own rather than by its edges
     };
 
     juce::DialogWindow* launch (juce::Component* content, const juce::String& title);
@@ -207,8 +209,14 @@ private:
     void stepInterfaceScale (int direction); // to the next larger (1) or smaller (-1) size
     bool isFullScreenMode() const;           // the window fills the screen ("view.fullScreen")
     void setFullScreenMode (bool);
+    void followFullScreen();     // shows the window as it is now: filling the screen, by that command or the window manager, or not
+    bool fillsScreen = false;    // as followFullScreen() showed it last
     void setStartupSound (bool); // whether Phazite plays its sound once it has opened ("options.startupSound")
-    void setRenderAhead (bool);  // whether the engine plays the tracks nobody plays ahead ("options.renderAhead")
+
+    // Whether Phazite's windows wear the system's title bar on Linux ("options.systemTitleBars"), from its next start on, so that
+    // the windows open now keep matching.
+    void setSystemTitleBars (bool);
+    void setRenderAhead (bool); // whether the engine plays the tracks nobody plays ahead ("options.renderAhead")
     void setKeymap (const juce::String& name);
     void updateTitle();
 

@@ -41,7 +41,7 @@ struct Welcome
     juce::AudioDeviceManager deviceManager; // never opened
     juce::StringArray chosenKeymaps, commandsRun;
     phazite::ui::WelcomePanel panel;
-    phazite::test::TestWindow window { panel, 600, 560 };
+    phazite::test::TestWindow window { panel, 600, 588 };
 
     void click (juce::Component& c) { phazite::test::Mouse (c).click (c.getLocalBounds().getCentre()); }
 
@@ -305,7 +305,7 @@ TEST_CASE ("The welcome window's piano row shows its own download's progress whi
     phazite::ui::WelcomePanel panel (
         soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
         [] (const juce::String& id) { return id; }, [] { return false; });
-    phazite::test::TestWindow window { panel, 600, 560 };
+    phazite::test::TestWindow window { panel, 600, 588 };
     panel.showPage (phazite::ui::WelcomePanel::sounds);
     auto& page = panel.getSoundPackPage();
     REQUIRE (page.getNumRows() == 2);
@@ -427,7 +427,7 @@ TEST_CASE ("The welcome window's piano row offers Cancel while the pack installs
     phazite::ui::WelcomePanel panel (
         soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
         [] (const juce::String& id) { return id; }, [] { return false; });
-    phazite::test::TestWindow window { panel, 600, 560 };
+    phazite::test::TestWindow window { panel, 600, 588 };
     panel.showPage (phazite::ui::WelcomePanel::sounds);
     auto& grand = panel.getSoundPackPage().getRow (1);
     auto& pack = grand.getPack();

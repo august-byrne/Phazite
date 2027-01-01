@@ -29,8 +29,9 @@ arranged, and the look they share.
 
 | Feature | State | Note |
 | --- | --- | --- |
-| Title bar with menus, Undo and Redo, command search, panel switches | Built | The window's own title bar on Windows |
-| Phazite's own title bar on Linux and beside macOS's window buttons | Planned | No roadmap step; the system's title bar stays above it |
+| Title bar with menus, Undo and Redo, command search, panel switches | Built | The window's own title bar on Windows and Linux; on Linux a setting brings the system's back |
+| The same title bar on every other window: dialogs, devices' and plug-ins' windows, a panel in its own | Built | On Windows and Linux |
+| Phazite's title bar beside macOS's own window buttons | Planned | With macOS, after version 1 ([below](#the-title-bar-on-macos)) |
 | Transport bar | Built | |
 | Playhead's place and time as fields | Built | |
 | What a tempo change stretches | Built | |
@@ -71,8 +72,54 @@ layouts, each panel, Maximize the Panel in Use, Full Screen); then the window's 
 - In a narrow window the menus fold into one button, then the project's name goes, then the search narrows.
 - F10 opens the menus.
 - In full screen the bar stays, without the logo and the window's buttons.
-- On Windows it is the window's title bar. On Linux the system's title bar stays above it. On macOS the system's title
-  bar stays and the menus are in the menu bar at the top of the screen; the logo does not show there.
+- On Windows and Linux it is the window's title bar. On macOS the system's title bar stays above it for now
+  ([below](#the-title-bar-on-macos)), and the menus are in the menu bar at the top of the screen; the logo does not show
+  there.
+- Every other window of Phazite's wears it too: a dialog, a device's or a plug-in's window, a panel in its own window. It
+  is as tall, in the same colours in every theme, with the logo, the window's name and the same buttons, only those the
+  window has a use for (a dialog that stays as it is has Close alone), faint while the window is inactive. It takes nothing
+  of the room its contents ask for. A question ("Save changes?") is a box of its own with no title bar, in the theme's
+  colours with an icon of Phazite's.
+
+### The title bar on Linux
+
+Phazite draws the bar, and the desktop still does the rest. As a press on the bar's empty parts becomes a drag, Phazite
+hands the window to the window manager, which moves it with its own snapping at the screen's edges; the edges size it, a
+double-click and the maximize button maximize it, F11 fills the screen, and a right-click opens the desktop's own menu
+for the window, each by asking the window manager (EWMH, and GNOME's `_GTK_SHOW_WINDOW_MENU` for the menu). What a
+window manager does not say it can do, Phazite does itself, or leaves out (the menu). A line of one pixel goes round every
+window, as not every desktop draws a shadow round one without its own title bar.
+
+- **Use the System's Title Bars**, in the settings' Appearance group and only on Linux, gives every window the desktop's
+  own title bar from the next start, with Phazite's bar under it in the main window. It is for those who prefer their
+  desktop's look, or its buttons at the left, and a way out where a window manager does something nobody tried.
+- Phazite itself was tried on X11 with the window managers of KDE, GNOME, Xfce, MATE and Cinnamon, and with Metacity,
+  Openbox and Fluxbox; and in the Wayland sessions of KDE, GNOME and labwc, where its windows go through XWayland, as every
+  JUCE window does (2026-12-31): its window moved, sized, maximized and put back, minimized, full screen and closed. A
+  tiling desktop (i3, sway) places its windows itself, title bar or not; sway moves, sizes and closes a floating one so too,
+  and has no maximized or minimized windows of any program's.
+
+### The title bar on macOS
+
+Planned with macOS itself, after version 1; nothing of it is built, and it needs a Mac to build and try.
+
+- **The window's buttons stay Apple's own,** at the left, in every window. Phazite draws none there: Apple's
+  [guidelines](https://developer.apple.com/design/human-interface-guidelines/windows) ask an app not to make its own, and
+  the system's do what people there count on (the green one's menu, full screen).
+- **Phazite's bar moves up beside them,** as VS Code's does: the window's contents reach under its title bar
+  (`NSWindowStyleMaskFullSizeContentView`), which is transparent and shows no name. The bar keeps its 35 px, the buttons sit
+  in the middle of its height, and it leaves them about 78 px at its left, and none in full screen, where the system hides
+  them. The menus stay in the menu bar at the top of the screen, so the project's name comes first.
+- **The bar's empty parts** drag the window through AppKit, as the system's own title bar does, and a double-click does
+  what the system's setting for it says.
+- **Every other window** keeps the system's title bar with its buttons, transparent over the theme's surface, so that it
+  is in Phazite's colours. The system draws both light or dark by Phazite's theme (`NSWindow.appearance`), not by its own
+  setting.
+- JUCE has none of this, and sets the window's style anew as it leaves full screen, so it is a small file of Phazite's
+  own in Objective-C++, which sets it again then. `LookAndFeel::drawsTitleBars()`, which every window asks, stays false
+  there.
+- To look at first on the Mac: macOS 26 could still draw a transparent title bar's background, which Apple
+  [says](https://developer.apple.com/forums/thread/801623) 26.1 mends.
 
 ## Transport bar
 
@@ -760,7 +807,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 
 ## Not built
 
-- Phazite's own title bar on Linux, and the bar beside macOS's window buttons: Planned.
+- Phazite's title bar beside macOS's window buttons: Planned ([above](#the-title-bar-on-macos)).
 - Tap tempo and tempo detection from audio: Planned, after version 1.
 - Layouts saved by the user: Planned.
 - Reading the system's reduced-motion setting on Linux: Planned.
@@ -773,6 +820,9 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - `src/ui/shell/AppShell.h`: the window's content, its views and its bars; `ShellLayout.h`: its panels laid out, which
   show and where each view is, kept in the settings, and the commands that change them.
 - `src/ui/shell/TitleBar.h`, `TopBar.h`, `StatusBar.h`, `HintBar.h`, `ActivityBar.h`.
+- `src/ui/theme/LookAndFeelWindows.cpp`, `WindowButton.h`: the other windows' title bar and the questions' boxes, drawn;
+  `src/ui/components/WindowFrame.h`: what a window's frame does where; `LinuxWindow.h`: what a window asks of a window
+  manager, and `src/ui/theme/WindowHints.h` what it tells it.
 - `src/ui/shell/Panels.h`: the two rows of areas and the views that move between them.
 - `src/ui/shell/PanelLayout.h`: which panels show, their sizes, the dividers and the lower panel's buttons.
 - `src/ui/shell/TempoStretchPanel.h`, `src/ui/playlist/TempoLane.h`, `src/model/transport/TempoModel.h`,

@@ -407,6 +407,40 @@ public:
     juce::Font getMenuBarFont (juce::MenuBarComponent&, int itemIndex, const juce::String& itemText) override;
     int getMenuBarItemWidth (juce::MenuBarComponent&, int itemIndex, const juce::String& itemText) override;
 
+    // Whether Phazite's windows, the main one too, wear the title bar Phazite draws rather than the system's: always on Windows,
+    // never on macOS, whose windows keep their own buttons, and on Linux unless the settings ask for the system's
+    // (Settings::systemTitleBars). A window follows it as it is made; drawsTitleBars (component) asks a component's.
+    bool drawsTitleBars() const noexcept;
+    void setTitleBarsDrawn (bool) noexcept;
+
+    // The windows beside the main one (ui/components/WindowFrame.h) as it: on the window's frame, the logo and the window's
+    // name at the left of the title bar and the window's buttons at its right (WindowButton), faint while another window is in
+    // front; and what the window shows on the window's own background. Those with the system's title bar have the background
+    // alone. On Linux, whose window managers draw nothing round a window without their title bar (some a shadow), a line edges
+    // each; Windows draws its own.
+    void fillResizableWindowBackground (juce::Graphics&, int width, int height, const juce::BorderSize<int>&,
+                                        juce::ResizableWindow&) override;
+    void drawResizableWindowBorder (juce::Graphics&, int width, int height, const juce::BorderSize<int>&, juce::ResizableWindow&) override;
+    void drawResizableFrame (juce::Graphics&, int width, int height, const juce::BorderSize<int>&) override;
+    void drawDocumentWindowTitleBar (juce::DocumentWindow&, juce::Graphics&, int width, int height, int titleX, int titleWidth,
+                                     const juce::Image* icon, bool titleOnLeft) override;
+    juce::Button* createDocumentWindowButton (int buttonType) override;
+    void positionDocumentWindowButtons (juce::DocumentWindow&, int x, int y, int width, int height, juce::Button* minimise,
+                                        juce::Button* maximise, juce::Button* close, bool onLeft) override;
+
+    // A table's column headings (the plug-ins window's list, JUCE's own) in the theme's colours, the one it is sorted by with its
+    // arrow.
+    void drawTableHeaderBackground (juce::Graphics&, juce::TableHeaderComponent&) override;
+    void drawTableHeaderColumn (juce::Graphics&, juce::TableHeaderComponent&, const juce::String& columnName, int columnId, int width,
+                                int height, bool isMouseOver, bool isMouseDown, int columnFlags) override;
+
+    // The boxes that ask or tell something (juce::AlertWindow), whose text and buttons JUCE lays out: edged as the other
+    // windows, with Phazite's icons in place of JUCE's, a warning's in the warning colour. On Linux they tell the window manager
+    // what Phazite's other windows do (WindowHints.h) as they get their buttons, whose widths JUCE asks the look for: of each box,
+    // those it makes itself too (a plug-in scan's).
+    void drawAlertBox (juce::Graphics&, juce::AlertWindow&, const juce::Rectangle<int>& textArea, juce::TextLayout&) override;
+    juce::Array<int> getWidthsForTextButtons (juce::AlertWindow&, const juce::Array<juce::TextButton*>&) override;
+
     // Tooltips as VS Code's hovers: rounded and outlined on the raised surface, solid, or as a tint over frosted glass (inside
     // the main window: ui::Tooltips, which paints them with paintTooltip()). Their windows aren't opaque, so that their
     // corners show what is behind.
@@ -434,10 +468,11 @@ private:
     ThemeName theme = ThemeName::dark;
     const std::optional<Lift> lift;                           // none but for a lifted look
     std::unique_ptr<LookAndFeel> liftedShown, liftedSelected; // made as they are first asked for
-    bool transparencyReduced = false, motionReduced = false;
+    bool transparencyReduced = false, motionReduced = false, titleBarsDrawn = true;
     Palette palette;
     juce::Typeface::Ptr regular, medium, semiBold, serif;
     std::vector<juce::MouseCursor> standardPointers;
+    std::unique_ptr<juce::Drawable> logo; // the title bars', made as the first is drawn
 
     // A menu's item, as drawPopupMenuItem() says, with a picture of its option before its name where one is given.
     void drawMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted,
@@ -462,6 +497,9 @@ juce::Font getVoiceTitleFont (const juce::Component&);
 
 // Whether the LookAndFeel a component uses shows less motion (LookAndFeel::isMotionReduced(); false if that isn't Phazite's).
 bool isMotionReduced (const juce::Component&);
+
+// Whether the LookAndFeel a window uses draws its title bar (LookAndFeel::drawsTitleBars(); false if that isn't Phazite's).
+bool drawsTitleBars (const juce::Component&);
 
 // One of a component's colours in a role of the palette's (&Palette::textMuted, say), at that much of its alpha: set now, and
 // again from the palette of each theme switched to later (refreshTheme()), unless something else set that colour since. A
