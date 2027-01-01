@@ -214,6 +214,21 @@ public:
         ++link.changes;
     }
 
+    // One of them changed where it is, so that what Phazite asks of it meanwhile isn't lost. False where there is none.
+    template <typename Edit>
+    bool changeNote (const juce::String& id, size_t index, Edit&& edit)
+    {
+        const std::lock_guard held (lock);
+        const auto link = links.find (id);
+
+        if (link == links.end() || index >= link->second.notes.size())
+            return false;
+
+        edit (link->second.notes[index]);
+        ++link->second.changes;
+        return true;
+    }
+
     // Takes a link down, as its owner may elsewhere.
     void end (const juce::String& id)
     {

@@ -207,10 +207,7 @@ struct SharedNotes
     template <typename Edit>
     void change (const juce::String& link, size_t index, Edit&& edit)
     {
-        auto notes = server.getNotes (link);
-        REQUIRE (index < notes.size());
-        edit (notes[index]);
-        server.setNotes (link, std::move (notes));
+        REQUIRE (server.changeNote (link, index, edit));
     }
 
     // What someone else writes under a note of a link.
