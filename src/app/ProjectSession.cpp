@@ -1306,7 +1306,10 @@ void ProjectSession::saveCopyThenClose (const Ticket& closing, std::function<voi
 
 void ProjectSession::openWithRestoreQuestion (const juce::File& file, const Ticket& opening)
 {
-    if (! Project::hasNewerAutosave (file))
+    // The open project opened again still has its own autosave, of the changes that were let go of as it closed: no crash's.
+    const auto isOpen = project != nullptr && project->getFile() == file;
+
+    if (isOpen || ! Project::hasNewerAutosave (file))
         open (file, false, opening);
     else
         askWhetherToRestore (file, false, [this, file, asking = SessionState::move (opening, Waiting::answer)] (bool restore)

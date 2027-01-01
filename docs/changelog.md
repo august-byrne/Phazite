@@ -49,6 +49,8 @@ page](design/recording.md#a-crash-or-a-power-cut)).
 - **Changes autosaved right after a project opened or a version was saved are offered after a crash too.** Phazite writes
   the version's name into the project's file then, which could leave the file newer than the autosave, and the changes
   were passed over.
+- **The song that is open, opened again without saving it,** is as last saved. Phazite said that it hadn't closed
+  properly, and asked whether to restore the changes just let go of.
 - **What a crash leaves of a recording plays in any program:** its file says how much it holds as it grows, not only
   once it is closed.
 - **A recording on a track whose name begins with "~" lands in the project's folder** on Linux too.

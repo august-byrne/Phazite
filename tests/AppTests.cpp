@@ -1025,6 +1025,45 @@ TEST_CASE ("A project restored after a crash asks before it closes, though nothi
     phazite::test::checkSessionIdle (session);
 }
 
+TEST_CASE ("The open project opened again, its changes let go of, is as last saved, and nothing of them is offered back")
+{
+    // Its autosave is there until it goes, which is once the project is open again: Phazite said that it hadn't closed properly,
+    // and asked whether to restore what was just let go of.
+    using Answer = phazite::ProjectSession::UnsavedChanges;
+    phazite::test::TemporaryFolder temp;
+    const auto projects = temp.folder.getChildFile ("Projects");
+    phazite::Settings settings;
+    phazite::RecentProjects recent (settings);
+    const auto file = createClosedProject (projects, "Song");
+    phazite::ProjectSession session (phazite::test::getEngineContext(), recent, projects, temp.folder.getChildFile ("Unsaved"));
+    session.setAutoSave (false);
+    auto timesAsked = 0;
+    session.askToRestore = [&timesAsked] (const juce::File&, bool, std::function<void (bool)> callback)
+    {
+        ++timesAsked;
+        callback (true);
+    };
+    session.askToSave = [] (const juce::File&, const juce::String&, std::function<void (Answer)> callback) { callback (Answer::discard); };
+
+    session.openProject (file);
+    REQUIRE (session.getProject() != nullptr);
+    REQUIRE (session.getProject()->getFile() == file);
+    REQUIRE (phazite::test::waitForVersionHistory (session.getContext()));
+    const auto saved = phazite::test::getStepProbe (session.getProject()->getSong());
+    phazite::test::changeSongInStep (session.getProject()->getSong(), "pop");
+    REQUIRE (session.getProject()->autosave().wasOk());
+    REQUIRE (phazite::Project::hasNewerAutosave (file));
+
+    session.openProject (file);
+    CHECK (timesAsked == 0);
+    REQUIRE (session.getProject() != nullptr);
+    CHECK (session.getProject()->getFile() == file);
+    CHECK (phazite::test::getStepProbe (session.getProject()->getSong()) == saved);
+    CHECK_FALSE (session.getProject()->hasUnsavedChanges());
+    CHECK_FALSE (phazite::Project::getAutosaveFile (file).existsAsFile());
+    phazite::test::checkSessionIdle (session);
+}
+
 TEST_CASE ("A saved project restored after a crash saves what it restored as it closes with Auto Save, and asks without")
 {
     using Answer = phazite::ProjectSession::UnsavedChanges;
