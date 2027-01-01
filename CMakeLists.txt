@@ -2069,9 +2069,8 @@ add_dependencies(Phazite phazite_app_folder)
 
 # --- The installer, on Windows: Inno Setup 6.6 or newer (tools\setup-windows.cmd installs it) compiles
 # packaging/windows/Phazite.iss into build/<preset>/installer/Phazite-<version>-Setup.exe, from the app's folder and the
-# notices, and writes beside it the installer's SHA-256 and the update file that a release carries for the update check
-# (cmake/WriteUpdateFile.cmake; src/services/Updates.h), and the list of Phazite's functions that its crash reports are read
-# with (cmake/MakePlacesList.cmake). Build it from the release preset:
+# notices, and writes beside it the installer's SHA-256 (cmake/WriteSha256.cmake) and the list of Phazite's functions that
+# its crash reports are read with (cmake/MakePlacesList.cmake). Build it from the release preset:
 #   cmake --build --preset windows-release --target installer
 if(WIN32)
     set(_phazite_programs_x86 "ProgramFiles(x86)")
@@ -2097,8 +2096,7 @@ if(WIN32)
                     "/DOutputName=${_phazite_installer_name}"
                     "$<PATH:NATIVE_PATH,${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/Phazite.iss>"
             COMMAND "${CMAKE_COMMAND}" "-DINSTALLER=${_phazite_installer_folder}/${_phazite_installer_name}.exe"
-                    "-DVERSION=${PROJECT_VERSION}" "-DSOURCE_URL=${PHAZITE_SOURCE_URL}"
-                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriteUpdateFile.cmake"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriteSha256.cmake"
             COMMAND "${CMAKE_COMMAND}" "-DMAP=${CMAKE_BINARY_DIR}/places/Phazite.map"
                     "-DLIST=${_phazite_installer_folder}/Phazite-${PROJECT_VERSION}-places.gz"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakePlacesList.cmake"

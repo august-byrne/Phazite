@@ -9,7 +9,7 @@ Phazite is in pre-alpha. It works but still changes from build to build. Project
 
 ## Get Phazite
 
-You need Windows 11 on a 64-bit (x64) PC. The [Download page](https://august-byrne.github.io/phazite-site/download/) has the installer once there is a release. Until then you can build Phazite yourself with [the steps in the README](../../README.md#try-it). [Building Phazite](../building.md) explains each step and covers common problems.
+You need a 64-bit (x64) PC with Windows 11, or with a Linux as new as Ubuntu 24.04 or Debian 13. The [Download page](https://august-byrne.github.io/phazite-site/download/) has Phazite for both once there is a release. Until then you can build Phazite yourself, [on Windows](../../README.md#try-it) or [on Linux](../building.md#linux-and-wsl2). [Building Phazite](../building.md) explains each step and covers common problems.
 
 ## The first start
 
@@ -61,7 +61,7 @@ The bar along the bottom of the window says what the control under the pointer d
 
 ## Plug-ins and audio
 
-Choose **Scan for Plug-ins** in the menu of the gear at the bottom left to find your VST®3 plug-ins. **Get More Plug-ins and Sound Packs...** at the end of Instruments and Effects in the browser lists free ones and installs most of them for you.
+Choose **Scan for Plug-ins** in the menu of the gear at the bottom left to find your VST®3 plug-ins. **Get More Plug-ins and Sound Packs...** at the end of Instruments and Effects in the browser lists free ones and installs many of them for you.
 
 If you hear nothing, choose your output in **Audio Settings** in the same menu. [Troubleshooting](troubleshooting.md) has more.
 

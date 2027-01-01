@@ -13,6 +13,8 @@ Choose your output in **Audio Settings** and play the test sound there.
 
 If you hear the song but not your keyboard, select a track with an instrument. The status bar shows which track your keyboard plays.
 
+On Linux, the first output in the list plays through your desktop's sound. If it stays silent, install the package `pipewire-alsa`.
+
 ## Notes come out late
 
 - Bluetooth headphones and speakers add about 150 to 250 ms. Plug in wired ones to play in time.
@@ -75,8 +77,8 @@ If the project can't be saved, Phazite says why. The drive may be full or unplug
 
 ## Report a bug
 
-[Open an issue on GitHub](https://github.com/august-byrne/Phazite/issues). Say what you did, what you expected and what happened instead. **Copy Version** in **Help > About Phazite** copies your version of Phazite and Windows for the report.
+[Open an issue on GitHub](https://github.com/august-byrne/Phazite/issues). Say what you did, what you expected and what happened instead. **Copy Version** in **Help > About Phazite** copies your version of Phazite and your system for the report.
 
-If Phazite crashed, add the crash report too. It's near the end of `%APPDATA%\Phazite\Phazite.log`, after "Phazite crashed the last time it ran."
+If Phazite crashed, add the crash report too. It's near the end of `%APPDATA%\Phazite\Phazite.log`, after "Phazite crashed the last time it ran." On Linux the file is `~/.config/Phazite/Phazite.log`.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media Technologies GmbH.

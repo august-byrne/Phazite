@@ -26,6 +26,19 @@ as the share link does ([the sharing page](design/sharing.md#its-stems)).
 - **The piano roll shows the clip that starts at the playhead** when a track is selected, no longer the one before it that
   ends there.
 
+## Phazite for Linux in every release, 2027-01-01
+
+Asked for by the owner.
+
+- **A release carries Phazite for Linux** beside the installer for Windows (roadmap steps 4.5 and S8.3). A version's tag makes
+  a draft with both, their SHA-256s and lists of functions, and one update file that names both. Its page says how to
+  install Phazite on each system and how to check a download ([releasing.md](releasing.md)). The website's Download page
+  offers both too, and the form for a bug report takes a version that was downloaded.
+- **The archive for Linux was tried on four more systems:** Debian 13, Ubuntu 26.04, Fedora 45 and Arch Linux. On one that is
+  too old it says what is missing and installs nothing.
+- **Phazite's settings on Linux are in `~/.config/Phazite`,** with the rest of what it keeps there. They were in a folder
+  called Phazite in the home folder itself, among the user's own.
+
 ## The Genre Guide, 2026-12-31
 
 - **The Genre Guide** (**Add > Genre Guide**): a window that stays open beside the song and says how the songs of 33 genres

@@ -95,9 +95,9 @@ jobs:
           dash -n tools/check-architecture.sh
           AWK=mawk dash tools/check-architecture.sh --ci
 
-      # A release is the tag v<version>, where <version> is what CMakeLists.txt's project() gives the app, its installer and
-      # the update file, which names the installer by its address in the release v<version> (cmake/WriteUpdateFile.cmake):
-      # a tag that says another version would publish an update that points nowhere, so it fails here.
+      # A release is the tag v<version>, where <version> is what CMakeLists.txt's project() gives the app, its downloads and
+      # the update file, which names the downloads by their addresses in the release v<version> (tools/release.sh): a tag that
+      # says another version would publish an update that points nowhere, so it fails here.
       # So does a tag of a commit that main doesn't hold, and one whose version the changelog says nothing of, whose release
       # would have no notes: all are known here, long before the builds are done.
       - name: The tag, the version and what is new in it
@@ -245,13 +245,13 @@ jobs:
           Get-Content "$($installer.FullName).sha256"
           & tools\test-installer.ps1 -Installer $installer.FullName
 
-      # What a release carries, checked on every run, so that a tag finds nothing new. It stays with the run for two weeks:
-      # the release job takes it from there, and anyone signed in to GitHub can try a branch's installer. None is kept from a
-      # pull request, whose installer could be anyone's.
+      # What a release carries for Windows, checked on every run, so that a tag finds nothing new. It stays with the run for
+      # two weeks: the release job takes it from there, and anyone signed in to GitHub can try a branch's installer. None is
+      # kept from a pull request, whose installer could be anyone's.
       - name: The release's files
         if: matrix.preset == 'windows-release'
         shell: bash
-        run: sh tools/release.sh check build/windows-release/installer
+        run: sh tools/release.sh check build/windows-release/installer windows
 
       - name: Keep the release's files
         if: matrix.preset == 'windows-release' && github.event_name != 'pull_request'
@@ -261,7 +261,6 @@ jobs:
           path: |
             build/windows-release/installer/Phazite-*-Setup.exe
             build/windows-release/installer/Phazite-*-Setup.exe.sha256
-            build/windows-release/installer/phazite-update.json
             build/windows-release/installer/Phazite-*-places.gz
           if-no-files-found: error
           overwrite: true # by a job that is run again
@@ -370,8 +369,7 @@ jobs:
         run: sh tools/test-read-crash.sh build/linux-release/phazite_crash_test_artefacts/Release/phazite_crash_test
 
       # The archive of Phazite for Linux (cmake/LinuxInstall.cmake), then unpacked, installed, started and uninstalled in a home
-      # folder of its own (tools/test-linux-archive.sh). It stays with the run for two weeks, where anyone signed in to GitHub
-      # can take it; a release doesn't carry it yet (docs/releasing.md).
+      # folder of its own (tools/test-linux-archive.sh).
       - name: Linux archive
         if: matrix.preset == 'linux-release'
         run: |
@@ -380,7 +378,12 @@ jobs:
           cat "$archive.sha256"
           xvfb-run -a -s "-screen 0 1920x1080x24 -dpi 96" sh tools/test-linux-archive.sh "$archive"
 
-      - name: Keep the Linux archive
+      # As in the Windows job: what a release carries for Linux, which stays with the run for two weeks.
+      - name: The release's files
+        if: matrix.preset == 'linux-release'
+        run: sh tools/release.sh check build/linux-release/archive linux
+
+      - name: Keep the release's files
         if: matrix.preset == 'linux-release' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -517,8 +520,8 @@ jobs:
 
   # A version's tag makes its release once every job above has passed: a draft, which nobody else sees until the owner
   # publishes it (docs/releasing.md). A full run started by hand, which comes before main moves, checks the files alone.
-  # This is the one job whose token can write, and it runs nothing but GitHub's own command line, on the files the Windows
-  # job made and tested.
+  # This is the one job whose token can write, and it runs nothing but GitHub's own command line, on the files that the
+  # Windows job and the Linux job made and tested.
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v') || inputs.full
@@ -532,10 +535,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Take the release's files
+      - name: Take the release's files for Windows
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-installer
+          path: release-files
+
+      - name: Take the release's files for Linux
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-archive
           path: release-files
 
       - name: ${{ github.ref_type == 'tag' && 'Make the draft' || 'Check them (no draft without a tag)' }}

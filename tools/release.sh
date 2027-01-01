@@ -1,19 +1,24 @@
 #!/bin/sh
 # Makes a version's release on GitHub: a draft, which only the repository's owner sees until they publish it
 # (docs/releasing.md). The version is the one CMakeLists.txt builds. CI runs it (.github/workflows/ci.yml): check on every
-# installer it builds, so that a tag finds nothing new, and draft on a version's tag, once every other job has passed.
+# installer and every Linux archive it builds, so that a tag finds nothing new, and draft on a version's tag, once every
+# other job has passed.
 #
 # A folder is named from the repository's root.
 #
-#   sh tools/release.sh version          the version CMakeLists.txt builds
-#   sh tools/release.sh notes            what is new in it: the text under its heading in docs/changelog.md,
-#                                        "## Phazite <version>", with links that work outside the repository
-#   sh tools/release.sh check <folder>   whether the folder holds what a release carries, each file as the others say:
-#                                        the installer, its SHA-256 (.sha256), the update file (phazite-update.json), and
-#                                        the list of its program's functions, by which its crash reports are read
-#   sh tools/release.sh page <folder>    the release's page: packaging/release-page.md with the notes and the files' names
-#   sh tools/release.sh draft <folder>   check, then the draft, made with GitHub's command line (gh, signed in), or finished,
-#                                        if an earlier run of this installer's began it
+#   sh tools/release.sh version               the version CMakeLists.txt builds
+#   sh tools/release.sh notes                 what is new in it: the text under its heading in docs/changelog.md,
+#                                             "## Phazite <version>", with links that work outside the repository
+#   sh tools/release.sh check <folder>        whether the folder holds what a release carries of Windows and of Linux: the
+#                                             download (the installer, the archive), its SHA-256 (.sha256), and the list of
+#                                             its program's functions, by which its crash reports are read
+#   sh tools/release.sh check <folder> linux  the same of one of them, windows or linux
+#   sh tools/release.sh update-file <folder>  the release's update file (phazite-update.json), which Phazite's update check
+#                                             (src/services/Updates.h) and the website read: where its downloads are, with
+#                                             their sizes and their SHA-256s
+#   sh tools/release.sh page <folder>         its page: packaging/release-page.md with the notes and the files' names
+#   sh tools/release.sh draft <folder>        check, then the draft, made with GitHub's command line (gh, signed in), or
+#                                             finished, if an earlier run with these downloads began it
 #
 # It exits with 1 and says why when something isn't as it should be. tools/test-release.sh tries all of it on made-up files.
 set -eu
@@ -36,7 +41,11 @@ printf '%s\n' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || stop "CMakeLis
 
 tag="v$version"
 installer="Phazite-$version-Setup.exe"
-places="Phazite-$version-places.gz" # for tools/read-crash.pl (cmake/MakePlacesList.cmake)
+archive="Phazite-$version-linux-x86_64.tar.xz"
+
+# The lists for tools/read-crash.pl (cmake/MakePlacesList.cmake), of Windows' program and of Linux'.
+windows_places="Phazite-$version-places.gz"
+linux_places="${archive%.tar.xz}-places.gz"
 
 # The changelog's text for this version, from under its heading to the next one, without the blank lines around it. Its links
 # to the repository's files become addresses of those files at the tag, as GitHub shows a release's page outside them.
@@ -55,11 +64,6 @@ notes() {
         -e "s#\]\(/([^)]*)\)#]($repository/blob/$tag/\1)#g"
 }
 
-# A value of the update file, which cmake/WriteUpdateFile.cmake writes one to a line.
-update_value() {
-    tr -d '\r' < "$1/phazite-update.json" | sed -n "s/^ *\"$2\": *\"\{0,1\}\([^\",]*\)\"\{0,1\},\{0,1\}\$/\1/p"
-}
-
 expect() { # what, what it is, what it should be
     [ "$2" = "$3" ] || stop "$1 is \"$2\", not \"$3\"."
 }
@@ -68,34 +72,76 @@ sha256_of() {
     sha256sum "$1" | cut -d ' ' -f 1 | tr -d '\\'
 }
 
-check() {
-    for file in "$installer" "$installer.sha256" phazite-update.json "$places"; do
-        [ -s "$1/$file" ] || stop "$1 has no $file: build the installer target of windows-release."
+size_of() {
+    wc -c < "$1" | tr -d ' '
+}
+
+check_system() { # a folder, windows or linux
+    case $2 in
+        windows) download=$installer places=$windows_places target="the installer target of windows-release" ;;
+        linux) download=$archive places=$linux_places target="the archive target of linux-release" ;;
+        *) stop "\"$2\" is neither windows nor linux." ;;
+    esac
+
+    for file in "$download" "$download.sha256" "$places"; do
+        [ -s "$1/$file" ] || stop "$1 has no $file: build $target."
     done
 
-    sha256=$(sha256_of "$1/$installer")
-    size=$(wc -c < "$1/$installer" | tr -d ' ')
-    expect "The SHA-256 in $installer.sha256" "$(tr -d '\r' < "$1/$installer.sha256")" "$sha256  $installer"
-    expect "The update file's app" "$(update_value "$1" app)" Phazite
-    expect "The update file's version" "$(update_value "$1" version)" "$version"
-    expect "The update file's page" "$(update_value "$1" notes)" "$repository/releases/tag/$tag"
-    expect "The update file's installer" "$(update_value "$1" installer)" "$repository/releases/download/$tag/$installer"
-    expect "The update file's size" "$(update_value "$1" size)" "$size"
-    expect "The update file's SHA-256" "$(update_value "$1" sha256)" "$sha256"
-    gzip -dc "$1/$places" 2> /dev/null | grep -q "Timestamp is" || stop "$places isn't the map that the linker wrote of Phazite."
+    sha256=$(sha256_of "$1/$download")
+    expect "The SHA-256 in $download.sha256" "$(tr -d '\r' < "$1/$download.sha256")" "$sha256  $download"
+
+    # How each list begins: Windows' as the linker's map, Linux' with a line of its own.
+    case $2:$(gzip -dc "$1/$places" 2> /dev/null | head -n 5) in
+        windows:*"Timestamp is"*) ;;
+        linux:"Phazite $version, build "*) ;;
+        *) stop "$places isn't the list of $download's functions (cmake/MakePlacesList.cmake)." ;;
+    esac
+
+    echo "$1 has $download, $(size_of "$1/$download") bytes, SHA-256 $sha256."
+}
+
+check() { # a folder, and the system, if it is for one
+    for system in ${2:-windows linux}; do
+        check_system "$1" "$system"
+    done
+}
+
+update_file() {
+    cat <<EOF
+{
+    "app": "Phazite",
+    "version": "$version",
+    "notes": "$repository/releases/tag/$tag",
+    "windows": {
+        "installer": "$repository/releases/download/$tag/$installer",
+        "size": $(size_of "$1/$installer"),
+        "sha256": "$(sha256_of "$1/$installer")"
+    },
+    "linux": {
+        "archive": "$repository/releases/download/$tag/$archive",
+        "size": $(size_of "$1/$archive"),
+        "sha256": "$(sha256_of "$1/$archive")"
+    }
+}
+EOF
 }
 
 page() {
     text=$(notes)
 
     # The notes go in through the environment: awk would read a backslash in a variable's value as the start of an escape.
-    NOTES=$text awk -v version="$version" -v installer="$installer" -v sha256="$(sha256_of "$1/$installer")" -v repository="$repository" '
+    NOTES=$text awk -v version="$version" -v repository="$repository" \
+        -v installer="$installer" -v installer_sha256="$(sha256_of "$1/$installer")" \
+        -v archive="$archive" -v archive_folder="${archive%.tar.xz}" -v archive_sha256="$(sha256_of "$1/$archive")" '
         $0 == "{{notes}}" { print ENVIRON["NOTES"]; next }
         {
             gsub (/\{\{version\}\}/, version)
-            gsub (/\{\{installer\}\}/, installer)
-            gsub (/\{\{sha256\}\}/, sha256)
             gsub (/\{\{repository\}\}/, repository)
+            gsub (/\{\{installer\}\}/, installer)
+            gsub (/\{\{installer-sha256\}\}/, installer_sha256)
+            gsub (/\{\{archive\}\}/, archive)
+            gsub (/\{\{archive-folder\}\}/, archive_folder)
+            gsub (/\{\{archive-sha256\}\}/, archive_sha256)
             print
         }' packaging/release-page.md
 }
@@ -104,13 +150,18 @@ draft() {
     check "$1"
 
     folder=$1
-    set -- "$folder/$installer" "$folder/$installer.sha256" "$folder/phazite-update.json" "$folder/$places" # what the draft carries
+    update_file "$folder" > "$folder/phazite-update.json"
+
+    # What the draft carries, but for the update file, which goes up last: a draft that has it has all that it names.
+    set -- "$folder/$installer" "$folder/$installer.sha256" "$folder/$archive" "$folder/$archive.sha256" \
+        "$folder/$windows_places" "$folder/$linux_places"
     github=${repository#https://github.com/}
     unfinished="The draft of $tag isn't finished. Run this job again: it goes on with the one it began."
 
-    # The tag's releases on GitHub, one to a line: whether it is a draft, whether its page names this installer, its address.
+    # The tag's releases on GitHub, one to a line: whether it is a draft, whether its page names these downloads, its address.
+    names_both="contains(\"$(sha256_of "$folder/$installer")\") and contains(\"$(sha256_of "$folder/$archive")\")"
     found=$(gh api --paginate "repos/$github/releases?per_page=100" \
-        --jq ".[] | select(.tag_name == \"$tag\") | \"\\(.draft) \\(.body // \"\" | contains(\"$sha256\")) \\(.html_url)\"")
+        --jq ".[] | select(.tag_name == \"$tag\") | \"\\(.draft) \\(.body // \"\" | $names_both) \\(.html_url)\"")
 
     if [ -z "$found" ]; then
         body=$(mktemp)
@@ -119,16 +170,18 @@ draft() {
         address=$(gh release create "$tag" --repo "$github" --draft --verify-tag --title "Phazite $version" \
             --notes-file "$body" "$@") || stop "$unfinished"
     elif printf '%s\n' "$found" | grep -q '^false '; then
-        # One that is out is never changed: Phazite's update check and the website know its installer by its SHA-256.
+        # One that is out is never changed: Phazite's update check and the website know its downloads by their SHA-256s.
         stop "$tag is published already. A release's files never change: build a new version (docs/releasing.md)."
     elif [ "$(printf '%s\n' "$found" | wc -l)" -eq 1 ] && [ "${found#true true }" != "$found" ]; then
-        # This installer's: where a file's upload fails, gh leaves the draft it has begun, which looks whole but for that file.
+        # That of these downloads: where a file's upload fails, gh leaves the draft it has begun, which looks whole but for it.
         # Its words stay, as they may be the owner's by now.
         address=${found#true true }
         gh release upload "$tag" --repo "$github" --clobber "$@" || stop "$unfinished"
     else
         stop "There is a draft of $tag already, of another build. Delete it on the releases page, then run this job again."
     fi
+
+    gh release upload "$tag" --repo "$github" --clobber "$folder/phazite-update.json" || stop "$unfinished"
 
     echo "The draft of Phazite $version: $address"
     [ -z "${GITHUB_STEP_SUMMARY:-}" ] || cat >> "$GITHUB_STEP_SUMMARY" <<EOF
@@ -141,9 +194,18 @@ EOF
 case ${1:-} in
     version) echo "$version" ;;
     notes) notes ;;
-    check | page | draft)
+    check | update-file | page | draft)
         [ -d "${2:-}" ] || stop "$1 needs the folder with the release's files."
-        "$1" "$2"
-        [ "$1" != check ] || echo "$2 holds the release of Phazite $version: $installer, $size bytes, SHA-256 $sha256." ;;
-    *) stop "say what to do: version, notes, check, page or draft (the top of tools/release.sh)." ;;
+
+        case $1 in
+            check) check "$2" "${3:-}" ;;
+            update-file)
+                check "$2" > /dev/null
+                update_file "$2" ;;
+            page)
+                check "$2" > /dev/null
+                page "$2" ;;
+            draft) draft "$2" ;;
+        esac ;;
+    *) stop "say what to do: version, notes, check, update-file, page or draft (the top of tools/release.sh)." ;;
 esac

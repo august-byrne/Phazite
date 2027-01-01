@@ -34,6 +34,15 @@ juce::File createFile (const juce::File& file)
 }
 } // namespace
 
+TEST_CASE ("The settings are kept where the system keeps an app's, in a folder of Phazite's name")
+{
+    // On Linux too, where JUCE's own place for them is a folder in the home folder itself.
+    const auto folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Phazite");
+
+    CHECK (Settings::getFolder() == folder);
+    CHECK (Settings::getFileOptions().getDefaultFile() == folder.getChildFile ("Phazite.settings"));
+}
+
 TEST_CASE ("Settings have their defaults, and are stored as plain values")
 {
     Settings settings; // in memory

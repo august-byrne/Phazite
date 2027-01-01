@@ -125,11 +125,11 @@ Each build also makes the folder next to the app what the sources have now (`fon
 | `windows-release` | `build\windows-release\Phazite_artefacts\Release\Phazite.exe` |
 | `windows-debug` | `build\windows-debug\Phazite_artefacts\Debug\Phazite.exe` |
 
-Start it from File Explorer or PowerShell, or with F5 in [VS Code](../CONTRIBUTING.md#vs-code). The Welcome window opens at the first start, and the README's [First steps](../README.md#first-steps) say what to try. Your settings (audio and MIDI devices, the plug-in list, the theme and the shortcuts) are kept in `%APPDATA%\Phazite\Phazite.settings`.
+Start it from File Explorer or PowerShell, or with F5 in [VS Code](../CONTRIBUTING.md#vs-code). The Welcome window opens at the first start, and the README's [First steps](../README.md#first-steps) say what to try. Your settings (audio and MIDI devices, the plug-in list, the theme and the shortcuts) are kept in `%APPDATA%\Phazite\Phazite.settings`, on Linux in `~/.config/Phazite/Phazite.settings`.
 
 - **Sound:** Phazite opens your default audio output. With an audio interface, choose **ASIO**® under **Audio Settings** (in the menu of the gear at the bottom left) for the lowest delay; without an ASIO driver, [FlexASIO](https://github.com/dechamps/FlexASIO) (MIT) gives you one that plays through Windows' normal audio. Audio inputs are off until you turn them on there.
 - **Plug-ins:** **Scan for Plug-ins** (in the gear's menu) scans the standard VST3 folders. The scan runs in Phazite's helper program (`PhaziteHost`, next to the app), a file at a time with a time limit for each, so a plug-in that crashes or hangs while being scanned doesn't take Phazite down; plug-ins play in helpers too. With no plug-ins installed, `tools\setup-windows.cmd -WithTestPlugin` installs Surge XT to try it with.
-- **Crashes:** a crash leaves `Phazite.exe.<number>.dmp` in `%LOCALAPPDATA%\CrashDumps`. Only `windows-profile` and `windows-debug` builds have the symbols that make one readable. A dump holds Phazite's whole memory, so never attach one to a public issue: describe what you did instead. Every build also writes a crash report, a page of text that says where in the code it stopped: the next start puts it into the log, `%APPDATA%\Phazite\Phazite.log` ([how to read one](releasing.md#reading-a-crash-report)).
+- **Crashes:** a crash leaves `Phazite.exe.<number>.dmp` in `%LOCALAPPDATA%\CrashDumps`. Only `windows-profile` and `windows-debug` builds have the symbols that make one readable. A dump holds Phazite's whole memory, so never attach one to a public issue: describe what you did instead. Every build also writes a crash report, a page of text that says where in the code it stopped: the next start puts it into the log, `%APPDATA%\Phazite\Phazite.log`, on Linux `~/.config/Phazite/Phazite.log` ([how to read one](releasing.md#reading-a-crash-report)).
 - **Licenses:** the build puts Phazite's license and the notices of the code and fonts it is built with next to the app (`licenses\` and `NOTICES.txt`); **Help > About Phazite** shows them.
 
 ## The installer
@@ -141,16 +141,15 @@ cmake --preset windows-release
 cmake --build --preset windows-release --target installer
 ```
 
-It builds the app first if it needs to, then writes four files into `build\windows-release\installer`:
+It builds the app first if it needs to, then writes three files into `build\windows-release\installer`:
 
 | File | What it is |
 |---|---|
 | `Phazite-<version>-Setup.exe` | The installer. Run it to install Phazite for your Windows user (no administrator rights, in `%LOCALAPPDATA%\Programs\Phazite`), or with `/ALLUSERS` for every user (in Program Files). Its first page shows the licenses. It adds Phazite to the Start menu, opens projects (`.phazite`) with Phazite, and puts Phazite in the Open With menu of DAWproject files. Settings > Apps uninstalls it, leaving your projects and settings. |
 | `Phazite-<version>-Setup.exe.sha256` | The installer's SHA-256, for checking a download: `(Get-FileHash Phazite-<version>-Setup.exe).Hash` must match it (case aside), or `sha256sum -c` on Linux. |
-| `phazite-update.json` | What a release carries for Phazite's update check: its version, and the installer's address in the release `v<version>` on GitHub, its size and its SHA-256. |
 | `Phazite-<version>-places.gz` | Which function is where in that `Phazite.exe`, by which [its crash reports are read](releasing.md#reading-a-crash-report). |
 
-A release carries all of them, as CI builds them from a version's tag: [releasing.md](releasing.md).
+A release carries all of them, and those of [the Linux archive](#the-linux-archive), as CI builds them from a version's tag: [releasing.md](releasing.md).
 
 The installer isn't signed yet (roadmap step 4.3), so Windows' SmartScreen warns before it runs: **More info**, then **Run anyway**.
 
@@ -210,7 +209,7 @@ build/linux-release/Phazite_artefacts/Release/Phazite
 The presets use the system GCC (Ubuntu 24.04: g++ 13) and need CMake 3.28 or newer. To commit, also set up the git hooks as [CONTRIBUTING.md](../CONTRIBUTING.md#the-git-hooks) describes.
 
 - **Plug-ins:** Phazite finds Linux VST3 plug-ins only, in `~/.vst3`, `/usr/local/lib/vst3` and `/usr/lib/vst3`, and in any folder listed in `VST3_PATH`.
-- **Sound:** **Driver**, in the audio settings, is **ALSA** or **JACK**. ALSA's first output, **Default ALSA Output**, plays through the desktop's sound, PipeWire or PulseAudio. Where it doesn't, install ALSA's plug-in for the one you have: `pipewire-alsa`, which Ubuntu 24.04's desktop comes with, or `libasound2-plugins`. JACK connects Phazite to other music programs while a JACK server runs. PipeWire can stand in for one: install `pipewire-jack` and start Phazite with `pw-jack`.
+- **Sound:** **Driver**, in the audio settings, is **ALSA** or **JACK**. ALSA's first output plays through the desktop's sound, PipeWire or PulseAudio. Where it doesn't, install ALSA's plug-in for the one you have: `pipewire-alsa`, which Ubuntu 24.04's desktop comes with, or `libasound2-plugins`. JACK connects Phazite to other music programs while a JACK server runs. PipeWire can stand in for one: install `pipewire-jack` and start Phazite with `pw-jack`.
 - **The web:** Phazite Sounds, the update check and the AI Assistant's providers are reached over the system's libcurl, 7.68 or newer, which Phazite looks for as it first needs it (`src/services/CurlStream.h`). Where there is none, Phazite says so, and everything else works.
 - **The tests:** on a machine without a screen, those that show a window end before they begin. `xvfb-run -a -s "-screen 0 1920x1080x24 -dpi 96" ctest --preset linux-debug` runs them all on a virtual one, as CI does.
 
@@ -258,9 +257,9 @@ Phazite-0.1.0-linux-x86_64/install.sh
 
 It installs Phazite for your user, without administrator rights, in `~/.local/lib/phazite`. Phazite is then in the applications menu, and its projects open in it. A newer archive's `install.sh` updates it, and `~/.local/lib/phazite/install.sh --uninstall` takes it away, leaving your projects, presets, sounds and settings. Phazite also runs from the unpacked folder without being installed (`bin/phazite`).
 
-- It runs on systems as new as the one it was built on. One built on Ubuntu 24.04, as CI's is, needs glibc 2.38 and the C++ library of GCC 13.2 (`libstdc++`): Ubuntu 24.04 and Debian 13 have them, Ubuntu 22.04 and Debian 12 don't. `install.sh` says so where something is missing.
+- It runs on systems as new as the one it was built on. One built on Ubuntu 24.04, as CI's is, needs glibc 2.38, the C++ library of GCC 13.2 (`libstdc++`) and ALSA 1.2.10: Ubuntu 24.04 and Debian 13 have them, Ubuntu 22.04 and Debian 12 don't. `install.sh` says so where something is missing.
 - `tools/test-linux-archive.sh <archive>` tries all of this in a home folder of its own, as CI does. Phazite's window shows for a moment.
 - To install it for every user, or into a package: `cmake --install build/linux-release --component phazite --prefix <prefix> --strip` ([cmake/LinuxInstall.cmake](../cmake/LinuxInstall.cmake)).
-- CI keeps the archive of a branch's run for two weeks. A release doesn't carry it yet ([releasing.md](releasing.md)).
+- CI keeps the archive of a branch's run for two weeks, and a release carries it ([releasing.md](releasing.md)).
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH.

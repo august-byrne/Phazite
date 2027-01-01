@@ -18,7 +18,7 @@ built on JUCE. This page says what it aims to be, who it is for and the principl
 | Versions of a project (saved versions, branches, merges) | Built | [../versions.md](versions.md) |
 | DAWproject export and import | Partly built | A DAWproject's plug-ins and sends are not imported; after version 1 |
 | Windows | Built | Phazite is developed on Windows 11 |
-| Linux | Partly built | Builds, passes its tests and starts on a virtual screen, and has an archive that installs it; not yet used on a Linux desktop (roadmap step S8.3) |
+| Linux | Partly built | Builds, passes its tests and starts on a virtual screen, and every release carries an archive that installs it; not yet used on a Linux desktop (roadmap step S8.3) |
 | macOS, with Audio Units | Planned | After version 1 |
 | A beta whose projects may not open later | Planned | Release process, roadmap step 4.5 |
 | Chord suggestions | Planned | After version 1: [chords.md](chords.md) |

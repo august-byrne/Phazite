@@ -34,15 +34,19 @@ Pages of this guide list what's still missing under **Not yet**. [The roadmap](h
 
 ## Will it run on my computer?
 
-Phazite runs on Windows 11 on a 64-bit (x64) PC. It plays through any audio output Windows offers. An audio interface with an ASIO® driver gives the lowest latency.
+Phazite runs on a 64-bit (x64) PC with Windows 11 or Linux.
+
+On Windows it plays through any audio output Windows offers. An audio interface with an ASIO® driver gives the lowest latency.
+
+Your Linux has to be as new as Ubuntu 24.04 or Debian 13. Phazite plays through ALSA or JACK there.
 
 ## Which plug-ins does it play?
 
-VST®3 instruments and effects. **Get More Plug-ins and Sound Packs...** in the browser lists free ones and installs most of them for you.
+VST®3 instruments and effects. **Get More Plug-ins and Sound Packs...** in the browser lists free ones and installs many of them for you. On Linux, Phazite plays the ones made for Linux.
 
 ## Does it run on macOS or Linux?
 
-Not yet. A Linux beta comes before version 1.0. A macOS version with Audio Units comes after 1.0.
+It runs on Linux. It's new there and hardly anyone has tried it yet, so [tell us](https://github.com/august-byrne/Phazite/issues) what doesn't work. A macOS version with Audio Units comes after version 1.0.
 
 ## Do I need an account? Does Phazite go online?
 
