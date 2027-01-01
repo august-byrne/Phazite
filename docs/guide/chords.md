@@ -93,7 +93,7 @@ help ([The piano roll](piano-roll.md#chord-stamps)).
 ## Not yet
 
 - Chord suggestions (the next chord, a section filled): planned.
-- Chords found in MIDI or audio: planned.
+- Chords found in MIDI: planned. **Detect Chords** finds them in an [audio clip](audio-clips.md#converting-to-midi).
 - Hearing a progression on the selected track's instrument: planned.
 - Saving your own progressions: planned.
 - Parts made from the chords automatically: not planned; the piano roll's chord stamps and Arpeggiate... write them.

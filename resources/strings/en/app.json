@@ -165,6 +165,18 @@
         "synonyms": "tooltips, help"
       }
     },
+    "clip": {
+      "convertToMidi": {
+        "name": "Convert to MIDI...",
+        "description": "Listens to the selected audio clip on this computer, and writes the notes it hears into a MIDI clip on a new track below it.",
+        "synonyms": "audio to midi, transcribe, transcription, notes, melody, harmony, extract, polyphonic, basic pitch, voice"
+      },
+      "detectChords": {
+        "name": "Detect Chords",
+        "description": "Listens to the selected audio clip on this computer, and writes its chords into the chord lane over the clip, in place of those there.",
+        "synonyms": "chord recognition, find chords, harmony, key, analyze, analyse, chord lane"
+      }
+    },
     "help": {
       "welcome": {
         "name": "Welcome",

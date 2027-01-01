@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SettingsPanel.h"
 #include "AssistantSettings.h"
+#include "ModelPanel.h"
 #include "model/base/Numbers.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/mixer/MixerModel.h"
@@ -9,6 +10,7 @@
 #include "player/mixer/PlayedLevels.h"
 #include "services/AiControl.h"
 #include "services/ChatSetup.h"
+#include "services/ModelStore.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
@@ -61,6 +63,8 @@ juce::String getGroupName (SettingsGroup group)
             return said::updates;
         case SettingsGroup::privacy:
             return said::privacy;
+        case SettingsGroup::models:
+            return said::models;
         case SettingsGroup::assistant:
             return said::assistant;
         case SettingsGroup::aiControl:
@@ -1106,12 +1110,13 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     addMidiRows();
     addPreferenceRows();
     addPrivacyRows();
+    addModelRows();
     addAssistantRows();
     addAiControlRows();
 
     // The groups that have rows, in their order.
     for (const auto* group : { &audio, &midi, &recording, &appearance, &help, &editing, &files, &versions, &startup, &updates, &privacy,
-                               &assistant, &aiControl })
+                               &models, &assistant, &aiControl })
     {
         if (std::any_of (rows.begin(), rows.end(), [group] (const auto& row) { return row->group == *group; }))
         {
@@ -1144,6 +1149,7 @@ SettingsPanel::~SettingsPanel()
     watch = nullptr;
     aiControlWatch = nullptr;
     chatSetupWatch = nullptr;
+    modelWatch = nullptr;
     projectContext.removeListener (this);
     engine.removeChangeListener (this);
     settings.removeListener (this);
@@ -1960,6 +1966,47 @@ namespace
         juce::TextButton copySetup { words::settingsPanel::texts::copySetup }, newToken { words::settingsPanel::texts::newToken };
     };
 
+    class ModelButtons final : public juce::Component
+    {
+    public:
+        ModelButtons()
+        {
+            setButtonIntent (show, ButtonIntent::open);
+            setButtonIntent (remove, ButtonIntent::act);
+
+            for (auto* button : { &show, &remove })
+                addAndMakeVisible (*button);
+
+            setSize (getWidthOf (show) + Space::s + getWidthOf (remove), SettingsTint::controlHeight);
+        }
+
+        // Named for what the model's window is opened for: to download it, or, once it is there, to read about it. The longer
+        // name comes first, which the row makes room for.
+        void setInstalled (bool isInstalled)
+        {
+            show.setButtonText (isInstalled ? words::settingsPanel::texts::show : words::settingsPanel::texts::downloadModel);
+            resized();
+        }
+
+        // Each as wide as its name, each time anew, as a layout too narrow for them cuts them.
+        void resized() override
+        {
+            auto area = getLocalBounds();
+            show.setBounds (area.removeFromLeft (getWidthOf (show)));
+            area.removeFromLeft (Space::s);
+            remove.setBounds (area.removeFromLeft (getWidthOf (remove)));
+        }
+
+        static int getWidthOf (juce::TextButton& button) { return button.getBestWidthForHeight (SettingsTint::controlHeight); }
+
+        juce::TextButton show { words::settingsPanel::texts::downloadModel }, remove { words::settingsPanel::texts::removeModel };
+    };
+
+    juce::String describeModel (const StoredModel& model)
+    {
+        return words::settingsPanel::model (model.getInfo().about, describeModelState (model));
+    }
+
     // How AI Control stands, then what its buttons do.
     juce::String describeAiControl (const AiControl& control)
     {
@@ -1998,6 +2045,57 @@ struct SettingsPanel::AiControlWatch final : public AiControl::Listener
     AiControl& control;
     const std::function<void()> changed;
 };
+
+struct SettingsPanel::ModelWatch final : private juce::ChangeListener
+{
+    ModelWatch (ModelStore& m, std::function<void()> told)
+        : store (m),
+          changed (std::move (told))
+    {
+        for (int i = 0; i < store.size(); ++i)
+            store[i].addChangeListener (this);
+    }
+
+    ~ModelWatch() override
+    {
+        for (int i = 0; i < store.size(); ++i)
+            store[i].removeChangeListener (this);
+    }
+
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { changed(); }
+
+    ModelStore& store;
+    const std::function<void()> changed;
+};
+
+void SettingsPanel::addModelRows()
+{
+    if (actions.models == nullptr || actions.showModel == nullptr)
+        return;
+
+    auto& store = *actions.models;
+
+    for (int i = 0; i < store.size(); ++i)
+    {
+        auto& model = store[i];
+        auto& row = addRow (models, model.getInfo().name, describeModel (model));
+        auto made = std::make_unique<ModelButtons>();
+        auto& shown = *made;
+        shown.show.onClick = [this, id = model.getInfo().id] { actions.showModel (id); };
+        shown.remove.onClick = [&model] { model.remove(); };
+        row.refresh = [&model, &row, &shown]
+        {
+            row.setDescriptionText (describeModel (model));
+            row.setWarning (model.getState() == StoredModel::State::failed);
+            shown.setInstalled (model.isInstalled());
+            shown.remove.setEnabled (model.getState() != StoredModel::State::downloading && model.isInstalled());
+        };
+        const auto width = shown.getWidth();
+        row.setControl (std::move (made), width);
+    }
+
+    modelWatch = std::make_unique<ModelWatch> (store, [this] { refreshSoon(); });
+}
 
 void SettingsPanel::addAiControlRows()
 {

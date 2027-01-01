@@ -54,6 +54,7 @@ TEST_CASE ("The notices name everything from others that Phazite is built with, 
                               "NeuralAmpModelerCore",
                               "JSON for Modern C++",
                               "Eigen",
+                              "Basic Pitch",
                               "libebur128",
                               "LAME",
                               "Inter",
@@ -131,6 +132,9 @@ TEST_CASE ("The licenses' texts are what their licenses ask to go with every cop
     CHECK (read ("Eigen.txt").contains ("Redistributions in binary form must reproduce the above copyright notice"));
     CHECK (read ("Eigen.txt").contains ("Apache License"));
     CHECK (getNoticesFolder().getChildFile ("NOTICES.txt").loadFileAsString().contains ("https://gitlab.com/libeigen/eigen"));
+    // Basic Pitch's NOTICE, which the Apache License asks to go with what is made from its code, and that license's text.
+    CHECK (read ("BasicPitch.txt").contains ("This product includes software developed at"));
+    CHECK (read ("BasicPitch.txt").contains ("Apache License"));
 
 #if JUCE_WINDOWS
     CHECK (read ("ASIO-SDK.txt").contains ("Steinberg ASIO License"));

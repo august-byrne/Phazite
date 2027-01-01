@@ -245,6 +245,17 @@ public:
     static constexpr TextSetting assistantModel { "phaziteAssistantModel", "", SaveTiming::now };
     static constexpr TextSetting assistantAddress { "phaziteAssistantAddress", "", SaveTiming::now };
 
+    // The models whose licence the user accepted, where one asks for more than Phazite's own does: a line for each, its ID and
+    // its file's SHA-256, so that another version of it asks again (services/ModelStore.h).
+    static constexpr ListSetting acceptedModels { "phaziteAcceptedModels", SaveTiming::now };
+
+    // What Convert to MIDI's window asked last (services/AudioToMidi.h: AudioToMidiOptions): how readily it hears a note, in
+    // percent, 50 being the model's own; the shortest note it keeps, in milliseconds; and whether it writes pitch bends, off at
+    // first, as the model hears pitch in thirds of a semitone, which makes a steady note waver.
+    static constexpr NumberSetting audioToMidiSensitivity { "phaziteAudioToMidiSensitivity", 50.0, SaveTiming::now, { 0.0, 100.0 } };
+    static constexpr NumberSetting audioToMidiShortest { "phaziteAudioToMidiShortest", 128.0, SaveTiming::now, { 10.0, 1000.0 } };
+    static constexpr BoolSetting audioToMidiBends { "phaziteAudioToMidiBends", false, SaveTiming::now };
+
     // Kept in that file (which must outlive this), or, without one, in memory (tests). The parameter isn't named
     // 'file': it would hide the member (C4458, -Wshadow).
     explicit Settings (juce::PropertiesFile* propertiesFile = nullptr);

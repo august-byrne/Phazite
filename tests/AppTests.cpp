@@ -596,6 +596,7 @@ TEST_CASE ("The app's folders reached through a link are spelled as the file sys
             engine, { .settingsInMemory = true,
                       .packsFolder = linked.getChildFile ("Packs"),
                       .presetsFolder = linked.getChildFile ("Presets"),
+                      .modelsFolder = linked.getChildFile ("Models"),
                       .pluginInstalls = { .folder = linked.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead },
                       .sharingServer = {} });
 
@@ -621,6 +622,7 @@ TEST_CASE ("The app's services are made together, with the settings in memory")
         engine, { .settingsInMemory = true,
                   .packsFolder = temp.folder,
                   .presetsFolder = temp.folder.getChildFile ("Presets"),
+                  .modelsFolder = temp.folder.getChildFile ("Models"),
                   .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead },
                   .sharingServer = {} });
 

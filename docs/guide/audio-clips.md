@@ -120,6 +120,26 @@ Normalize and Quantize Audio read the clip's audio first. For a long recording t
 still meanwhile (it takes no clicks or keys but play and stop), and after a second a small window shows how far it
 is, with **Cancel**, which leaves the clip as it was.
 
+## Converting to MIDI
+
+**Convert to MIDI...**, in an audio clip's right-click menu in the playlist, writes the notes Phazite hears in the clip
+into a MIDI clip on a new track below it. It works best on one instrument at a time. It isn't made for drums.
+
+| Option | Does |
+|---|---|
+| Sensitivity | Higher finds quieter notes, and more that aren't there |
+| Shortest note | Leaves out anything shorter |
+| Pitch bends | Writes the slides and vibrato of notes that play alone, up to two semitones either way |
+
+A Synth plays the new track, and your audio stays as it is. Solo one or the other to compare them.
+
+**Detect Chords**, in the same menu, writes the clip's chords into the [chord lane](chords.md) instead, in place of any
+over the clip.
+
+Both work on one clip at a time, up to half an hour long, and use a model called Basic Pitch. The first time, Phazite
+shows its size, its license and what it was trained on: accept the license, then download it. It runs on your computer,
+and your audio stays there.
+
 ## Consolidating
 
 **Consolidate** (**Ctrl+J**) joins the selected clips on each track, or what lies in the selected range of time, into

@@ -70,10 +70,12 @@
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/project/ProjectView.h"
+#include "ui/shell/AudioToMidiPanel.h"
 #include "ui/shell/CrashReportPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/GenreGuidePanel.h"
 #include "ui/shell/Lessons.h"
+#include "ui/shell/ModelPanel.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/ProgressionsPanel.h"
 #include "ui/shell/SettingsPanel.h"
@@ -84,10 +86,13 @@
 #include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <juce_cryptography/juce_cryptography.h>
+
 #include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <tuple>
 #include <vector>
@@ -320,6 +325,7 @@ struct MainScreen
           .updateSource = { .updateFile = juce::URL (updateFile),
                             .installerPrefix = juce::URL (temp.folder.getChildFile ("Releases")).toString (false) + "/",
                             .releasesPage = juce::URL (temp.folder.getChildFile ("Releases")) },
+          .modelsFolder = temp.folder.getChildFile ("Models"),
           .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead },
           .sharingServer = sharingServer,
           .sharedSoundsFolder = temp.folder.getChildFile ("Shared Songs"),
@@ -692,6 +698,44 @@ TEST_CASE ("Enter in the New Project window makes the project as soon as the win
     dispatchPendingMessages();
     CHECK (screen.getOpenDialogs().isEmpty());
     CHECK (screen.session.getContext().getProjectNumber() != before);
+}
+
+TEST_CASE ("Convert to MIDI and Detect Chords are for one audio clip, and offer their model first where it isn't there")
+{
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    const auto enabled = [&screen] (const char* id) { return phazite::CommandRegistry::isEnabled (*screen.registry.find (id)); };
+    CHECK_FALSE (enabled ("clip.convertToMidi"));
+    CHECK_FALSE (enabled ("clip.detectChords"));
+
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto file = phazite::test::writeSound (screen.temp.folder.getChildFile ("Tone.wav"), 1.0);
+    const auto clips = phazite::importFiles (context, { file.getFullPathName() }, phazite::getAllPlaylistTracks (context).back(), {});
+    REQUIRE (clips.size() == 1);
+    context.getSongSelection().selectOnly (clips.front());
+    dispatchPendingMessages();
+    CHECK (enabled ("clip.convertToMidi"));
+
+    // Its window, whose Convert goes on to the model's, as the model isn't downloaded.
+    auto* dialog = openDialog (screen, "clip.convertToMidi");
+    auto* panel = dynamic_cast<phazite::ui::AudioToMidiPanel*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    phazite::test::checkPaints (*panel, "Convert to MIDI");
+    panel->getSensitivitySlider().setValue (70.0, juce::sendNotificationSync);
+    panel->getConvertButton().triggerClick();
+    dispatchPendingMessages();
+    CHECK (screen.services.settings.get (phazite::Settings::audioToMidiSensitivity) == doctest::Approx (70.0));
+
+    REQUIRE (screen.getOpenDialogs().size() == 1);
+    auto* model = screen.getOpenDialogs().getFirst();
+    CHECK (dynamic_cast<phazite::ui::ModelPanel*> (model->getContentComponent()) != nullptr);
+    closeDialog (screen, model);
+    CHECK (phazite::getAllPlaylistTracks (context).size() == 1); // the clip's alone: nothing was converted
+
+    // Detect Chords asks nothing of its own.
+    auto* chords = openDialog (screen, "clip.detectChords");
+    CHECK (dynamic_cast<phazite::ui::ModelPanel*> (chords->getContentComponent()) != nullptr);
+    closeDialog (screen, chords);
 }
 
 TEST_CASE ("The welcome window's More sound packs... closes it and shows the catalogue's sound packs in the main window")
@@ -1280,6 +1324,7 @@ TEST_CASE ("Escape while the song exports asks before it stops; the window close
 
 TEST_CASE ("The Export window shares the open project's song under its name and its version's, and opens the list of those shared")
 {
+    const phazite::test::WithWeb web; // without which it doesn't begin to share
     MainScreen screen;
     screen.addNotes();
     REQUIRE (screen.registry.invoke ("project.save"));
@@ -3337,6 +3382,49 @@ TEST_CASE ("A read of the versions and audio work, one after the other: each win
     CHECK (phazite::getCurrentBranch (context)->id == idea);
     CHECK (phazite::getClips (context, track).empty());
     work.setShowAfter (phazite::AudioWork::showAfterMilliseconds);
+}
+
+TEST_CASE ("A quit while a clip is listened to stops it at once, and its progress window with it")
+{
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    screen.session.setWorkShownAfter (0);
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto sound = phazite::test::writeSound (screen.temp.folder.getChildFile ("Tone.wav"), 1.0);
+    const auto clips = phazite::importFiles (context, { sound.getFullPathName() }, phazite::getAllPlaylistTracks (context).back(), {});
+    REQUIRE (clips.size() == 1);
+    context.getSongSelection().selectOnly (clips.front());
+
+    // A file as large as the model is all that is asked of it before it runs; it waits behind other work, so that it never does.
+    auto& runner = screen.services.modelRunner;
+    const auto model = screen.services.models.find (phazite::basicPitchModel)->getFile();
+    REQUIRE (model.file.getParentDirectory().createDirectory().wasOk());
+    REQUIRE (model.file.replaceWithData (juce::MemoryBlock ((size_t) model.size, true).getData(), (size_t) model.size));
+    const auto letGo = std::make_shared<juce::WaitableEvent>();
+    const auto words = screen.temp.folder.getChildFile ("Words.txt");
+    REQUIRE (words.replaceWithText ("any"));
+    const auto before = runner.start (
+        { .file = words, .size = words.getSize(), .sha256 = juce::SHA256 (words).toHexString() },
+        [letGo] (phazite::ModelRunner::Context&)
+        {
+            letGo->wait();
+            return juce::Result::ok();
+        },
+        [] (phazite::ModelRunner::End, const juce::String&) {});
+
+    const juce::ScopeGuard letGoAtTheEnd { [letGo] { letGo->signal(); } }; // or the runner would wait for it without end
+
+    const auto* title = "Listening to Tone";
+    REQUIRE (screen.registry.invoke ("clip.detectChords"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen, title] { return isShowing (screen, title); }));
+    CHECK (context.isHoldingForWork());
+
+    // As the quit looks for a dialog that waits for the user, right after it stopped the work (Main.cpp).
+    screen.session.cancelWork();
+    CHECK_FALSE (context.isHoldingForWork());
+    CHECK (juce::Component::getCurrentlyModalComponent() == nullptr);
+    dispatchPendingMessages();
+    CHECK_FALSE (isShowing (screen, title));
 }
 
 TEST_CASE ("The main window closed while a wait holds it cancels the wait first, and nothing reaches the window after")

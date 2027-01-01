@@ -793,6 +793,37 @@
       "done": "{{lesson}}, done: {{said}}"
     }
   },
+  "modelPanel_note": "The window of a model Phazite can download and run on this computer (Settings > Models), and how one stands in its settings' row.",
+  "modelPanel": {
+    "title_note": "The window's title: {{what}} is the model's name (\"Basic Pitch\").",
+    "title": "{{what}}, a Model",
+    "facts_note": "{{size}} is the download's size (\"225 KB\"), {{licence}} its license's identifier (\"Apache-2.0\").",
+    "facts": "A download of {{size}}. License: {{licence}}.",
+    "licenceTitle": "License and notice",
+    "page": "Project's Page",
+    "pageTip_note": "{{address}} is the address of the model's project.",
+    "pageTip": "Opens the page of the model's makers in the browser: {{address}}",
+    "accept": "Accept the License",
+    "mustAccept_note": "Shown where the user must accept the model before it downloads, for its license or for what it was trained on, which the window shows above it: {{button}} is the button under it, accept.",
+    "mustAccept": "Not downloaded. Read what this model was trained on and its license, both above; {{button}} then lets you download it.",
+    "states_note": "How a model stands: {{percent}} of {{size}} (\"225 KB\") is downloaded; {{folder}} is the full path of the folder it is in.",
+    "states": {
+      "notInstalled": "Not downloaded.",
+      "downloading": "Downloading... {{percent}}% of {{size}}",
+      "installed": "Downloaded, in {{folder}}."
+    }
+  },
+  "audioToMidiPanel_note": "Convert to MIDI's window: {{clip}} is the audio clip's name.",
+  "audioToMidiPanel": {
+    "title": "Convert to MIDI",
+    "about": "Phazite writes the notes it hears in {{clip}} into a MIDI clip on a new track below it. The audio stays as it is.",
+    "sensitivity": "Sensitivity",
+    "sensitivityHint": "Higher finds quieter notes, and more that aren't there.",
+    "shortest": "Shortest note",
+    "bends": "Pitch bends",
+    "bendsHint": "For slides and vibrato in a single line. Notes that sound together stay straight.",
+    "convert": "Convert"
+  },
   "newProjectPanel": {
     "texts": {
       "tempo": "Tempo",
@@ -990,7 +1021,10 @@
       "aiPort": "AI Control port",
       "copySetup": "Copy Setup",
       "newToken": "New Token",
-      "show": "Show..."
+      "show": "Show...",
+      "downloadModel_note": "Opens the window of a model that isn't downloaded yet, whose own button downloads it.",
+      "downloadModel": "Download...",
+      "removeModel": "Remove"
     },
     "tooltips": {
       "resetSetting": "Reset Setting"
@@ -1057,6 +1091,7 @@
       "startup": "Startup",
       "updates": "Updates",
       "privacy": "Privacy",
+      "models": "Models",
       "assistant": "AI Assistant",
       "aiControl": "AI Control",
       "shortcuts": "Shortcuts"
@@ -1153,6 +1188,8 @@
     "aiNotListening": "Not listening. {{why}}",
     "aiButtons_note": "The rest of the Connection row's description, after how AI Control stands: what its two buttons do.",
     "aiButtons": "Copy Setup copies what an AI app's settings take to reach Phazite: its address and the token. New Token replaces the token, and every app then needs the new one.",
+    "model_note": "A model's row in the Models group: {{about}} is what Phazite does with the model, a sentence or two, {{standing}} how it stands, a sentence (modelPanel.states).",
+    "model": "{{about}} {{standing}}",
     "found_note": "The count at the search's end: how many settings the words found.",
     "found": {
       "none": "No Settings Found",

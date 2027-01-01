@@ -24,7 +24,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303, 304, 307, 308, 315 and 316.
+  271, 284, 285, 288, 289, 302, 303, 304, 307, 308 and 315 to 317.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -575,6 +575,14 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   Linux shows a window that was hidden (`LinuxComponentPeer::toFront()`, `juce_Windowing_linux.cpp`). To fix: as a scan is
   asked for, from the command and from the list's own menu, `PluginList` (`src/app/MainWindow.cpp`) hides the window of each
   box that JUCE itself takes for hidden (a JUCE workaround); or a scan has boxes of Phazite's own.
+- **317. Quit asked while Clean Up deletes files stops the deletion and doesn't quit** (2027-01-01, found by reading, by
+  the review of Convert to MIDI). It has to be asked again. Only once the deletion's progress shows, a second after it
+  began. Why: `systemRequestedQuit()` (`src/app/Main.cpp`) cancels the work that holds the window, and takes a window
+  that is still open for a question to answer first; Clean Up lets go of its hold, and so of its progress window, only as
+  its thread says that it has stopped, after the file it is at (`UnusedAudioFinder::deleteUnused()`,
+  `src/model/project/UnusedAudio.cpp`). To fix: a quit that finds cancelled work still holding the window goes on once
+  the hold has gone, as one asked during a wait for the plug-ins' settings does (`afterPluginStatesGate()`), with a test
+  that quits in the middle of a deletion.
 
 ## Tests
 

@@ -10,7 +10,7 @@ The AI Assistant is a conversation about your song in the left panel: the speech
 "Which key is this in?") and the model does it with Phazite's own commands, or answers. Everything it changes goes on a
 branch of its own, so your song stays as it was until you decide.
 
-Phazite has no model of its own. You choose whose answers, and until you do the assistant is off and nothing is sent
+The assistant has no model of its own. You choose whose answers, and until you do it is off and nothing is sent
 anywhere.
 
 ## Choose a model

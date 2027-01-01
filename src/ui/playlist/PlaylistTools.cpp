@@ -91,6 +91,7 @@ void Playlist::showClipMenu()
     addCommandItems (fadeShapes, bridge, { "clip.fadeLinear", "clip.fadeConvex", "clip.fadeConcave", "clip.fadeSCurve" });
     menu.addSubMenu (words::clipMenu::fadeShape, fadeShapes);
     addCommandItems (menu, bridge, { "clip.reverse", "clip.followTempo", "clip.quantizeAudio", "clip.normalize" });
+    addCommandItems (menu, bridge, { "clip.convertToMidi", "clip.detectChords" });
 
     // A clip recorded round a looped range: its takes, the one it plays ticked, each one undo step (ClipTakes.h).
     for (const auto id : selection.getClips())

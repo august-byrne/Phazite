@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainWindow.h"
 #include "GenreGuideWindow.h"
+#include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/Outlines.h"
+#include "model/arrangement/SongSelection.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/engine/AppInfo.h"
@@ -23,9 +25,11 @@
 #include "ui/input/CommandUI.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/shell/AboutPanel.h"
+#include "ui/shell/AudioToMidiPanel.h"
 #include "ui/shell/CleanUpPanel.h"
 #include "ui/shell/CrashReportPanel.h"
 #include "ui/shell/ExportPanel.h"
+#include "ui/shell/ModelPanel.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/ProgressionsPanel.h"
 #include "ui/shell/SharedSongsPanel.h"
@@ -299,6 +303,7 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
         progressWaiting.clear();                  // and those waiting their turn
         delete progressionsWindow.getComponent(); // it plays and changes that project's chords
         delete cleanUpWindow.getComponent();      // it lists that project's files
+        delete audioToMidiWindow.getComponent();  // it is about one of that project's clips
         deviceWindows->closeAll();                // storing what their plug-ins changed into the song
         services.songLinks.setProjectFile ({});   // once no window sends its song anywhere
     };
@@ -315,6 +320,10 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     // dialog that stops everything (the owner's UX audit, 2026-11-12).
     session.onNotice = [this] (const juce::String& title, const juce::String& message) { tell (title, message, false); };
     session.onError = [this] (const juce::String& title, const juce::String& message) { tell (title, message, true); };
+
+    audioToMidi =
+        std::make_unique<AudioToMidi> (s.getContext(), services.models, services.modelRunner,
+                                       [this] (const juce::String& title, const juce::String& message) { tell (title, message, true); });
 
     // A newer release found marks the settings' icon, and names the update command after it.
     services.updates.addChangeListener (this);
@@ -340,6 +349,7 @@ MainWindow::~MainWindow()
     juce::Desktop::getInstance().removeDarkModeSettingListener (this);
     services.updates.removeChangeListener (this);
     services.crashReports.onSent = nullptr;
+    audioToMidi = nullptr; // what it listens to stops, and its hold of the window goes
     session.onProjectClosing = nullptr;
     session.onProjectChanged = nullptr;
     session.onNotice = nullptr;
@@ -369,8 +379,10 @@ MainWindow::~MainWindow()
     delete welcomeWindow.getComponent();
     delete aboutWindow.getComponent();
     delete updatesWindow.getComponent();     // it listens to the update check, the services'
+    delete modelWindow.getComponent();       // and it to a model, the services' too
     delete sharedSongsWindow.getComponent(); // and this one to the sharing
     delete sentUsageWindow.getComponent();
+    delete audioToMidiWindow.getComponent();
     genreGuide = nullptr;
     deviceWindows = nullptr;
 
@@ -937,6 +949,27 @@ void MainWindow::addCommands()
                     .perform = [this] { services.settings.set (Settings::aiControl, ! services.settings.get (Settings::aiControl)); },
                     .isTicked = [this] { return services.settings.get (Settings::aiControl); } });
 
+    // The notes and the chords in an audio clip, heard by a model on this computer (services/AudioToMidi.h). The model runs in the
+    // background and the undo step comes once it is done, so the registry opens none. Not tools an AI is offered yet (AI
+    // Control's app or the AI Assistant's model): each may ask for a download first, which only the user can agree to.
+    registry.add ({ .id = "clip.convertToMidi",
+                    .name = words::commands::clip::convertToMidi::name,
+                    .category = categories::clip,
+                    .description = words::commands::clip::convertToMidi::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::clip::convertToMidi::synonyms),
+                    .perform = [this] { showConvertToMidi(); },
+                    .isEnabled = [this] { return getClipToListenTo().has_value(); },
+                    .changesLater = true });
+
+    registry.add ({ .id = "clip.detectChords",
+                    .name = words::commands::clip::detectChords::name,
+                    .category = categories::clip,
+                    .description = words::commands::clip::detectChords::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::clip::detectChords::synonyms),
+                    .perform = [this] { detectChords(); },
+                    .isEnabled = [this] { return getClipToListenTo().has_value(); },
+                    .changesLater = true });
+
     registry.add ({ .id = "help.about",
                     .name = words::commands::help::about::name,
                     .category = categories::help,
@@ -963,6 +996,8 @@ void MainWindow::showSettings (std::optional<ui::SettingsGroup> group)
     actions.setInterfaceScale = [this] (float scale) { setInterfaceScale (scale); };
     actions.aiControl = aiControl;
     actions.chatSetup = &services.chatSetup;
+    actions.models = &services.models;
+    actions.showModel = [this] (const juce::String& modelID) { showModel (modelID); };
     auto panel = std::make_unique<ui::SettingsPanel> (services.engineContext, commands, computerKeyboard, session.getContext(),
                                                       services.settings, std::move (actions));
     auto& shown = *panel;
@@ -1068,6 +1103,76 @@ void MainWindow::showUpdates()
 
     auto* panel = new ui::UpdatePanel (services.updates, [this] { installUpdate(); });
     updatesWindow = launch (panel, panel->getTitle());
+}
+
+void MainWindow::showModel (const juce::String& modelID, std::function<void()> onInstalled)
+{
+    auto* model = services.models.find (modelID);
+    jassert (model != nullptr);
+
+    if (model == nullptr)
+        return;
+
+    delete modelWindow.getComponent(); // another model's
+    auto* panel = new ui::ModelPanel (*model);
+
+    // Once it is there, its window goes, and what asked for it goes on.
+    if (onInstalled != nullptr)
+        panel->onInstalled = [this, goOn = std::move (onInstalled)]
+        {
+            if (auto* window = modelWindow.getComponent())
+                window->exitModalState (0); // which deletes it
+
+            goOn();
+        };
+
+    modelWindow = launch (panel, panel->getTitle());
+}
+
+std::optional<ClipID> MainWindow::getClipToListenTo() const
+{
+    const auto& context = session.getContext();
+    const auto clips = context.getSongSelection().getClips();
+    return clips.size() == 1 && getAudioClip (context, clips.front()).has_value() ? std::optional<ClipID> (clips.front()) : std::nullopt;
+}
+
+void MainWindow::showConvertToMidi()
+{
+    const auto clip = getClipToListenTo();
+
+    if (! clip.has_value())
+        return;
+
+    delete audioToMidiWindow.getComponent(); // another clip's
+    auto* panel =
+        new ui::AudioToMidiPanel (getAudioClip (session.getContext(), *clip)->clip.name, getAudioToMidiOptions (services.settings),
+                                  [this, id = *clip] (const AudioToMidiOptions& options)
+                                  {
+                                      keepAudioToMidiOptions (services.settings, options);
+                                      listenTo (id, AudioToMidi::Wanted::midiClip, options.toFinding());
+                                  });
+    audioToMidiWindow = launch (panel, panel->getTitle());
+}
+
+void MainWindow::detectChords()
+{
+    // As the model hears notes by itself, without the bends, which chords have no use for.
+    if (const auto clip = getClipToListenTo())
+        listenTo (*clip, AudioToMidi::Wanted::chords, { .bends = false });
+}
+
+void MainWindow::listenTo (ClipID clip, AudioToMidi::Wanted wanted, const NoteFinding& finding)
+{
+    if (audioToMidi->isModelInstalled())
+        audioToMidi->start (clip, wanted, finding);
+    else
+        showModel (basicPitchModel,
+                   [this, clip, wanted, finding, project = session.getContext().getProjectNumber()]
+                   {
+                       // Another project's clip of the same ID isn't the one asked about.
+                       if (session.getContext().getProjectNumber() == project)
+                           audioToMidi->start (clip, wanted, finding);
+                   });
 }
 
 void MainWindow::installUpdate()

@@ -20,6 +20,7 @@ Phazite is installed and updated.
 | API keys in the system's store for passwords | Built | Windows' Credential Manager; on Linux a file only the user can read |
 | AI Control | Built | An MCP server on 127.0.0.1 alone, off until the user turns it on |
 | Downloads checked against a SHA-256 | Built | |
+| Models that hear, downloaded when asked and run on this computer | Built | [ai.md](ai.md#models-that-hear) |
 | Third-party notices next to the app, in the installer and in the About box | Built | |
 | About Phazite | Built | |
 | Windows installer and uninstaller, with file associations | Built | Not yet tried by a person on a clean PC |
@@ -39,6 +40,9 @@ Phazite is installed and updated.
   Phazite Sounds (Help > Phazite Sounds), from the release of its repository on GitHub that Phazite is built to
   install, over HTTPS, following redirects only to HTTPS. Phazite checks the download against the size and SHA-256 it
   was built with.
+- **Models that hear** ([ai.md](ai.md#models-that-hear)): each downloads the same way, from a window that shows its licence
+  first. Convert to MIDI and Detect Chords open that window where their model isn't there yet; Basic Pitch's licence is
+  accepted first. The audio stays on the computer, where Phazite's own code runs the model.
 - **Updates:** Phazite asks whether a newer version is out only when the user asks (Help > Check for Updates...), or
   each time it opens once the user has turned on **Check for Updates When Phazite Opens**, which is off until then.
   A check reads one small file from Phazite's latest GitHub release and sends nothing but the request.
@@ -259,7 +263,7 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - One Phazite runs at a time. A file opened while Phazite runs goes to that Phazite, which asks to save the open
   project first.
 - **The uninstaller** takes the app, its shortcuts and its associations away, and leaves the user's projects,
-  presets, Phazite Sounds and settings.
+  presets, Phazite Sounds, settings and the models downloaded.
 
 ### Updates
 

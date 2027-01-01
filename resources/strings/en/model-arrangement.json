@@ -234,7 +234,9 @@
     "moveClips": "Move Clips",
     "changeClipLength": "Change Clip Length",
     "changeFadeIn": "Change Fade In",
-    "changeFadeOut": "Change Fade Out"
+    "changeFadeOut": "Change Fade Out",
+    "convertToMidi": "Convert to MIDI",
+    "detectChords": "Detect Chords"
   },
   "selection_note": "What Cut, Copy, Delete and Duplicate are called as their menus and undo steps say, by what is selected: the plural's {{count}} is how many.",
   "selection": {
@@ -311,7 +313,9 @@
     "another": "{{name}} {{number}}",
     "track": "Track",
     "folder": "Folder",
-    "sectionNumbered": "Section {{number}}"
+    "sectionNumbered": "Section {{number}}",
+    "convertedTrack_note": "The new track Convert to MIDI puts its clip on: {{clip}} is the audio clip's name (\"Piano Take 2\").",
+    "convertedTrack": "{{clip}} MIDI"
   },
   "noClips_note": "Why clips can't go where they were dragged or pasted.",
   "noClips": {
@@ -324,6 +328,11 @@
     "audioOnNotes": "An audio clip can't go on a track of notes"
   },
   "audioWork_note": "Work on audio clips in the background (Normalize, Quantize Audio, an import): its title in the list of work, and what a notice says when it changed nothing. {{clip}} is a clip's file's name, {{file}} a dropped file's.",
+  "clipAudio_note": "Why Phazite couldn't read what an audio clip plays, for work on its sound (Convert to MIDI): {{clip}} is the clip's name.",
+  "clipAudio": {
+    "cantRead": "Phazite can't read the audio {{clip}} plays. Check that its file is still there.",
+    "tooLong": "{{clip}} is longer than {{minutes}} minutes, which is the most Phazite reads at once. Split it, and take each part alone."
+  },
   "audioWork": {
     "normalizingClip": "Normalizing {{clip}}",
     "normalizingClips_one": "Normalizing {{count}} clip",

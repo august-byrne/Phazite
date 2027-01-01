@@ -127,6 +127,35 @@
   "packFiles": {
     "notThePack": "{{file}} isn't {{pack}}. Download {{zip}} from its page, and install that file."
   },
+  "models_note": "The models Phazite downloads when asked and runs on this computer (src/services/ModelStore.cpp, ModelRunner.cpp, BasicPitch.cpp, BasicPitchNetwork.cpp): what each is, as the window that offers it says it, and why a download, a removal or a run failed.",
+  "models": {
+    "basicPitchAbout": "Finds the notes in a recording, so that Phazite can write them into a MIDI clip. It runs on this computer: your audio goes nowhere.",
+    "basicPitchTrainingData": "Spotify trained it on five collections of recordings made for research: GuitarSet, iKala, MAESTRO, MedleyDB and Slakh. MAESTRO and MedleyDB are free for non-commercial use only; iKala's terms can no longer be found.",
+    "answered_note": "A server answered with an error: {{domain}} is its name (raw.githubusercontent.com), {{status}} the number it answered (404), {{what}} the model's name.",
+    "answered": "{{domain}} answered {{status}} instead of sending {{what}}. Try again later.",
+    "cantDownload_note": "On a Linux without libcurl, the system's library that Phazite downloads with.",
+    "cantDownload": "Phazite needs libcurl to download models, and this computer doesn't have it.",
+    "notRemoved_note": "The model's file couldn't be deleted: {{what}} is the model's name.",
+    "notRemoved": "Phazite couldn't remove {{what}}, because something is using it. Wait until it is done, and try again.",
+    "missingFile_note": "A model's file isn't where Phazite put it, or can't be read: {{file}} is its full path.",
+    "missingFile": "Phazite can't read {{file}}. Download the model again.",
+    "damagedFile_note": "A model's file no longer is what was downloaded: {{file}} is its full path.",
+    "damagedFile": "{{file}} has changed since it was downloaded. Remove the model, and download it again.",
+    "notUnderstood": "Phazite doesn't know how to run this model.",
+    "noMemory": "There isn't enough memory to run the model. Close other programs, and try again.",
+    "wrongThread_note": "A mistake of Phazite's own, which no user should ever see.",
+    "wrongThread": "Phazite tried to run a model where it would hold up the sound or the window, so it didn't."
+  },
+  "audioToMidi_note": "Convert to MIDI and Detect Chords, which listen to an audio clip: {{clip}} is the clip's name. The first is the progress window's title; nothingConverted and noChords are a notice's title, the others its text.",
+  "audioToMidi": {
+    "listening": "Listening to {{clip}}",
+    "nothingConverted": "Nothing was converted",
+    "noChords": "No chords were written",
+    "clipGone": "The clip has gone since you asked.",
+    "clipChanged": "{{clip}} went, or plays something else now, since Phazite began to listen to it. Try again.",
+    "noNotesHeard": "Phazite heard no notes in {{clip}}. Raise Sensitivity, or allow shorter notes, and try again.",
+    "noChordsHeard": "Phazite heard no chords in {{clip}}: too few of its notes sound together."
+  },
   "soundTypes_note": "What a sound is, as the browser's Type filter names it and the library finds it from the words of a sound's name and folders.",
   "soundTypes": {
     "kick": "Kick",

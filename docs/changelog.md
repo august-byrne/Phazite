@@ -18,6 +18,10 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
 - **The Amp** (2027-01-01): a guitar or a bass played through a capture of a real amp, a `.nam` file that
   [Neural Amp Modeler](https://www.neuralampmodeler.com) made, with a gate, a tone and a cabinet, the impulse response
   of a speaker. You load both files, and the project keeps its own copy of them.
+- **Convert to MIDI and Detect Chords** (2027-01-01), in an audio clip's right-click menu. The first writes the notes
+  Phazite hears in the clip into a MIDI clip on a new track, which a Synth plays; the second names its chords in the
+  chord lane. A model called Basic Pitch does the hearing, on your computer. Phazite downloads it when you first use
+  either, after you have read what it was trained on and accepted its license.
 
 ## Stems on a share link, 2027-01-01
 

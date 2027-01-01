@@ -16,6 +16,10 @@ until the user sets them up:
 Every change either makes lands on a branch of its own, which the user keeps or throws away with the versions. Phazite
 has no model of its own.
 
+**Models that hear** are apart from both. They are other people's trained models,
+each for one feature, that Phazite downloads when the user asks and runs itself on the user's computer. Nobody talks to them,
+and they change nothing by themselves. The first is Basic Pitch, which hears notes: for Convert to MIDI and Detect Chords.
+
 ## Status
 
 | Feature | State | Note |
@@ -28,7 +32,9 @@ has no model of its own.
 | AI Control: the user's own AI app runs Phazite's commands through MCP | Built | Settings > AI Control; off until turned on |
 | An AI's changes on a branch of their own, with who made each version | Built | [versions.md](versions.md) |
 | Commands with parameters and results, the AI's tools | Built | [commands-keys-help.md](commands-keys-help.md) |
-| Audio-to-MIDI | Planned | Before v1 (item 10) |
+| Models that hear: downloaded when asked, run by Phazite on this computer | Built | [Models that hear](#models-that-hear) |
+| Audio-to-MIDI: Convert to MIDI | Built | [Audio to MIDI](#audio-to-midi) |
+| Detect Chords in an audio clip | Built | [Audio to MIDI](#audio-to-midi) |
 | Automatic tags and "find similar" for the user's samples | Planned | After v1 (item 10; [browser.md](browser.md)) |
 | Sound generation by a trained model of Phazite's own | Planned | After v1 (item 9) |
 | A reference track's structure shown against the song's outline | Planned | No roadmap step |
@@ -215,14 +221,81 @@ characters, as a typed branch name is.
 **Nothing on the audio thread.** Every call runs on the message thread as a command, as a menu's does; the server's and
 the assistant's threads only read and write the network.
 
+## Models that hear
+
+Not to be taken for the model that the AI Assistant or an AI app talks to, which is the user's to choose and to run.
+
+- **None ships with Phazite.** Each is a download the user asks for, from a window that first shows its size, its licence
+  with the whole text, and what it was trained on; Settings > Models lists them all and removes one. So nobody carries a
+  model they don't use, and a model whose licence doesn't fit the AGPL can still be offered: it needs the user's Accept
+  first. So does Basic Pitch, for what it was trained on ([below](#audio-to-midi)).
+- **Byte for byte the file Phazite was built to expect:** its address is pinned to a commit, and its size and SHA-256 are
+  checked as it arrives and each time it is used, since a model comes from outside.
+- **By Phazite's own code.** A model's network is written out in C++, and its file gives only the numbers it learned. No
+  library that runs models ships with Phazite ([Decisions](#decisions) says why).
+- **On the processor, in the background:** one low-priority thread does one piece of work at a time, so that the song keeps
+  playing, and the network refuses to run on Phazite's own audio threads. No graphics card is needed, or used, as that would
+  ask for a library per maker.
+
+## Audio to MIDI
+
+Both are commands for one selected audio clip, in its right-click menu. They listen to the clip as it plays in the song
+(stretched, pitched, reversed), before its gain and fades, which change how loud the notes are and not which.
+
+- **Convert to MIDI...** asks three things: **Sensitivity**, the **Shortest note** and **Pitch bends**. The notes go into
+  a MIDI clip on a new track under the clip's, in the same place, selected, as one undo step. The audio stays: the two are
+  for comparing, so the track has a Synth, and the notes can be heard at once.
+- **Sensitivity is one control,** though Basic Pitch has two thresholds, how sure a note's start must be and how sure its
+  sound. One question ("more notes, or fewer wrong ones?") can be answered by ear, and two that move the same thing can't.
+  50 % is Basic Pitch's own pair.
+- **Pitch bends are off at first.** The model hears pitch in thirds of a semitone, so a steady note wavers. On, they are
+  written as the clip's pitch bend, two semitones either way, for notes that sound alone: a MIDI channel bends all its
+  notes at once. What is lost: bends beyond that, and every bend within a chord.
+- **Detect Chords** asks nothing. It names a chord for each bar, or for its halves or beats where those are clearly other
+  chords, from how long and how loudly each note sounds and which is lowest, by plain rules (`ChordDetection.cpp` gives
+  each number's why). The chords go into the chord lane over the clip, in place of those there, as one undo step, written
+  in the lane's key, which it doesn't change.
+- **The model's window comes first where the model isn't downloaded,** and the work goes on by itself once it is.
+- **While it listens the window is held,** as for Normalize: a progress window after a second, with Cancel, which leaves
+  the song as it was. If the clip changed meanwhile, nothing is written and Phazite says so.
+- **Neither is a tool an AI can call yet,** the AI Assistant's model or an app's: each may need a download only
+  the user can agree to.
+
+**What Basic Pitch was trained on.** Its code and model file are Apache-2.0. Its paper
+([arXiv 2203.09893](https://arxiv.org/abs/2203.09893)) names five public collections and says nothing of their terms,
+which were looked up on 2026-12-24:
+
+| Collection | Terms |
+| --- | --- |
+| GuitarSet | CC BY 4.0 |
+| Slakh2100 | CC BY 4.0 |
+| MAESTRO | CC BY-NC-SA 4.0: no commercial use |
+| MedleyDB (its pitch part) | Research, no commercial use |
+| iKala | Not found: its site is gone |
+
+Spotify's README says the released model was improved beyond the paper, so the file may have learned from other data too.
+The model's own licence fits the AGPL, but the terms of part of its data don't. **So Basic Pitch is an optional download
+that each user accepts first, in a window that says what it was trained on, and it is never bundled** (the owner, 2026-12-24).
+
 ## Decisions
 
 - **Assistance, not generation of whole songs.** Text-to-song is out of scope.
-- **No stem separation:** other tools do it.
+- **No stem separation:** other tools do it, and the model looked at for it, Demucs, comes without a clear licence
+  (declined by the owner, 2026-12-24): its author writes that the trained model's isn't clear and that they can't grant one
+  ([its README](https://github.com/adefossez/demucs#license)). A model with a clear licence would reopen it.
 - **Algorithmic engines first.** A trained model is used only if the model, or the data to train one, has a licence
   that fits the AGPL. None suitable was found for drum sounds, and no chord dataset both large enough and suitably
   licensed; the candidates looked at are in the archived design document. A model under a licence that doesn't fit
-  could at most be an optional download that each user accepts separately, never bundled.
+  could at most be an optional download that each user accepts separately, never bundled. Basic Pitch is such a
+  download, because of its data ([above](#audio-to-midi)).
+- **Other people's models, downloaded when the user asks** and run on this computer (the owner, 2026-12-25), for features
+  about sound that rules can't do, as hearing notes. Phazite still ships none, and a chat model stays the user's own.
+- **Phazite runs Basic Pitch itself, without ONNX Runtime** (the owner, 2026-12-24).
+  The network is small, some 36,000 numbers, and a few hundred lines of C++ work it out. Microsoft's library, which the
+  first draft used, would have put a file of 20 MB beside the app, reported its use to Microsoft unless told not to, failed
+  on Windows PCs without the Visual C++ runtime, and brought in parts under licences that aren't on Phazite's list. Whether it
+  comes back for a later feature, with a model too large to write out, is open; Phazite would then build it itself, without
+  the reporting.
 - **Local and opt-in:** no feature sends anything off the machine by itself.
 - **What was generated is recorded in the project.**
 - **After v1,** not in it; but AI Control and the AI Assistant, which the owner asked for on 2026-12-23 and 2026-12-24,
@@ -239,11 +312,11 @@ the assistant's threads only read and write the network.
 
 ## Not built
 
-Everything on this page but the AI Assistant and AI Control: the sound generator and audio-to-MIDI are Planned before v1,
-the rest after it, but text-to-song generation and stem separation, which are Declined. Of what an AI can do: writing
-the chord lane, automation, sends, modulation, tempo changes along the song and time signatures; exporting; and hearing
-the song (its loudness, its spectrum). Of the assistant: pictures and files in a message, and conversations kept. Of AI
-Control: MCP's revision of 2026-07-28 and its notifications of a changed tool list.
+Everything on this page but the AI Assistant, AI Control, and the models that hear with what they do: the sound generator
+is Planned before v1, the rest after it, but text-to-song generation and stem separation, which are Declined. Of what an
+AI can do: writing the chord lane, automation, sends, modulation, tempo changes along the song and time signatures;
+exporting; and hearing the song (its loudness, its spectrum). Of the assistant: pictures and files in a message, and
+conversations kept. Of AI Control: MCP's revision of 2026-07-28 and its notifications of a changed tool list.
 
 ## In the code
 
@@ -262,6 +335,15 @@ Control: MCP's revision of 2026-07-28 and its notifications of a changed tool li
 - `src/ui/shell/AssistantView.h` (the panel), `AssistantSettings.h` (its settings' rows), `SettingsPanel.cpp` (both
   groups), `TopBar.h` (the AI editing, Stop and Continue); `src/app/Main.cpp` wires AI Control's calls to the AI's
   edits.
+- The models that hear: `src/services/ModelStore.h` (the models, their downloads), `ModelRunner.h` (the thread their work is
+  done on), `src/ui/shell/ModelPanel.h` (a model's window; its row in the settings is `SettingsPanel.cpp`'s). Tests:
+  `tests/ModelStoreTests.cpp`, `ModelRunnerTests.cpp`.
+- Audio to MIDI: `src/services/AudioToMidi.h` (Convert to MIDI and Detect Chords), `BasicPitch.h` (runs the model over a
+  sound), `BasicPitchNetwork.h` (works its network out), `BasicPitchNotes.h` (makes notes of what it hears);
+  `src/model/arrangement/ClipAudio.h` (what a clip plays, for any model), `HeardNotes.h` (the notes and chords put into the
+  song), `src/model/chords/ChordDetection.h`; `src/ui/shell/AudioToMidiPanel.h`. Tests: `tests/AudioToMidiTests.cpp`,
+  `BasicPitchNetworkTests.cpp`, `BasicPitchNotesTests.cpp`, `ChordDetectionTests.cpp`, `ClipAudioTests.cpp`,
+  `HeardNotesTests.cpp`.
 - Tests: `tests/CommandValueTests.cpp`, `ScriptCommandTests.cpp`, `HttpServerTests.cpp`, `McpServerTests.cpp`,
   `ScriptEditTests.cpp`, `AiToolsTests.cpp`, `AiControlTests.cpp`, `AssistantEditsTests.cpp`, `ChatFormatsTests.cpp`,
   `HttpAnswerTests.cpp`, `ChatSetupTests.cpp`, `AssistantChatTests.cpp`, `AssistantViewTests.cpp` (against a model server

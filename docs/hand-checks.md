@@ -145,6 +145,18 @@ Watch without helping, and write down each hesitation.
 | 45 | Someone new to making music | Start Phazite for the first time, make eight bars with drums, bass and chords, and export them | Where Phazite takes knowledge for granted | F1, F2 | |
 | 46 | A producer with years in another DAW | Take an idea of their own from the first beat to a mix, with their own plug-ins and the keymap they know | What they reach for that isn't there, or is somewhere else | F2, F11, E11 | |
 
+## With the model that hears notes
+
+Needs the internet once, and two recordings of your own: one of a single line (a voice, a bass or a lead), one of chords on a
+piano or a guitar.
+
+| # | Do | Right when | From | Checked on |
+|---|---|---|---|---|
+| MH1 | Right-click the single line's clip in the playlist, **Convert to MIDI...**, **Convert**. In the window that comes, read it, press **Accept the License**, then **Download** | It says what the model was trained on before it asks; the work goes on by itself once the model is there; the new track plays the line you sang or played, in time with it | | |
+| MH2 | Undo, and convert it again with **Sensitivity** low, then high, then with **Pitch bends** on | Low leaves the quiet notes out, high adds some that aren't there; with bends the slides are heard | | |
+| MH3 | **Convert to MIDI...** and **Detect Chords** on the chords' clip | The notes are mostly right, and the chord lane names the chords you played, where they change | | |
+| MH4 | Settings > Models: **Remove**, then **Detect Chords** again with the network off | The model's window comes back and asks for no second Accept; the download says in words what is wrong, and **Try Again** works once the network is on | | |
+
 ## With an AI (AI Control and the AI Assistant)
 
 An AI's changes go on a branch of their own ([AI Control](guide/ai-control.md), [AI Assistant](guide/ai-assistant.md)).

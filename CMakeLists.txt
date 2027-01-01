@@ -530,6 +530,8 @@ target_sources(phazite_model PRIVATE
     src/model/arrangement/AudioClipModel.h
     src/model/arrangement/AudioClips.cpp
     src/model/arrangement/AudioWork.cpp
+    src/model/arrangement/ClipAudio.cpp
+    src/model/arrangement/ClipAudio.h
     src/model/arrangement/ClipRenders.cpp
     src/model/arrangement/Clipboard.cpp
     src/model/arrangement/Clips.cpp
@@ -537,6 +539,8 @@ target_sources(phazite_model PRIVATE
     src/model/arrangement/ClipTakes.h
     src/model/arrangement/Consolidate.cpp
     src/model/arrangement/Grid.cpp
+    src/model/arrangement/HeardNotes.cpp
+    src/model/arrangement/HeardNotes.h
     src/model/arrangement/Import.cpp
     src/model/arrangement/Outlines.cpp
     src/model/arrangement/Outlines.h
@@ -712,6 +716,8 @@ target_sources(phazite_model PRIVATE
     src/model/base/internal/Visits.h
     src/model/base/internal/WholeState.h
     src/model/base/internal/XmlReader.h
+    src/model/chords/ChordDetection.cpp
+    src/model/chords/ChordDetection.h
     src/model/chords/ChordModel.cpp
     src/model/chords/ChordModel.h
     src/model/chords/ChordValues.cpp
@@ -1020,6 +1026,14 @@ target_sources(phazite_services PRIVATE
     src/services/AiTools.h
     src/services/AssistantChat.cpp
     src/services/AssistantChat.h
+    src/services/AudioToMidi.cpp
+    src/services/AudioToMidi.h
+    src/services/BasicPitch.cpp
+    src/services/BasicPitch.h
+    src/services/BasicPitchNetwork.cpp
+    src/services/BasicPitchNetwork.h
+    src/services/BasicPitchNotes.cpp
+    src/services/BasicPitchNotes.h
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
     src/services/Catalogue.cpp
@@ -1053,6 +1067,10 @@ target_sources(phazite_services PRIVATE
     src/services/ListenerNotes.h
     src/services/McpServer.cpp
     src/services/McpServer.h
+    src/services/ModelRunner.cpp
+    src/services/ModelRunner.h
+    src/services/ModelStore.cpp
+    src/services/ModelStore.h
     src/services/RecentProjects.cpp
     src/services/RecentProjects.h
     src/services/SecretStore.cpp
@@ -1136,6 +1154,9 @@ juce_add_binary_data(phazite_data
         resources/outlines/uk_garage.outline.json
         # Chord progressions (src/model/chords/Progressions.h)
         resources/progressions/progressions.json
+        # The licences and notices of the models Phazite downloads when asked (src/services/ModelStore.h)
+        resources/models/basic_pitch.license.txt
+        resources/models/basic_pitch.notice.txt
         # The example songs' notes (src/model/project/ExampleSongs.h); those of a song that someone else made and shared under
         # a free license (Exodus) are credited in resources/licenses/notices.json
         "resources/songs/Exodus.mid"
@@ -1482,7 +1503,7 @@ target_link_libraries(phazite_player
 
 target_link_libraries(phazite_services
     PUBLIC phazite_player phazite_model phazite_juce
-    PRIVATE phazite_devices phazite_text)
+    PRIVATE phazite_devices phazite_text phazite_data)
 
 # --- Precompiled headers: JUCE's module headers, read once for each library's own files rather than by every file again,
 # which took most of a full build's time (docs/building.md). Off in CI (.github/workflows/ci.yml): there the compiler cache
@@ -1825,6 +1846,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/AssistantSettings.h
     src/ui/shell/AssistantView.cpp
     src/ui/shell/AssistantView.h
+    src/ui/shell/AudioToMidiPanel.cpp
+    src/ui/shell/AudioToMidiPanel.h
     src/ui/shell/CleanUpPanel.cpp
     src/ui/shell/CleanUpPanel.h
     src/ui/shell/CommandPalette.cpp
@@ -1847,6 +1870,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/Lessons.h
     src/ui/shell/ListenerNoteNotices.cpp
     src/ui/shell/ListenerNoteNotices.h
+    src/ui/shell/ModelPanel.cpp
+    src/ui/shell/ModelPanel.h
     src/ui/shell/NewProjectPanel.cpp
     src/ui/shell/NewProjectPanel.h
     src/ui/shell/NoticeCard.cpp
@@ -2306,12 +2331,15 @@ if(PHAZITE_BUILD_TESTS)
         tests/AudioClipModelTests.cpp
         tests/AudioGlitchTests.cpp
         tests/AudioRecordingTests.cpp
+        tests/AudioToMidiTests.cpp
         tests/AudioWorkTests.cpp
         tests/AutomationFollowsClipsTests.cpp
         tests/AutomationLaneTests.cpp
         tests/AutomationModelTests.cpp
         tests/AutomationOfTheGoneTests.cpp
         tests/BackgroundJobsTests.cpp
+        tests/BasicPitchNetworkTests.cpp
+        tests/BasicPitchNotesTests.cpp
         tests/BeatRangeTests.cpp
         tests/BeatsTests.cpp
         tests/BenchmarkGates.cpp
@@ -2336,6 +2364,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ChatServer.h
         tests/ChatStreams.h
         tests/ChatSetupTests.cpp
+        tests/ChordDetectionTests.cpp
         tests/ChordLaneTests.cpp
         tests/ChordLaneValueTests.cpp
         tests/CleanUpTests.cpp
@@ -2345,6 +2374,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ClipboardTests.cpp
         tests/ClipTests.cpp
         tests/ClipWaveformTests.cpp
+        tests/ClipAudioTests.cpp
         tests/CommandGoldenTests.cpp
         tests/CommandPaletteTests.cpp
         tests/CommandTests.cpp
@@ -2436,6 +2466,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/GraphAxesTests.cpp
         tests/GraphDragTests.cpp
         tests/GraphEditingTests.cpp
+        tests/HeardNotesTests.cpp
         tests/HeldFile.cpp
         tests/HeldFile.h
         tests/HeldKeysTests.cpp
@@ -2484,6 +2515,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/MessageThreadWorkBenchmarks.cpp
         tests/MetronomeTests.cpp
         tests/ModelFuzzTests.cpp
+        tests/ModelRunnerTests.cpp
+        tests/ModelStoreTests.cpp
         tests/ModulationModelTests.cpp
         tests/ModulationValueTests.cpp
         tests/ModulationWritersTests.cpp
@@ -2678,6 +2711,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestKeyboardLayouts.h
         tests/TestLabels.cpp
         tests/TestLabels.h
+        tests/TestModels.cpp
+        tests/TestModels.h
         tests/TestPacks.h
         tests/TestPlugin.cpp
         tests/TestPlugin.h

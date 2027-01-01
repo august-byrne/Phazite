@@ -18,6 +18,7 @@
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
+#include "TestModels.h"
 #include "TestPacks.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
@@ -83,6 +84,7 @@
 #include "sandbox/core/Protocol.h"
 #include "sandbox/core/Vst3State.h"
 #include "services/AiTools.h"
+#include "services/BasicPitchNetwork.h"
 #include "services/Catalogue.h"
 #include "services/CatalogueInstalls.h"
 #include "services/ChatFormats.h"
@@ -1831,7 +1833,8 @@ TEST_CASE ("Fuzz: the settings file, and the library's facts file, are read into
                                                    &phazite::Settings::exportBitDepth, &phazite::Settings::exportBitRate,
                                                    &phazite::Settings::exportLoudnessTarget, &phazite::Settings::exportTruePeakCeiling,
                                                    &phazite::Settings::recordingCorrection, &phazite::Settings::playlistHeaderWidth,
-                                                   &phazite::Settings::pianoRollVelocityHeight, &phazite::Settings::undoSteps })
+                                                   &phazite::Settings::pianoRollVelocityHeight, &phazite::Settings::undoSteps,
+                                                   &phazite::Settings::audioToMidiSensitivity, &phazite::Settings::audioToMidiShortest })
                        {
                            const auto value = settings.get (*number);
 
@@ -3036,6 +3039,31 @@ TEST_CASE ("Fuzz: what a take wrote down before a crash, and its sound files, co
 
                    if (phazite::mendWavFile (file) != told || ! (readBytes (file) == mended))
                        return "mended twice, it changed again";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a model's file is read into Basic Pitch's network, or refused")
+{
+    // The stand-in's file, and one with a single number in each of its tables, where nearly every byte damaged is one that says
+    // what is where.
+    const auto tables = makeStandInTables();
+    auto small = tables;
+    size_t numbers = 0;
+
+    for (auto& table : small)
+    {
+        numbers += table.values.size();
+        table.sizes = { 1 };
+        table.values.resize (1);
+    }
+
+    fuzz::run ("model files", { makeModelFile (tables), makeModelFile (small) }, fuzz::Shape::bytes, 600,
+               [numbers] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (phazite::basicPitch::Network::read (input) != nullptr && input.getSize() < numbers * sizeof (float))
+                       return "a network with more numbers than the file holds";
 
                    return {};
                });

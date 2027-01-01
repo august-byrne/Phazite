@@ -23,7 +23,7 @@ built on JUCE. This page says what it aims to be, who it is for and the principl
 | A beta whose projects may not open later | Planned | Release process, roadmap step 4.5 |
 | Chord suggestions | Planned | After version 1: [chords.md](chords.md) |
 | Sound generator | Planned | Before version 1: [sound-generator.md](sound-generator.md) |
-| AI and generative features that know the project | Planned | Audio to MIDI and a check of the mix before version 1, the rest after it: [ai.md](ai.md) |
+| AI and generative features that know the project | Partly built | Audio to MIDI is built, a check of the mix comes before version 1, the rest after it: [ai.md](ai.md) |
 
 ## What Phazite aims to be
 
@@ -114,8 +114,8 @@ project's owner says that compatibility starts, there are no format versions and
 
 ## Not built
 
-- Smart, generative features in context: the sound generator, audio to MIDI and a check of the mix are Planned before
-  version 1, chord suggestions after it.
+- Smart, generative features in context: the sound generator and a check of the mix are Planned before version 1, chord
+  suggestions after it.
 - macOS and Audio Units: Planned, after version 1.
 - Layouts of the user's own: Planned without a roadmap step. Three layouts ship, and the window opens as it was left.
 - Commands chained into macros by the user, and scripts that call commands: Planned (scripting after version 1). The

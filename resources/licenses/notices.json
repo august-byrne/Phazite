@@ -263,6 +263,16 @@
             "sources": [ "external/eigen/COPYING.MPL2", "external/eigen/COPYING.BSD", "external/eigen/COPYING.APACHE" ]
         },
         {
+            "name": "Basic Pitch",
+            "version": "0.4.0",
+            "licence": "Apache-2.0",
+            "copyright": "Copyright 2022 Spotify AB",
+            "use": "How Convert to MIDI and Detect Chords run the Basic Pitch model and make notes of what it hears, written in C++ after its own code; the model itself is a separate download",
+            "url": "https://github.com/spotify/basic-pitch",
+            "file": "BasicPitch.txt",
+            "sources": [ "resources/models/basic_pitch.notice.txt", "resources/models/basic_pitch.license.txt" ]
+        },
+        {
             "name": "libebur128",
             "version": "",
             "licence": "MIT",

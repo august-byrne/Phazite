@@ -11,6 +11,8 @@
 #include "services/CrashReports.h"
 #include "services/Library.h"
 #include "services/ListenerNotes.h"
+#include "services/ModelRunner.h"
+#include "services/ModelStore.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "services/Sharing.h"
@@ -35,6 +37,9 @@ struct AppServicesOptions
     SoundPack::Discard packsDiscard {}; // for tests: what throws a removed pack away (none: the recycle bin)
     juce::File updatesFolder = Updates::getDefaultDownloadsFolder(); // where an update's installer is downloaded
     Updates::Source updateSource = Updates::getReleases();           // where updates are asked for
+
+    juce::File modelsFolder = ModelStore::getDefaultFolder(); // where the models are downloaded
+    Download::Opener modelsOpener {};                         // for tests: a stand-in for the web they download through
 
     // The catalogue's free plug-ins, installed when the user asks: the list beside the app, and where they go. Its engine is
     // the services' own.
@@ -68,6 +73,8 @@ struct AppServices
     ListenerNotes listenerNotes;   // what was written about that song there
     UsageNumbers usageNumbers;     // how Phazite is used, counted and sent to that server only once the user agreed
     CrashReports crashReports;     // where Phazite stopped, if it crashed the last time, sent there only if the user says so
+    ModelStore models;             // the models Phazite can download when the user asks
+    ModelRunner modelRunner;       // what runs them, on a thread of its own
     Library library;               // what the browser and the plug-in picker show
 
     // The library's packs as the list of sound packs grows.

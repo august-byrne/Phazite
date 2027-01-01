@@ -5,6 +5,7 @@
 #include "PluginWindow.h"
 #include "ProjectSession.h"
 #include "model/base/Progress.h"
+#include "services/AudioToMidi.h"
 #include "services/SharedVersions.h"
 #include "ui/components/LinuxWindow.h"
 #include "ui/components/WindowServices.h"
@@ -139,7 +140,7 @@ private:
     // turned off.
     std::unique_ptr<ui::Tooltips> tipsInside, tipsElsewhere;
     juce::Component::SafePointer<juce::DialogWindow> pluginListWindow, welcomeWindow, exportWindow, progressionsWindow, progressWindow,
-        cleanUpWindow, aboutWindow, updatesWindow, sharedSongsWindow, sentUsageWindow, crashWindow;
+        cleanUpWindow, aboutWindow, updatesWindow, sharedSongsWindow, sentUsageWindow, crashWindow, modelWindow, audioToMidiWindow;
     juce::Component::SafePointer<ui::SettingsPanel> settingsPanel; // in the shell's modal card while the settings show
     juce::Component::SafePointer<ui::WelcomePanel> welcomePanel;
     AiControl* aiControl = nullptr; // the app's (setAiControl())
@@ -148,6 +149,10 @@ private:
     std::unique_ptr<ui::UsageWatch> usageWatch;
     void askForUsageNumbers();                                        // the notice
     void tellOfCrashReport (const SharingServer::Outcome& ofSending); // the same
+
+    // Convert to MIDI and Detect Chords (services/AudioToMidi.h), which its progress window and its hold of the input tie to
+    // this window: gone before either is let go of.
+    std::unique_ptr<AudioToMidi> audioToMidi;
 
     // Renders and waits waiting for the one that shows to end (one at a time).
     std::deque<std::unique_ptr<ProgressItem>> progressWaiting;
@@ -192,6 +197,17 @@ private:
     // The Updates window (ui/shell/UpdatePanel.h), which looks for a newer release unless one was found already; Install and
     // Restart in it saves the project if the user wants, starts the installer, and quits.
     void showUpdates();
+
+    // A model's window (ui/shell/ModelPanel.h), by its ID in the app's ModelStore: from the settings' Models group, and from a
+    // feature whose model isn't downloaded yet, which says what to go on with once it is.
+    void showModel (const juce::String& modelID, std::function<void()> onInstalled = {});
+
+    // For the one audio clip selected: Convert to MIDI's window (ui/shell/AudioToMidiPanel.h), then the conversion; and Detect
+    // Chords, which asks nothing. Either shows the model's window first where the model isn't there.
+    std::optional<ClipID> getClipToListenTo() const;
+    void showConvertToMidi();
+    void detectChords();
+    void listenTo (ClipID, AudioToMidi::Wanted, const NoteFinding&);
     void installUpdate();
     void showUpdateState(); // the settings' icon's badge and the update command's name, as the update check is now
     juce::String shownUpdateName;

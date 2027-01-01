@@ -22,7 +22,8 @@ lane. The lane plays nothing.
 | Chords move with the song's time | Built | |
 | Parts made from the chords (chord part, bass line, arpeggio) | Declined | A weak second way to what the piano roll's tools write |
 | Chord suggestions | Planned | After v1 ([ai.md](ai.md)) |
-| Chords detected in MIDI or audio | Planned | No roadmap step |
+| Chords detected in audio: Detect Chords | Built | [ai.md](ai.md#audio-to-midi) |
+| Chords detected in MIDI | Planned | No roadmap step |
 | Notes played by hand following the chords | Planned | No roadmap step |
 | Outlines that put progressions on the lane by themselves | Declined | The user chooses the chords |
 | Progressions saved by the user | Planned | No roadmap step |
@@ -165,7 +166,7 @@ major third, lower case for a minor third), its kind ("7", "maj7", "m7b5", "sus4
 
 - Parts made from the chords, following them until edited: Declined.
 - Chord suggestions (next chord, fill a section, replace, fit my melody): Planned, after v1.
-- Chords detected in MIDI or audio: Planned.
+- Chords detected in MIDI: Planned.
 - Notes played by hand following the chords: Planned.
 - Outlines that put progressions on the lane by themselves: Declined. What a genre's songs often use is in the Genre Guide,
   to hear and choose from.

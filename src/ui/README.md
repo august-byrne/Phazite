@@ -307,4 +307,6 @@ The window's content and everything around the views.
 | `GenreGuidePanel.*` | The Genre Guide: how a genre's songs are usually built (the outlines' tempo, parts and sections) and the chord progressions common in them, to look up and hear; its two buttons hand what the user chose to the window it is in (`src/app/GenreGuideWindow.h`). |
 | `OutlineStrip.*` | A song outline's sections drawn along the song, each as wide as it is long and as tall as its energy, as the Genre Guide shows them. |
 | `AboutPanel.*` | The About window: Phazite's version, copyright and the notice its licence asks for, and every licence it ships, from the model's `src/model/engine/AppInfo.h`. |
+| `ModelPanel.*` | The window of a model Phazite can download (`services/ModelStore.h`): its size, licence and notice, what it was trained on, how it stands, and Accept the License, Download, Cancel or Try Again; and how a model stands in a sentence, for its settings' row too (`describeModelState()`); what asked for the model goes on once it is there (`onInstalled`). |
+| `AudioToMidiPanel.*` | Convert to MIDI's window: how readily a note is heard, the shortest one kept, and pitch bends or none. |
 | `UpdatePanel.*` | The Updates window, with what the menus and the settings' icon say of an update (`getUpdateCommandName()`, `isUpdateWaiting()`). |

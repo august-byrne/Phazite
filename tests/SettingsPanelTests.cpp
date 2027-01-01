@@ -869,6 +869,64 @@ TEST_CASE ("The settings keep to the tokens' sizes and fonts, in the dark theme 
     }
 }
 
+TEST_CASE ("The Models group has a row for each model, with how it stands, a button that opens its window and Remove")
+{
+    phazite::test::AppScreen screen;
+    auto& models = screen.services.models;
+    REQUIRE (models.size() > 0);
+    auto& model = models[0];
+    juce::String opened;
+    SettingsPanel::Actions actions;
+    actions.chooseKeymap = [] (const juce::String&) {};
+    actions.models = &models;
+    actions.showModel = [&opened] (const juce::String& id) { opened = id; };
+    SettingsPanel panel { screen.services.engineContext, screen.commands,          screen.keyboard,
+                          screen.session.getContext(),   screen.services.settings, actions };
+    phazite::test::TestWindow window { panel, SettingsScreen::width, SettingsScreen::height };
+    window.setVisible (true);
+    phazite::test::dispatchPendingMessages();
+
+    const auto groups = panel.getListedGroups();
+    CHECK (std::find (groups.begin(), groups.end(), SettingsPanel::models) != groups.end());
+    CHECK (phazite::ui::getGroupName (SettingsPanel::models) == "Models");
+
+    auto* row = panel.findRow (model.getInfo().name);
+    REQUIRE (row != nullptr);
+    CHECK (row->group == SettingsPanel::models);
+    CHECK (row->getDescriptionText().startsWith (model.getInfo().about));
+    CHECK (row->getDescriptionText().endsWith ("Not downloaded."));
+
+    auto* buttons = row->getControl();
+    REQUIRE (buttons != nullptr);
+    REQUIRE (buttons->getNumChildComponents() == 2);
+    auto* show = dynamic_cast<juce::Button*> (buttons->getChildComponent (0));
+    auto* remove = dynamic_cast<juce::Button*> (buttons->getChildComponent (1));
+    REQUIRE (show != nullptr);
+    REQUIRE (remove != nullptr);
+    CHECK_FALSE (remove->isEnabled());
+    CHECK (show->getButtonText() == "Download...");
+
+    show->triggerClick();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&opened] { return opened.isNotEmpty(); }));
+    CHECK (opened == model.getInfo().id);
+
+    // A file of the model's size where it goes is taken for the model (what runs it checks the rest): the next look says so,
+    // and Remove takes it away.
+    const auto file = model.getFile();
+    REQUIRE (file.file.getParentDirectory().createDirectory().wasOk());
+    {
+        juce::FileOutputStream stream (file.file);
+        REQUIRE (stream.openedOk());
+        REQUIRE (stream.writeRepeatedByte (0, (size_t) file.size));
+    }
+    model.sendChangeMessage();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([remove] { return remove->isEnabled(); }));
+    CHECK (show->getButtonText() == "Show...");
+    remove->triggerClick();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([remove] { return ! remove->isEnabled(); }));
+    CHECK_FALSE (file.file.getParentDirectory().exists());
+}
+
 TEST_CASE ("AI Control's group comes last: its switch runs its command, its tools and port set their settings, and its "
            "connection says how it stands, with Copy Setup and New Token")
 {

@@ -458,6 +458,7 @@ private:
         options.sharedSoundsFolder = smokeTestFolder.getChildFile ("Shared Songs");
         options.usageFolder = smokeTestFolder.getChildFile ("Usage Numbers");
         options.crashFolder = smokeTestFolder.getChildFile ("Crash Reports");
+        options.modelsFolder = smokeTestFolder.getChildFile ("Models"); // not user text: a folder's name
         options.pluginInstalls.folder = smokeTestFolder.getChildFile ("Plug-ins");
         return options;
     }

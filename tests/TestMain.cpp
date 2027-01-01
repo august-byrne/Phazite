@@ -21,6 +21,7 @@
 #include "player/engine/EngineContext.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "services/AudioToMidi.h"
 #include "services/Download.h"
 #include "services/JuceMainThread.h"
 #include "services/Library.h"
@@ -147,7 +148,7 @@ bool waitForThreadsLeftToEnd()
     const auto left = []
     {
         return phazite::Library::getWalksUnderWay() + phazite::Library::endListingsLeftBehind()
-               + phazite::MissingAudioCheck::getChecksUnderWay();
+               + phazite::MissingAudioCheck::getChecksUnderWay() + phazite::AudioToMidi::getReadersUnderWay();
     };
 
     if (phazite::test::runTimersUntil ([&left] { return left() == 0; }))
@@ -155,7 +156,8 @@ bool waitForThreadsLeftToEnd()
 
     std::fprintf (
         stderr,
-        "%d of the library's walks and listings left behind and the missing files' checks were still under way as the tests ended.\n",
+        "%d of the library's walks and listings left behind, the missing files' checks and the readers of clips to convert were still "
+        "under way as the tests ended.\n",
         left());
     std::fflush (stderr);
     return false;

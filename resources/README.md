@@ -9,6 +9,7 @@ The data files Phazite is built with. Most are compiled into the program as `Pha
 | `outlines/*.outline.json` | Song outlines, one a genre: how fast its songs are, what their beat, bass, chords and sounds are, which chord progressions are common in it (their genres, and the IDs of the most typical ones), and a song's sections with their usual lengths, an energy level and a tip each. Every file named so here is one, listed in `CMakeLists.txt`. | Compiled in |
 | `progressions/progressions.json` | The chord progressions, each with its genres in the order of how typical it is of them. | Compiled in |
 | `songs/*.mid` | The example songs' notes, a track for each part; those of a song that someone else made and shared with its notice beside it (`songs/<name>.txt`). | Compiled in |
+| `models/*.txt` | The licences and notices of the models Phazite downloads when asked (`src/services/ModelStore.cpp`), shown before the download and put beside the model. The models themselves are never here. | Compiled in |
 | `icons/lucide/` | Lucide's icons, with their licence (`LICENSE`). | Compiled in |
 | `logo/phazite.svg` | Phazite's logo, its own drawing, from which CMake also makes the app's icon as it configures. | Compiled in |
 | `licenses/notices.json` | The one list of the notices of the code and fonts from others that Phazite is built with; compiled in for the About box too. | Compiled in |

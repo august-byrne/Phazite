@@ -21,6 +21,7 @@ Phazite is licensed under the GNU Affero General Public License, version 3 or (a
 | [Inter](https://github.com/rsms/inter) 4.1 (in `resources/fonts/Inter`) | SIL Open Font License 1.1 | The UI font; shipped as separate files with its license text and copyright notice (`OFL.txt`, also `licenses/Inter.txt`), not compiled in |
 | [Newsreader](https://github.com/productiontype/Newsreader) 1.003 (in `resources/fonts/Newsreader`; its 16 pt optical size in Medium, `fonts/static/ttf/Newsreader16pt-Medium.ttf` in its repository at commit `cfcb4f7a`, unmodified) | SIL Open Font License 1.1 (no Reserved Font Name; "Newsreader" is a registered trademark of Production Systems SAS, its `trademarks.md` says) | The serif, for where Phazite speaks to you rather than shows a control: an empty song's title (`ui::LookAndFeel::getVoiceTitleFont()`); shipped as separate files with its license text and copyright notice (`OFL.txt`, also `licenses/Newsreader.txt`), not compiled in |
 | [Lucide](https://lucide.dev) 1.55.0 icons (in `resources/icons/lucide`) | ISC; the parts that come from Feather: MIT | The icons, compiled in; the license ships next to the app (`licenses/Lucide.txt`) |
+| [Basic Pitch](https://github.com/spotify/basic-pitch) 0.4.0 (Spotify; at `fa5997af`) | Apache-2.0 | How its network is worked out (`src/services/BasicPitchNetwork.cpp`, written in C++ from the steps its model file lists), the windows it runs in (`src/services/BasicPitch.cpp`) and how notes are made of what it hears (`src/services/BasicPitchNotes.cpp`), both ported from its Python and changed where those files say so, compiled in; its license and NOTICE ship next to the app (`licenses/BasicPitch.txt`, from `resources/models/`). The model, which holds what the network learned, is a separate download (below) |
 | [libebur128](https://github.com/jiixyj/libebur128) | MIT | The loudness meter (`src/engine/nodes/LoudnessMeter.cpp`, compiled in) follows its K-weighting filters' analogue parameters and its gating histogram of 0.1 LU bins; its notice ships next to the app (`licenses/libebur128.txt`, from `resources/licenses/`) |
 | [Visual Studio Code](https://github.com/microsoft/vscode) (Code - OSS): its 2026 Dark and 2026 Light themes and its Modern UI | MIT | The dark and light themes' colours and the window's sizes, corners and spacings (the text sizes are Phazite's own since 2026-12-12; `src/ui/theme/DesignTokens.h`; where each comes from: [vscode-look.md](vscode-look.md)), taken as values, no code; its notice ships next to the app (`licenses/VSCode.txt`, from `resources/licenses/`; the app names it "Code - OSS", keeping VS Code's name out of it) |
 | [Phazite Sounds](https://github.com/august-byrne/phazite-sounds): drums, 808s, loops, effects and foley, from VCSL, Virtuosity Drums, Big Rusty Drums, body_percussion, FreePats, Sonic Pi, EatMe and Kenney, and Phazite's own synthesis | CC0 1.0 (public domain) | The browser's free sounds, usable in any song without credit. Not part of Phazite: a separate download from their own repository, which Phazite fetches only when asked. Their `sources.json` says where each came from |
@@ -72,5 +73,13 @@ the pack):
 | Ganjo | itsclipping | https://github.com/sfzinstruments/ganjo |
 
 Phazite's own packs, Phazite Sounds and Phazite Grand Piano, are CC0 1.0 too, and released from their own repository.
+
+The models Phazite runs on the user's computer (`src/services/ModelStore.cpp`) are offered the same way. A model's window
+shows its licence, its notice and what it was trained on, the user accepts the licence before the download, and the licence
+and notice are saved beside the model:
+
+| Model | Maker | License | For |
+|---|---|---|---|
+| [Basic Pitch](https://github.com/spotify/basic-pitch) 0.4.0 (`nmp.onnx`) | Spotify | Apache-2.0 | Notes from audio |
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media Technologies GmbH. Phazite shows neither's logo ([design section 22](design.md#22-privacy-licences-and-trademarks)). Visual Studio Code is a trademark of Microsoft Corporation; Phazite isn't affiliated with or endorsed by Microsoft, and its themes don't carry VS Code's name.

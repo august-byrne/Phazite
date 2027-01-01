@@ -37,6 +37,8 @@ namespace
     static_assert (Settings::recordingCorrection.range.contains (Settings::recordingCorrection.defaultValue));
     static_assert (Settings::playlistHeaderWidth.range.contains (Settings::playlistHeaderWidth.defaultValue));
     static_assert (Settings::undoSteps.range.contains (Settings::undoSteps.defaultValue));
+    static_assert (Settings::audioToMidiSensitivity.range.contains (Settings::audioToMidiSensitivity.defaultValue));
+    static_assert (Settings::audioToMidiShortest.range.contains (Settings::audioToMidiShortest.defaultValue));
 } // namespace
 
 Settings::Settings (juce::PropertiesFile* propertiesFile)

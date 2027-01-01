@@ -9,8 +9,8 @@
 ; - Phazite's projects (.phazite) open in Phazite, and DAWproject files (.dawproject) offer it in Open With, to import them.
 ; - Phazite's update check runs it with /SILENT /relaunch=1 as Phazite closes (src/services/Updates.cpp): it waits for
 ;   Phazite to have closed, installs, and opens Phazite again.
-; - The uninstaller takes away the app, its shortcuts and its file associations. Projects, presets, Phazite Sounds and the
-;   settings stay where they are (Documents\Phazite, %APPDATA%\Phazite).
+; - The uninstaller takes away the app, its shortcuts and its file associations. Projects, presets, Phazite Sounds, the
+;   models downloaded and the settings stay where they are (Documents\Phazite, %APPDATA%\Phazite).
 
 #ifndef AppVersion
   #error Build the installer through CMake: cmake --build --preset windows-release --target installer
