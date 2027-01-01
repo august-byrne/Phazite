@@ -927,6 +927,9 @@ void ExportPanel::resized()
 
     area.removeFromTop (Space::s);
 
+    if (isSharing())
+        area.setTop (shareForm->getBottom() + Space::s); // whose rows reach further down than a file's
+
     if (progressBar.isVisible())
     {
         progressBar.setBounds (area.removeFromTop (controlHeight));

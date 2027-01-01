@@ -26,6 +26,7 @@
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/ShareForm.h"
 #include "ui/shell/SharedSongsPanel.h"
+#include "ui/theme/DesignTokens.h"
 
 #include <algorithm>
 #include <functional>
@@ -416,6 +417,12 @@ TEST_CASE ("The Export window shares the song as a link, which it copies, shows 
     CHECK (w.panel->getCloseButton().getButtonText() == "Close");
     phazite::test::checkChildrenApart (*w.panel);
     phazite::test::checkChildrenApart (form);
+
+    // What is said of it stands under its row, apart from it.
+    const auto labels = phazite::test::findAll<juce::Label> (*w.panel);
+    const auto said = std::ranges::find (labels, w.panel->getStatus(), [] (const juce::Label* label) { return label->getText(); });
+    REQUIRE (said != labels.end());
+    CHECK ((*said)->getY() >= w.panel->getLocalArea (&form, form.getLinkField().getBounds()).getBottom() + phazite::ui::Space::s);
     phazite::test::checkPaints (*w.panel, "the export window with a link");
     w.click (form.getOpenButton());
     CHECK (w.opened == juce::StringArray { page });
