@@ -23,6 +23,8 @@ as the share link does ([the sharing page](design/sharing.md#its-stems)).
   each has its part of what the master does to all of them.
 - **A note written while one stem is heard alone** says which, "Bar 17 · Bass", and a click on it in the song selects
   that stem's track.
+- **The piano roll shows the clip that starts at the playhead** when a track is selected, no longer the one before it that
+  ends there.
 
 ## The Genre Guide, 2026-12-31
 

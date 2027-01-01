@@ -109,6 +109,12 @@ TEST_CASE ("The piano roll's clips and notes by ID, in song beats")
     // A track's clip at the playhead or nearest it; none on a track without MIDI clips.
     CHECK (phazite::getMidiClipNearest (context, song.a, beat (20.0)) == song.clip);
     CHECK (phazite::getMidiClipNearest (context, song.b, beat (2.0)) == song.otherClip);
+
+    // Where one ends and the next starts, as at a bar the playhead snapped to, the one that plays from there.
+    const auto next = phazite::insertMidiClip (song.getSong(), song.a, { beat (8.0), beat (12.0) }, nullptr);
+    CHECK (phazite::getMidiClipNearest (context, song.a, beat (8.0)) == next);
+    CHECK (phazite::getMidiClipNearest (context, song.a, beat (7.9)) == song.clip);
+    CHECK (phazite::getMidiClipNearest (context, song.a, beat (12.0)) == next);
     CHECK (phazite::canHoldNotes (context, song.a));
     CHECK_FALSE (phazite::hasAudioClips (context, song.a));
 

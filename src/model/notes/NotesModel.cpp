@@ -103,9 +103,11 @@ std::optional<ClipID> getMidiClipNearest (const ProjectContext& context, TrackID
             continue;
 
         const auto range = getClipRange (clip);
-        const auto distance = range.contains (beat)
-                                  ? 0.0
-                                  : std::min (std::abs ((range.getStart() - beat).inBeats()), std::abs ((range.getEnd() - beat).inBeats()));
+
+        if (range.contains (beat))
+            return clip.id; // not one before it that ends there, which is as near
+
+        const auto distance = std::min (std::abs ((range.getStart() - beat).inBeats()), std::abs ((range.getEnd() - beat).inBeats()));
 
         if (distance < nearestDistance)
         {
