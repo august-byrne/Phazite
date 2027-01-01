@@ -173,6 +173,9 @@ const std::vector<std::pair<juce::String, juce::String>>& getCommandsNotRun()
             { "version.hear", "changes no song: it plays a version's bounce in the song's place (VersionsHearingTests.cpp)" },
             { "version.deleteBounce", "changes no song: it deletes a version's bounce (VersionsHearingTests.cpp)" },
             { "version.exportDawProject", "changes no song: it writes a file into the Renders folder (DawProjectTests.cpp)" },
+            { "mix.check", "changes no song: it renders it to measure its mix (MixCheckTests.cpp)" },
+            { "mix.startCheck", "mix.check, as an AI starts it (MixCheckTests.cpp)" },
+            { "mix.getCheck", "changes no song: it reads what the last mix check found (MixCheckTests.cpp)" },
         };
 
         list.emplace_back ("ai.letContinue", "enabled only while the user has stopped AI apps, and it changes no song; "
@@ -1205,6 +1208,7 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
         { "view.project", showsView },
         { "view.versions", showsView },
         { "view.assistant", showsView },
+        { "view.mixCheck", showsView },
         { "transport.addTimeSignatureChange", opensField }, // the list of them at the transport bar (TopBarTests.cpp)
         { "version.pickBranch", opensField },
         { "version.renameBranch", history },

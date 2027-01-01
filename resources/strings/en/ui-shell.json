@@ -168,6 +168,11 @@
         "description": "Shows the AI Assistant in the left panel, where a model of your choice, on this computer or a provider's, changes the song as you ask or answers about it; or hides the panel if it shows it.",
         "synonyms": "chat, ai, assistant, ask, prompt, model, llm, copilot, sidebar"
       },
+      "mixCheck": {
+        "name": "Mix Check",
+        "description": "Shows the likely problems of the mix in the left panel, as the last check found them; or hides the panel if it shows them.",
+        "synonyms": "check mix, problems, mastering, loudness, clipping, mono, phase, analyze, sidebar"
+      },
       "devices": {
         "name": "Devices",
         "description": "Shows the selected track's devices, its instrument and its effects, or hides them if they are showing.",
@@ -313,6 +318,7 @@
       "versionsSaveAVersion": "Versions: save a version of the song as it is now, see what changed since, and go back. Click again to hide the left panel",
       "assistantAskAModel": "AI Assistant: ask a model of your choice for changes to the song, or about it. Click again to hide the left panel",
       "projectWhatTheSong": "Project: what the song holds, its notes, the audio files it plays and its plug-ins, with any that are missing or crashed. Click again to hide the left panel",
+      "mixCheckLikelyProblems": "Mix Check: likely problems of the mix, such as clipping or two tracks in each other's way, and the bars they are at. Click again to hide the left panel",
       "browserSoundsInstruments": "Browser: sounds, instruments, effects and presets. Click again to hide the left panel",
       "settingsAudioMidiKeys": "Settings: audio, MIDI, keys, themes and the other settings",
       "anUpdateIsWaiting": "an update is waiting"

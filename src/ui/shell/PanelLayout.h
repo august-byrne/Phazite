@@ -32,18 +32,20 @@ enum class Panel
 };
 
 // What the left panel shows: the browser, what the project holds (its notes, audio files and plug-ins), the project's
-// versions (docs/design/versions.md) or the AI Assistant (docs/design/ai.md), in that order down the activity bar.
+// versions (docs/design/versions.md), the AI Assistant (docs/design/ai.md) or the check of the mix (docs/design/mixer.md), in
+// that order down the activity bar.
 enum class LeftView
 {
     browser,
     project,
     versions,
-    assistant
+    assistant,
+    mixCheck
 };
 
-inline constexpr std::array leftViews { LeftView::browser, LeftView::project, LeftView::versions, LeftView::assistant };
+inline constexpr std::array leftViews { LeftView::browser, LeftView::project, LeftView::versions, LeftView::assistant, LeftView::mixCheck };
 
-// How the settings name a view of the left panel ("browser", "project", "versions", "assistant"), and back.
+// How the settings name a view of the left panel ("browser", "project", "versions", "assistant", "mixCheck"), and back.
 juce::String getLeftViewKey (LeftView);
 std::optional<LeftView> findLeftViewByKey (const juce::String&);
 
@@ -95,7 +97,7 @@ public:
     void pickLeftView (LeftView, bool inOwnWindow);
 
     // The sizes the dividers were dragged to, kept while panels hide and show: the side panels' widths, in pixels (the left
-    // panel's the same for both its views), and the share of the centre the editor dock takes under the song's views.
+    // panel's the same for all its views), and the share of the centre the editor dock takes under the song's views.
     int leftWidth = Shell::leftPanelWidth, inspectorWidth = Shell::inspectorWidth;
     double editorShare = Shell::editorShare;
 

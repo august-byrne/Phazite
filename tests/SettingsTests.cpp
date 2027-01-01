@@ -61,6 +61,7 @@ TEST_CASE ("Settings have their defaults, and are stored as plain values")
     CHECK (settings.get (Settings::browserPreviewVolume, 0.7) == doctest::Approx (0.7));
     CHECK (settings.get (Settings::browserOpenness).isEmpty());
     CHECK (settings.get (Settings::exportFormat) == "wav");
+    CHECK (settings.get (Settings::mixCheckTarget) == "streaming");
     CHECK (settings.get (Settings::exportSampleRate) == doctest::Approx (44100.0));
     CHECK (settings.get (Settings::exportBitDepth) == doctest::Approx (24.0));
     CHECK (settings.get (Settings::exportBitRate) == doctest::Approx (320.0));

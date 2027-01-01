@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/OfflineRender.h"
+#include "devices/core/Processor.h"
 #include "engine/audio/AudioFile.h"
 #include "engine/core/Engine.h"
 #include "internal/PlaybackSession.h"
@@ -7,8 +8,13 @@
 #include "player/plugins/internal/SandboxedProcessor.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <functional>
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <utility>
+#include <vector>
 
 #include <PhaziteText/model-project.h>
 #include <PhaziteText/player-playback.h>
@@ -54,6 +60,41 @@ namespace
                                                            .withBitsPerSample (32)
                                                            .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
     }
+
+    // A channel heard by itself (OfflineRender::Job::hearChannels), without its first samples, as many as its devices'
+    // latency makes it late: the engine leaves out as many of the whole song's as that one is late (Engine::beginRender()).
+    // What isn't sound (a device gone wrong) is silence, as it is in the whole song: a meter's filters would keep it.
+    class ChannelListener final : public engine::StripListener
+    {
+    public:
+        ChannelListener (std::function<void (const float* const*, int)> toTell, int latency, int blockSize)
+            : told (std::move (toTell)),
+              late (latency)
+        {
+            for (auto& side : sound)
+                side.resize ((std::size_t) blockSize);
+        }
+
+        void hear (const float* const* channels, int numSamples) noexcept override
+        {
+            const auto skipped = std::min (late, numSamples);
+            late -= skipped;
+
+            if (skipped == numSamples)
+                return;
+
+            for (std::size_t side = 0; side < sound.size(); ++side)
+                std::transform (channels[side] + skipped, channels[side] + numSamples, sound[side].begin(), devices::soundOf);
+
+            const float* const sides[] { sound[0].data(), sound[1].data() };
+            told (sides, numSamples - skipped);
+        }
+
+    private:
+        const std::function<void (const float* const*, int)> told;
+        int late;
+        std::array<std::vector<float>, 2> sound {}; // room for a block of each side
+    };
 } // namespace
 
 OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendered whenRendered, Finished whenFinished)
@@ -148,6 +189,7 @@ void OfflineRender::compile (size_t index)
         before.plugins.clear();
         before.heard.clear();
         before.plan = nullptr;
+        before.listeners.clear();
         before.player = nullptr;
     }
 
@@ -156,8 +198,14 @@ void OfflineRender::compile (size_t index)
     compiled.plan = compiled.player->compile (setup.sampleRate, setup.blockSize, std::nullopt, compiled.job.of);
     compiled.pluginTailSeconds = getLongestTail (*compiled.plan, true);
 
-    for (const auto& strip : compiled.plan->strips)
+    for (auto& strip : compiled.plan->strips)
     {
+        if (const auto toTell = compiled.job.hearChannels.find (strip.id); toTell != compiled.job.hearChannels.end())
+        {
+            compiled.listeners.push_back (std::make_unique<ChannelListener> (toTell->second, strip.latency, setup.blockSize));
+            strip.listener = compiled.listeners.back().get();
+        }
+
         for (const auto& device : strip.devices)
         {
             if (auto* plugin = dynamic_cast<SandboxedProcessor*> (&device.node->getRunner().getProcessor()))
@@ -313,9 +361,11 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
         if (plugin->getInstance().hasCrashed())
             return juce::Result::fail (words::renders::pluginCrashed (plugin->getInstance().getDescription().name));
 
-    auto writer = makeFloatWriter (job.file, setup.sampleRate);
+    // A job that is only heard writes nothing; any other without a file fails, as one whose file can't be made does.
+    const auto writes = job.hear == nullptr || job.file != juce::File();
+    auto writer = writes ? makeFloatWriter (job.file, setup.sampleRate) : nullptr;
 
-    if (writer == nullptr)
+    if (writes && writer == nullptr)
         return failed;
 
     // From the song's time it starts at: its samples from there are what it counts.
@@ -368,10 +418,13 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
     std::int64_t done = 0;
     engine.beginRender();
 
-    const auto write = [&writer, &meter, &done] (const juce::AudioBuffer<float>& audio, int length)
+    const auto write = [&writer, &meter, &done, &job] (const juce::AudioBuffer<float>& audio, int length)
     {
-        if (! writer->writeFromAudioSampleBuffer (audio, 0, length))
+        if (writer != nullptr && ! writer->writeFromAudioSampleBuffer (audio, 0, length))
             return false;
+
+        if (job.hear != nullptr)
+            job.hear (audio, length);
 
         meter.process (audio.getArrayOfReadPointers(), 2, length);
         done += length;

@@ -4,6 +4,7 @@
 #include "internal/DawProjectExport.h"
 #include "internal/Export.h"
 #include "model/base/Progress.h"
+#include "player/mixer/internal/MixCheck.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/PluginHost.h"
@@ -65,6 +66,9 @@ ContextPlayer::~ContextPlayer()
 
 void ContextPlayer::setSong (Song* song)
 {
+    if (mixCheck != nullptr)
+        mixCheck->forget(); // of the song before, and what a render on its way would bring
+
     session = nullptr;
 
     if (song == nullptr)
@@ -78,6 +82,14 @@ void ContextPlayer::setSong (Song* song)
 std::vector<PluginIdentity> ContextPlayer::getKnownPlugins() const
 {
     return host.getPluginHost().getIdentities();
+}
+
+MixCheck& ContextPlayer::getMixCheck (const ProjectContext& context)
+{
+    if (mixCheck == nullptr)
+        mixCheck = std::make_shared<MixCheck> (context);
+
+    return *mixCheck;
 }
 
 bool ContextPlayer::isGiven (const Song& song) const

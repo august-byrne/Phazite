@@ -171,6 +171,9 @@ after start:
   transport.play: on "Play"
   transport.stop: on "Stop"
   transport.setLoop: on "Set Loop"
+  mix.check: off "Check Mix"
+  mix.startCheck: on "Start Mix Check"
+  mix.getCheck: on "Get Mix Check"
   ai.stopEditing: off "Stop AI Editing"
   ai.letContinue: off "Let AI Apps Continue"
   ai.undo: on "Undo AI Steps"
@@ -731,6 +734,7 @@ after add a MIDI clip on One, with two notes:
   edit.cut: on "Cut Clip"
   edit.copy: on "Copy Clip"
   clip.consolidate: on "Consolidate"
+  mix.check: on "Check Mix"
   version.exportDawProject: on "Export as DAWproject..."
   selected: clip on One at 0.000
 after edit.mute:
@@ -1410,6 +1414,7 @@ after track.arm:
 after transport.record:
   transport.record: on, ticked "Record"
   transport.recordAgain: on "Record Again"
+  mix.check: off "Check Mix"
   version.switchBranch: off "Switch to the Selected Branch"
   version.compare: off "A/B Compare"
   version.bounce: off "Bounce"
@@ -1428,6 +1433,7 @@ after transport.record:
   track.bounceInPlace: on "Bounce in Place"
   transport.record: on "Record"
   transport.recordAgain: off "Record Again"
+  mix.check: on "Check Mix"
   version.switchBranch: on "Switch to the Selected Branch"
   version.compare: on "A/B Compare"
   version.bounce: on "Bounce"

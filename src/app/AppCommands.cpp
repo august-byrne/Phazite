@@ -18,6 +18,7 @@
 #include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/mixer/Freezing.h"
+#include "player/mixer/MixCheckModel.h"
 #include "player/transport/internal/Capture.h"
 #include "player/transport/internal/CountIn.h"
 #include "player/transport/internal/Playback.h"
@@ -51,6 +52,7 @@ void addSongCommands (CommandRegistry& registry, ProjectContext& context, Engine
     addRecordingCommands (registry, selection, getAudioIO (engine));
     addCaptureCommands (registry, selection);
     addScriptCommands (registry, context, presets); // they take arguments, and people's lists skip them
+    addMixCheckCommands (registry, context, host);  // Check Mix, and an assistant's two
     addAssistantCommands (registry, context);       // Stop AI Editing
 }
 } // namespace phazite

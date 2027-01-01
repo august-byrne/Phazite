@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The column of icons along the window's left edge, as VS Code's activity bar (docs/design/versions.md: The activity
 // bar): one for each of the left panel's views, the browser, the project (what the song holds: ui/project/ProjectView.h),
-// the versions and the AI Assistant (AssistantView.h), and at its foot, as VS Code's Manage, the settings, whose menu holds
-// the settings' commands, and whose badge says an update waits (an account's icon joins it with the first thing an account
-// does: docs/design/window.md). It is always there: while the left panel is hidden, while another panel fills the window and
-// in full screen. A click on the icon of the view the left panel shows hides the panel; on another, or while the panel is
-// hidden, it shows that view there (the view.browser, view.project, view.versions and view.assistant commands,
-// ShellLayout's). The view that shows is marked, and while the song has changes since its branch's last version, a badge on
-// the Versions icon counts them.
+// the versions, the AI Assistant (AssistantView.h) and the check of the mix (ui/mixer/MixCheckView.h), and at its foot, as
+// VS Code's Manage, the settings, whose menu holds the settings' commands, and whose badge says an update waits (an account's
+// icon joins it with the first thing an account does: docs/design/window.md). It is always there: while the left panel is
+// hidden, while another panel fills the window and in full screen. A click on the icon of the view the left panel shows hides
+// the panel; on another, or while the panel is hidden, it shows that view there (the view.browser, view.project,
+// view.versions, view.assistant and view.mixCheck commands, ShellLayout's). The view that shows is marked, and while the song
+// has changes since its branch's last version, a badge on the Versions icon counts them.
 #pragma once
 
 #include "PanelLayout.h"
@@ -58,7 +58,7 @@ private:
 
     CommandBridge& commands;
     ProjectContext& context;
-    std::unique_ptr<Item> browserItem, projectItem, versionsItem, assistantItem;
+    std::unique_ptr<Item> browserItem, projectItem, versionsItem, assistantItem, mixCheckItem;
     std::unique_ptr<FootItem> settingsItem;
 
     Item& getItem (LeftView) const;

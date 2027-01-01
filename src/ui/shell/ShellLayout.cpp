@@ -106,11 +106,13 @@ struct ShellLayout::PanelWindow : public FramedWindow<juce::DocumentWindow>,
 };
 
 //==============================================================================
-LeftPanel::LeftPanel (juce::Component& browser, juce::Component& project, juce::Component& versions, juce::Component& assistant)
+LeftPanel::LeftPanel (juce::Component& browser, juce::Component& project, juce::Component& versions, juce::Component& assistant,
+                      juce::Component& mixCheck)
     : browserView (browser),
       projectView (project),
       versionsView (versions),
-      assistantView (assistant)
+      assistantView (assistant),
+      mixCheckView (mixCheck)
 {
     setTitle (words::shellLayout::titles::leftPanel);
 
@@ -134,6 +136,8 @@ juce::Component& LeftPanel::getView (LeftView view) const noexcept
             return versionsView;
         case LeftView::assistant:
             return assistantView;
+        case LeftView::mixCheck:
+            return mixCheckView;
         case LeftView::browser:
         default:
             return browserView;
@@ -852,6 +856,9 @@ void ShellLayout::addLeftViewCommands (CommandRegistry& registry)
 
     addViewCommand (registry, "view.assistant", words::commands::view::assistant::name, words::commands::view::assistant::description,
                     phazite::splitSynonyms (words::commands::view::assistant::synonyms), [this] { showLeftView (LeftView::assistant); });
+
+    addViewCommand (registry, "view.mixCheck", words::commands::view::mixCheck::name, words::commands::view::mixCheck::description,
+                    phazite::splitSynonyms (words::commands::view::mixCheck::synonyms), [this] { showLeftView (LeftView::mixCheck); });
 }
 
 void ShellLayout::addPanelCommands (CommandRegistry& registry, ProjectContext& context)

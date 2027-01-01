@@ -597,6 +597,9 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
 
     state.getChannel().process (channels, 2, numSamples, faderAutomation, keepsBeforeMute ? beforeMute : nullptr);
 
+    if (strip.listener != nullptr)
+        strip.listener->hear (channels, numSamples);
+
     // What comes out of it at each tap, into the tap's ring, for the paths from there, which read it once this pass is
     // done (each waits for it): once, however many paths read it.
     for (const auto& tap : strip.taps)

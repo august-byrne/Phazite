@@ -34,7 +34,7 @@ The song as Phazite's engine plays it.
 | `internal/SongPlayerParts.h` | What the song player's own `.cpp` files share, and what each of them has. |
 | `internal/PlaybackSession.h` | Each open song's session, which the project context's player makes for it, and `getSession()`, which finds a context's: it gives the engine the song again as it changes, or as the files it plays do (`Song::PlayedFilesListener`), owns the song's plug-in instances and its recorder, plays the transport, takes live MIDI and guide notes into it, and keeps the take it records. With `renderWithOwnEngine()`, the song rendered offline, which the session lends its plug-ins to while it plays them. |
 | `internal/SessionPlaying.h` | A session as editing sees it: the song's `Playing` (`src/model/base/internal/Playing.h`) while its session lives. |
-| `internal/OfflineRender.h` | The song or a part of it played offline on a thread of its own, for an export, a freeze or a bounce, each job (an export's stem) compiled on the message thread as its turn comes, once the clips' renders it plays are made on its own thread; the sound files it plays let go of what it has played. |
+| `internal/OfflineRender.h` | The song or a part of it played offline on a thread of its own, for an export, a freeze, a bounce or a mix check (whose job is heard, its tracks by themselves too, and writes no file), each job (an export's stem) compiled on the message thread as its turn comes, once the clips' renders it plays are made on its own thread; the sound files it plays let go of what it has played. |
 | `internal/AutomationWriter.h` | The automation written by hand while the engine plays, in touch, latch and write: the song's `AutomationPasses` (`src/model/base/internal/AutomationPasses.h`) while its session lives. |
 
 ## devices/
@@ -69,6 +69,8 @@ The engine as the app and the UI reach it, and what Phazite opens around it.
 | `PlayedLevels.h` | What the mixer's meters show while the song plays: each channel's level, as a level source, and the time its devices take, the master's level and loudness, and the delay compensation. |
 | `Freezing.h` | Freezing and bouncing a track in place, and consolidating clips, each a render the progress window shows (`src/model/base/Progress.h`). |
 | `LevelSource.h`, `internal/LevelSource.h` | `phazite::LevelSource`, what a meter shows: one of Phazite's engine's meters. |
+| `MixCheckModel.h` | Check Mix: likely problems of the song's mix, each with its tracks, bars and words, found by a render the progress window shows; Show Me, Dismiss and the target of loudness; and its commands, an AI's two among them (`MixCheckCommands.cpp`). |
+| `internal/MixCheck.h` | Its insides: the thresholds, each with its reason, and the rules, plain functions of what was measured (`MixCheckRules.cpp`); the render, which hears the mix and each track beside it, and what the open project keeps of the latest check (`MixCheck.cpp`). |
 
 ## modulation/
 
@@ -101,7 +103,7 @@ Plug-ins hosted in helper processes, the only way Phazite hosts them.
 | `internal/StemMastering.h` | The sound the master gives the song, in each of its stems, so that together they are the song ([docs/design/sharing.md](../../docs/design/sharing.md)). |
 | `SharedSong.h`, `internal/SharedSong.h` | What a share link says of a song besides its sound ([docs/design/sharing.md](../../docs/design/sharing.md)): its title, its version, where its bars are, its sections, its waveform and its stems; and what a link takes. |
 | `internal/DawProjectExport.h` | A song's export as a DAWproject, as a job with its progress: its bounces rendered, then the zip written. It alone of the DAWproject's parts needs what plays the song. |
-| `internal/ContextPlayer.h` | The engine context's player: the open song's playback session, made as the context takes the song and gone as it lets go of it. |
+| `internal/ContextPlayer.h` | The engine context's player: the open song's playback session, made as the context takes the song and gone as it lets go of it; and the latest check of the song's mix. |
 
 ## transport/
 

@@ -22,9 +22,10 @@ AI Control is off until you turn it on: **Settings > AI Control**.
 - **AI Control** switches it on and off.
 - **Tools:** **Small** offers the app 37 tools, a list short enough for local models: reading the song, adding and
   changing tracks, devices, presets, clips, notes and sections, the tempo and the key, play and stop, making drum sounds
-  in the Sound Generator, and undoing its own steps. **Full** has 55, for a large model: it adds solo, grouping and
+  in the Sound Generator, and undoing its own steps. **Full** has 57, for a large model: it adds solo, grouping and
   moving tracks, containers, splitting and trimming clips, fades and the other settings of an audio clip, moving and
-  laying out sections, and the loop. Changing it ends the apps' sessions, so that they ask again which tools there are.
+  laying out sections, the loop, and checking the mix for likely problems. Changing it ends the apps' sessions, so that
+  they ask again which tools there are.
 - **Port:** 4830 unless another program uses it. A new port makes a new token.
 - **Copy Setup** puts what the app needs on the clipboard: Phazite's address and a token. **New Token** makes another,
   and the apps you gave the old one can no longer connect.

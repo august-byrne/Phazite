@@ -14,6 +14,7 @@
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
 #include "ui/mixer/Inspector.h"
+#include "ui/mixer/MixCheckView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/Playlist.h"
@@ -99,6 +100,7 @@ TEST_CASE ("Every view of the window paints, in each theme, over a song with som
         paint (screen.showView<phazite::ui::ProjectView> ("view.project"), "the project");
         paint (screen.showView<phazite::ui::VersionsView> ("view.versions"), "source control");
         paint (screen.showView<phazite::ui::AssistantView> ("view.assistant"), "the AI Assistant");
+        paint (screen.showView<phazite::ui::MixCheckView> ("view.mixCheck"), "mix check");
 
         // Each of Phazite's own devices in the Devices view, its editor beside the column.
         for (const auto device : devices)

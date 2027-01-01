@@ -315,6 +315,8 @@ target_sources(phazite_devices PRIVATE
     src/devices/drums/MeasuredHits.cpp
     src/devices/drums/MeasuredHits.h
     src/devices/dsp/AlignedShaper.h
+    src/devices/dsp/BandPowers.cpp
+    src/devices/dsp/BandPowers.h
     src/devices/dsp/ClearedSamples.h
     src/devices/dsp/CombFilter.cpp
     src/devices/dsp/CombFilter.h
@@ -430,6 +432,8 @@ target_sources(phazite_devices PRIVATE
 add_library(phazite_engine STATIC)
 
 target_sources(phazite_engine PRIVATE
+    src/engine/analysis/MixMeter.cpp
+    src/engine/analysis/MixMeter.h
     src/engine/audio/AudioFile.cpp
     src/engine/audio/AudioFile.h
     src/engine/audio/AudioRegion.cpp
@@ -951,9 +955,14 @@ target_sources(phazite_player PRIVATE
     src/player/mixer/Freezing.h
     src/player/mixer/LevelSource.cpp
     src/player/mixer/LevelSource.h
+    src/player/mixer/MixCheck.cpp
+    src/player/mixer/MixCheckCommands.cpp
+    src/player/mixer/MixCheckModel.h
+    src/player/mixer/MixCheckRules.cpp
     src/player/mixer/PlayedLevels.cpp
     src/player/mixer/PlayedLevels.h
     src/player/mixer/internal/LevelSource.h
+    src/player/mixer/internal/MixCheck.h
     src/player/modulation/PlayedModulators.cpp
     src/player/modulation/PlayedModulators.h
     src/player/playback/AutomationWriter.cpp
@@ -1213,6 +1222,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/layout-dashboard.svg
         resources/icons/lucide/library.svg
         resources/icons/lucide/link.svg
+        resources/icons/lucide/list-checks.svg
         resources/icons/lucide/list-x.svg
         resources/icons/lucide/locate-fixed.svg
         resources/icons/lucide/magnet.svg
@@ -1792,6 +1802,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/mixer/InspectorTrackPage.h
     src/ui/mixer/MasterStrip.cpp
     src/ui/mixer/MasterStrip.h
+    src/ui/mixer/MixCheckView.cpp
+    src/ui/mixer/MixCheckView.h
     src/ui/mixer/MixerView.cpp
     src/ui/mixer/MixerView.h
     src/ui/mixer/ModulatorSlots.cpp
@@ -2535,6 +2547,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/ModulationValueTests.cpp
         tests/ModulationWritersTests.cpp
         tests/ModulationUiTests.cpp
+        tests/MixCheckTests.cpp
+        tests/MixCheckViewTests.cpp
+        tests/MixMeterTests.cpp
         tests/MixerModelTests.cpp
         tests/MixerTests.cpp
         tests/MixerViewTests.cpp

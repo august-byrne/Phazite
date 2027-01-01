@@ -97,6 +97,10 @@ VersionHistory* getVersionHistory (const ProjectContext&);
 AssistantEdits& getAssistantEdits (const ProjectContext&);
 void tellAssistantChanged (const ProjectContext&);
 
+// The listeners told that the check of the open song's mix changed (Listener::mixCheckChanged()), at once: the player's,
+// which holds it.
+void tellMixCheckChanged (const ProjectContext&);
+
 // The song open now, or none: ProjectSession's (and tests'), which its project owns, and which outlives its being open
 // here. Nothing of the previous song stays selected, and the clipboard is empty. Then tells the listeners.
 void setSong (ProjectContext&, Song*);

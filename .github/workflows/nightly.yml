@@ -6,6 +6,8 @@
 # - the benchmark gates (tests/BenchmarkGates.cpp): each device's cost against a fixed reference workload, and the engine
 #   and the model with 100 tracks against 10, from windows-profile (an optimised build with symbols), against bounds
 #   stored in the test;
+# - Check Mix on the example songs, which its thresholds are tuned on, as they come and spoiled (tests/ExampleSongTests.cpp),
+#   from the same build;
 # - every test file under MSVC's AddressSanitizer (windows-asan);
 # - clang-tidy over every file of Phazite's own (CI's clang-tidy jobs run it over what a push changed).
 # Jobs are set up as CI's (.github/workflows/ci.yml): actions pinned to full commit hashes, read-only permissions, the
@@ -281,6 +283,13 @@ jobs:
           echo "::add-matcher::.github/problem-matchers/tests.json"
           build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe --test-suite=benchmark-gate --no-skip --duration=true
           if ($LASTEXITCODE -ne 0) { throw "The benchmark gates failed." }
+
+      - name: Check Mix on the example songs
+        if: ${{ !cancelled() }}
+        run: |
+          echo "::add-matcher::.github/problem-matchers/tests.json"
+          build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe --test-suite=mix-check-songs --no-skip --duration=true
+          if ($LASTEXITCODE -ne 0) { throw "Check Mix found something else in the example songs than it should." }
 
       - name: Benchmarks (for the log)
         if: ${{ !cancelled() }}

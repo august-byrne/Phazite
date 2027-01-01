@@ -5,11 +5,13 @@
 // a folder written whole or not at all. What an MP3 holds, and how it is read, is in Mp3FileTests.cpp.
 #include "ButtonIntentWalk.h"
 #include "TestClips.h"
+#include "TestDevices.h"
 #include "TestEngine.h"
 #include "TestSong.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "devices/delay/Delay.h"
+#include "devices/dynamics/Limiter.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -19,6 +21,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/OfflineRender.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/playback/internal/SongPlayer.h"
@@ -27,11 +30,15 @@
 #include "services/Settings.h"
 #include "ui/shell/ExportPanel.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -689,6 +696,98 @@ TEST_CASE ("Stems export as MP3s too, each the sound its WAV file has, lined up"
         INFO (report.stems[i].getFileName().toStdString());
         CHECK (getDifference (wavs.stems[i], report.stems[i]) < -40.0);
     }
+}
+
+TEST_CASE ("A render hears a song's channels beside the whole song, each as a render of it alone plays it")
+{
+    phazite::test::TestSong s;
+    const auto addTone = [&s] (phazite::TrackID track, const juce::String& name, double frequency)
+    {
+        const auto file = phazite::test::writeSound (s.getSoundsFolder().getChildFile (name + ".wav"), 1.5, frequency, 0.2f);
+        REQUIRE (s.addAudioClip (track, file, 0.0).isValid());
+    };
+
+    // A track that its limiter's look-ahead makes late, one in a bus with an effect of its own, one turned down, and one whose
+    // device plays what is no number at first, which is silence here as there.
+    const auto late = s.firstTrack, inBus = s.addTrack ("In a Bus"), quiet = s.addTrack ("Quiet"), wrong = s.addTrack ("Wrong");
+    addTone (late, "Late", 220.0);
+    addTone (inBus, "In a Bus", 330.0);
+    addTone (quiet, "Quiet", 550.0);
+    addTone (wrong, "Wrong", 770.0);
+    s.addEffect (late, phazite::devices::Limiter::typeID);
+    const auto bus = s.addBus ("Bus", { inBus });
+    s.addEffect (bus, phazite::devices::Delay::typeID);
+    s.setVolume (quiet, -6.0f);
+    s.setPan (quiet, 0.5f);
+    s.waitForClipRenders();
+
+    auto& song = *phazite::findSong (s.context);
+    auto& session = *phazite::findSession (song);
+    phazite::test::addTestDevice (song, wrong, phazite::test::TestPoison::typeID);
+    const auto render = [&song, &session] (const phazite::OfflineRender::Job& job)
+    {
+        phazite::OfflineRender::Setup setup;
+        setup.session = &session;
+        setup.makePlayer = [&song, &session] { return std::make_unique<phazite::SongPlayer> (song, &session.getPlugins()); };
+        setup.clipsOf = &song;
+        setup.numThreads = 4;
+        std::atomic<bool> ended { false };
+        auto result = juce::Result::ok();
+        const phazite::OfflineRender running (setup, { job }, nullptr,
+                                              [&ended, &result] (const juce::Result& r)
+                                              {
+                                                  result = r;
+                                                  ended = true;
+                                              });
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&ended] { return ended.load(); }));
+        CHECK (result.wasOk());
+    };
+
+    using Sound = std::vector<float>; // the two channels' samples in turn
+    const auto keep = [] (Sound& sound, const float* const* channels, int numSamples)
+    {
+        for (int i = 0; i < numSamples; ++i)
+            sound.insert (sound.end(), { channels[0][i], channels[1][i] });
+    };
+
+    std::map<std::int64_t, Sound> heard;
+    phazite::OfflineRender::Job whole;
+    whole.endSeconds = 2.0;
+    whole.hear = [] (const juce::AudioBuffer<float>&, int) {};
+
+    for (const auto channel : { late, inBus, quiet, wrong, bus })
+    {
+        auto& sound = heard[(std::int64_t) channel.getRaw()];
+        whole.hearChannels[(std::int64_t) channel.getRaw()] = [&sound, keep] (const float* const* channels, int numSamples)
+        { keep (sound, channels, numSamples); };
+    }
+
+    render (whole);
+
+    for (const auto channel : { late, inBus, quiet, wrong, bus })
+    {
+        CAPTURE (channel.getRaw());
+        Sound alone;
+        phazite::OfflineRender::Job job;
+        job.endSeconds = 2.0;
+        job.of = phazite::SongPlayer::RenderOf { (std::int64_t) channel.getRaw() };
+        job.hear = [&alone, keep] (const juce::AudioBuffer<float>& audio, int numSamples)
+        { keep (alone, audio.getArrayOfReadPointers(), numSamples); };
+        render (job);
+
+        // To the last bit; and on past the end, as the engine plays whole blocks.
+        const auto& beside = heard[(std::int64_t) channel.getRaw()];
+        REQUIRE (alone.size() == 2 * 96000);
+        REQUIRE (beside.size() >= alone.size());
+        CHECK (std::equal (alone.begin(), alone.end(), beside.begin()));
+        CHECK (*std::max_element (alone.begin(), alone.end()) > 0.05f);
+    }
+
+    // The limiter's track does play late, so that its first samples were left out.
+    phazite::SongPlayer player (song, &session.getPlugins());
+    const auto plan = player.compile (48000.0, 512, std::nullopt);
+    CHECK (std::any_of (plan->strips.begin(), plan->strips.end(), [late] (const phazite::engine::Plan::Strip& strip)
+                        { return strip.id == (std::int64_t) late.getRaw() && strip.latency > 0; }));
 }
 
 TEST_CASE ("An export of stems compiles each stem as its turn comes, not every one before the first starts")

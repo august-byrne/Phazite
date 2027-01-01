@@ -20,6 +20,21 @@
         "description": "Joins the selected clips on each track, or what lies in the selected time range, into one clip: a MIDI clip of their notes, or one audio file of what the audio clips play, before the track's effects.",
         "synonyms": "join, glue, merge clips, combine, render clips, flatten clips"
       }
+    },
+    "mix": {
+      "check": {
+        "name": "Check Mix",
+        "description": "Listens through the song and lists likely problems of the mix, each with its tracks and bars: clipping, loudness, what goes in mono, lows that cancel, parts that crowd each other. It never changes the song.",
+        "synonyms": "analyze, mix check, loudness, lufs, clipping, true peak, phase, polarity, mono, mastering, problems, harsh, muddy"
+      },
+      "startCheck": {
+        "name": "Start Mix Check",
+        "description": "Starts checking the mix for likely problems and returns at once: the song is rendered in the background, with its progress shown to the user, which can take a minute or more. Read its progress and then its results with mix_get_check. It never changes the song. Refused while the song plays or records."
+      },
+      "getCheck": {
+        "name": "Get Mix Check",
+        "description": "Reads the latest mix check: its stage, which is unchecked, running, checked or failed, its progress from 0 to 1, whether the song still sounds as it was checked (current), the mix's loudness in LUFS, the user's target, its loudness range in LU, its true peak in dBTP, and its problems: each one's kind, words, tracks by ID (none for the whole mix), bars counted from 1 (none for the whole song), start and length in beats, why it might matter and whether the user dismissed it. After mix_start_check, a check that isn't running and is unchecked or not current was cancelled by the user, or the song changed after it."
+      }
     }
   },
   "renders_note": "Why a track can't be frozen or bounced: {{track}} is the track, {{channel}} the first of the channels that play into it or send to it, and the count how many do.",
@@ -61,5 +76,60 @@
   "steps": {
     "bounceInPlace": "Bounce in Place",
     "consolidate": "Consolidate"
+  },
+  "mixCheck_note": "Check Mix: what it says of a mix, in plain words, in the Mix Check view.",
+  "mixCheck": {
+    "checking": "Checking the mix",
+    "checking_note": "The title of its progress, with Cancel.",
+    "nothingToCheck": "There is nothing in the song to check yet.",
+    "notWhilePlaying": "The song is playing: a mix check would stop it. Ask the user to stop it first.",
+    "notWhilePlaying_note": "This and the two after it are said to an AI that asked for a check, which knows a command by its tool's name (mix_get_check).",
+    "alreadyRunning": "A mix check is running already: read it with mix_get_check.",
+    "busy": "Phazite is busy: try again in a moment.",
+    "problems_note": "What is wrong, short enough for a row of a narrow list; the tracks and the bars stand beside it. {{level}} is an amount with its unit (\"1.2 dB\").",
+    "problems": {
+      "clipping": "Clips: {{level}} over full scale",
+      "truePeak": "True peak over {{ceiling}}: {{level}}",
+      "tooLoud": "{{loudness}}: louder than the target, {{target}}",
+      "tooQuiet": "{{loudness}}: quieter than the target, {{target}}",
+      "wideRange": "Very wide loudness range: {{level}}",
+      "narrowRange": "Almost no loudness range: {{level}}",
+      "mono": "Loses {{level}} in mono",
+      "lowsCancel": "Lows out of phase: {{level}} lost",
+      "crowdedLows": "Crowd the same lows",
+      "crowdedMids": "Crowd the same mids",
+      "harsh": "Harsh between 2 and 5 kHz",
+      "wideBass": "Wide bass",
+      "silent": "Can't be heard at all",
+      "farQuieter": "{{level}} quieter than the mix"
+    },
+    "reasons_note": "Why each might matter, one line under it, with what may help where one thing does.",
+    "reasons": {
+      "clipping": "What is over full scale is cut off in most files and by every speaker, and sounds distorted.",
+      "truePeak": "Between its samples the sound can pass full scale once it is made an MP3 or AAC, and distort.",
+      "tooLoud": "A service that plays songs at the target turns this one down, so being louder gains nothing.",
+      "tooQuiet": "Beside songs at the target this one sounds weak where nothing turns it up.",
+      "wideRange": "The quiet parts may be lost in a car or on a phone.",
+      "narrowRange": "With no quieter part to stand out from, the loud ones may not feel loud.",
+      "mono": "Phones, smart speakers and many clubs play in mono, where the two sides take each other away.",
+      "lowsCancel": "They push the speaker opposite ways, so the low end sounds thin: try flipping the polarity of one.",
+      "crowdedLows": "As loud as each other at the same pitches, they blur into one: turn one down, cut it there or duck it.",
+      "crowdedMids": "As loud as each other at the same pitches, they hide each other: turn one down, pan them apart or move one up.",
+      "harsh": "The ear is most sensitive there, so a loud listener tires of it fast.",
+      "wideBass": "Lows at the sides get weaker in mono and pull the bass off center.",
+      "silent": "Its clips play but nothing comes out: check its instrument, its files and its volume.",
+      "silentMix_note": "Of a whole mix that can't be heard at all.",
+      "silentMix": "Nothing of the song comes out: check which tracks are muted, and the master's volume.",
+      "farQuieter": "The other tracks likely cover it whole: turn it up, or leave it out."
+    },
+    "places_note": "Where a problem is: its bars, counted from 1, and its tracks. {{runs}} is a list of bars and runs of them (\"5 to 8, 13 and 20\").",
+    "places": {
+      "bar": "Bar {{number}}",
+      "bars": "Bars {{runs}}",
+      "more_one": "{{count}} more place",
+      "more_other": "{{count}} more places",
+      "wholeSong": "Whole song",
+      "wholeMix": "The whole mix"
+    }
   }
 }

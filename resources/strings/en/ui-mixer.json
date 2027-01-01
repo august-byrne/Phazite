@@ -532,5 +532,43 @@
       "title": "Highest peak",
       "tooltip": "The highest peak since the song started playing. Click to start again"
     }
+  },
+  "mixCheckView_note": "The Mix Check view in the left panel: Check Mix, the loudness the mix is held against, its figures, and the likely problems found, a row each, whose words are the player's (player-mixer, mixCheck).",
+  "mixCheckView": {
+    "title": "Mix Check",
+    "check": "Check Mix",
+    "checkTip": "Listens through the whole song and lists what is likely wrong in the mix. It changes nothing in the song",
+    "target": "Loudness target",
+    "targetTip": "Where the song is headed: its loudness is held against what that place asks for",
+    "targets_note": "The choices of the target. {{loudness}} is a loudness with its unit (\"-14 LUFS\").",
+    "targets": {
+      "streaming": "Streaming, {{loudness}}",
+      "broadcast": "Broadcast, {{loudness}}",
+      "loud": "Loud release or club, {{loudness}}",
+      "none": "No loudness target"
+    },
+    "figures_note": "The mix's own figures, in small type over the problems: its loudness, how far its quiet and loud parts lie apart, and its true peak, each with its unit.",
+    "figures": "{{loudness}}, range {{range}}, true peak {{peak}}",
+    "figuresWithoutRange": "{{loudness}}, true peak {{peak}}",
+    "unchecked": "Check the mix to see what is likely wrong in it, and at which bars.",
+    "running": "Checking the mix...",
+    "clean": "No likely problems found.",
+    "restDismissed": "No other problems found.",
+    "changedSince": "The song has changed since this check.",
+    "where_note": "The tracks a problem is about and its bars: \"Kick and Bass: Bars 5 to 8\".",
+    "where": "{{tracks}}: {{bars}}",
+    "rowDescription_note": "What a screen reader says of a row after its problem: {{place}} is the text over this one, {{why}} the row's last line.",
+    "rowDescription": "{{place}}. {{why}}",
+    "showMe": "Show Me",
+    "showMeTitle_note": "What a screen reader says of a row's button, {{problem}} being the row's own words (\"Loses 9.0 dB in mono\").",
+    "showMeTitle": "Show Me: {{problem}}",
+    "showMeTip": "Selects the tracks and these bars in the playlist, and puts the playhead at their start",
+    "dismiss": "Dismiss",
+    "dismissTitle": "Dismiss: {{problem}}",
+    "dismissTip": "Hides this problem on these tracks, in later checks too, until the project is closed",
+    "dismissed_one": "{{count}} problem dismissed",
+    "dismissed_other": "{{count}} problems dismissed",
+    "bringBack": "Bring Back",
+    "bringBackTip": "Shows the dismissed problems again"
   }
 }

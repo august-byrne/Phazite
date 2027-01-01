@@ -593,7 +593,7 @@ namespace
         { ui::Icon::ghost, "ghost" }, { ui::Icon::volume, "volume" }, { ui::Icon::maximizePanel, "maximizePanel" },
         { ui::Icon::restorePanels, "restorePanels" },
         { ui::Icon::library, "library" }, { ui::Icon::project, "project" }, { ui::Icon::history, "history" },
-        { ui::Icon::assistant, "assistant" },
+        { ui::Icon::assistant, "assistant" }, { ui::Icon::mixCheck, "mixCheck" },
         { ui::Icon::settings, "settings" }, { ui::Icon::reload, "reload" }, { ui::Icon::check, "check" }, { ui::Icon::branch, "branch" },
         { ui::Icon::moreActions, "moreActions" }, { ui::Icon::song, "song" }, { ui::Icon::send, "send" }, { ui::Icon::menu, "menu" },
         { ui::Icon::undo, "undo" }, { ui::Icon::redo, "redo" }, { ui::Icon::layout, "layout" },

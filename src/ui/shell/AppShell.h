@@ -33,6 +33,7 @@
 #include "ui/input/TextFieldRelease.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
+#include "ui/mixer/MixCheckView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/ClipWaveform.h"
@@ -209,9 +210,10 @@ private:
     VersionsView versionsView;
     AssistantChat assistantChat;
     AssistantView assistantView;
+    MixCheckView mixCheckView;
 
     // The left panel: one of its views, as the activity bar picks.
-    LeftPanel leftPanel { browser, projectView, versionsView, assistantView };
+    LeftPanel leftPanel { browser, projectView, versionsView, assistantView, mixCheckView };
     Playlist playlist;
     Inspector inspector;
     PianoRoll pianoRoll;

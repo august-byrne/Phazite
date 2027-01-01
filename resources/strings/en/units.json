@@ -5,6 +5,8 @@
   "truePeakTyped": "db",
   "loudness": "{{value}} LUFS",
   "loudnessTyped": "lkfs, lu",
+  "loudnessUnits": "{{value}} LU",
+  "loudnessUnits_note": "A difference in loudness, in loudness units: a mix's loudness range (\"6.2 LU\").",
   "hertz": "{{value}} Hz",
   "kilohertz": "{{value}} kHz",
   "kilohertzTyped": "k",

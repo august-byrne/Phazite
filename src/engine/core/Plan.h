@@ -235,6 +235,10 @@ struct Plan
         // among the plan's (getModulatorsHeard()).
         bool playsAlone = false;
         int heardFrom = 0, heardCount = 0;
+
+        // What hears it, in a render that asks for it (OfflineRender::Job::hearChannels), kept by who asked for as long as the
+        // plan plays; none live.
+        StripListener* listener = nullptr;
     };
 
     // In the order they play, by depth: first those that take nothing in, then those that take in only those (the strips

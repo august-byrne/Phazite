@@ -70,8 +70,9 @@ first and taken once it was measured ([decisions.md](design/decisions.md), "Engi
 stage's other steps that add to the model, which write through them.
 
 Added on 2026-12-25 (the owner's decision): four features that were drafted on 2026-12-24, which had been left for after
-1.0. The Amp, which plays captures of real amps, audio to MIDI with the chords of a sound, and the Sound Generator, which
-makes drum sounds, are built. A check of the mix follows. Each is in the [changelog](changelog.md).
+1.0. They are the Amp, which plays captures of real amps, audio to MIDI with the chords of a sound, the Sound Generator,
+which makes drum sounds, and Check Mix, which lists the likely problems of a mix. All four are built, each in the
+[changelog](changelog.md).
 
 ### Stage 1. Safe: the bugs that lose work or sound
 
@@ -237,7 +238,7 @@ One line each; the rows, with what is built today, are in [open-questions.md](op
 
 | Decision | Needed before |
 |---|---|
-| What the activity bar holds beyond its four views | S5.14 |
+| What the activity bar holds beyond its five views | S5.14 |
 | A certificate, or an open-source signing program | 4.3 |
 | The limit on a source file's size | S5.15 |
 | Which milestones move before or after the beta, and at which of them an alpha comes with a program to download: the owner will move them (2026-12-21) | The alpha |

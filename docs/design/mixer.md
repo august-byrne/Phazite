@@ -27,6 +27,7 @@ It is for routing, for mixing, and for seeing what matters in every channel's so
 | Sidechain picker inside the device; Duck Under | Built | |
 | Constant-power pan | Built | |
 | Loudness meter on the master (LUFS, true peak) | Built | |
+| Check Mix: likely problems of the mix, at their bars | Built | |
 
 ## Where it is
 
@@ -305,8 +306,66 @@ short-term and momentary loudness and the true peak. A click on them starts the 
 again. The engine measures it by EBU R128 on the audio thread, the true peak by ITU-R BS.1770's filter. It measures the
 master's effects, before the master volume.
 
+## Check Mix
+
+Check Mix (File menu, the command search, and the Mix Check view's button) lists what is likely wrong in a mix, in plain
+words, at the bars where it is. It changes nothing in the song, and no trained model is in it: each problem is a rule with
+a threshold, named with its reason in `src/player/mixer/internal/MixCheck.h`. Where in doubt, each lets a mix pass, as a
+check that cries wolf is not run twice. The thresholds are tuned on the three example songs, whose mixes were approved by
+ear: it finds nothing in them, and finds what a test then spoils them with, a sub as loud as the kick's hits, a bass whose
+sides cancel, a lead 40 dB down (`tests/ExampleSongTests.cpp`, each night).
+
+**How it listens.** It stops the song and renders it once, off the audio thread as an export does, with its progress and
+Cancel. It hears the mix, and beside it each track as it leaves its fader. Each bar is cut into windows of at most 0.1 s, and
+only a few numbers of each window are kept, never the sound, so that a long song of many tracks fits in memory. Windows end
+at bar lines, so that a problem is at a bar, not across two. A song of 14 tracks and four minutes takes 20 s on a PC with 8
+cores (2027-01-01).
+
+| Problem | Found where |
+| --- | --- |
+| Clipping | A sample of the mix passes 0 dBFS by 0.05 dB. Names the track that peaks highest there |
+| True peak | The mix passes -1 dBTP (EBU R 128's ceiling) without clipping |
+| Loudness | The whole mix is outside the target chosen |
+| Loudness range | Over 20 LU; or under 2 LU, in a song of a minute or more |
+| Mono | Above 120 Hz, a track loses 6 dB or more when its sides are added up, or the mix 4.5 dB, in a section (8 bars at a time in a song without sections). Sides with nothing in common lose 3 dB, which is a wide sound and no problem |
+| Lows out of phase | Two tracks' lows together lose 3 dB or more of what they have apart |
+| Crowded lows, crowded mids | Half of what one track holds in a band sounds while another is within 3 dB of it there, for three bars running; each is a quarter of the band or more, and the band a tenth of the mix. In the mids, only in the same place: not panned apart, nor one wide and one in the middle. The 5 pairs over the most bars |
+| Harshness | 2 to 5 kHz as strong as everything from 120 Hz up to it |
+| Wide bass | The sides of the lows are within 6 dB of their middle, for three bars running |
+| Silent track, silent mix | A track's clips play, or the whole mix does, and its peak never passes -70 dBFS |
+| Far quieter track | 30 LU under the tracks together where it is loudest, and over 20 dB under them at its own pitches too, where a record's crackle is heard |
+
+**The kick and the bass** are found by what they play, not by their names: any two tracks whose sound below 120 Hz is within
+10 dB of the loudest there, in the bars whose lows are within 10 dB of the song's loudest. A track named "808" may be either,
+and one named "Track 3" may be a kick. The two are held against each other window by window, as a kick and a bass that is
+ducked under it are as loud as each other over a bar, and hardly meet.
+
+**Left out on purpose:** a muted track, one a solo silences, or one with no output, heard only through its sends; the silence
+of a track others listen to through a sidechain (a ghost kick), of one that sends before its fader, of a drum pad's own track
+and of a drum sampler whose pads have tracks of their own; what a bass loses in mono above 120 Hz, which its wide lows say
+already; and a track against the one it plays through. Two tracks are named once for the same bars: for lows that cancel,
+then for lows they crowd, then for the mids.
+
+**The target** is chosen in the view and kept in the settings: Streaming (-14 LUFS, within 2, what Spotify turns songs to),
+Broadcast (-23, within 1, EBU R 128), Loud release or club (-9, within 2, which no standard sets), or none. It is apart from
+Export's, as a mix is checked for one place while its export is made for another. Another target holds the results
+against it at once, without another check.
+
+**The results** show in the Mix Check view of the left panel ([window.md](window.md#left-panel)), beside the song they are
+about: the mix's loudness, range and true peak, then a row for each problem with its tracks, its bars and one line on why it
+might matter. **Show Me** selects the tracks and the bars, puts the playhead at their start and shows the playlist there.
+**Dismiss** hides the problem on those tracks, in later checks too, until the project is closed; the view says how many are
+dismissed and brings them back. A clean song says so. Once the song sounds otherwise, the view says that it has changed since
+the check; the results stay, to be worked through. A track renamed, colored, armed or frozen sounds as it did. While a take
+is recorded, Show Me waits: the playhead and the selected track are the take's.
+
+An AI reads the same results ([ai.md](ai.md#what-an-ai-can-do-and-where-it-goes)).
+
 ## Decisions
 
+- Check Mix's results are in the left panel, not a dialog, as Show Me goes to a place in the song and the list has to stay
+  for the next one.
+- A dismissal is not saved with the project: it is one listener's opinion of one mix, and the song may change under it.
 - A strip shows what is worth seeing on every channel at once, and nothing else (2026-12-22): the mixer sums up every
   track, the Devices view and the inspector have the detail of one. It had grown to hold everything a channel has, so that
   the few things that differ between channels were hard to find among those that don't.
@@ -356,3 +415,5 @@ master's effects, before the master volume.
   compensation).
 - `src/model/mixer/internal/Mixer.h`, `Buses.h`, `Sidechain.h`, `SoundLoops.h`: the song's side.
 - `src/engine/nodes/Channel.h` (fader curve, pan, mute, meter), `Strip.h`, `LoudnessMeter.h`.
+- Check Mix: `src/engine/analysis/MixMeter.h` (what is measured), `src/player/mixer/MixCheckModel.h`,
+  `internal/MixCheck.h` (the rules and their thresholds), `src/ui/mixer/MixCheckView.h`.

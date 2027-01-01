@@ -30,6 +30,7 @@
 #include "ui/browser/Browser.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
+#include "ui/mixer/MixCheckView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/Playlist.h"
@@ -156,6 +157,7 @@ TEST_CASE ("Every button in the window says what it is for, or that it is a tab,
     walk (screen.showView<phazite::ui::ProjectView> ("view.project"), "project");
     walk (screen.showView<phazite::ui::VersionsView> ("view.versions"), "source control");
     walk (screen.showView<phazite::ui::AssistantView> ("view.assistant"), "the AI Assistant");
+    walk (screen.showView<phazite::ui::MixCheckView> ("view.mixCheck"), "mix check");
 
     // Every device's editor, and each of its tabs in turn (a page, a part, a band), which can make what it shows.
     for (const auto device : devices)

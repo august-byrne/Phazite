@@ -170,6 +170,9 @@ key.set
 transport.play
 transport.stop
 transport.setLoop
+mix.check | plugin-states
+mix.startCheck | plugin-states
+mix.getCheck
 ai.stopEditing
 ai.letContinue
 ai.undo
@@ -216,6 +219,7 @@ view.browser
 view.project
 view.versions
 view.assistant
+view.mixCheck
 version.pickBranch
 version.renameBranch
 version.mergeBranch

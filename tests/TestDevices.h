@@ -2,7 +2,8 @@
 // Devices made for tests, which songs hold and Phazite's engine plays as its own (registered as such:
 // model/base/internal/Devices.h): an effect (a gain), an instrument that plays the velocity of the note it holds, one
 // that plays its frequency as a level (on a logarithmic travel), an effect with latency and a mix (a delay), an effect
-// of any latency, an effect that plays its sidechain, one that takes a share of the time, and one that calls a test.
+// of any latency, an effect that plays its sidechain, one that takes a share of the time, one that calls a test, and one
+// gone wrong.
 #pragma once
 
 #include "TestDeviceValues.h"
@@ -17,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -394,6 +396,34 @@ struct TestHook final : devices::Processor
     }
 };
 
+// A device gone wrong: what it plays is no number until the song has played this many samples, blocks of 512 whole, and the
+// sound that came in from then on.
+struct TestPoison final : devices::Processor
+{
+    static constexpr const char* typeID = "phaziteTestPoison";
+    static constexpr devices::DeviceInfo info { .typeID = typeID,
+                                                .name = "Test Poison",
+                                                .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument };
+    static constexpr int numBad = 8 * 512;
+
+    void prepare (double, int) override {}
+    void reset() override { played = 0; }
+
+    devices::Played process (const devices::ProcessContext& block) override
+    {
+        if (played < numBad)
+            for (int channel = 0; channel < block.numChannels; ++channel)
+                std::fill_n (block.channels[channel], block.numSamples, std::numeric_limits<float>::quiet_NaN());
+
+        played += block.numSamples;
+        return devices::neverRests;
+    }
+
+private:
+    int played = 0;
+};
+
 // Registers them as devices songs can hold, once.
 inline void registerTestDevices()
 {
@@ -410,6 +440,7 @@ inline void registerTestDevices()
         add (TestLatency::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<TestLatency>(); });
         add (TestPlace::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<TestPlace>(); });
         add (TestHook::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<TestHook>(); });
+        add (TestPoison::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<TestPoison>(); });
         return true;
     }();
 }

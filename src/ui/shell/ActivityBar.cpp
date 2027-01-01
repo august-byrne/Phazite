@@ -27,6 +27,8 @@ juce::String getLeftViewName (LeftView view)
             return words::commands::view::versions::name;
         case LeftView::assistant:
             return words::commands::view::assistant::name;
+        case LeftView::mixCheck:
+            return words::commands::view::mixCheck::name;
         case LeftView::browser:
         default:
             return words::commands::view::browser::name;
@@ -118,6 +120,7 @@ public:
         const auto about = view == LeftView::assistant  ? juce::String (words::activityBar::texts::assistantAskAModel)
                            : view == LeftView::versions ? juce::String (words::activityBar::texts::versionsSaveAVersion)
                            : view == LeftView::project  ? juce::String (words::activityBar::texts::projectWhatTheSong)
+                           : view == LeftView::mixCheck ? juce::String (words::activityBar::texts::mixCheckLikelyProblems)
                                                         : juce::String (words::activityBar::texts::browserSoundsInstruments);
         setTooltip (withShortcut (commands, about, getLeftViewCommandID (view)));
     }
@@ -187,6 +190,7 @@ ActivityBar::ActivityBar (CommandBridge& bridge, ProjectContext& projectContext)
       projectItem (std::make_unique<Item> (bridge, LeftView::project, Icon::project)),
       versionsItem (std::make_unique<Item> (bridge, LeftView::versions, Icon::history)),
       assistantItem (std::make_unique<Item> (bridge, LeftView::assistant, Icon::assistant)),
+      mixCheckItem (std::make_unique<Item> (bridge, LeftView::mixCheck, Icon::mixCheck)),
       settingsItem (std::make_unique<FootItem> (juce::String(), Icon::settings)) // named after its command (refreshTooltips())
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
@@ -196,7 +200,7 @@ ActivityBar::ActivityBar (CommandBridge& bridge, ProjectContext& projectContext)
     { makeSettingsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (settingsItem.get())); };
 
     for (auto* item : std::initializer_list<juce::Component*> { browserItem.get(), projectItem.get(), versionsItem.get(),
-                                                                assistantItem.get(), settingsItem.get() })
+                                                                assistantItem.get(), mixCheckItem.get(), settingsItem.get() })
         addAndMakeVisible (item);
 
     refreshTooltips();
@@ -219,6 +223,8 @@ ActivityBar::Item& ActivityBar::getItem (LeftView view) const
             return *versionsItem;
         case LeftView::assistant:
             return *assistantItem;
+        case LeftView::mixCheck:
+            return *mixCheckItem;
         case LeftView::browser:
         default:
             return *browserItem;
