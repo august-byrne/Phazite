@@ -51,7 +51,11 @@ juce::PropertiesFile::Options Settings::getFileOptions()
     juce::PropertiesFile::Options options;
     options.applicationName = appName;
     options.filenameSuffix = "settings";
+#if JUCE_LINUX || JUCE_BSD
+    options.folderName = getLocalFolder().getRelativePathFrom (juce::File ("~")); // as JUCE takes it from the home folder there
+#else
     options.folderName = appName;
+#endif
     options.osxLibrarySubFolder = "Application Support"; // not user text: macOS's folder
     options.storageFormat = juce::PropertiesFile::storeAsXML;
     options.millisecondsBeforeSaving = 2000;

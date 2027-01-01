@@ -250,8 +250,8 @@ public:
     static juce::PropertiesFile::Options getFileOptions();
     static juce::File getFolder();
 
-    // The folder for what stays on this computer, as it can be large or is of no use on another. It isn't that of the settings,
-    // which on Windows go along to a network's other computers.
+    // The folder for what stays on this computer, as it can be large or is of no use on another. On Windows it isn't that of
+    // the settings, which go along to a network's other computers there.
     static juce::File getLocalFolder();
 
     bool get (const BoolSetting&) const;

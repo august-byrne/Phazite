@@ -21,6 +21,8 @@ Asked for by the owner.
   offers both too, and the form for a bug report takes a version that was downloaded.
 - **The archive for Linux was tried on four more systems:** Debian 13, Ubuntu 26.04, Fedora 45 and Arch Linux. On one that is
   too old it says what is missing and installs nothing.
+- **Phazite's settings on Linux are in `~/.config/Phazite`,** with the rest of what it keeps there. They were in a folder
+  called Phazite in the home folder itself, among the user's own.
 
 ## The Genre Guide, 2026-12-31
 
