@@ -17,6 +17,7 @@
 #include "devices/amp/RateMatch.h"
 #include "devices/delay/Delay.h"
 #include "devices/reverb/ImpulseResponse.h"
+#include "engine/nodes/DeviceRunner.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/commands/internal/Undo.h"
@@ -360,6 +361,52 @@ TEST_CASE ("Live, the Amp's captures are made off the audio thread, silent until
     auto passed = noise;
     playAmp (*device, values, passed, usualBlock, false);
     CHECK (probe::getLargestDifference (passed, noise) == 0.0);
+}
+
+TEST_CASE ("An Amp that rests in the silence before its capture is made plays through it as the first sound comes")
+{
+    const auto values = withValues ({});
+    auto made = makeAmp (values, std::make_shared<const phazite::test::TestCapture> ([] (double now, double) { return 0.5 * now; }, rate));
+    auto& device = *made;
+    phazite::engine::DeviceRunner runner (Amp::info, std::move (made));
+    runner.prepare (rate, usualBlock);
+    phazite::engine::DeviceRunner::Block block;
+    block.values = values;
+
+    const auto play = [&] (probe::Sound sound)
+    {
+        for (int from = 0; from < sound.getNumSamples(); from += usualBlock)
+            runner.process (sound, from, usualBlock, block);
+
+        return sound;
+    };
+
+    // Silence for longer than it takes to rest: it isn't asked to play any more.
+    play (probe::makeSilence (400 * usualBlock));
+    const auto worked = runner.getBlocksWorked();
+    play (probe::makeSilence (usualBlock));
+    REQUIRE (runner.getBlocksWorked() == worked);
+
+    // Its model made meanwhile waits for it, however much more silence comes.
+    REQUIRE (phazite::test::runTimersUntil (
+        [&]
+        {
+            device.releaseUnused();
+            return device.getCaptureStage().hasPending();
+        }));
+    play (probe::makeSilence (usualBlock));
+    CHECK (device.getCaptureStage().hasPending());
+
+    // The first sound goes through it, faded in over its first samples.
+    constexpr int length = 8 * usualBlock;
+    const auto tone = probe::makeSine (110.0, length, rate, 0.5f);
+    const auto played = play (tone);
+    CHECK_FALSE (device.getCaptureStage().hasPending());
+    auto expected = tone;
+    expected.applyGain (0.5f);
+    const auto faded = (int) std::ceil (amps::CaptureStage::fadeSeconds * rate);
+    CHECK (probe::getLargestDifference (probe::getPart (played, faded, length - faded), probe::getPart (expected, faded, length - faded))
+           < 1.0e-6);
 }
 
 TEST_CASE ("A capture that would play later than the Amp was prepared for waits until it is prepared again")

@@ -559,16 +559,17 @@ TEST_CASE ("Silence through the library's example models is silence from the fir
             return loudest;
         };
 
-        // Live: its model is made off the audio thread.
+        // Live: its model is made off the audio thread. Nothing plays meanwhile: with silence alone coming in, the Amp would
+        // rest before a slow machine has made it, and take it only as sound comes (AmpTests.cpp).
         REQUIRE (phazite::test::runTimersUntil (
             [&]
             {
                 device.releaseUnused();
-                play (1, 0.0f);
-                return device.getCaptureStage().isSettled();
+                return device.getCaptureStage().hasPending();
             }));
 
         CHECK (play (200, 0.0f) < phazite::devices::Played::silence);
+        CHECK (device.getCaptureStage().isSettled());
         CHECK (play (40, 0.25f) > 1.0e-4f);
 
         // Its memory of the sound and the filter's ring over, it isn't asked to play any more.
