@@ -2116,6 +2116,41 @@ TEST_CASE ("Playing past the song's end goes back to where playback started, lea
     checkHeldWhileStopped (playback, song, frequency, stopped, 0.0);
 }
 
+TEST_CASE ("A jump past the song's end plays on there, also where the session looks at the playhead while the block that takes it plays")
+{
+    // The session stops a song that crosses its end. Told where the song had been before the jump, it took the jump for that.
+    TestSong song;
+    song.setTempo (120.0);
+    song.addMidiClip (song.firstTrack, 0.0, 4.0); // a bar: the song ends at beat 4
+    song.setSwitch ("transport.loop", false);
+    phazite::test::addTestDevice (*phazite::findSong (song.context), phazite::TrackID(), phazite::test::TestHook::typeID);
+    EnginePlayback playback;
+
+    song.run ("transport.playStop");
+    playback.play (0.5);
+    phazite::movePlayhead (song.context, phazite::BeatPosition::fromBeats (16.0));
+
+    {
+        phazite::test::TestHook::onBlock = [] // in the block that takes the jump
+        {
+            auto looked = false;
+            juce::Timer::callAfterDelay (100, [&looked] { looked = true; }); // the session's timer runs 30 times a second
+            CHECK (phazite::test::runTimersUntil ([&looked] { return looked; }));
+        };
+        const juce::ScopeGuard noHook { [] { phazite::test::TestHook::onBlock = nullptr; } };
+        playback.playSamples (playback.getBlockSize());
+    }
+
+    playback.play (0.5);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&song]
+        {
+            const auto seen = phazite::getSession (song.context)->getPlayheadSeen();
+            return ! phazite::isPlaying (song.context) || (seen.has_value() && seen->inBeats() > 16.5);
+        }));
+    CHECK (phazite::isPlaying (song.context));
+}
+
 TEST_CASE ("A reverb's tail through a filter that closed before Stop rings on as it was after the playhead goes back")
 {
     // The owner's report itself: a tone into Phazite's reverb and on into its filter, whose cutoff's lane closes from 20 kHz

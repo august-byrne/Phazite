@@ -24,10 +24,13 @@ as the share link does ([the sharing page](design/sharing.md#its-stems)).
 - **A note written while one stem is heard alone** says which, "Bar 17 · Bass", and a click on it in the song selects
   that stem's track and shows its clip at that bar in the clip editor.
 
-A small thing on the way, which doesn't wait for the server:
+Two small things on the way, which don't wait for the server:
 
 - **The clip editor shows the clip that starts at the playhead** when a track is selected, no longer the one before it
   that ends there or fades into it.
+- **A jump puts the playhead where it went at once.** While the block of sound that took the jump still played, it read
+  as where it had been before. Its line could show there for a moment, and a jump past the end of the song could stop
+  it.
 
 ## Phazite for Linux in every release, 2027-01-01
 

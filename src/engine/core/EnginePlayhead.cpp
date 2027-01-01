@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The engine's playhead (Engine.h): where it is, as any thread asks, from the stamps the audio thread leaves as each part
-// starts (PlayheadClock.h), or where a locate not taken yet asked it to be.
+// The engine's playhead (Engine.h): where it is, as any thread asks, from the stamps the audio thread leaves of each part once
+// it has played (PlayheadClock.h), or where a locate asked it to be until a part from there has.
 #include "Engine.h"
 #include "devices/core/Clock.h"
 
@@ -8,10 +8,24 @@
 
 namespace phazite::engine
 {
+namespace
+{
+    // Whether the last locate asked for shows in no stamp yet: the audio thread hasn't taken it, or still plays the part it took
+    // it in, which it stamps once it has played. Until then the latest stamp is of where the playhead was before.
+    bool isLocateUnderWay (const TransportRequests& requests, const PlayheadStamps& stamps) noexcept
+    {
+        if (requests.isLocateWaiting())
+            return true;
+
+        const auto latest = stamps.getLatest();
+        return latest.has_value() && latest->run != requests.getLocatesTaken().load();
+    }
+} // namespace
+
 double Engine::getPlayheadBeat() const noexcept
 {
-    // A locate the audio thread hasn't taken yet: where the playhead will be.
-    if (requests.isLocateWaiting())
+    // On its way: where it will be.
+    if (isLocateUnderWay (requests, playheadStamps))
         return requests.getAskedBeat();
 
     // From where the latest block started, by the time since. A block that started later than now (one of several the device
@@ -26,7 +40,7 @@ double Engine::getPlayheadBeat() const noexcept
 
 double Engine::getPlayheadBeatAt (double milliseconds) const noexcept
 {
-    if (requests.isLocateWaiting())
+    if (isLocateUnderWay (requests, playheadStamps))
         return requests.getAskedBeat();
 
     return playheadStamps.getBeatAt (milliseconds).value_or (requests.getAskedBeat());
@@ -34,7 +48,7 @@ double Engine::getPlayheadBeatAt (double milliseconds) const noexcept
 
 PlayheadStamps::Place Engine::getPlayheadPlaceBefore (double milliseconds) const noexcept
 {
-    if (requests.isLocateWaiting())
+    if (isLocateUnderWay (requests, playheadStamps))
         return { requests.getAskedBeat(), playheadStamps.getLatestRound() };
 
     // A block that went round the loop in the middle is stamped from where it started (publishPlayhead()).

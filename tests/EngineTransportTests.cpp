@@ -3,8 +3,9 @@
 // faster than blocks come, live notes and the transport while it has no plan (a render has the song's plug-ins), a mono
 // output, the workers' denormals, an instrument holding a silent note, an audio clip changed under the playhead, and the
 // plans a stalled block still plays. Each was a bug the quality audit found (known bugs 79, 80, 82, 81, 37, 77 and 83).
-// The song started again as it plays, as Record Again asks for it. And two of its parts alone: what the message thread asks
-// of the transport (TransportRequests.h) and what is played live (LiveInput.h).
+// The song started again as it plays, as Record Again asks for it; the playhead while the block that takes a jump plays. And
+// two of its parts alone: what the message thread asks of the transport (TransportRequests.h) and what is played live
+// (LiveInput.h).
 #include "HostedDevice.h"
 #include "TestAudioDevice.h"
 #include "TestDeviceValues.h"
@@ -180,6 +181,31 @@ struct Holder final : dev::Processor
     int held = 0;
     std::vector<dev::NoteEvent> received;
 };
+
+// An effect that lets a test look at the engine from inside each block it plays.
+struct Onlooker final : dev::Processor
+{
+    static constexpr dev::DeviceInfo info { .typeID = "testOnlooker",
+                                            .name = "Onlooker",
+                                            .kind = dev::DeviceKind::effect,
+                                            .family = dev::DeviceFamily::instrument };
+
+    explicit Onlooker (std::function<void()> inEachBlock)
+        : look (std::move (inEachBlock))
+    {
+    }
+
+    void prepare (double, int) override {}
+    void reset() override {}
+
+    dev::Played process (const dev::ProcessContext&) override
+    {
+        look();
+        return dev::neverRests;
+    }
+
+    const std::function<void()> look;
+};
 } // namespace
 
 //==============================================================================
@@ -209,6 +235,43 @@ TEST_CASE ("The transport asked for faster than blocks come takes the state last
     CHECK (stoppedAt == doctest::Approx (25.0));
     playBlocks (player, 4 * blockSize);
     CHECK (player.getPlayheadBeat() == doctest::Approx (stoppedAt)); // stopped: it doesn't move
+}
+
+TEST_CASE ("A jump puts the playhead where it was asked to be at once, and keeps it there while the block that takes it plays")
+{
+    // A block takes a jump as it starts, and says where it started once it has played. Whoever asked where the playhead is in
+    // between (the window's frames, what opens a selected track's clip there) was told where the song had been before the jump.
+    engine::Engine player;
+    player.prepare (rate, blockSize);
+    std::vector<double> places; // as they are asked for from inside each block
+    const auto look = [&player, &places]
+    {
+        places.push_back (player.getPlayheadBeat());
+        places.push_back (player.getPlayheadBeatAt (dev::Clock::getMilliseconds()));
+        places.push_back (player.getPlayheadPlaceBefore (30.0).beat);
+    };
+
+    auto plan = makePlan();
+    addTrack (*plan, {}, {}, {}, makeNode (Onlooker::info, std::make_unique<Onlooker> (look)));
+    player.setPlan (std::move (plan));
+
+    for (const auto plays : { false, true })
+    {
+        CAPTURE (plays);
+
+        if (plays)
+            player.play();
+
+        player.locate (4.0);
+        playBlocks (player, 8 * blockSize);
+        places.clear();
+        player.locate (40.0);
+        playBlocks (player, 4 * blockSize);
+        REQUIRE (places.size() >= 12);
+        const auto [first, last] = std::minmax_element (places.begin(), places.end());
+        CHECK (*first >= 40.0);
+        CHECK (*last < 41.0);
+    }
 }
 
 TEST_CASE ("While the engine has no plan, live notes are dropped as they come but their ends are kept, and the transport waits")
