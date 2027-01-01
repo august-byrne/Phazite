@@ -124,6 +124,13 @@
         "synonyms": "chords, progression, harmony, chord track, four chords, pop chords, ideas"
       }
     },
+    "section": {
+      "genreGuide": {
+        "name": "Genre Guide",
+        "description": "How the songs of a genre are usually built: their tempo, beat, bass, chords, sounds and sections, and the chord progressions common in them, to look up and hear while you work.",
+        "synonyms": "genre, style, song structure, song form, arrangement, template, reference, ideas, inspiration, how a song is built, sections, outline"
+      }
+    },
     "input": {
       "computerKeyboard": {
         "name": "Play Notes with the Computer Keyboard",

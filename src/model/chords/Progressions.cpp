@@ -4,6 +4,9 @@
 
 #include <PhaziteData.h>
 
+#include <algorithm>
+#include <utility>
+
 namespace phazite
 {
 namespace
@@ -31,6 +34,7 @@ namespace
             for (const auto& tag : getTags (progression))
                 all.addIfNotAlreadyThere (tag);
 
+        all.sort (true);
         return all;
     }
 } // namespace
@@ -149,6 +153,44 @@ std::vector<const Progression*> findProgressions (const juce::String& mood, cons
     for (const auto& progression : getBuiltInProgressions())
         if ((mood.isEmpty() || progression.moods.contains (mood)) && (genre.isEmpty() || progression.genres.contains (genre)))
             found.push_back (&progression);
+
+    return found;
+}
+
+std::vector<const Progression*> findCommonProgressions (const juce::StringArray& genres, const juce::StringArray& mostTypical)
+{
+    struct Common
+    {
+        const Progression* progression = nullptr;
+        int place = 0; // of the first of its genres that is one of those asked for; below 0 for the most typical ones
+    };
+
+    std::vector<Common> common;
+
+    for (const auto& progression : getBuiltInProgressions())
+    {
+        const auto place = std::find_if (progression.genres.begin(), progression.genres.end(),
+                                         [&genres] (const juce::String& genre) { return genres.contains (genre); })
+                           - progression.genres.begin();
+
+        if (place == progression.genres.size())
+            continue;
+
+        const auto typical = mostTypical.indexOf (progression.id);
+        common.push_back ({ &progression, typical >= 0 ? typical - mostTypical.size() : (int) place });
+    }
+
+    std::stable_sort (common.begin(), common.end(), [] (const Common& a, const Common& b) { return a.place < b.place; });
+
+    std::vector<const Progression*> found;
+    std::vector<juce::StringArray> chordsFound; // in C major or A minor, whose notes are the same
+
+    for (const auto& c : common)
+        if (auto chords = getChordNamesIn (*c.progression, {}); std::ranges::find (chordsFound, chords) == chordsFound.end())
+        {
+            found.push_back (c.progression);
+            chordsFound.push_back (std::move (chords));
+        }
 
     return found;
 }

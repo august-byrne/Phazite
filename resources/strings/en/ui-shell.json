@@ -908,6 +908,43 @@
       "stop": "Stop"
     }
   },
+  "genreGuidePanel_note": "The Genre Guide window: how the songs of a genre are usually built, to look up while making one. What it says of each genre is in resources/outlines/ and resources/progressions/.",
+  "genreGuidePanel": {
+    "titles": {
+      "genreGuide": "Genre Guide",
+      "genres": "Genres",
+      "structure": "Song structure",
+      "sections": "Sections",
+      "progressions": "Common chord progressions"
+    },
+    "facts_note": "What the window says of the genre chosen, a row each: its name here, then the tempo (below) or a sentence.",
+    "facts": {
+      "tempo": "Tempo",
+      "beat": "Beat",
+      "bass": "Bass",
+      "chords": "Chords",
+      "sounds": "Sounds"
+    },
+    "tempo_note": "How fast the genre's songs are: {{usual}} is the usual tempo with its unit (\"124 BPM\"), {{slowest}} and {{fastest}} numbers of the same unit.",
+    "tempo": "About {{usual}}, from {{slowest}} to {{fastest}}.",
+    "length_note": "Beside the song structure's title: {{bars}} is how long its sections last together (\"224 bars\"), {{time}} the same in minutes and seconds (\"7:14\") at the usual tempo, {{bpm}} (\"124 BPM\").",
+    "length": "{{bars}}, or {{time}} at {{bpm}}",
+    "inKey_note": "Beside the progressions' title: {{key}} is the song's key (\"A minor\"), in which their chords show and play.",
+    "inKey": "in {{key}}",
+    "section_note": "A section's row as a screen reader names it: {{name}} is the section's name, {{bars}} its length (\"32 bars\"), {{tip}} its tip, a sentence or two.",
+    "section": "{{name}}, {{bars}}: {{tip}}",
+    "controls": {
+      "useSections": "Use These Sections",
+      "useProgression": "Use These Chords..."
+    },
+    "tooltips_note": "{{progressions}} is the name of the window that opens (Chord Progressions).",
+    "tooltips": {
+      "structure": "Each section is as wide as it is long and as tall as its energy",
+      "plays": "Plays the selected progression in your song's key and tempo, over and over",
+      "useSections": "Lays these sections out in your song, in place of the ones it has. The tracks stay as they are, and Undo takes it back",
+      "useProgression": "Opens {{progressions}} with the selected one, where you choose where in your song it goes"
+    }
+  },
   "settingsPanel": {
     "texts": {
       "dark": "Dark",

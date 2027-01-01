@@ -77,7 +77,8 @@
       },
       "applyOutline": {
         "name": "Apply Outline: {{outline}}",
-        "description": "Lays out the song's sections. {{about}} It replaces the sections there are; what is on the tracks stays where it is.",
+        "description_note": "{{about}} is the outline's own description, a sentence that says what the genre's songs are like (from resources/outlines/), {{bars}} how many bars its sections last together.",
+        "description": "Lays out the song's sections. {{about}} {{bars}} bars. It replaces the sections there are; what is on the tracks stays where it is.",
         "synonyms": "song outline, structure, template, arrangement, form"
       }
     },

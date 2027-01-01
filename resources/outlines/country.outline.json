@@ -1,0 +1,23 @@
+{
+  "id": "country",
+  "name": "Country",
+  "description": "A country song: verses that tell a story, a chorus to sing along to, and fiddle or steel guitar between them.",
+  "tempo": { "usual": 108, "slowest": 84, "fastest": 200 },
+  "beat": "Brushes or light sticks that roll along like a train, with a side stick on 2 and 4 in the verses.",
+  "bass": "The root on beat 1 and the fifth on beat 3, with a short run into the next chord.",
+  "chords": "I, IV and V in a major key, strummed: a bass note, then the chord.",
+  "sounds": "Acoustic guitar, bright electric guitar, pedal steel, fiddle, banjo, upright bass, piano.",
+  "progressionGenres": [ "country" ],
+  "typicalProgressions": [ "threeChordRock", "frontPorch", "country", "twoChordParty", "liftingPop" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.45, "tip": "Fiddle, steel or guitar plays the chorus's last line." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "Bass on beats 1 and 3, acoustic guitar, and the steel answering the voice." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 0.8, "tip": "A harmony voice and the full snare, with the song's title in the last line." },
+    { "name": "Turnaround", "role": "bridge", "bars": 4, "energy": 0.55, "tip": "Four bars for the fiddle or the steel before the story goes on." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.55, "tip": "The story moves on, and the electric guitar does the answering." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 0.85, "tip": "The same words, with a little more behind them." },
+    { "name": "Solo", "role": "solo", "bars": 16, "energy": 0.8, "tip": "Eight bars of steel, then eight of guitar or fiddle." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "The last time: the whole band and all the voices." },
+    { "name": "Ending", "role": "outro", "bars": 4, "energy": 0.5, "tip": "The last line once more, then a closing lick." }
+  ]
+}

@@ -1,8 +1,14 @@
 {
   "id": "lofi",
   "name": "Lo-fi beat",
-  "order": 5,
-  "description": "A lo-fi or chill beat: a loop that changes a little every eight bars, with a short break. 48 bars.",
+  "description": "A lo-fi or chill beat: a loop that changes a little every eight bars, with a short break.",
+  "tempo": { "usual": 76, "slowest": 60, "fastest": 90 },
+  "beat": "Soft and a little late: a round kick, a dry snare or rim, quiet swung hats.",
+  "bass": "A muffled bass on each chord's root, or none.",
+  "chords": "Major sevenths and minor ninths, two to four of them, that never quite come to rest.",
+  "sounds": "Electric piano, soft piano, nylon guitar, music box, vibraphone, wobbling tape, crackle.",
+  "progressionGenres": [ "lo-fi" ],
+  "typicalProgressions": [ "endlessLoop", "dreamyTwo", "loFiNinths", "steppingDown", "slowMorning" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.25, "tip": "The chords alone, filtered or with some vinyl noise, before the drums come in." },
     { "name": "Loop A", "role": "verse", "bars": 8, "energy": 0.5, "tip": "Drums, bass and chords: the main loop. Keep it simple and warm." },

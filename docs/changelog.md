@@ -11,6 +11,33 @@ entries that are new in that version, and the text under it, up to the next head
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The Genre Guide, 2026-12-31
+
+- **The Genre Guide** (**Add > Genre Guide**): a window that stays open beside the song and says how the songs of 33 genres
+  usually go: their tempo, beat, bass, chords and sounds, a usual song's sections drawn along it with a tip each, and the
+  chord progressions common in the genre, to hear in the song's key and tempo. It is for ideas: nothing goes into the song
+  unless one of its two buttons is pressed ([getting-started.md](design/getting-started.md#the-genre-guide)).
+- **Seventeen more song outlines,** 33 in all, in alphabetical order: Afrobeats, blues, bossa nova, country, drill, folk,
+  funk, gospel, house, indie rock, jazz, metal, neo soul, punk, reggae, soul and trap. House and trap have their own now,
+  where they shared EDM's and hip-hop's.
+- **Three more chord progressions,** 118 in all: the quick-change, the 8-bar and the minor blues.
+
+## Outlines and chords for more genres, 2026-12-31
+
+- **Eight more song outlines,** sixteen in all: UK garage, dubstep, trance, future bass, synthwave, reggaeton, salsa and
+  cinematic, each with its sections, their usual lengths in bars, how intense each is and a tip for it
+  ([getting-started.md](design/getting-started.md#song-outlines)). The new-project window writes an outline's sections
+  on as many lines as they need, rather than squeezed onto one.
+- **Twenty-two more chord progressions,** 62 in all, for UK garage, future bass, dubstep, drum and bass, techno and
+  synthwave: each of the six now has from seven to thirteen to choose from, with those already there that suit it. The
+  Chord Progressions window lists moods and genres in alphabetical order, and what it says at its top goes on a second
+  line rather than being squeezed onto one; and as it plays one, a bass that steps past C2, down or up, keeps stepping,
+  where it leaped a seventh ([chords.md](design/chords.md#chord-progressions)).
+- **Fifty-three more chord progressions,** 115 in all: trance now has 17 to choose from, trap 22, hip-hop 23 and Latin
+  music 29. House, drill, R&B, neo soul, gospel, reggae and funk have more too, and reggaeton, salsa, bossa nova and
+  afrobeats are genres of their own in the list. Many of those already there are now also listed under the other genres
+  that use them.
+
 ## The sounds, gone over (from 2026-12-25)
 
 Asked for by the owner: a pass over the free sounds, the drum sampler's kits and every preset, to drop what is useless,
@@ -23,6 +50,10 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 - **Real drums in the kits** (2026-12-25): a new Acoustic Kit, and real drums and percussion in the default, House, Lo-Fi,
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
+- **The genres' sounds** (2026-12-31): 76 presets for what house, UK garage, drum and bass, dubstep, techno, trance, future
+  bass, trap, hip-hop, R&B, synthwave, Latin and African styles, bands and film music are made with and Phazite lacked: 23
+  basses, 16 leads, chords on one key, keys, winds, plucks, bells and effects, 57 for the Synth, 18 for the FM and one for
+  the Sampler ([presets.md](presets.md#the-genres-sounds)). None of the earlier presets changed.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 

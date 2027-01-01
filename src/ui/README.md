@@ -303,5 +303,7 @@ The window's content and everything around the views.
 | `ProgressPanel.*` | The progress window: what is in progress (a render such as a freeze or a bounce, or a wait), naming a plug-in a render has waited for as long as a hang takes. |
 | `CleanUpPanel.*` | The window of Clean Up Unused Audio. |
 | `ProgressionsPanel.*` | The Chord Progressions window. |
+| `GenreGuidePanel.*` | The Genre Guide: how a genre's songs are usually built (the outlines' tempo, parts and sections) and the chord progressions common in them, to look up and hear; its two buttons hand what the user chose to the window it is in (`src/app/GenreGuideWindow.h`). |
+| `OutlineStrip.*` | A song outline's sections drawn along the song, each as wide as it is long and as tall as its energy, as the Genre Guide shows them. |
 | `AboutPanel.*` | The About window: Phazite's version, copyright and the notice its licence asks for, and every licence it ships, from the model's `src/model/engine/AppInfo.h`. |
 | `UpdatePanel.*` | The Updates window, with what the menus and the settings' icon say of an update (`getUpdateCommandName()`, `isUpdateWaiting()`). |

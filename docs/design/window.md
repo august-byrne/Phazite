@@ -75,11 +75,11 @@ layouts, each panel, Maximize the Panel in Use, Full Screen); then the window's 
 - On Windows and Linux it is the window's title bar. On macOS the system's title bar stays above it for now
   ([below](#the-title-bar-on-macos)), and the menus are in the menu bar at the top of the screen; the logo does not show
   there.
-- Every other window of Phazite's wears it too: a dialog, a device's or a plug-in's window, a panel in its own window. It
-  is as tall, in the same colours in every theme, with the logo, the window's name and the same buttons, only those the
-  window has a use for (a dialog that stays as it is has Close alone), faint while the window is inactive. It takes nothing
-  of the room its contents ask for. A question ("Save changes?") is a box of its own with no title bar, in the theme's
-  colours with an icon of Phazite's.
+- Every other window of Phazite's wears it too: a dialog, a device's or a plug-in's window, the Genre Guide's, a panel in
+  its own window. It is as tall, in the same colours in every theme, with the logo, the window's name and the same buttons,
+  only those the window has a use for (a dialog that stays as it is has Close alone), faint while the window is inactive. It
+  takes nothing of the room its contents ask for. A question ("Save changes?") is a box of its own with no title bar, in
+  the theme's colours with an icon of Phazite's.
 
 ### The title bar on Linux
 
@@ -520,7 +520,8 @@ activity bar's gear, or the commands that open them at Audio, MIDI or Shortcuts.
   left lists the groups and Shortcuts in a menu (Phazite's own: VS Code hides them with nothing in their place).
 - The card can't be dragged or resized by hand; neither is kept between openings. Screen readers find it as a dialog named
   Settings, and nothing behind it while it shows.
-- The other dialogs (Welcome, Export, the plug-in list, About...) stay windows of their own.
+- The other dialogs (Welcome, Export, the plug-in list, About...) stay windows of their own. The Genre Guide's window is no
+  dialog: it stays open beside the song, as a device's does ([getting-started.md](getting-started.md#the-genre-guide)).
 
 ## Panels and layouts
 

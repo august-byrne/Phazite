@@ -1,0 +1,21 @@
+{
+  "id": "dubstep",
+  "name": "Dubstep",
+  "description": "A dubstep track: a dark intro, two build-ups into drops around a breakdown, and an outro without the bass.",
+  "tempo": { "usual": 140, "slowest": 132, "fastest": 150 },
+  "beat": "Half-time: a kick on beat 1, one big snare on beat 3, and few hats.",
+  "bass": "The main part: a deep sub under a wobble or a growl that moves in time with the beat.",
+  "chords": "One or two minor chords, each held for four to eight bars.",
+  "sounds": "Sub, wobble basses, a big snare, echoing rim shots, dark pads, a voice just before the drop.",
+  "progressionGenres": [ "dubstep" ],
+  "typicalProgressions": [ "oneChord", "phrygian", "twoDarkChords", "epicMinor", "searchingMinor" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 16, "energy": 0.3, "tip": "A dark mood: pads, echoing percussion and only a hint of the bass." },
+    { "name": "Build-up", "role": "buildUp", "bars": 8, "energy": 0.65, "tip": "A snare roll that doubles its speed, a riser, and a voice or silence on the last beat." },
+    { "name": "Drop", "role": "drop", "bars": 32, "energy": 1.0, "tip": "The half-time beat and the main bass. Change the bass phrase every eight bars." },
+    { "name": "Breakdown", "role": "breakdown", "bars": 16, "energy": 0.35, "tip": "Take the drums out, and bring back the intro's mood with a melody or a vocal." },
+    { "name": "Build-up", "role": "buildUp", "bars": 8, "energy": 0.7, "tip": "Build again, with something different on the last beat, so the drop still surprises." },
+    { "name": "Drop", "role": "drop", "bars": 32, "energy": 1.0, "tip": "The second drop: the same beat with another bass sound or rhythm." },
+    { "name": "Outro", "role": "outro", "bars": 16, "energy": 0.35, "tip": "The beat without the bass, for a DJ to mix out." }
+  ]
+}

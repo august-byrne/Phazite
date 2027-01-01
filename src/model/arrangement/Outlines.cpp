@@ -7,6 +7,7 @@
 #include "model/base/internal/SongOwnValue.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
+#include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteData.h>
@@ -26,6 +27,11 @@ namespace
     constexpr const char* outlineFileSuffix = ".outline.json"; // not user text: the end of an outline file's name
 } // namespace
 
+TrackColourKey Outline::Section::getColour() const
+{
+    return colour.value_or (getRoleColour (role));
+}
+
 int Outline::getLengthInBars() const
 {
     auto bars = 0;
@@ -36,6 +42,11 @@ int Outline::getLengthInBars() const
     return bars;
 }
 
+double Outline::getLengthInSeconds() const
+{
+    return getLengthInBars() * 4 * 60.0 / std::max (1, tempo.usual);
+}
+
 std::optional<Outline> Outline::fromJSON (const juce::String& text)
 {
     const auto json = parseJson (text);
@@ -43,10 +54,24 @@ std::optional<Outline> Outline::fromJSON (const juce::String& text)
     outline.id = json["id"].toString();
     outline.name = json["name"].toString();
     outline.description = json["description"].toString();
-    outline.order = json.hasProperty ("order") ? static_cast<int> (json["order"]) : outline.order;
+    outline.beat = json["beat"].toString(); // not user text: a key of the outline's file
+    outline.bass = json["bass"].toString(); // not user text: a key of the outline's file
+    outline.chords = json["chords"].toString();
+    outline.sounds = json["sounds"].toString();
 
     if (outline.id.isEmpty() || outline.name.isEmpty())
         return {};
+
+    if (const auto tempo = json["tempo"]; tempo.isObject())
+        outline.tempo = { static_cast<int> (tempo["usual"]), static_cast<int> (tempo["slowest"]), static_cast<int> (tempo["fastest"]) };
+
+    if (const auto* genres = json["progressionGenres"].getArray())
+        for (const auto& genre : *genres)
+            outline.progressionGenres.add (genre.toString());
+
+    if (const auto* typical = json["typicalProgressions"].getArray())
+        for (const auto& progressionID : *typical)
+            outline.typicalProgressions.add (progressionID.toString());
 
     if (auto* entries = json["sections"].getArray())
     {
@@ -94,7 +119,7 @@ const std::vector<Outline>& getBuiltInOutlines()
                     found.push_back (std::move (*outline));
         }
 
-        std::stable_sort (found.begin(), found.end(), [] (const Outline& a, const Outline& b) { return a.order < b.order; });
+        std::sort (found.begin(), found.end(), [] (const Outline& a, const Outline& b) { return a.name.compareIgnoreCase (b.name) < 0; });
         return found;
     }();
 
@@ -157,6 +182,12 @@ juce::String getOutlineCommandID (const juce::String& outlineID)
     return "section.outline." + outlineID; // not user text: a command's ID
 }
 
+const Outline* getAppliedOutline (const ProjectContext& context)
+{
+    const auto* song = findSong (context);
+    return song != nullptr && ! getSections (*song).empty() ? findOutline (getAppliedOutline (*song)) : nullptr;
+}
+
 //==============================================================================
 void addOutlineCommands (CommandRegistry& registry, Selection& selection)
 {
@@ -167,7 +198,7 @@ void addOutlineCommands (CommandRegistry& registry, Selection& selection)
         registry.add ({ .id = getOutlineCommandID (id),
                         .name = words::commands::section::applyOutline::name (outline.name),
                         .category = categories::section,
-                        .description = words::commands::section::applyOutline::description (outline.description),
+                        .description = words::commands::section::applyOutline::description (outline.description, outline.getLengthInBars()),
                         .synonyms = phazite::splitSynonyms (words::commands::section::applyOutline::synonyms),
                         .perform = withSong (selection, [id] (Song& song) { applyOutline (song, id); }),
                         .isEnabled = [&selection] { return selection.getSong() != nullptr; },

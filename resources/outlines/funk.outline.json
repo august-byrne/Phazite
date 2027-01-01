@@ -1,0 +1,22 @@
+{
+  "id": "funk",
+  "name": "Funk",
+  "description": "A funk track: one groove (a vamp) that the band builds up, a bridge, a drum break, and everyone back in.",
+  "tempo": { "usual": 104, "slowest": 88, "fastest": 118 },
+  "beat": "Everything lands hard on beat 1. Tight sixteenth hats, and a dry snare with quiet notes between.",
+  "bass": "A strong first beat, then busy, broken sixteenths with rests between; fingers or slap.",
+  "chords": "One ninth or minor seventh chord for many bars, and a bridge that moves up to the IV.",
+  "sounds": "Scratchy and wah guitars, clavinet, organ, short horn riffs, congas, slap bass.",
+  "progressionGenres": [ "funk" ],
+  "typicalProgressions": [ "onTheOne", "dorianGroove", "oneChord", "twelveBarBlues", "soulCycle" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.45, "tip": "A shouted count, then drums and guitar, then bass and horns." },
+    { "name": "Vamp", "role": "verse", "bars": 16, "energy": 0.65, "tip": "One chord. The voice and the band answer each other, with horns every other bar." },
+    { "name": "Vamp", "role": "verse", "bars": 16, "energy": 0.7, "tip": "Add a clavinet or a second guitar that fills the holes." },
+    { "name": "Bridge", "role": "bridge", "bars": 8, "energy": 0.8, "tip": "Up to the IV chord, or a riff that everyone plays together." },
+    { "name": "Vamp", "role": "verse", "bars": 16, "energy": 0.75, "tip": "Back to the groove, with an organ or saxophone solo." },
+    { "name": "Drum break", "role": "breakdown", "bars": 8, "energy": 0.5, "tip": "The drums alone, or with congas and a shout." },
+    { "name": "Build-up", "role": "buildUp", "bars": 8, "energy": 0.7, "tip": "Bring the band back, one instrument every two bars." },
+    { "name": "Vamp", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "Everyone at once, the voice free on top. Stop dead on beat 1, or fade." }
+  ]
+}

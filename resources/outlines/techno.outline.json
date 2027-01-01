@@ -1,8 +1,14 @@
 {
   "id": "techno",
   "name": "Techno",
-  "order": 8,
-  "description": "A techno track that grows slowly: parts come in every 16 bars, one breakdown, and a long outro. 160 bars.",
+  "description": "A techno track that grows slowly: parts come in every 16 bars, one breakdown, and a long outro.",
+  "tempo": { "usual": 132, "slowest": 120, "fastest": 150 },
+  "beat": "A kick on every beat with a rumble under it, hats between the beats, and percussion that answers.",
+  "bass": "The kick's own rumble, or one note in sixteenths between the kicks.",
+  "chords": "Hardly any: one minor chord off the beat, changed slowly by a filter and an echo.",
+  "sounds": "909 drums, a stab in a long echo, a short repeating sequence, noise, a ride, a spoken word.",
+  "progressionGenres": [ "techno" ],
+  "typicalProgressions": [ "oneChord", "minorSway", "parallelNinths", "parallelSevenths", "phrygian" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 32, "energy": 0.4, "tip": "Kick and percussion only, for a DJ to mix in." },
     { "name": "Groove", "role": "verse", "bars": 32, "energy": 0.6, "tip": "Bring in the bass and the main loop; add or change one part every 8 or 16 bars." },

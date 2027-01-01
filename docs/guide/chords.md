@@ -50,8 +50,9 @@ scales](piano-roll.md#keys-and-scales)).
 
 ## Chord progressions
 
-**Add > Chord Progressions** (also in the lane's menus) opens the Chord Progressions window: 40 common progressions,
-each with its name, its chords in the song's key, its numerals and its feel. **Mood** and **Genre** narrow the list.
+**Add > Chord Progressions** (also in the lane's menus) opens the Chord Progressions window: 118 common progressions,
+each with its name, its chords in the song's key, its numerals and its feel. **Mood** and **Genre** narrow the list:
+the genres run from blues, country and jazz to trance, trap, UK garage, salsa and bossa nova.
 
 - **Play** plays the selected progression in the song's key and tempo, as held chords on Phazite's synth, looping;
   **Stop** stops it.
@@ -59,10 +60,13 @@ each with its name, its chords in the song's key, its numerals and its feel. **M
   or **The whole song** (each offered when it applies). The progression repeats to fill the place, in place of the
   chords there, as one undo step.
 
+To see which progressions are common in a genre beside how its songs are built, open the
+[Genre Guide](playlist.md#the-genre-guide).
+
 A progression is written for major or for minor. In a song whose key has the other third, it plays in the major or
 minor key with the song's notes, so A minor's i–VI–III–VII in C major is Am–F–C–G.
 
-Some of the 40:
+Some of the 118:
 
 | Progression | Numerals |
 |---|---|
@@ -71,7 +75,16 @@ Some of the 40:
 | 12-bar blues | I7, IV7, I7, V7, IV7, I7, V7 over twelve bars |
 | The ii-V-I | ii7–V7–Imaj7 |
 | Lo-fi ninths | ii9–V9–Imaj9–vi9 |
+| Afternoon bossa (bossa nova) | Imaj7 and II7 for two bars each, then ii7–V7–Imaj7 |
+| Two-step soul (UK garage) | i7–VImaj7–v7–IIImaj7 |
+| Parallel sevenths (techno) | i7–v7–vii7–iv7 |
 | Epic minor | i–VI–III–VII |
+| Wide horizon (trance) | i–v–VII |
+| Bittersweet rush (drum and bass) | i–III–VI–iv |
+| Searching minor (dubstep) | i–iv–VI–V |
+| Dead end (trap) | i–VI–v–i |
+| Street opera (hip-hop) | VI–iv–V–i |
+| Minor montuno (salsa) | i7–iv7–V7–iv7 |
 | Andalusian cadence | i–VII–VI–V |
 
 To play the chords, write a part over them in the piano roll: its chord stamps and the **Arpeggiate...** transform

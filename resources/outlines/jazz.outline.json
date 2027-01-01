@@ -1,0 +1,21 @@
+{
+  "id": "jazz",
+  "name": "Jazz",
+  "description": "A small jazz group: the tune (the head), solos over the same chords, and the tune again.",
+  "tempo": { "usual": 160, "slowest": 110, "fastest": 240 },
+  "beat": "Swing on the ride cymbal, with the hat closed by the foot on 2 and 4; brushes for ballads.",
+  "bass": "An upright bass walks in quarter notes from chord to chord.",
+  "chords": "Chains of ii-V-I with sevenths and ninths, played as short, irregular stabs.",
+  "sounds": "Upright bass, piano, a small drum kit, trumpet, saxophone, clarinet, jazz guitar, vibraphone.",
+  "progressionGenres": [ "jazz" ],
+  "typicalProgressions": [ "jazzTwoFiveOne", "jazzTurnaround", "minorTwoFiveOne", "circleOfFifths", "smoothLanding" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.35, "tip": "Piano alone, or bass and ride cymbal." },
+    { "name": "Head", "role": "chorus", "bars": 32, "energy": 0.6, "tip": "The tune: often four lines of eight bars, the third one different." },
+    { "name": "Solo", "role": "solo", "bars": 32, "energy": 0.8, "tip": "A horn improvises over the tune's chords." },
+    { "name": "Solo", "role": "solo", "bars": 32, "energy": 0.65, "tip": "Piano or guitar, quieter, so that the music can grow again." },
+    { "name": "Trading fours", "role": "solo", "bars": 32, "energy": 0.85, "tip": "The horn and the drums take turns, four bars each." },
+    { "name": "Head", "role": "chorus", "bars": 32, "energy": 0.9, "tip": "The tune again, played more freely." },
+    { "name": "Ending", "role": "outro", "bars": 8, "energy": 0.5, "tip": "Play the last line again and again, or hold one last chord." }
+  ]
+}

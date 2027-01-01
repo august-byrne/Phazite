@@ -1,0 +1,23 @@
+{
+  "id": "soul",
+  "name": "Soul",
+  "description": "A soul song: a hook from the first bar, verses and choruses with answering voices, and a last chorus that goes up.",
+  "tempo": { "usual": 112, "slowest": 95, "fastest": 135 },
+  "beat": "A snare on all four beats or only on 2 and 4, with a tambourine and claps.",
+  "bass": "A melody of its own that pushes ahead of the chords.",
+  "chords": "Bright major chords, such as I, vi, IV, V, with a guitar chop on 2 and 4.",
+  "sounds": "Piano, guitars, strings, horns, vibraphone, organ, tambourine, answering voices.",
+  "progressionGenres": [ "soul" ],
+  "typicalProgressions": [ "doowop", "sunnySteps", "jazzTurnaround", "gospelTurn", "minorPlagal" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.4, "tip": "One beat of drums, then the hook on bass, guitar or strings." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.55, "tip": "Drums, tambourine, bass and a chopped guitar under the voice." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.85, "tip": "Answering voices, claps and strings." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.6, "tip": "Add a vibraphone or horns that fill the gaps." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.9, "tip": "The chorus again, with the strings higher." },
+    { "name": "Bridge", "role": "bridge", "bars": 8, "energy": 0.6, "tip": "New chords over thinner drums, or a saxophone solo." },
+    { "name": "Break", "role": "breakdown", "bars": 4, "energy": 0.4, "tip": "Tambourine, claps, bass and voices alone." },
+    { "name": "Chorus", "role": "chorus", "bars": 24, "energy": 1.0, "tip": "Everyone in, often a half step or a whole step higher." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.6, "tip": "The hook, over and over, until it fades." }
+  ]
+}

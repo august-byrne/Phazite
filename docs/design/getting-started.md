@@ -3,8 +3,8 @@
 *Design section 13.*
 
 What a new user meets: a welcome window that sets Phazite up, an empty project, a guide in the hint bar, example
-songs and lessons. Song outlines lay out a song's sections so that newcomers see how songs are usually shaped.
-Nothing here needs an account or a sign-in.
+songs and lessons. Song outlines lay out a song's sections, and the Genre Guide says how the songs of a genre are usually
+built, so that anyone can look up how they go. Nothing here needs an account or a sign-in.
 
 ## Status
 
@@ -16,10 +16,11 @@ Nothing here needs an account or a sign-in.
 | The guide: next steps in the hint bar | Built | |
 | Example songs: Exodus, Lo-fi Beat, House Groove | Built | |
 | Lessons | Built | [commands-keys-help.md](commands-keys-help.md) |
-| Song outlines: eight styles | Built | |
-| More outline styles (dubstep, trance, future bass, DJ-friendly variants) | Planned | No roadmap step |
+| Song outlines: 33 genres | Built | |
+| The Genre Guide: how a genre's songs are usually built, and the chord progressions common in them | Built | |
+| DJ-friendly variants of the outlines | Planned | No roadmap step |
 | Outlines saved from a song's own sections | Planned | No roadmap step |
-| Outlines that suggest a chord progression for each section | Planned | With chord suggestions, after v1 |
+| Outlines that put chords or parts under their sections | Declined | They are for ideas; the user makes the song |
 
 ## First launch
 
@@ -113,20 +114,80 @@ fully editable afterwards ([playlist.md](playlist.md)).
 
 The outlines, with their sections' lengths in bars:
 
-| Style | Sections (bars) |
+| Genre | Sections (bars) |
 | --- | --- |
-| Pop | Intro 4, Verse 8, Pre-chorus 4, Chorus 8, Verse 8, Pre-chorus 4, Chorus 8, Bridge 8, Chorus 16, Outro 4 |
-| Rock | Intro 8, Verse 16, Chorus 8, Verse 16, Chorus 8, Solo 8, Bridge 8, Chorus 16, Outro 8 |
-| Electronic (house, EDM) | Intro 16, Build-up 8, Drop 16, Breakdown 16, Build-up 8, Drop 16, Outro 16 |
-| Hip-hop and trap | Intro 4, Hook 8, Verse 16, Hook 8, Verse 16, Hook 8, Outro 4 |
-| Lo-fi beat | Intro 4, Loop A 8, Loop B 8, Loop A 8, Break 4, Loop B 8, Outro 8 |
-| R&B | Intro 4, Verse 16, Pre-chorus 4, Chorus 8, Verse 16, Pre-chorus 4, Chorus 8, Bridge 8, Chorus 8, Outro 4 |
+| Afrobeats | Intro 8, Verse 16, Pre-chorus 8, Hook 16, Verse 16, Hook 16, Bridge 8, Hook 16, Outro 8 |
+| Blues | Intro 4, Verse 12, Verse 12, Solo 12, Verse 12, Solo 24, Verse 12, Ending 4 |
+| Bossa nova | Intro 8, A part 8, A part 8, B part 16, A part 8, Solo 16, B part 16, A part 8, Ending 8 |
+| Cinematic | Opening 8, Build-up 16, Break 4, Build-up 16, Climax 24, Ending 4 |
+| Country | Intro 4, Verse 16, Chorus 16, Turnaround 4, Verse 16, Chorus 16, Solo 16, Chorus 16, Ending 4 |
+| Drill | Intro 8, Hook 16, Verse 32, Hook 16, Verse 16, Bridge 8, Hook 16, Outro 8 |
 | Drum and bass | Intro 32, Build-up 8, Drop 32, Breakdown 24, Build-up 8, Drop 32, Outro 24 |
+| Dubstep | Intro 16, Build-up 8, Drop 32, Breakdown 16, Build-up 8, Drop 32, Outro 16 |
+| EDM | Intro 16, Build-up 8, Drop 16, Breakdown 16, Build-up 8, Drop 16, Outro 16 |
+| Folk | Intro 8, Verse 16, Verse 16, Instrumental 8, Verse 16, Chorus 16, Verse 16, Outro 4 |
+| Funk | Intro 8, Vamp 16, Vamp 16, Bridge 8, Vamp 16, Drum break 8, Build-up 8, Vamp 16 |
+| Future bass | Intro 8, Verse 16, Build-up 8, Drop 16, Breakdown 16, Build-up 8, Drop 32, Outro 8 |
+| Gospel | Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 16, Vamp 32, Ending 8 |
+| Hip-hop | Intro 4, Verse 16, Hook 8, Verse 16, Hook 8, Break 8, Hook 8, Outro 4 |
+| House | Intro 32, Groove 32, Breakdown 16, Drop 32, Variation 16, Breakdown 32, Drop 32, Outro 32 |
+| Indie rock | Intro 8, Verse 16, Chorus 8, Verse 16, Chorus 8, Middle 16, Chorus 16, Outro 8 |
+| Jazz | Intro 8, Head 32, Solo 32, Solo 32, Trading fours 32, Head 32, Ending 8 |
+| Lo-fi beat | Intro 4, Loop A 8, Loop B 8, Loop A 8, Break 4, Loop B 8, Outro 8 |
+| Metal | Intro 16, Verse 16, Pre-chorus 8, Chorus 8, Riff 8, Verse 16, Pre-chorus 8, Chorus 8, Middle 8, Solo 24, Chorus 16, Outro 8 |
+| Neo soul | Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Vamp 32, Outro 8 |
+| Pop | Intro 4, Verse 8, Pre-chorus 4, Chorus 8, Verse 8, Pre-chorus 4, Chorus 8, Bridge 8, Chorus 16, Outro 4 |
+| Punk | Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Chorus 16, Ending 2 |
+| R&B | Intro 4, Verse 16, Pre-chorus 4, Chorus 8, Verse 16, Pre-chorus 4, Chorus 8, Bridge 8, Chorus 8, Outro 4 |
+| Reggae | Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Solo 8, Chorus 16, Dub 16 |
+| Reggaeton | Intro 8, Verse 8, Pre-chorus 8, Chorus 8, Verse 8, Pre-chorus 8, Chorus 8, Bridge 8, Chorus 16, Outro 4 |
+| Rock | Intro 8, Verse 16, Chorus 8, Verse 16, Chorus 8, Solo 8, Bridge 8, Chorus 16, Outro 8 |
+| Salsa | Intro 8, Verse 16, Verse 16, Montuno 16, Mambo 8, Solo 16, Montuno 16, Outro 4 |
+| Soul | Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Break 4, Chorus 24, Outro 8 |
+| Synthwave | Intro 8, Verse 16, Pre-chorus 8, Chorus 16, Verse 16, Chorus 16, Break 8, Chorus 16, Outro 8 |
 | Techno | Intro 32, Groove 32, Build-up 16, Breakdown 16, Peak 32, Outro 32 |
+| Trance | Intro 32, Groove 32, Breakdown 32, Build-up 16, Climax 48, Outro 32 |
+| Trap | Intro 8, Hook 16, Verse 32, Hook 16, Verse 16, Hook 16, Outro 8 |
+| UK garage | Intro 16, Build-up 8, Drop 32, Breakdown 16, Drop 32, Bridge 8, Drop 16, Outro 16 |
 
-Outlines are data files (`resources/outlines/*.outline.json`): an id, a name, a description, an order, and for each
-section its name, role, bars, energy and tip. Adding a style needs its file and its line in `CMakeLists.txt`, and no
-other code.
+Bars are counted as the song shows them at the outline's usual tempo. A salsa's are counted at about 94 BPM, with the clave
+in one bar; a song counted twice as fast needs them twice as long. Trap and drill are counted at 140 BPM and more, where a
+rapper counts half as many: a verse of 16 bars is 32 here.
+
+Outlines are data files (`resources/outlines/*.outline.json`). Each has:
+
+- an id, a name and a description, a sentence;
+- the genre's tempo: the usual one, the slowest and the fastest;
+- a sentence each for its beat, its bass, its chords and its sounds;
+- the genres whose chord progressions are common in it, as the progressions name them, and the IDs of the four or five most
+  typical ones, which are listed first ([chords.md](chords.md));
+- for each section its name, role, bars, energy and tip.
+
+Adding a genre needs its file and its line in `CMakeLists.txt`, and no other code.
+
+## The Genre Guide
+
+A window to look up how the songs of a genre are usually built, beside the song being made: **Add > Genre Guide**, the same
+in the right-click menu of the sections' band, or the command search. It is for ideas. Nothing in the song changes until
+one of its two buttons is pressed.
+
+- **Genres** are in a list down its left, one for each outline, in alphabetical order. It opens at the genre whose outline
+  the song has, or at the first one.
+- **What it says of a genre:** what its songs are like, their tempo, and what their beat, bass, chords and sounds are.
+- **Song structure** draws the outline's sections along the song, each as wide as it is long and as tall as its energy, in
+  its role's color, over the bars they start at. The list under it has each section's length and tip; the one selected in
+  either is selected in both.
+- **Common chord progressions** are the library's for that genre, the most typical first and the same chords once (the
+  library has some both in major and in minor), each with its numerals, its chords in the song's key and how it feels.
+  **Play**, a double-click or Return plays the selected one as the Chord Progressions window does
+  ([chords.md](chords.md#chord-progressions)); another one selected plays on in its place.
+- **Use These Sections** lays the outline out in the song, as **Add > Song Outline** does.
+- **Use These Chords...** opens the Chord Progressions window at that genre, with the progression selected, where the user
+  says where in the song it goes.
+
+It is no dialog: it stays open over the main window while the user works on the song, and when another project opens. Every
+shortcut works in it. The arrow keys go through a list and from one list to the next, and Escape stops what it plays,
+then closes it. Opened again, it is where it was, at the genre looked at last.
 
 ## Decisions
 
@@ -140,14 +201,17 @@ other code.
 - **Someone else's song ships as notes only, under CC0 or CC BY only,** so that what people make from it is theirs.
 - **Presets stand on their own;** songs use them as they come.
 - **Outlines replace the sections, never what is on the tracks.**
+- **Outlines and the Genre Guide are for ideas** (the owner, 2026-12-31): they show how a genre's songs usually go and which
+  chords are common in them, and nothing goes into the song but what the user puts there. An outline lays out names and
+  lengths, with no chords and no parts under them.
 - **Phazite Sounds are offered, not bundled.**
 
 ## Not built
 
-- More outline styles: dubstep, trance and future bass, and DJ-friendly variants with 32-bar intros and outros:
-  Planned.
+- DJ-friendly variants of the outlines, with 32-bar intros and outros: Planned.
 - Outlines saved from a song's own sections: Planned.
-- Outlines that suggest a chord progression for each section ([chords.md](chords.md), [ai.md](ai.md)): Planned.
+- Outlines that put a chord progression or parts under each section: Declined. The Genre Guide shows and plays the
+  progressions common in a genre instead, and the user chooses.
 
 ## In the code
 
@@ -159,7 +223,11 @@ other code.
   with its notice.
 - `src/model/arrangement/Outlines.h`, `internal/Outlines.h`: outlines and applying one;
   `resources/outlines/*.outline.json`.
-- Tests: `tests/WelcomeTests.cpp`, `NewProjectTests.cpp` (outlines too), `GuideTests.cpp`, `LessonsTests.cpp`,
+- `src/ui/shell/GenreGuidePanel.h`, `OutlineStrip.h`: the Genre Guide and its picture of a song's sections;
+  `src/app/GenreGuideWindow.h`: its window; `findCommonProgressions()` (`src/model/chords/Progressions.h`): a genre's
+  progressions.
+- Tests: `tests/WelcomeTests.cpp`, `NewProjectTests.cpp` (outlines too), `SectionTests.cpp` (the outlines and applying
+  them), `GenreGuideTests.cpp`, `MainWindowTests.cpp` (the Genre Guide's window), `GuideTests.cpp`, `LessonsTests.cpp`,
   `ExampleSongTests.cpp`.
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH.

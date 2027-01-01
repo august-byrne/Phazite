@@ -6,7 +6,9 @@
 #include "model/chords/ChordValues.h"
 #include "model/chords/Progressions.h"
 
+#include <algorithm>
 #include <set>
+#include <utility>
 
 namespace
 {
@@ -298,6 +300,18 @@ TEST_CASE ("Chords written as notes: offbeat stabs and roots, cut at the range's
     const auto roots = phazite::makePartNotes (bars ({ "I", "vi", "IV", "V/1" }), PartStyle::bassRoots, { beat (0.0), beat (16.0) }, clip);
     CHECK (getPitches (roots) == std::vector<int> { 36, 45, 41, 47 });
 
+    // A bass that steps past C2, down or up, keeps stepping, as far down as G1, rather than leaping a seventh.
+    const auto bassOf = [clip] (std::initializer_list<const char*> numerals)
+    {
+        const auto end = beat (4.0 * (double) numerals.size());
+        return getPitches (phazite::makePartNotes (bars (numerals), PartStyle::bassRoots, { beat (0.0), end }, clip));
+    };
+
+    CHECK (bassOf ({ "Imaj7", "V/1", "vi7", "IVmaj7" }) == std::vector<int> { 36, 35, 33, 41 });
+    CHECK (bassOf ({ "I", "V/1", "vi", "V", "IV" }) == std::vector<int> { 36, 35, 33, 31, 41 });
+    CHECK (bassOf ({ "i", "bVII", "bVI", "bVII", "i" }) == std::vector<int> { 36, 34, 32, 34, 36 });
+    CHECK (bassOf ({ "bVI", "bVII", "i", "v" }) == std::vector<int> { 32, 34, 36, 43 });
+
     // A range that starts and ends inside chords: held notes are cut to it, and steps before it are left out.
     const auto cut = phazite::makePartNotes (bars ({ "I", "vi" }), PartStyle::sustainedTriads, { beat (2.0), beat (6.0) }, clip);
     REQUIRE (cut.size() == 6);
@@ -316,9 +330,9 @@ TEST_CASE ("Chords written as notes: offbeat stabs and roots, cut at the range's
 TEST_CASE ("The progressions that ship with Phazite")
 {
     const auto& progressions = phazite::getBuiltInProgressions();
-    CHECK (progressions.size() == 40);
+    CHECK (progressions.size() == 118);
 
-    std::set<juce::String> ids;
+    std::set<juce::String> ids, sequences;
 
     for (const auto& progression : progressions)
     {
@@ -333,6 +347,14 @@ TEST_CASE ("The progressions that ship with Phazite")
 
         // Whole bars, so that a progression repeats on the bar.
         CHECK (std::fmod (progression.getLengthInBars(), 1.0) == doctest::Approx (0.0));
+
+        // No other is the same chords for as long.
+        juce::String sequence (progression.scale == Scale::major ? "major" : "minor");
+
+        for (const auto& chord : progression.chords)
+            sequence << " " << phazite::describeNumeral (chord.numeral) << "*" << chord.bars;
+
+        CHECK (sequences.insert (sequence).second);
     }
 
     // The design's starting set (docs/design.md, section 14) is there.
@@ -359,9 +381,39 @@ TEST_CASE ("The progressions that ship with Phazite")
     REQUIRE (blues != nullptr);
     CHECK (blues->getLengthInBars() == doctest::Approx (12.0));
 
-    // Moods and genres, each once, and the progressions with them.
+    // Chords from outside the key, and a bass that moves under one chord.
+    const auto namesOf = [] (const char* id, const Key& key)
+    {
+        const auto* progression = phazite::findProgression (id);
+        return progression != nullptr ? phazite::getChordNamesIn (*progression, key).joinIntoString (" ") : juce::String();
+    };
+
+    CHECK (namesOf ("parallelSevenths", aMinor) == juce::String ("Am7 Em7 Gm7 Dm7"));
+    CHECK (namesOf ("fallingLine", aMinor) == juce::String ("Am Am7/G F#m7b5 Am/E"));
+    CHECK (namesOf ("coldSemitone", { 0, Scale::minor }) == juce::String ("Cm G/B"));
+    CHECK (namesOf ("creepingUp", aMinor) == juce::String ("Am F Em/G G#dim"));
+    CHECK (namesOf ("smoothLanding", cMajor) == juce::String ("Dm7 Db7 Cmaj7"));
+    CHECK (namesOf ("gospelWalkUp", cMajor) == juce::String ("F F#dim7 C/G A7 Dm7 G7 C"));
+
+    // Moods and genres, each once, in alphabetical order, and the progressions with them.
     CHECK (phazite::getProgressionMoods().contains ("dark"));
     CHECK (phazite::getProgressionGenres().contains ("jazz"));
+
+    for (const auto& tags : { phazite::getProgressionMoods(), phazite::getProgressionGenres() })
+    {
+        auto sorted = tags;
+        sorted.removeDuplicates (true);
+        sorted.sort (true);
+        CHECK (tags == sorted);
+    }
+
+    // Each of these has several to choose from.
+    for (const auto* genre : { "UK garage", "future bass", "dubstep", "drum and bass", "techno", "synthwave", "house", "trance", "trap",
+                               "drill", "hip-hop", "R&B", "latin", "reggaeton", "salsa", "bossa nova", "afrobeats", "reggae" })
+    {
+        INFO (genre);
+        CHECK (phazite::findProgressions ({}, genre).size() >= 7);
+    }
 
     const auto dark = phazite::findProgressions ("dark", {});
     CHECK (std::find (dark.begin(), dark.end(), phazite::findProgression ("darkMinor")) != dark.end());
@@ -374,6 +426,57 @@ TEST_CASE ("The progressions that ship with Phazite")
         CHECK ((progression->moods.contains ("dark") && progression->genres.contains ("trap")));
 
     CHECK (phazite::findProgressions ({}, {}).size() == progressions.size());
+
+    // The ones common in some genres, for the Genre Guide: those that are one of them most of all, by the order of their own
+    // genres, first; each once.
+    const auto placeIn = [] (const phazite::Progression& progression, const juce::StringArray& genres)
+    {
+        for (int i = 0; i < progression.genres.size(); ++i)
+            if (genres.contains (progression.genres[i]))
+                return i;
+
+        return -1;
+    };
+
+    for (const auto& genres : { juce::StringArray { "house" }, juce::StringArray { "soul", "gospel" } })
+    {
+        CAPTURE (genres.joinIntoString (", ").toStdString());
+        const auto common = phazite::findCommonProgressions (genres);
+        CHECK (std::set<const phazite::Progression*> (common.begin(), common.end()).size() == common.size());
+        CHECK ((int) common.size()
+               == std::ranges::count_if (progressions, [&] (const auto& progression) { return placeIn (progression, genres) >= 0; }));
+        REQUIRE_FALSE (common.empty());
+        CHECK (placeIn (*common.front(), genres) == 0);
+
+        for (size_t i = 1; i < common.size(); ++i)
+            CHECK (placeIn (*common[i - 1], genres) <= placeIn (*common[i], genres));
+    }
+
+    CHECK (phazite::findCommonProgressions ({}).empty());
+
+    // The most typical ones named come first, in their order, and one that isn't of the genres is left out.
+    const auto house = phazite::findCommonProgressions ({ "house" });
+    const auto typicalFirst = phazite::findCommonProgressions ({ "house" }, { "riseToMinor", "twelveBarBlues", "epicMinor" });
+    REQUIRE (typicalFirst.size() == house.size());
+    CHECK (typicalFirst[0]->id == juce::String ("riseToMinor"));
+    CHECK (typicalFirst[1]->id == juce::String ("epicMinor"));
+    CHECK (typicalFirst[2] == house.front());
+    CHECK (std::set<const phazite::Progression*> (typicalFirst.begin(), typicalFirst.end())
+           == std::set<const phazite::Progression*> (house.begin(), house.end()));
+
+    // Am - F - C - G is one of the library's progressions in major and one in minor: the genre's list has the first of them.
+    for (const auto& [first, twin] : { std::pair { "epicMinor", "wistfulPop" }, std::pair { "wistfulPop", "epicMinor" } })
+    {
+        CAPTURE (first);
+        juce::StringArray listed;
+
+        for (const auto* progression : phazite::findCommonProgressions ({ "EDM" }, { first }))
+            listed.add (progression->id);
+
+        CHECK (listed[0] == juce::String (first));
+        CHECK_FALSE (listed.contains (twin));
+        CHECK (phazite::findProgressions ({}, "EDM").size() > (size_t) listed.size()); // the library's window has both
+    }
 
     // A progression's entry: numerals with lengths in bars, and nothing for one with a chord that isn't a numeral.
     const auto entry = juce::JSON::parse (R"({ "id": "test", "name": "Test", "scale": "minor", "chords": "i*2 VII*0.5 v7*1.5" })");

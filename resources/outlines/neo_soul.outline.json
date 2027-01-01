@@ -1,0 +1,22 @@
+{
+  "id": "neoSoul",
+  "name": "Neo soul",
+  "description": "A neo soul song: laid-back verses and choruses, then a long vamp where the voices and a solo take over.",
+  "tempo": { "usual": 84, "slowest": 70, "fastest": 95 },
+  "beat": "Played by hand and a little late: a dry kick, a rim or low snare, half-closed hats, snaps.",
+  "bass": "A finger-played melody behind the beat, with slides and long rests.",
+  "chords": "Lush ninths, elevenths and thirteenths, two to four of them, around and around.",
+  "sounds": "Electric piano, organ, warm bass, clean or wah guitar, muted trumpet, flute, stacked voices.",
+  "progressionGenres": [ "neo soul" ],
+  "typicalProgressions": [ "neverLands", "soulCycle", "loFiNinths", "softSurprise", "smoothLanding" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.3, "tip": "The chords on electric piano; the bass slides in." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "Bass, rim and electric piano, with space between them." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.8, "tip": "The snare in place of the rim, stacked voices and an organ." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.55, "tip": "A guitar or a muted trumpet answers the voice." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.85, "tip": "The chorus again, with one more voice on top." },
+    { "name": "Bridge", "role": "bridge", "bars": 8, "energy": 0.6, "tip": "New chords, or the drums alone with the voices." },
+    { "name": "Vamp", "role": "chorus", "bars": 32, "energy": 0.95, "tip": "Two or four bars, over and over, while ad-libs and a solo grow." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.35, "tip": "The band drops out one by one, the electric piano last." }
+  ]
+}

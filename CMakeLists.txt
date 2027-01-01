@@ -1078,14 +1078,39 @@ juce_add_binary_data(phazite_data
         resources/keymaps/fl_studio.json
         resources/keymaps/ableton_live.json
         # Song outlines: every file named *.outline.json here is one (src/model/arrangement/Outlines.h)
-        resources/outlines/pop.outline.json
-        resources/outlines/rock.outline.json
-        resources/outlines/electronic.outline.json
-        resources/outlines/hip_hop.outline.json
-        resources/outlines/lofi.outline.json
-        resources/outlines/rnb.outline.json
+        resources/outlines/afrobeats.outline.json
+        resources/outlines/blues.outline.json
+        resources/outlines/bossa_nova.outline.json
+        resources/outlines/cinematic.outline.json
+        resources/outlines/country.outline.json
+        resources/outlines/drill.outline.json
         resources/outlines/drum_and_bass.outline.json
+        resources/outlines/dubstep.outline.json
+        resources/outlines/electronic.outline.json
+        resources/outlines/folk.outline.json
+        resources/outlines/funk.outline.json
+        resources/outlines/future_bass.outline.json
+        resources/outlines/gospel.outline.json
+        resources/outlines/hip_hop.outline.json
+        resources/outlines/house.outline.json
+        resources/outlines/indie_rock.outline.json
+        resources/outlines/jazz.outline.json
+        resources/outlines/lofi.outline.json
+        resources/outlines/metal.outline.json
+        resources/outlines/neo_soul.outline.json
+        resources/outlines/pop.outline.json
+        resources/outlines/punk.outline.json
+        resources/outlines/reggae.outline.json
+        resources/outlines/reggaeton.outline.json
+        resources/outlines/rnb.outline.json
+        resources/outlines/rock.outline.json
+        resources/outlines/salsa.outline.json
+        resources/outlines/soul.outline.json
+        resources/outlines/synthwave.outline.json
         resources/outlines/techno.outline.json
+        resources/outlines/trance.outline.json
+        resources/outlines/trap.outline.json
+        resources/outlines/uk_garage.outline.json
         # Chord progressions (src/model/chords/Progressions.h)
         resources/progressions/progressions.json
         # The notes of example songs that others made and shared under free licenses (src/model/project/ExampleSongs.h),
@@ -1740,6 +1765,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/DeviceNotices.h
     src/ui/shell/ExportPanel.cpp
     src/ui/shell/ExportPanel.h
+    src/ui/shell/GenreGuidePanel.cpp
+    src/ui/shell/GenreGuidePanel.h
     src/ui/shell/Guide.cpp
     src/ui/shell/Guide.h
     src/ui/shell/HintBar.cpp
@@ -1756,6 +1783,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/NoticeCard.h
     src/ui/shell/Notices.cpp
     src/ui/shell/Notices.h
+    src/ui/shell/OutlineStrip.cpp
+    src/ui/shell/OutlineStrip.h
     src/ui/shell/PackCard.cpp
     src/ui/shell/PackCard.h
     src/ui/shell/PackRow.cpp
@@ -1882,6 +1911,8 @@ target_sources(phazite_app PRIVATE
     src/app/AppServices.h
     src/app/CrashWriter.cpp
     src/app/CrashWriter.h
+    src/app/GenreGuideWindow.cpp
+    src/app/GenreGuideWindow.h
     src/app/InputHold.cpp
     src/app/InputHold.h
     src/app/MainWindow.cpp
@@ -2306,6 +2337,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/Fuzzer.cpp
         tests/Fuzzer.h
         tests/FreezeTests.cpp
+        tests/GenreGuideTests.cpp
         tests/GlideTests.cpp
         tests/GoldenDesignTokenTests.cpp
         tests/GoldenEditorTests.cpp

@@ -11,7 +11,7 @@ Phazite is a free, open-source digital audio workstation (DAW) for making beats 
 ![Phazite with the House Groove example song: the browser on the left with Phazite's instruments, the whole song in the playlist with its sections, chord lane, a filter's automation and the playhead in the second drop, and the synth of the Chords track under it](docs/images/phazite.png)
 
 - **Clean and quick:** an uncluttered window in a dark, light or high-contrast theme, one clear way to do each thing, and the shortcuts of Phazite, FL Studio or Ableton Live.
-- **Help for newcomers:** song outlines, a chord lane with chord progressions, example songs and lessons in the app, with chord suggestions and drum-sound generation planned after version 1 ([the design](docs/design.md)).
+- **Help for newcomers:** a Genre Guide that shows how the songs of 33 genres usually go, song outlines, a chord lane with chord progressions, example songs and lessons in the app, with chord suggestions and drum-sound generation planned after version 1 ([the design](docs/design.md)).
 - **Lean and fast:** low CPU and memory use, in the audio engine and the UI.
 - **Plug-ins:** VST®3 now; CLAP, and Audio Units on macOS, later.
 - **Open source:** [AGPL-3.0-or-later](LICENSE).
@@ -26,7 +26,7 @@ asked of one, as steps you can follow.
 
 What is built, on Windows:
 
-- **Arrange:** a playlist of tracks, folders and clips, song sections and outlines, a chord lane with 40 progressions, a tempo lane whose tempo holds, jumps or ramps, time signatures along the song, automation lanes, and Cut, Copy, Paste and Undo throughout.
+- **Arrange:** a playlist of tracks, folders and clips, song sections and outlines, a chord lane with 118 progressions, a Genre Guide to look up how a genre's songs are built, a tempo lane whose tempo holds, jumps or ramps, time signatures along the song, automation lanes, and Cut, Copy, Paste and Undo throughout.
 - **Write:** a piano roll with a drum mode, keys and scales, chord stamps and transforms, and a lane under the notes for their velocities or a controller, the pitch bend or program changes, drawn as steps and ramps; audio clips that follow the tempo, through its changes too, change pitch or play backwards.
 - **Sound:** Phazite's own instruments (Synth, FM, Sampler, Drum Sampler) and effects (EQ, Filter, Compressor, Multiband, Limiter, Saturator (an exciter too, with its band), Age (a record or a tape), Delay, Reverb, Motion (a chorus, a flanger and a phaser), Time (half speed, stutter and tape stop), Vocoder, Stereo, Tuner), the Sampler playing nine real instruments that come with it (a nylon guitar, a piano, an upright bass, a harp and five mallet instruments) and SFZ instruments (Phazite Grand Piano and seven more free packs download from inside Phazite, as do 29 free plug-ins), and your VST3 plug-ins, each plug-in in a process of its own: one that crashes or hangs says so in its slot, with Reload, and Phazite plays on.
 - **Mix:** a mixer with buses, sends, sidechains, containers of parallel chains (layers, frequency bands, mid and side, and instrument layers and key splits), modulators and macros, MIDI learn (a knob or fader of a MIDI controller linked to any control, the link kept in the project), freeze and bounce in place, a loudness meter, and Render Ahead, which plays the tracks no one is playing a little ahead so that a busy song holds a short buffer.

@@ -38,12 +38,18 @@ struct Progression
 const std::vector<Progression>& getBuiltInProgressions();
 const Progression* findProgression (const juce::String& id);
 
-// The moods and genres the progressions are tagged with, each once, in the order they first come in the file.
+// The moods and genres the progressions are tagged with, each once, in alphabetical order.
 juce::StringArray getProgressionMoods();
 juce::StringArray getProgressionGenres();
 
 // The progressions with a mood and a genre (an empty one means any), in the file's order.
 std::vector<const Progression*> findProgressions (const juce::String& mood, const juce::String& genre);
+
+// The progressions common in some genres, each once: the most typical ones, by their IDs in their order, and then the others,
+// those that are most of all theirs first (a progression's genres stand in its entry in the order of how much it is theirs).
+// Two that are the same chords, one written in major and one in minor ("vi - IV - I - V", "i - VI - III - VII"), are one: the
+// first of them.
+std::vector<const Progression*> findCommonProgressions (const juce::StringArray& genres, const juce::StringArray& mostTypical = {});
 
 // A progression's chords as they play in a key ("C", "G", "Am", "F"), where the key's third is major or minor as the
 // progression's is, or else its relative key's (getKeyForProgression()).

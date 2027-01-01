@@ -1,8 +1,14 @@
 {
   "id": "pop",
   "name": "Pop",
-  "order": 1,
-  "description": "A pop song: verses that build through pre-choruses into choruses, then a bridge and a final double chorus. 72 bars.",
+  "description": "A pop song: verses that build through pre-choruses into choruses, then a bridge and a final double chorus.",
+  "tempo": { "usual": 116, "slowest": 85, "fastest": 130 },
+  "beat": "A kick on 1 and 3 or on every beat, and a snare or clap on 2 and 4, fuller in each chorus.",
+  "bass": "The chords' roots with the kick, busier in the choruses.",
+  "chords": "Four chords in a loop, such as I, V, vi, IV, often the same in verse and chorus.",
+  "sounds": "A lead voice with doubles and harmonies, drums, synth or electric bass, piano, guitars, pads.",
+  "progressionGenres": [ "pop" ],
+  "typicalProgressions": [ "popAnthem", "wistfulPop", "liftingPop", "doowop", "awayFromHome" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.3, "tip": "Set the mood with a hint of the chorus's melody or chords, then get out of the way." },
     { "name": "Verse", "role": "verse", "bars": 8, "energy": 0.45, "tip": "Tell the story over a lighter groove, so the chorus has somewhere to lift to." },

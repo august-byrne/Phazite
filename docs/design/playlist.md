@@ -298,10 +298,10 @@ name. Behind the tracks they show as a faint wash of each one's colour with a li
 | Drag its right edge | Makes it longer or shorter; the rest of the song moves along |
 | Double-click | Adds a section there, or renames the one clicked |
 | Right-click a section | Rename, Color..., Loop Section, Duplicate, Duplicate as Alias, Delete |
-| Right-click the band or the bar numbers | Add Section Here, Add Chord Here, Add Tempo Change Here, Add Time Signature Here, Song Outline, and the loop's commands with Punch In |
+| Right-click the band or the bar numbers | Add Section Here, Add Chord Here, Add Tempo Change Here, Add Time Signature Here, Song Outline, Genre Guide, and the loop's commands with Punch In |
 
-The Add menu has Add Section and the song outlines too ([getting-started.md](getting-started.md)). Deleting a section
-deletes what is in it.
+The Add menu has Add Section, the song outlines and the Genre Guide too ([getting-started.md](getting-started.md)). Deleting
+a section deletes what is in it.
 
 **Go to Next Section** (Page Down) and **Go to Previous Section** (Page Up) take the playhead to a section's start, as Home and
 End go to the song's ends: back to the start of the one it is in first, and while the song plays, a start less than a second

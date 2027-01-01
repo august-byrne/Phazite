@@ -1,0 +1,26 @@
+{
+  "id": "metal",
+  "name": "Metal",
+  "description": "A metal song: heavy riffs, verses that build into an open chorus, and a long solo before the last one.",
+  "tempo": { "usual": 140, "slowest": 100, "fastest": 200 },
+  "beat": "Fast double kick, a cracking snare, open hats or ride, and crashes on the accents.",
+  "bass": "The guitar riff an octave lower, locked to the kick.",
+  "chords": "Muted low notes with power chords on the accents, often stepping up a dark half step.",
+  "sounds": "Two heavily driven guitars, picked bass, a double-pedal drum kit, twin leads, a fast solo.",
+  "progressionGenres": [ "metal" ],
+  "typicalProgressions": [ "gatheringStorm", "loneRider", "phrygian", "powerChords", "minorCadence" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 16, "energy": 0.6, "tip": "A slow or clean figure first, then the main riff." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.65, "tip": "A muted riff and tight hats, with room for the voice." },
+    { "name": "Pre-chorus", "role": "preChorus", "bars": 8, "energy": 0.75, "tip": "Open chords over toms or a double kick that builds." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.9, "tip": "Long chords, and the song's one big melody." },
+    { "name": "Riff", "role": "hook", "bars": 8, "energy": 0.8, "tip": "The main riff again, with two leads over it." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.7, "tip": "The same riff, with busier kicks." },
+    { "name": "Pre-chorus", "role": "preChorus", "bars": 8, "energy": 0.8, "tip": "Build again, harder." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.95, "tip": "The big melody again, with harmony voices." },
+    { "name": "Middle", "role": "bridge", "bars": 8, "energy": 0.7, "tip": "A new riff at half the speed." },
+    { "name": "Solo", "role": "solo", "bars": 24, "energy": 0.9, "tip": "Sixteen bars over a double kick, then both guitars in harmony." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "Twice through, with everything in." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.6, "tip": "The riff slows down into one last chord." }
+  ]
+}

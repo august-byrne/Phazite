@@ -118,6 +118,7 @@ namespace
     constexpr int chordCentre = 62; // the middle of where chords are voiced: around middle C and the D above it
     constexpr int lowestChordNote = 48, highestChordNote = 76;
     constexpr int lowestBassNote = 36; // C2: bass roots go from here up an octave
+    constexpr int lowestBassStep = 31; // G1: how far down a bass line that steps past C2 goes
 
     // Stacks pitch classes upwards from a lowest note: each the nearest note above the one before.
     std::vector<int> stackFrom (int lowest, const std::vector<int>& classes)
@@ -249,6 +250,23 @@ namespace
         note.length = end - start;
         note.velocity = velocity;
         notes.push_back (note);
+    }
+
+    // Bass notes written from C2 up an octave, made a line: a note goes an octave lower where that puts it a semitone or two from
+    // the one before it or after it, so that a bass that steps past C2, down or up, keeps stepping and doesn't leap a seventh.
+    void keepBassSteps (std::vector<NoteData>& bass)
+    {
+        const auto lowerNextTo = [] (NoteData& note, const NoteData& neighbour)
+        {
+            if (const auto lower = note.pitch - 12; lower >= lowestBassStep && std::abs (lower - neighbour.pitch) <= 2)
+                note.pitch = lower;
+        };
+
+        for (size_t i = 1; i < bass.size(); ++i)
+            lowerNextTo (bass[i], bass[i - 1]);
+
+        for (auto i = bass.size(); i > 1; --i)
+            lowerNextTo (bass[i - 2], bass[i - 1]);
     }
 
     // Plays notes from a chord's start in steps: at each step that falls in [from, to), the notes play() gives for the
@@ -515,6 +533,9 @@ std::vector<NoteData> makePartNotes (const std::vector<PlacedChord>& chords, Par
                 break;
         }
     }
+
+    if (style == PartStyle::bassRoots)
+        keepBassSteps (notes);
 
     return notes;
 }

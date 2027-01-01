@@ -74,6 +74,7 @@ ProgressionsPanel::ProgressionsPanel (ProjectContext& c, Previewer& p)
     heading.setText (words::progressionsPanel::titles::chordProgressions, juce::dontSendNotification);
     heading.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
     about.setJustificationType (juce::Justification::topLeft);
+    about.setMinimumHorizontalScale (1.0f); // on another line rather than squeezed
 
     moodLabel.setText (words::progressionsPanel::titles::mood, juce::dontSendNotification);
     genreLabel.setText (words::progressionsPanel::titles::genre, juce::dontSendNotification);

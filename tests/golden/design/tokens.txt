@@ -258,6 +258,11 @@ NoticeTint::iconSize float 16
 NoticeTint::mostShown int 3
 NoticeTint::shownSeconds double 15
 NoticeTint::width int 380
+OutlineTint::column float 0.1
+OutlineTint::energy float 0.35
+OutlineTint::gap int 2
+OutlineTint::lowest int 18
+OutlineTint::selectedEnergy float 0.65
 OverviewTint::clip float 0.85
 OverviewTint::grip float 0.8
 OverviewTint::gripHeight float 8

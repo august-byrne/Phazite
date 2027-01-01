@@ -1,6 +1,6 @@
 ---
 title: The playlist
-description: Tracks and clips, the tools, selecting a range of time, moving and copying, folders, sections, tempo and time signature changes and the loop.
+description: Tracks and clips, the tools, selecting a range of time, moving and copying, folders, sections, the Genre Guide, tempo and time signature changes and the loop.
 sidebar:
   order: 3
 ---
@@ -174,9 +174,9 @@ Unique** and **Consolidate**; **Mute** and **Quantize**; for audio clips **Fade 
 Sections are the coloured blocks over the bar numbers: the song's intro, verse, chorus and so on. They show faintly
 behind the tracks too.
 
-- **Add > Add Section** adds an 8-bar section after the last one. **Add > Song Outline** lays out a whole song's
-  sections at once: pop, rock, electronic (house, EDM), hip-hop and trap, lo-fi beat, R&B, drum and bass, or techno.
-  An outline replaces the sections there are and leaves the tracks as they are.
+- **Add > Add Section** adds an 8-bar section after the last one. **Add > Song Outline** lays out the sections of a whole
+  song as the songs of a genre usually go, from Afrobeats and blues to trap and UK garage. An outline replaces the
+  sections there are and leaves the tracks as they are. The [Genre Guide](#the-genre-guide) shows each one first.
 
 | Gesture | Does |
 |---|---|
@@ -184,9 +184,23 @@ behind the tracks too.
 | Drag its right edge | Makes it longer or shorter, and the rest of the song moves along. With **Shift**, only the section changes |
 | Double-click | Adds a section there, or renames the one clicked |
 | Right-click a section | **Rename**, **Color...**, **Loop Section**, **Duplicate Section**, **Duplicate Section as Aliases**, **Delete Section** |
-| Right-click the section band or the bar numbers | **Add Section Here**, **Add Chord Here**, **Add Tempo Change Here**, **Add Time Signature Here**, **Song Outline**, **Loop**, **Loop the Song**, **Loop Selection**, **Punch In** |
+| Right-click the section band or the bar numbers | **Add Section Here**, **Add Chord Here**, **Add Tempo Change Here**, **Add Time Signature Here**, **Song Outline**, **Genre Guide**, **Loop**, **Loop the Song**, **Loop Selection**, **Punch In** |
 
 Deleting a section deletes what is in it.
+
+## The Genre Guide
+
+**Add > Genre Guide** opens a window to look up how the songs of a genre usually go: house, hip-hop, jazz, metal, salsa and
+28 more. It stays open beside your song while you work, and it changes nothing in your song by itself.
+
+- **The top** says what the genre's songs are like, how fast they are, and what their beat, bass, chords and sounds are.
+- **Song structure** draws a usual song's sections, each as wide as it is long and as tall as its energy. The list under it
+  has a tip for each.
+- **Common chord progressions** are in your song's key. **Play**, a double-click or **Enter** plays the selected one over and
+  over, in your song's tempo.
+
+When something fits your song, **Use These Sections** lays the sections out in it, and **Use These Chords...** opens the
+[Chord Progressions window](chords.md#chord-progressions), where you choose where the chords go.
 
 ## Tempo changes
 

@@ -1,0 +1,22 @@
+{
+  "id": "folk",
+  "name": "Folk",
+  "description": "A folk song: verse after verse of a story, with one big chorus near the end.",
+  "tempo": { "usual": 92, "slowest": 70, "fastest": 130 },
+  "beat": "Little or none: a foot on beats 1 and 3, and a hand on the guitar or a tambourine on 2 and 4.",
+  "bass": "An upright bass in half notes, or none at all.",
+  "chords": "Open guitar chords, picked or strummed, mostly I, IV and V with a minor chord or two.",
+  "sounds": "Acoustic guitar, upright bass, fiddle, mandolin, flute or whistle, harmonica, close harmonies.",
+  "progressionGenres": [ "folk" ],
+  "typicalProgressions": [ "popAnthem", "frontPorch", "country", "drivingMinor", "liftingPop" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.25, "tip": "A picked guitar figure, twice through." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.4, "tip": "One voice and the guitar." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "Add a bass and a second voice." },
+    { "name": "Instrumental", "role": "solo", "bars": 8, "energy": 0.55, "tip": "A fiddle, flute or whistle takes the tune." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.65, "tip": "Bring in the foot and the tambourine." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 0.95, "tip": "All the voices together: the line everyone sings." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.45, "tip": "Back to one voice and the guitar for the end of the story." },
+    { "name": "Outro", "role": "outro", "bars": 4, "energy": 0.25, "tip": "Let the last chord ring out." }
+  ]
+}

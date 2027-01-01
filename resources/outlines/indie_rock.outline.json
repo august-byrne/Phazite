@@ -1,0 +1,22 @@
+{
+  "id": "indieRock",
+  "name": "Indie rock",
+  "description": "An indie rock song: small, close verses, choruses where the second guitar opens up, and a bare middle.",
+  "tempo": { "usual": 132, "slowest": 110, "fastest": 160 },
+  "beat": "Dry and tight, with open hats between the beats in the choruses, tambourine and claps.",
+  "bass": "Steady picked eighth notes or octave jumps; sometimes the bass has the tune.",
+  "chords": "Open, ringing chords on two guitars that interlock, each chord for two or four bars.",
+  "sounds": "Clean or slightly dirty guitars, picked bass, a small drum kit, a cheap organ, group voices.",
+  "progressionGenres": [ "indie" ],
+  "typicalProgressions": [ "wistfulPop", "doowop", "liftingPop", "dreamyTwo", "bittersweetTurn" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.45, "tip": "One guitar for four bars, then bass and drums together." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "Drums, bass and one guitar, with the voice dry and close." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.8, "tip": "The second guitar, open hats and a tambourine." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.6, "tip": "Both guitars now, their lines fitting into each other." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.85, "tip": "The chorus again, with a second voice." },
+    { "name": "Middle", "role": "bridge", "bars": 16, "energy": 0.5, "tip": "Bass and drums alone, then the guitars return one at a time." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "Everything at once, with claps and a group singing along." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.45, "tip": "The first guitar figure alone, or a sudden stop." }
+  ]
+}

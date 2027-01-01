@@ -25,6 +25,8 @@
 namespace phazite
 {
 class AiControl;
+class GenreGuideWindow;
+struct Progression;
 
 // Phazite's one window: the AppShell, whose title bar shows this window's menus. It also owns the dialogs, the devices'
 // windows, and the computer keyboard, which plays notes while this window has the keyboard focus. Renders (a freeze, a
@@ -39,6 +41,8 @@ struct MainWindowSurroundings
     std::function<void()> quit {}; // null: the application's systemRequestedQuit(), which asks to save first (Main.cpp)
     std::function<juce::Array<juce::Rectangle<int>>()> screens {}; // the screens' areas for windows; null: the desktop's
     std::function<bool()> isInFront {}; // the user is at Phazite, for a question that comes by itself; null: the system says
+    // What makes the peer of a window it opens that is no dialog, the Genre Guide's; null: the system's.
+    std::function<juce::ComponentPeer*(juce::Component&, const juce::DesktopWindowOptions&)> createPeer {};
 };
 
 class MainWindow : public juce::DocumentWindow,
@@ -121,6 +125,7 @@ private:
     PluginWindowServices pluginWindowServices;    // what the devices' windows work with
     ui::WindowServices windowServices;            // what the controls in this window, and in its panels' own windows, ask of it
     std::unique_ptr<DeviceWindows> deviceWindows; // the open project's devices' windows, which use the keys above
+    std::unique_ptr<GenreGuideWindow> genreGuide; // once it was shown: it stays, hidden, as it was left; it uses the keys above too
     ui::ClipWaveforms clipWaveforms;              // the audio clips' waveforms in the shell's views, and their files' levels
     ui::AppShell* shell = nullptr;                // owned by the window as its content
     ui::LinuxWindow onLinux { *this };            // what Windows does by itself, with the title bar and the taskbar
@@ -179,8 +184,10 @@ private:
     void showSharedSongs();  // the songs shared by links, whatever project is open
     void showCleanUp();      // Clean Up Unused Audio..., for the open project
     void showProgressions(); // the chord progressions, for the open project's chord lane
-    void showAbout();        // Phazite's version, license and notices (ui/shell/AboutPanel.h)
-    void showSentUsage();    // the usage numbers sent last, word for word
+    void showProgressions (const juce::String& genre, const Progression& selected); // at one of a genre's
+    void showGenreGuide(); // how a genre's songs are usually built (GenreGuideWindow.h), beside the song
+    void showAbout();      // Phazite's version, license and notices (ui/shell/AboutPanel.h)
+    void showSentUsage();  // the usage numbers sent last, word for word
 
     // The Updates window (ui/shell/UpdatePanel.h), which looks for a newer release unless one was found already; Install and
     // Restart in it saves the project if the user wants, starts the installer, and quits.

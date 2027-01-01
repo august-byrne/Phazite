@@ -41,6 +41,10 @@ The Welcome window opens the first time Phazite starts. Every page is optional:
 - **Add Effects:** Put an effect on a track and change it over the song.
 - **Write Chords:** Choose a chord progression and write a part that plays it.
 
+## Look up a genre
+
+**Add > Genre Guide** shows how the songs of 33 genres usually go: their tempo, beat, bass and sounds, their sections, and the chord progressions common in them, which you can play. It stays open beside your song ([The Genre Guide](playlist.md#the-genre-guide)).
+
 ## Keys to know
 
 | Key | What it does |

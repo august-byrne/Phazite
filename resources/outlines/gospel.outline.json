@@ -1,0 +1,21 @@
+{
+  "id": "gospel",
+  "name": "Gospel",
+  "description": "A gospel song: verses for the soloist, a choir in the chorus, and a long vamp that keeps rising.",
+  "tempo": { "usual": 74, "slowest": 60, "fastest": 106 },
+  "beat": "Slow and swaying, often in triplets: a side stick in the verses, full snare and tambourine later.",
+  "bass": "Long root notes, with quick runs that walk up into the next chord.",
+  "chords": "Full piano chords with passing chords between them; the key often goes up near the end.",
+  "sounds": "Choir and soloist, piano, organ, electric bass, drums, tambourine, handclaps.",
+  "progressionGenres": [ "gospel" ],
+  "typicalProgressions": [ "gospelTurn", "gospelWalkUp", "steppingStones", "jazzTurnaround", "homeward" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.3, "tip": "Organ or piano alone, in free time." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.45, "tip": "The soloist, with piano and a side stick." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.8, "tip": "The choir in three parts over the full drums." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "The choir hums behind the soloist." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 0.9, "tip": "Twice through, and louder the second time." },
+    { "name": "Vamp", "role": "chorus", "bars": 32, "energy": 1.0, "tip": "One line again and again. Add the choir's parts one by one, then go up a key." },
+    { "name": "Ending", "role": "outro", "bars": 8, "energy": 0.6, "tip": "Slow down into one held chord and a drum roll." }
+  ]
+}

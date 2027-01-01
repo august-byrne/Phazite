@@ -1,0 +1,22 @@
+{
+  "id": "drill",
+  "name": "Drill",
+  "description": "A drill track: hooks and verses over a sliding bass, with half the drums taken away before the last hook.",
+  "tempo": { "usual": 142, "slowest": 138, "fastest": 151 },
+  "beat": "Hats in groups of three, and a snare on beat 3 in one bar and on beat 4 in the next.",
+  "bass": "A sliding 808: long notes that glide up a fifth or an octave and fall back.",
+  "chords": "A cold minor loop, about one chord a bar, often moving by a single half step.",
+  "sounds": "Sliding 808, dark piano, short strings, music box, choir, voices pitched down, a low rap.",
+  "progressionGenres": [ "drill" ],
+  "typicalProgressions": [ "coldTrail", "phrygian", "twoDarkChords", "twoStepsDown", "minorSway" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.35, "tip": "The melody alone, then the hats." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 0.9, "tip": "The full beat: 808, kick, snare, hats and the melody." },
+    { "name": "Verse", "role": "verse", "bars": 32, "energy": 0.65, "tip": "A rapper counts 16 bars here, at half the tempo. Change the bass slides every four bars." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 0.9, "tip": "The full beat again, with a second melody or a choir on top." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.6, "tip": "Less melody, so that the words stand out. Drop the drums for a beat halfway." },
+    { "name": "Bridge", "role": "bridge", "bars": 8, "energy": 0.45, "tip": "Half the drums, or the melody and the voice alone." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 1.0, "tip": "The last hook, with everything in." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.3, "tip": "The melody, until it fades." }
+  ]
+}
