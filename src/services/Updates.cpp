@@ -3,6 +3,7 @@
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
 #include "model/base/RealPath.h"
+#include "model/base/SharedFile.h"
 #include "services/Download.h"
 
 #include <juce_cryptography/juce_cryptography.h>
@@ -120,7 +121,8 @@ struct Updates::Job : public juce::Thread
 
     void downloadInstaller (const Release& r)
     {
-        if (const auto made = owner.downloads.createDirectory(); made.failed())
+        // Through a copy: the message thread reads the folder meanwhile.
+        if (const auto made = copyToAsk (owner.downloads).createDirectory(); made.failed())
         {
             owner.update (State::failed, 0.0, words::downloads::couldntMakeFolder (owner.downloads.getFullPathName()));
             return;

@@ -10,8 +10,8 @@
 # - clang-tidy over every file of Phazite's own (CI's clang-tidy jobs run it over what a push changed).
 # Jobs are set up as CI's (.github/workflows/ci.yml): actions pinned to full commit hashes, read-only permissions, the
 # compiler cache, the problem matchers. They take the compiler cache CI keeps for each preset and save none, so that CI's
-# caches stay CI's (windows-asan, which no CI job builds, keeps its own); they configure as CI does (warnings as errors, no
-# precompiled headers), so that the cache's entries match.
+# caches stay CI's (windows-asan, which no CI job builds, keeps its own, and clang-tidy, which compiles next to nothing,
+# takes none); they configure as CI does (warnings as errors, no precompiled headers), so that the cache's entries match.
 name: Nightly
 
 on:
@@ -198,9 +198,10 @@ jobs:
       # runs each case's own rounds that many times over (a case's own count is small where its round costs much, so each
       # case keeps its share of the default run's time: with one count of rounds for every case, 20,000, the first case
       # alone took four and a half of the job's five hours, 2026-12-04), and PHAZITE_RANDOM_SONGS sets the random songs.
-      # At 30 times and 1000 songs the step takes about an hour and a half of the job's five: 93 minutes on 2026-12-04,
-      # after a build of 17 minutes (the versions written elsewhere 36 minutes, the model's fuzzer's three cases 21, the
-      # random songs 8, and the file readers' other cases the rest).
+      # At 30 times and 1000 songs the step takes about three hours of the job's five: 183 minutes on 2026-12-25, after a
+      # build of 54 whose compiler cache held half of it, so that an hour was left (the file readers' cases 128 minutes, of
+      # which the versions written elsewhere 36, project files 17, the catalogue of free plug-ins 14, a theme's tokens 13
+      # and a version's pieces 12; the model's fuzzer's cases 41; the random songs 14).
       # Under the linux-asan build only: what they find is memory errors, undefined behaviour and crashes.
       # Its lines come as they are written (on a terminal of its own, script's: a pipe would keep them until the program
       # ends, and a run cancelled at the job's limit would say nothing), each case with its time, and a case at work for
@@ -361,39 +362,18 @@ jobs:
 
   # clang-tidy, with the checks .clang-tidy lists, over every file of Phazite's own: what CI's jobs leave out, which
   # runs it over the files a push changed (ci.yml). A file that only includes a header that changed is checked here, a
-  # night later. The linux-clang preset, built first for the headers the build makes, from the compiler cache CI keeps
-  # for it.
+  # night later. Of the linux-clang preset only the headers the build makes are built first, as CI's clang-tidy jobs do:
+  # built whole, which CI's Clang job does already, it took most of an hour where the compiler cache had little of it, and
+  # clang-tidy then ran past this job's limit (three runs of December 2026).
   clang-tidy:
     name: clang-tidy (every file)
     if: ${{ !github.event.inputs.only || github.event.inputs.only == 'clang-tidy' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 150 # more than half an hour of clang-tidy; without the compiler cache, the build is about as long again
-    env:
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
-      CCACHE_DEPEND: "true"
-      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
-      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
+    timeout-minutes: 150 # 60 to 125 minutes of clang-tidy, by the runner
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
-
-      - name: Restore the compiler cache (CI's)
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-linux-clang-nightly-${{ github.run_id }}
-          restore-keys: ccache-linux-clang-
-
-      - name: Compiler cache (ccache 4.14.2)
-        run: |
-          curl -fsSLo "$RUNNER_TEMP/ccache.tar.xz" https://github.com/ccache/ccache/releases/download/v4.14.2/ccache-4.14.2-linux-x86_64-glibc.tar.xz
-          echo "bd1313f5316f594443dcb4113a4191c666ac6450e0cf016ff8cb8b080f46c160  $RUNNER_TEMP/ccache.tar.xz" | sha256sum --check
-          tar -xJf "$RUNNER_TEMP/ccache.tar.xz" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc" >> "$GITHUB_PATH"
-          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
-          "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
 
       - name: Install JUCE's Linux build dependencies, Clang and clang-tidy
         run: |
@@ -406,14 +386,8 @@ jobs:
       - name: Configure
         run: cmake --preset linux-clang
 
-      - name: Build
-        run: |
-          echo "::add-matcher::.github/problem-matchers/gcc.json"
-          cmake --build --preset linux-clang -- -k 0
-
-      - name: Compiler cache statistics
-        if: ${{ !cancelled() }}
-        run: ccache --show-stats
+      - name: Build the generated headers
+        run: cmake --build --preset linux-clang --target phazite_data phazite_drum_data phazite_design_tokens phazite_text_headers phazite_test_text_headers
 
       - name: clang-tidy
         run: |

@@ -55,6 +55,10 @@ public:
     virtual void play() = 0;
     virtual void stop() = 0;
 
+    // Another song has taken this one's place (a version opened, or Now again): where it plays on, the controllers, the bend
+    // and the programs that its notes have there are played at once, as where playback jumps. Nothing while it is stopped.
+    virtual void chaseControls() = 0;
+
     // Notes heard on a track, through its devices, on a MIDI channel (1 to 16), until they are stopped: what is tried while
     // editing, which nothing records. Whether they are heard: not on a song that isn't the one played now.
     virtual bool playNotes (TrackID, const std::vector<int>& pitches, int velocity, int channel) = 0;
@@ -76,7 +80,12 @@ public:
     virtual void setBounceBeside (const juce::File& bounce, const TempoMapValue&) = 0;
     virtual void clearBounceBeside() = 0;
 
-    // Whether the bounce beside the song is heard in the song's place, as loud as the song. Nothing without one.
+    // Whether the bounce beside the song is heard in the song's place. Hearing it compares the two: the louder is turned down
+    // to the other, the song too once it is heard again. Nothing without a bounce.
     virtual void hearBounce (bool) = 0;
+
+    // The comparison with the bounce ends: the song is heard, at its own level again. The bounce stays beside it, to be heard
+    // again at once. From a listener's call too, as nothing of the song is read here.
+    virtual void endComparison() = 0;
 };
 } // namespace phazite

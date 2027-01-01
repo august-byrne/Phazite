@@ -779,6 +779,12 @@ void PlaybackSession::update()
     followLiveMidi();
 }
 
+void PlaybackSession::chaseControls()
+{
+    player.chaseControls();
+    triggerAsyncUpdate();
+}
+
 void PlaybackSession::fileIdentityChanged (const juce::File& file)
 {
     if (const auto devicesName = player.soundFileChanged (file); devicesName || (! updating && player.playsFile (file)))

@@ -104,6 +104,7 @@ Instance::Instance (std::int64_t instanceID, std::unique_ptr<juce::AudioPluginIn
 
     parameters = plugin->getParameters();
     changedValues = std::make_unique<std::atomic<float>[]> ((size_t) parameters.size());
+    changedAsGiven = std::make_unique<std::atomic<bool>[]> ((size_t) parameters.size());
     changed = std::make_unique<std::atomic<bool>[]> ((size_t) parameters.size());
 
     // Whole before any listener is added: a plug-in's thread may tell a change as soon as one is, which reads it.
@@ -262,17 +263,24 @@ juce::MemoryBlock Instance::getState()
     return state;
 }
 
-void Instance::setState (const juce::MemoryBlock& state)
+void Instance::setState (const juce::MemoryBlock& state, std::int64_t number, const std::vector<std::int32_t>& moved)
 {
     // Read first, then given not while a block plays: the plug-in's lock, which the audio thread holds as it plays, isn't
     // held while the state's XML is read.
-    const auto given = getStateToGive (*plugin, state);
+    if (const auto given = getStateToGive (*plugin, state))
+    {
+        const juce::ScopedLock held (plugin->getCallbackLock());
+        givingSettings = true;
+        plugin->setStateInformation (given->getData(), (int) given->getSize());
+        givingSettings = false;
 
-    if (! given.has_value())
-        return;
+        // Before a block moves them again.
+        for (const auto index : moved)
+            if (juce::isPositiveAndBelow (index, parameters.size()))
+                noteChange (index, parameters[index]->getValue(), true);
+    }
 
-    const juce::ScopedLock held (plugin->getCallbackLock());
-    plugin->setStateInformation (given->getData(), (int) given->getSize());
+    lastGiven = number;
 }
 
 std::optional<juce::MemoryBlock> getStateToGive (const juce::AudioPluginInstance& plugin, const juce::MemoryBlock& state)
@@ -291,15 +299,19 @@ void setPluginState (juce::AudioPluginInstance& plugin, const juce::MemoryBlock&
         plugin.setStateInformation (given->getData(), (int) given->getSize());
 }
 
-void Instance::setProgram (int index)
+void Instance::setProgram (int index, std::int64_t number)
 {
     // As a state is given, not while a block plays.
-    if (! juce::isPositiveAndBelow (index, plugin->getNumPrograms()))
-        return;
+    if (juce::isPositiveAndBelow (index, plugin->getNumPrograms()))
+    {
+        const juce::ScopedLock held (plugin->getCallbackLock());
+        givingSettings = true;
+        plugin->setCurrentProgram (index);
+        givingSettings = false;
+        toldProgram = plugin->getCurrentProgram(); // Phazite's own choice, which it knows of
+    }
 
-    const juce::ScopedLock held (plugin->getCallbackLock());
-    plugin->setCurrentProgram (index);
-    toldProgram = plugin->getCurrentProgram(); // Phazite's own choice, which it knows of
+    lastGiven = number;
 }
 
 void Instance::setProgramPlayed (int index, const Send& send)
@@ -331,7 +343,7 @@ void Instance::setProgramPlayed (int index, const Send& send)
     }
 
     toldProgram = plugin->getCurrentProgram();
-    sandbox::messages::ProgramPlayed played { id, (std::int32_t) toldProgram, {} };
+    sandbox::messages::ProgramPlayed played { id, (std::int32_t) toldProgram, {}, lastGiven };
 
     for (const auto& [parameter, value] : programValues)
         played.values.emplace_back ((std::int32_t) parameter, (double) value);
@@ -339,10 +351,19 @@ void Instance::setProgramPlayed (int index, const Send& send)
     send (sandbox::encode (played));
 }
 
-void Instance::setParameter (int index, float value)
+void Instance::setParameter (int index, float value, std::int64_t number, bool isMoved)
 {
+    lastGiven = number;
+
     // A value that is no number sets nothing.
-    if (juce::isPositiveAndBelow (index, parameters.size()) && std::isfinite (value))
+    if (! juce::isPositiveAndBelow (index, parameters.size()) || ! std::isfinite (value))
+        return;
+
+    // Told before this, and not sent yet: older, as the values of a state given just before are (an Undo of a preset gives the
+    // state, then the values set by hand).
+    changed[(size_t) index] = false;
+
+    if (! isMoved)
         parameters[index]->setValue (juce::jlimit (0.0f, 1.0f, value));
 }
 
@@ -386,7 +407,8 @@ void Instance::takeNotices (const Send& send)
 
     for (int i = 0; i < parameters.size(); ++i)
         if (changed[(size_t) i].exchange (false))
-            send (encode (messages::ParameterChanged { id, (std::int32_t) i, (double) changedValues[(size_t) i].load() }));
+            send (encode (messages::ParameterChanged { id, (std::int32_t) i, (double) changedValues[(size_t) i].load(), lastGiven,
+                                                       changedAsGiven[(size_t) i].load() }));
 
     sendGestures (false);
 
@@ -398,17 +420,22 @@ void Instance::takeNotices (const Send& send)
         programSetFor = wanted >> 7;
     }
 
-    // Another program than Phazite knows of, however it was said (a restart's echo of the same program changes nothing).
-    if (programMayHaveChanged.exchange (false) && plugin->getCurrentProgram() != toldProgram)
-        stateChanged = true;
-
     if (latencyChanged.exchange (false))
         send (encode (messages::LatencyChanged { id, (std::int32_t) plugin->getLatencySamples() }));
 
-    if (stateChanged.exchange (false))
+    // Its settings changed, or it is on another program than Phazite knows of, however it said so (a restart's echo of the same
+    // program changes nothing): by itself, unless it said all of that as it was given a state or a program.
+    if (const auto said = saidOfSettings.exchange (0); said != 0)
     {
-        toldProgram = plugin->getCurrentProgram();
-        send (encode (messages::StateChanged { id, (std::int32_t) toldProgram }));
+        const auto program = plugin->getCurrentProgram();
+        const auto saysOwn = settingsChanged | (program != toldProgram ? programMayHaveChanged : 0);
+        const auto saysGiven = settingsChangedAsGiven | (program != toldProgram ? programMayHaveChangedAsGiven : 0);
+
+        if ((said & (saysOwn | saysGiven)) != 0)
+        {
+            toldProgram = program;
+            send (encode (messages::StateChanged { id, (std::int32_t) program, lastGiven, (said & saysOwn) == 0 }));
+        }
     }
 
     if (parametersChanged.exchange (false))
@@ -686,14 +713,20 @@ void Instance::audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails
     // it made an idle project's plug-ins an unsaved change. JUCE workaround W3 (docs/juce-workarounds.md).
     // Not what the program the song's MIDI set says as it is set (setProgramPlayed()), which is the song's own choice.
     const auto playedProgram = settingProgramPlayed.load() && juce::MessageManager::existsAndIsCurrentThread();
+    const auto isGiven = isBeingGiven();
 
     if (! playedProgram && (details.nonParameterStateChanged || (details.programChanged && ! details.parameterInfoChanged)))
-        stateChanged = true;
+        saidOfSettings.fetch_or (isGiven ? settingsChangedAsGiven : settingsChanged);
 
     // A restart that does change the program (a MIDI program change, as JUCE's VST3 host tells it) is one, which the
     // message thread tells by the program's number (takeNotices()).
     if (details.programChanged)
-        programMayHaveChanged = true;
+        saidOfSettings.fetch_or (isGiven ? programMayHaveChangedAsGiven : programMayHaveChanged);
+}
+
+bool Instance::isBeingGiven() const noexcept
+{
+    return givingSettings.load() && juce::MessageManager::existsAndIsCurrentThread();
 }
 
 void Instance::parameterValueChanged (int index, float value)
@@ -718,7 +751,13 @@ void Instance::parameterValueChanged (int index, float value)
         return;
     }
 
+    noteChange (index, value, isBeingGiven());
+}
+
+void Instance::noteChange (int index, float value, bool isGiven) noexcept
+{
     changedValues[(size_t) index] = value;
+    changedAsGiven[(size_t) index] = isGiven;
     changed[(size_t) index] = true;
 }
 

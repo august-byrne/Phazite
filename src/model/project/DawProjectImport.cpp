@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -30,16 +31,24 @@ juce::StringArray importDawProjectAsNew (Song& song, const DawProjectFile& in, c
     const auto folder = song.getFile().getSiblingFile ("Audio");
     folder.createDirectory();
     UnpackedAudio moved;
+    std::map<juce::File, juce::File> places; // where each file went: one sound at two paths was unpacked as one file
 
     for (const auto& [path, unpacked] : beside.files)
     {
-        const auto target = folder.getNonexistentChildFile (unpacked.getFileNameWithoutExtension(), unpacked.getFileExtension(), false);
+        auto place = places.find (unpacked);
 
-        if (unpacked.moveFileTo (target))
+        if (place == places.end())
         {
-            moved.files.emplace (path, target);
+            const auto target = folder.getNonexistentChildFile (unpacked.getFileNameWithoutExtension(), unpacked.getFileExtension(), false);
+
+            if (! unpacked.moveFileTo (target))
+                continue;
+
+            place = places.emplace (unpacked, target).first;
             moved.made.push_back (target);
         }
+
+        moved.files.emplace (path, place->second);
     }
 
     const auto notTaken = takeDawProject (song, in, moved);

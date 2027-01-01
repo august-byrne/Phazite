@@ -202,8 +202,8 @@ from the playhead going back (nor from a count-in's end or a tempo that slows).
 
 ## Automation goes with the music
 
-Moving or copying clips along their track (dragging, Ctrl+drag, nudging, Duplicate) takes the automation of the
-track's parameters under them along, in the same undo step, in place of what is where it lands. So do:
+Moving or copying clips along their track (dragging, Ctrl+drag, nudging, Quantize, Duplicate) takes the automation of
+the track's parameters under them along, in the same undo step, in place of what is where it lands. So do:
 
 - deleting clips with Delete and Close Gap, which takes their time out of the track;
 - deleting or duplicating a time range selected across tracks (and their folders);
@@ -213,6 +213,8 @@ Rules:
 
 - Each stretch keeps its shape at its edges wherever it goes; where a moved stretch was, the line runs straight
   across.
+- Clips quantized together each take theirs as far as they go themselves. Where two land on one another, the later
+  one's plays.
 - A clip moved to another track leaves its automation: that track's devices are others.
 - A clip deleted without closing its gap leaves its automation.
 - A drag moves the automation once, when the drag ends.

@@ -307,8 +307,7 @@ bool areAllClipsMuted (const Song&, const std::vector<ClipID>&);
 // Moves clips by an amount, all together, but none before the start of the song, with the automation under them.
 void nudgeClips (Song&, const std::vector<ClipID>&, BeatDuration);
 
-// Moves each clip, as moveClip() does, to start at the line of a grid nearest to its start. The automation under it stays
-// where it is.
+// Moves each clip, as moveClip() does, to start at the line of a grid nearest to its start, with the automation under it.
 void quantizeClips (Song&, const std::vector<ClipID>&, const GridLines&);
 
 // Deletes clips, leaving the automation under them. With closeGap, each one's time goes from its track, with the

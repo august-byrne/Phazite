@@ -12,6 +12,7 @@ Scripts and small programs for setting up a machine, checking the code, CI and m
 | `tsan-suppressions.txt`, `lsan-suppressions.txt`, `ubsan-suppressions.txt` | The sanitizers' suppression files, for known races, leaks and undefined behaviour in code Phazite can't change. |
 | `ci-sanitizer-reports.sh` | For CI: each sanitizer report in a test run's output as one GitHub annotation. |
 | `test-installer.ps1` | Installs an installer for this user, silently, into a folder of its own, checks its files, associations, shortcut and uninstaller's entry, then uninstalls it and checks that all of it went. CI runs it. |
+| `name-places.py` | Names the places in the tests' crash reports that a crashed program couldn't name itself ([tests/CrashReport.h](../tests/CrashReport.h)), from the program and its `.pdb` file. CI runs it after tests that fail on Windows. |
 | `read-versions.pl` | A reader of the versions' packs, written from [docs/versions-format.md](../docs/versions-format.md) alone, which CI runs on the test vectors. |
 | `social-preview.ps1` | Draws the picture GitHub shows for links to the repository, `docs/images/social-preview.png`, from the README's picture of the window. It is uploaded by hand in the repository's settings. |
 | `lmms-to-midi.ps1` | An LMMS project's notes as a MIDI file, for an example song that someone else made (`resources/songs/`). |

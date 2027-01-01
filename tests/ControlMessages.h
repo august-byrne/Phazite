@@ -74,14 +74,15 @@ inline std::vector<juce::MemoryBlock> makeControlMessageExamples()
         encode (messages::GetState { 3 }, 6),
         encode (messages::GetState::Reply { state }, 6),
         encode (messages::GetState::Reply { {} }, 6),
-        encode (messages::SetState { 3, state }, 7),
+        encode (messages::SetState { 3, state, 1, { 0, 2 } }, 7),
+        encode (messages::SetState { 3, {}, 2, {} }, 7),
         encode (messages::ParameterText { 3, 1, 0.5 }, 8),
         encode (messages::ParameterText::Reply { "-6 dB" }, 8),
         encode (messages::ParameterText::Reply { endless }, 8),
         encode (messages::ParameterValue { 3, 1, "-6 dB" }, 9),
         encode (messages::Stats {}, 10),
         encode (messages::Stats::Reply { 1.5, 1 << 24 }, 10),
-        encode (messages::SetProgram { 3, 1 }, 11),
+        encode (messages::SetProgram { 3, 1, 5 }, 11),
         encode (messages::OpenEditor { 3 }, 12),
         encode (messages::OpenEditor::Reply { true, 640, 480, true }, 12),
         encode (messages::OpenEditor::Reply { true, most, least, false }, 12),
@@ -92,26 +93,27 @@ inline std::vector<juce::MemoryBlock> makeControlMessageExamples()
         encode (messages::Scan::Reply { 9000, { description } }, 14), // a shell file's, past what an answer names
         encode (messages::Refused {}, 15),
         encode (messages::Quit {}),
-        encode (messages::SetParameter { 3, 1, 0.25 }),
+        encode (messages::SetParameter { 3, 1, 0.25, 3, false }),
+        encode (messages::SetParameter { 3, 1, 0.25, 4, true }),
         encode (messages::PlaceEditor { 3, 0x10203, 10, 20, 640, 480 }),
         encode (messages::SetEditorKeys { 3, false, { { 'a', 0 }, { ' ', 1 } }, { { 30, 0 }, { 57, -1 } } }),
         encode (messages::SetEditorKeys { 3, true, {}, {} }),
         encode (messages::PlayLive { 3 }),
         encode (messages::Gesture { 3, 1, true }),
         encode (messages::LatencyChanged { 3, most }),
-        encode (messages::StateChanged { 3, 1 }),
-        encode (messages::StateChanged { 3, least }),
+        encode (messages::StateChanged { 3, 1, 4, true }),
+        encode (messages::StateChanged { 3, least, 5, false }),
         encode (messages::ParametersChanged { 3, info.parameters }),
         encode (messages::ParametersChanged { 3, wild.parameters }),
         encode (messages::EditorResized { 3, most, least }),
         encode (messages::EditorKey { 3, true, 'a', -1, 30 }),
-        encode (messages::ProgramPlayed { 3, 1, { { 0, 0.5 }, { 2, notANumber }, { -1, infinite } } }),
+        encode (messages::ProgramPlayed { 3, 1, { { 0, 0.5 }, { 2, notANumber }, { -1, infinite } }, 4 }),
     };
 
     for (const auto value : { notANumber, infinite, -infinite, 1.0e300, -1.0e300, 0.5 })
     {
-        examples.push_back (encode (messages::ParameterChanged { 3, 1, value }));   // as the helper tells a value of the plug-in's own
-        examples.push_back (encode (messages::ParameterValue::Reply { value }, 9)); // as an answer to a text typed is read
+        examples.push_back (encode (messages::ParameterChanged { 3, 1, value, 4, false })); // as the helper tells one of the plug-in's own
+        examples.push_back (encode (messages::ParameterValue::Reply { value }, 9));         // as an answer to a text typed is read
     }
 
     return examples;

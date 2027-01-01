@@ -90,8 +90,9 @@ void storePluginState (Song&, DeviceID, const juce::MemoryBlock&);
 void storePluginState (Song&, DeviceID, const juce::String& base64);
 
 // A plug-in's state of some bytes given by the song in the caller's undo step, as a preset loaded into it gives one
-// (Presets.h), through the model's (model/plugins/internal/DeviceStore.h).
+// (Presets.h), through the model's (model/plugins/internal/DeviceStore.h); and its program alone, as a merge's choice gives it.
 void setPluginStateInStep (Song&, DeviceID, const juce::MemoryBlock&);
+void setPluginProgramInStep (Song&, DeviceID, int program);
 
 // One of a device's sounds (Schema.h: SOUNDS) written outside the history, as a sound file gone since the song took it.
 void writeDeviceSoundByHand (Song&, DeviceID, const juce::Identifier& property, const juce::String& value);

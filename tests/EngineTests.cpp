@@ -1922,6 +1922,188 @@ TEST_CASE ("A slide note reaches the instrument as a slide to its pitch over its
     CHECK ((events[4].type == Type::noteOff && events[4].number == 67 && events[4].sample == 120000));
 }
 
+TEST_CASE ("Another song in place of the one playing has its controllers and programs played at once, what sounds in both going on; a "
+           "change of the song has not")
+{
+    using Type = dev::NoteEvent::Type;
+    using Notes = std::shared_ptr<const engine::NoteSequence>;
+
+    // A note from beat 0 to one that rounds to the 100th block's first sample, and one that both hold on past it; the mod wheel
+    // and a program from beat 0. At 120 BPM a beat is 24000 samples.
+    constexpr auto switchedAt = 100 * blockSize;
+    const auto makeNotes = [] (float wheel, int program) -> Notes
+    {
+        return std::make_shared<const engine::NoteSequence> (
+            std::vector<engine::NoteSequence::Note> { { 0.0, (switchedAt - 0.3) / 24000.0, 60, 0.8f }, { 0.0, 8.0, 64, 0.8f } },
+            std::vector<engine::NoteSequence::Control> { { 0.0, Type::controller, 1, wheel, 0 },
+                                                         { 0.0, Type::programChange, program, 0.0f, 0 } });
+    };
+
+    const auto first = makeNotes (0.25f, 3), second = makeNotes (0.75f, 5);
+    auto recorder = std::make_unique<EventRecorder>();
+    auto* recorded = recorder.get();
+    const auto track = makeTrack (1, EventRecorder::info, std::move (recorder), {}, blockSize);
+    const auto makePlan = [&track] (const Notes& notes, std::uint64_t song)
+    {
+        auto plan = makeClickPlan();
+        plan->metronome = false;
+        plan->song = song;
+        plan->strips.push_back (track);
+        plan->strips.back().notes = notes;
+        plan->strips.push_back (makeMaster (*plan, blockSize));
+        return plan;
+    };
+
+    engine::Engine player;
+    player.prepare (rate, blockSize);
+    player.setPlan (makePlan (first, 1));
+    player.render (switchedAt);
+    recorded->events.clear();
+
+    // What it is played in the block after, each at its first sample: the wheel in hundredths, or -1 for none; and its program.
+    auto wheel = -1, program = -1;
+
+    SUBCASE ("The song changed")
+    {
+        player.setPlan (makePlan (second, 1));
+    }
+
+    SUBCASE ("Another song")
+    {
+        player.setPlan (makePlan (second, 2));
+        wheel = 75;
+        program = 5;
+    }
+
+    SUBCASE ("Another song with the same notes: on the program it has")
+    {
+        player.setPlan (makePlan (first, 2));
+        wheel = 25;
+    }
+
+    player.render (blockSize);
+    std::vector<int> wheels, programs, ends, others;
+
+    for (const auto& event : recorded->events)
+    {
+        CHECK (event.sample == switchedAt);
+        auto& of = event.type == Type::controller      ? wheels
+                   : event.type == Type::programChange ? programs
+                   : event.type == Type::noteOff       ? ends
+                                                       : others;
+        of.push_back (event.type == Type::controller ? juce::roundToInt (event.value * 100.0f) : event.number);
+    }
+
+    const auto once = [] (int value) { return value >= 0 ? std::vector<int> { value } : std::vector<int> {}; };
+    CHECK (wheels == once (wheel));
+    CHECK (programs == once (program));
+    CHECK (ends == once (60)); // on its sample
+    CHECK (others.empty());
+}
+
+TEST_CASE ("What the notes before left elsewhere goes back to rest where none of those played now changes it: another song's at once, "
+           "a deleted lane's as the loop goes round")
+{
+    using Type = dev::NoteEvent::Type;
+    using Notes = std::shared_ptr<const engine::NoteSequence>;
+
+    // The pedal, expression and a volume on channel 1, a bend and pressure on channel 3, and the mod wheel, all from beat 0,
+    // under a note; then the wheel alone, under that note and one more. A pedal left down held every note after it.
+    std::vector<engine::NoteSequence::Control> controls { { 0.0, Type::controller, 1, 0.5f, 0 } };
+    const auto wheelAlone = std::make_shared<const engine::NoteSequence> (
+        std::vector<engine::NoteSequence::Note> { { 0.0, 8.0, 60, 0.8f }, { 0.0, 8.0, 64, 0.8f } }, controls);
+
+    for (const auto& control : { engine::NoteSequence::Control { 0.0, Type::controller, 64, 1.0f, 0 },
+                                 engine::NoteSequence::Control { 0.0, Type::controller, 11, 0.25f, 0 },
+                                 engine::NoteSequence::Control { 0.0, Type::controller, 7, 0.25f, 0 },
+                                 engine::NoteSequence::Control { 0.0, Type::pitchBend, 0, 0.5f, 2 },
+                                 engine::NoteSequence::Control { 0.0, Type::channelPressure, 0, 0.75f, 2 } })
+        controls.push_back (control);
+
+    const auto all =
+        std::make_shared<const engine::NoteSequence> (std::vector<engine::NoteSequence::Note> { { 0.0, 8.0, 60, 0.8f } }, controls);
+
+    auto recorder = std::make_unique<EventRecorder>();
+    auto* recorded = recorder.get();
+    const auto track = makeTrack (1, EventRecorder::info, std::move (recorder), {}, blockSize);
+    const auto makePlan = [&track] (const Notes& notes, std::uint64_t song)
+    {
+        auto plan = makeClickPlan (engine::Plan::BeatRange { 0.0, 2.0 });
+        plan->metronome = false;
+        plan->song = song;
+        plan->strips.push_back (track);
+        plan->strips.back().notes = notes;
+        plan->strips.push_back (makeMaster (*plan, blockSize));
+        return plan;
+    };
+
+    // What is sent in a stretch, in its order: a note by its start or end and its pitch, a control by what it is, its channel
+    // and its value in hundredths.
+    const auto takeSent = [recorded]
+    {
+        juce::StringArray sent;
+
+        for (const auto& event : std::exchange (recorded->events, {}))
+        {
+            const auto value = " on " + juce::String (event.channel + 1) + " at " + juce::String (juce::roundToInt (event.value * 100.0f));
+            sent.add (event.type == Type::noteOn            ? "start " + juce::String (event.number)
+                      : event.type == Type::noteOff         ? "end " + juce::String (event.number)
+                      : event.type == Type::controller      ? "CC " + juce::String (event.number) + value
+                      : event.type == Type::pitchBend       ? "bend" + value
+                      : event.type == Type::channelPressure ? "pressure" + value
+                                                            : juce::String ("other"));
+        }
+
+        return sent.joinIntoString (", ").toStdString();
+    };
+
+    const std::string rest = "CC 11 on 1 at 100, CC 64 on 1 at 0, bend on 3 at 0, pressure on 3 at 0"; // the volume rests nowhere
+    engine::Engine player;
+    player.prepare (rate, blockSize);
+    player.setPlan (makePlan (all, 1));
+    player.render (100 * blockSize);
+    recorded->events.clear();
+
+    SUBCASE ("Another song, before its notes start; and only once")
+    {
+        player.setPlan (makePlan (wheelAlone, 2));
+        player.render (blockSize);
+        CHECK (takeSent() == rest + ", CC 1 on 1 at 50, start 64");
+        player.setPlan (makePlan (wheelAlone, 3));
+        player.render (blockSize);
+        CHECK (takeSent() == "CC 1 on 1 at 50");
+    }
+
+    SUBCASE ("Another song without notes on the track, or the song's own deleted: what sounded ends, no pedal holding it")
+    {
+        auto song = 1u;
+
+        SUBCASE ("another song")
+        {
+            song = 2;
+        }
+
+        SUBCASE ("the song's own deleted")
+        {
+        }
+
+        player.setPlan (makePlan (nullptr, song));
+        player.render (blockSize);
+        CHECK (takeSent() == "end 60, CC 1 on 1 at 0, " + rest);
+    }
+
+    SUBCASE ("The song's lanes deleted: as they were until the loop goes round")
+    {
+        player.setPlan (makePlan (wheelAlone, 1));
+        player.render (blockSize);
+        CHECK (takeSent() == "start 64");
+        player.render (48000);
+        CHECK (takeSent() == "end 60, end 64, " + rest + ", CC 1 on 1 at 50, start 60, start 64");
+        player.render (48000);
+        CHECK (takeSent() == "end 60, end 64, CC 1 on 1 at 50, start 60, start 64");
+    }
+}
+
 TEST_CASE ("The engine played from where one note ends and the next starts plays the next alone, however its beat rounds")
 {
     // At 140 BPM, beat 8 is at sample 164571.43: on sample 164571, a little before the beat.
@@ -3276,6 +3458,50 @@ TEST_CASE ("An audio region whose file isn't read yet where it plays is silent, 
     CHECK (out.getSample (1, 128 + 19) == doctest::Approx (0.25f));
     CHECK (out.getSample (0, 128 + 39) == doctest::Approx (0.5f));
     CHECK (out.getSample (0, 191) == doctest::Approx (0.5f));
+}
+
+TEST_CASE ("A file at another rate that isn't read yet where it plays fades in over 40 samples too once it is, in time from there")
+{
+    // What isn't read reaches the file's resampler as silence. Played on from that silence, the sound came out of the filter
+    // some 150 samples late and all at once, its fade in over by then: a click.
+    constexpr double hertz = 100.0;
+    constexpr int block = 160; // 147 samples of the file, so that each block starts where one of them plays
+    constexpr std::int64_t from = 336000;
+    std::atomic<std::uint64_t> blocks { 0 };
+    auto file = std::make_shared<engine::AudioFile> (std::make_unique<SineReader> (44100.0, hertz, 60 * 44100), &blocks);
+    const auto region = makeRegion (file, 0, 60 * 48000);
+
+    juce::AudioBuffer<float> out (2, 5 * block), scratch (2, block);
+    out.clear();
+    const auto play = [&] (int index)
+    {
+        float* channels[] = { out.getWritePointer (0, index * block), out.getWritePointer (1, index * block) };
+        region.play (channels, from + index * block, block, rate, false, scratch);
+    };
+
+    play (0);
+    play (1);
+    CHECK (out.getMagnitude (0, 2 * block) == 0.0f);
+
+    while (file->readNext())
+    {
+    }
+
+    for (const auto index : { 2, 3, 4 })
+    {
+        ++blocks;
+        play (index);
+    }
+
+    auto worst = 0.0;
+
+    for (int i = 0; i < 3 * block; ++i)
+    {
+        const auto sine = std::sin (juce::MathConstants<double>::twoPi * hertz * (double) (from + 2 * block + i) / rate);
+        worst = std::max (worst, std::abs (out.getSample (0, 2 * block + i) - sine * std::min (1.0, (i + 1) / 40.0)));
+    }
+
+    CHECK (worst < 0.05);
 }
 
 TEST_CASE ("A new plan keeps a file's clip start without waiting for a read from the disk under way")

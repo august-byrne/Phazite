@@ -50,7 +50,7 @@ TestSong::TestSong (Start start)
     // runs once those that said they changed have given them.
     context.setPluginStatesGate (
         [this] (std::function<void (bool)> run)
-        { whenPluginStatesIn (project->getSong(), SandboxedInstance::Ask::changedAndAnswering, [run] (bool) { run (true); }); });
+        { whenPluginStatesIn (project->getSong(), HostedPlugin::Ask::changedAndAnswering, [run] (bool) { run (true); }); });
     commands.setPluginStatesGate ([this] (std::function<void (bool)> run) { context.withPluginStates (std::move (run)); });
     commands.setBusyCheck ([this] { return context.isHoldingForWork(); });
 

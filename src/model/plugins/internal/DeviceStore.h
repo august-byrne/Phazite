@@ -52,8 +52,9 @@ struct PluginValueSet
 
 // A plug-in's values set by hand, each parameter with its value, sorted by their parameters (DeviceStoreValue.h:
 // isPluginParameterBefore()); and one parameter's, none for one the song sets none of. Each nothing for a device the song
-// hasn't, or that isn't a plug-in.
+// hasn't, or that isn't a plug-in. And those a store holds of a device, as it is handed.
 std::vector<PluginValueSet> getPluginValues (const Song&, DeviceID);
+std::vector<PluginValueSet> getPluginValues (const DeviceStore&, DeviceID);
 std::optional<float> findPluginValue (const Song&, DeviceID, const juce::String& parameter);
 
 //==============================================================================
@@ -61,9 +62,10 @@ std::optional<float> findPluginValue (const Song&, DeviceID, const juce::String&
 // the device's ID whether the song holds it now or not (an answer that comes after a step took the device away is there for
 // the step's Undo), each only where it differs from what the store holds: its state, set where it holds bytes and taken away
 // where it is empty (none: left as it is); its format ID and its version, each set where it isn't empty; its program, set
-// where it is 0 or more and taken away at -1 (one of one program or none; none: left); and the values set by hand of the
-// parameters automation or modulation moves, each given to the song's value of its parameter, one made where the song has
-// none. Its state is the caller's block, copied once into the store where it differs (a plug-in's state can be megabytes).
+// where it is 0 or more and taken away at -1 (one of one program or none; none: left); and values set by hand, those the song
+// holds and those of the parameters automation or modulation moves, each given to the song's value of its parameter, one made
+// where the song has none. Its state is the caller's block, copied once into the store where it differs (a plug-in's state can
+// be megabytes).
 struct StoredPlugin
 {
     const juce::MemoryBlock* state = nullptr;
@@ -79,13 +81,14 @@ void storePluginOutsideHistory (Song&, DeviceID, const StoredPlugin&);
 // one, none made (PluginInstances: listen()). Nothing for a device the song hasn't.
 void setPluginValueOutsideHistory (Song&, DeviceID, const juce::String& parameter, float value);
 
-// A plug-in's state and program given by the song in the caller's undo step, as a preset loaded into it gives them
-// (model/presets/Presets.cpp: loadPresetInto()): its state, taken away where it is empty (as text in base 64, as the preset
-// holds it, none for text that isn't base 64 of some bytes; or as bytes); its program. Nothing for a device the song hasn't,
-// or that isn't a plug-in.
-void setPluginStateInStep (Song&, DeviceID, const juce::String& base64);
-void setPluginStateInStep (Song&, DeviceID, const juce::MemoryBlock&);
-void setPluginProgramInStep (Song&, DeviceID, int program);
+// A plug-in's state, and its program where one is given, given by the song in the caller's undo step, as a preset loaded into
+// it gives them (model/presets/Presets.cpp: loadPresetInto()), in one change, so that the plug-in takes them once: its state
+// taken away where it is empty (as text in base 64, as the preset holds it, none for text that isn't base 64 of some bytes; or
+// as bytes). A state sets every value, so the song's values set by hand go as it comes, and the step's Undo brings them back
+// with the state before, whatever was stored since; the held ones go before the step, outside the history (DeviceStoreValue.h:
+// rule (a)). Whether it changed the song's. Nothing for a device the song hasn't, or that isn't a plug-in.
+bool setPluginStateInStep (Song&, DeviceID, const juce::String& base64, std::optional<int> program = std::nullopt);
+bool setPluginStateInStep (Song&, DeviceID, const juce::MemoryBlock&, std::optional<int> program = std::nullopt);
 
 // A plug-in's value set by hand by a control, a command or a preset, in the caller's step (model/devices/Parameters.cpp:
 // setValueSetByHand()): the song's value of the parameter set to it; where the song sets none, what the plug-in holds (held)
@@ -131,10 +134,10 @@ void setMadeStore (Song&, const std::vector<DeviceID>& made, const DeviceStore&)
 // its values set by hand, or on a chain's mute or solo):
 //   - getStoreOf(): what the store holds of one item (the song's entries alone), none for one the song hasn't.
 //   - setStoreEntries(): what the store holds of one item made what entries hold of it (DeviceStoreValue.h: withEntriesOf(),
-//     its own entries alone looked at, those of other items left out; a held value kept where the entries set none of its
-//     parameter), in the mode of the moment (in the step in progress, or outside the history while the song is written
-//     outside it: Song::OutsideHistory), nothing where it holds them so already. Nothing for an item that is neither a plug-in
-//     nor a chain the song holds. Whether it changed the song's.
+//     its own entries alone looked at, those of other items left out), in the mode of the moment (in the step in progress, or
+//     outside the history while the song is written outside it: Song::OutsideHistory), a plug-in's held values gone before it,
+//     outside the history (DeviceStoreValue.h: rule (a)); nothing where it holds them so already. Nothing for an item that is
+//     neither a plug-in nor a chain the song holds. Whether it changed the song's.
 //   - forgetWindowPlace(): a device's window's place taken away, as view state outside the history (a version without one made
 //     the song's).
 DeviceStore getStoreOf (const Song&, DeviceID);

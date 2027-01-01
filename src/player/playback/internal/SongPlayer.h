@@ -185,6 +185,10 @@ public:
     bool soundFileChanged (const juce::File&);
     bool playsFile (const juce::File&) const;
 
+    // The plans from the next on are another song's, which has taken this one's place: its controllers and programs are
+    // chased where it plays on (engine::Plan::song).
+    void chaseControls() noexcept { ++songNumber; }
+
     // The plug-ins it plays told that nothing of them moves now, before it goes while their instances stay.
     void letGoOfPlugins();
 
@@ -288,6 +292,7 @@ private:
     // compensation, numbered (engine::Plan::alignment), which moves on when a path changes its delay.
     std::map<PathKey, int> pathLengths;
     std::uint64_t alignment = 0, departures = 0; // and the paths gone, numbered (engine::Plan::departures)
+    std::uint64_t songNumber = 1;                // and the song, which another took the place of (chaseControls())
 
     // The strip each path adds its sound into, by the same keys (an input's strip, a container's chain's); and the strips
     // paths that left went into, each with when (juce::Time::getMillisecondCounter()), for a second (markWhatReadsLeaving()).

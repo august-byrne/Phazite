@@ -196,9 +196,16 @@ jobs:
           key: ccache-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Test
+        id: test
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
           ctest --preset ${{ matrix.preset }}
+
+      # A test that crashes with its heap damaged says where only by places in the program's file (tests/CrashReport.h), which
+      # nothing can name once this job is over.
+      - name: Name the places in crash reports
+        if: failure() && steps.test.outcome == 'failure'
+        run: python tools\name-places.py build\${{ matrix.preset }} build\${{ matrix.preset }}\Testing\Temporary\LastTest.log
 
       # What this compiler makes of std::min and std::max of a small class, which MSVC 19.52 gets wrong now and then in an
       # optimized build (src/model/base/Beats.h): ctest shows nothing of a test that passes.

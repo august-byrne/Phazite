@@ -280,9 +280,9 @@ what it exports: the song, or its stems.
   stops them. Escape asks before it stops
   the export ("Stop the export?"), and the window closed while it exports stops it and says so in a notice, so a
   stray key never throws a long export away without a word.
-- **A plug-in that fails, fails the export.** A plug-in that crashes while the song renders, or that holds a block
-  for 30 seconds, fails the render, which names the plug-in. Nothing is written without it. Cancelling does not
-  wait for a plug-in either.
+- **A plug-in that fails, fails the export.** A plug-in that crashes while the song renders fails the render, which
+  names the plug-in. Nothing is written without it. One that is only slow is waited for, and named after 5 seconds, until
+  the user cancels ([plugin-hosting.md](plugin-hosting.md#renders)). Cancelling does not wait for a plug-in either.
 - The settings keep the format, sample rate, bit depth and loudness choices.
 
 ### Stems

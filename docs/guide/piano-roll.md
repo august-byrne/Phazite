@@ -1,64 +1,47 @@
 ---
 title: The piano roll
-description: Drawing and editing notes, velocity, controllers, the grid, ghost notes, drum mode, the transforms, chord stamps and keys.
+description: Drawing and editing notes, velocities and controllers, keys, chords, drum mode and transforms.
 sidebar:
   order: 4
 ---
 
-The piano roll edits the notes of MIDI clips. It is the clip editor's tab in the lower panel, called **Piano roll**
-while it shows MIDI clips: select a MIDI clip in the playlist, or double-click one, and press **F7** if the tab isn't
-showing.
+The piano roll edits the notes of MIDI clips. Double-click a MIDI clip in the playlist to open it. **F7** shows and hides the piano roll.
 
 ## What it shows
 
-- **Which notes:** the MIDI clips selected in the playlist, several at once, each in its track's colour. With a track
-  selected, or one of its devices, it shows the track's clip at the playhead or the nearest one. On a track without
-  clips, the first note you draw starts a clip. With clips of several tracks, the track it edits (its key, its
-  instrument, and the Devices tab beside it) is the one of the clip new notes go into: the first, until you draw or
-  click a note in another.
-- **Time counts from the clip:** bar 1 is where the clip starts, and the grid counts from there.
-- **The tools,** **Snap**, the grid and **Follow Playback** are in the tab row, and after them the piano roll's
-  settings: the track's **Key**, the **Chord** stamp and the **Ghost notes** switch. On a track without an instrument,
-  **Choose instrument** shows there first, as its notes make no sound.
-- **The More button (…)** at the row's end has **Next Note** and the notes' menu, and whatever of the row doesn't fit
-  the window. **Shift**+right-click on the notes opens the notes' menu too.
-- **The corner over the keys** says which clip shows and the bar of the song where it starts.
+You see the MIDI clips selected in the playlist. Select several to edit them together. Each has its track's colour. New notes go into the clip whose notes you drew or clicked last.
 
-Clips grow with their notes: a note drawn or moved past its clip's end makes the clip end at the end of that bar, but
-never past the start of the next clip on the track.
+Select a track instead to see its clip at the playhead or the nearest one. On a track without clips, the first note you draw makes one.
+
+Bar 1 is where the clip starts. The corner over the keys names the clip and its place in the song. A clip grows to the end of the bar when you draw past its end.
+
+The tab row holds the tools, the grid, the track's **Key**, the **Chord** stamp and **Ghost notes**. **More** (…) at its end opens the notes' menu. **Shift**+right-click on the notes opens it too.
 
 ## Drawing and editing notes
 
 | Gesture | Does |
 |---|---|
-| Click on empty grid | Adds a note, with the length and velocity the next note's setting shows |
+| Click the grid | Adds a note |
 | Right-click a note | Deletes it |
-| Right-click empty grid | Clears the selection |
-| Drag a note | Moves it; **Ctrl** copies it |
-| Drag a note's left or right edge | Changes where it starts or ends |
-| **Ctrl**+click or **Shift**+click a note | Adds it to the selection, or takes it out |
-| Hold **Alt** while dragging | Leaves the grid |
-| **Escape** during a drag | Takes the drag back, leaving nothing to undo |
-| Click a key at the left | Plays it and selects its notes; **Ctrl**+click adds them |
-| Drag along the keys | Selects the notes of a range of keys |
-| Wheel | Scrolls; **Shift**+wheel sideways, **Ctrl**+wheel or a trackpad's pinch zooms, **Alt**+wheel makes the rows taller or shorter |
-| Middle-button drag | Moves the view |
+| Drag a note | Moves it. **Ctrl** copies it |
+| Drag a note's left or right edge | Changes its start or end |
+| **Ctrl**+click or **Shift**+click a note | Adds it to the selection or takes it out |
+| **Ctrl**+drag on the grid | Selects the notes in a rectangle |
+| Right-click the grid | Clears the selection |
+| Hold **Alt** while dragging | Ignores the grid |
+| **Escape** while dragging | Cancels the drag |
+| Click a key at the left | Plays it and selects its notes |
+| Drag along the keys | Selects the notes of all those keys |
+| Turn the wheel | Scrolls. **Shift** scrolls sideways, **Ctrl** zooms and **Alt** changes the rows' height |
+| Drag with the middle button | Moves the view |
 
-A click and a right-click work this way in every keymap.
+A new note gets the length and velocity of the note you touched last. **Next Note** in the More menu sets them by hand.
 
-**The next note.** A new note takes the length and velocity of the note you touched last. **Next Note** in the More
-menu (…) says them ("1/4 beat, velocity 100"); its submenu chooses another length (or a step of the grid) and
-velocity.
-
-With Snap on, a note moves by whole steps of the grid from where it was, so a note that is off the grid stays as far
-off it; **Quantize** puts it on the grid.
+With **Snap** on, notes move by whole steps of the grid. A note that is off the grid stays off it by the same amount. **Quantize** puts it on the grid.
 
 ## Tools
 
-The playlist's tools work here on the same keys ([The playlist](playlist.md#the-other-tools)). The Smart Tool draws
-notes, so there is no Draw tool: its key picks the Smart Tool. **Paint** lays notes along the grid as you drag (in the
-key with Snap to Key, and as chords with a chord stamp). Slice, Select, Mute, Delete and Zoom work on notes as they do
-on clips; Slip has nothing to do in the piano roll.
+The playlist's tools work here with the same keys ([The other tools](playlist.md#the-other-tools)). The Smart Tool draws notes itself. The Draw Tool's key picks it too. **Paint** lays notes along the grid as you drag.
 
 ## Keys for selected notes
 
@@ -66,139 +49,106 @@ on clips; Slip has nothing to do in the piano roll.
 |---|---|
 | **Up**, **Down** | Transposes them a semitone |
 | **Shift+Up**, **Shift+Down** | Transposes them an octave |
-| **Shift+Right**, **Shift+Left** | Lengthens or shortens them by a step of the grid |
 | **Left**, **Right** | Nudges them a step of the grid |
+| **Shift+Right**, **Shift+Left** | Lengthens or shortens them by a step |
 | **Ctrl+D** | Duplicates them right after themselves |
 | **0** | Mutes or unmutes them |
 | **Ctrl+A** | Selects all the notes |
-| **Escape** | Closes an open transform, then deselects the notes, then picks the Smart Tool |
+| **Escape** | Deselects them |
 
-These are the Phazite keymap's keys; the [keyboard reference](keyboard.md#notes) has the others.
+[Keyboard shortcuts](keyboard.md#notes) has the keys of the other keymaps.
 
 ## Velocity
 
-Quieter notes are paler, with a bar along each note's foot as long as its velocity. The velocity lane under the notes
-shows a stem for each note.
+Quieter notes look paler. The lane under the notes has a stem for each note's velocity.
 
-| In the velocity lane | Does |
+| In the lane | Does |
 |---|---|
-| Drag from a selected note's stem | Changes every selected note's velocity by as much, keeping their differences |
-| Drag elsewhere | Sets the velocities under the pointer |
+| Drag a selected note's stem | Changes all the selected notes by the same amount |
+| Drag anywhere else | Sets the velocities under the pointer |
 | Right-drag | Draws a straight ramp |
-| Wheel over a note's stem | Raises or lowers the velocities there, a burst of turns one undo step; elsewhere it scrolls, and a scroll you began goes on past the stems |
-| Drag the line over the lane | Makes the lane taller or shorter; drag it all the way down to fold the lane to a thin row, and up from the row to open it |
-| Double-click the line over the lane | Opens the lane at its first height |
-
-**Fold the Lane**, last in the list at the lane's top left, folds it or opens it again as tall as it was.
+| Turn the wheel over a stem | Raises or lowers the velocities there |
+| Drag the line over the lane | Changes the lane's height. Drag it all the way down to fold the lane |
+| Double-click that line | Goes back to the first height |
 
 ## Controllers
 
-The lane under the notes shows the velocities, or a controller's values: the sustain pedal, the mod wheel, any other
-controller, the pitch bend, the keys' pressure or program changes, on one MIDI channel. Click the list at the lane's
-top left (it reads **Velocity**) and pick one; on a folded lane, that opens it:
+The same lane also shows pitch bend, the sustain pedal, program changes and any MIDI controller. Click the list at its top left to choose:
 
-- **In these clips** lists what the clips you are editing hold. While they hold values the lane doesn't show, the list
-  has a dot before its arrow, and its tooltip names them: they play, whichever lane shows.
-- Then the usual ones (**Pitch Bend**, **Mod Wheel**, **Sustain Pedal**, **Expression**, **Volume**, **Pan**,
-  **Channel Pressure**, **Program Change**), **Other Controller** for any controller by its number, and **Channel** for
-  the same kind on another channel.
-- **Delete All** removes every value of the lane that plays in the clips, as one undo step (what a trim hides in a clip
-  stays).
+- **In these clips** lists what the clips already hold. A dot on the list means they hold something the lane isn't showing.
+- **Pitch Bend**, **Mod Wheel**, **Sustain Pedal** and the other common ones follow.
+- **Other Controller** has the rest by number.
+- **Channel** switches to another MIDI channel.
+- **Delete All ... Values** empties the lane.
+- **Fold the Lane** folds it and opens it again.
 
-A value holds until the next, as MIDI plays it: the lane draws steps, filled under them in the clip's colour (the pitch
-bend from its middle, up and down). A program change shows as a line with its number. Each clip opens on the lane you
-left it on.
+Each value holds until the next one.
 
 | In a controller lane | Does |
 |---|---|
-| Drag | Draws the values under the pointer: one at each step of the grid with Snap on, finer with Snap off or **Alt** |
 | Click | Sets one value |
-| Right-drag | Draws a straight ramp, put in place when you let go |
-| Drag with the Delete tool | Deletes the values you pass over |
-| **Escape** during a drag | Takes it back |
-
-Values go into the clip that plays where you draw, never past it; a value that repeats the one before is left out. A
-note's pressure (polyphonic aftertouch) is shown and can be deleted, not drawn yet.
+| Drag | Draws a value at each step of the grid. **Alt** draws finer |
+| Right-drag | Draws a straight ramp |
+| Drag with the Delete Tool | Deletes values |
 
 ## Slide and portamento notes
 
-The notes' menu makes the selected notes **Slide Note** or **Portamento** notes, and plain notes again.
+**Slide Note** and **Portamento** in the notes' menu change the selected notes.
 
-- A **slide note** plays nothing itself: the notes sounding as it starts glide to its pitch over its length, as an 808
-  bass glides. It shows a triangle at its start.
-- A **portamento** note glides in from the note played before it, over the instrument's Glide time. It shows a rising
-  stroke.
+- A **slide note** makes no sound of its own. The notes already sounding glide to its pitch over its length. It has a triangle at its start.
+- A **portamento note** glides in from the note before it. The instrument's **Glide** sets how long that takes. It has a rising stroke at its start.
 
-Phazite's own instruments play both. Plug-ins get portamento notes as plain notes, and no slide notes.
+Phazite's own instruments play both. Plug-ins play portamento notes as plain notes and leave slide notes out.
 
 ## Keys and scales
 
-A key belongs to a track. Click **Key** in the tab row (it reads **Key** until you choose one, then the key's name)
-and pick a root and a scale.
+Click **Key** in the tab row and choose a root and a scale. Each track has its own key. The rows outside it are shaded.
 
-- With a key, the rows outside it are shaded.
-- **Snap to Key** places new notes, and notes you drag up or down, only on the key's notes.
-- **Use This Key on Every Track** gives every track the key of the track shown.
-- **Transpose...** can move notes in steps of the key rather than in semitones.
+- **Snap to Key** keeps the notes you draw and drag in the key.
+- **Use This Key on Every Track** copies the key to all the other tracks.
+- **Transpose...** can move notes by steps of the key.
 
-While the song has chords on its [chord lane](chords.md), the rows of the chord playing at each place are tinted, to
-draw by.
+If the song has a [chord lane](chords.md), the rows of the current chord are tinted.
 
 ## Chord stamps
 
-Click **Chord** in the tab row (it reads **Chord** until you choose one, then the chord's name) and pick a chord: Major, Minor, 7, Maj7,
-m7, Sus2, Sus4, Dim, Aug, 6, m6, 9, Maj9, Power, m7b5, Dim7 or m9. From then on a click places that chord, built up from
-the note clicked. Choose **Off** for single notes again.
+Click **Chord** in the tab row and choose a chord. A click on the grid now places the whole chord from that note up. **Off** goes back to single notes.
 
 ## Ghost notes
 
-The **Ghost notes** switch shows the notes of the other tracks' clips faintly behind the clip you are editing. A
-double-right-click on a ghost note shows its clip in the piano roll.
+**Ghost notes** in the tab row shows the other tracks' notes faintly behind yours. Double-right-click one to edit its clip.
 
 ## Drum mode
 
-On a track with a drum sampler, the piano roll starts in drum mode: the rows show the pads' names instead of piano
-keys, and notes are drawn as hits.
+A track with a drum sampler opens in drum mode. The rows have the names of its pads.
 
-- Drag a row's name up or down to reorder the rows.
-- Right-click a row's name to hide that row (**Hide** and its name), or **Show All Rows** to bring them all back.
-- **Drum Mode**, in the notes' menu, turns it on or off.
+- Drag a row's name to move the row.
+- Right-click a row's name to hide the row. **Show All Rows** brings them all back.
+- **Drum Mode** in the notes' menu turns it on or off.
 
 ## Transforms
 
-The notes' menu (the More button, or **Shift**+right-click) has the transforms in two groups.
+The notes' menu has these transforms. Each shows what it would do to the selected notes. Change its settings until you like the result and click **Apply** (**Enter**). **Escape** closes it without changing the notes.
 
-**Show what it does first:** **Quantize...**, **Legato...**, **Chop...**, **Transpose...**, **Strum...**,
-**Humanize...** and **Arpeggiate...** open a bar over the notes with the transform's settings, and show what it would
-do before you apply it. Change the settings until it sounds right, then click **Apply** (or press **Enter**); **Cancel**
-or **Escape** leaves the notes as they were.
+| Transform | What it does | Settings |
+|---|---|---|
+| **Quantize...** (**Ctrl+Shift+U**) | Moves notes to the grid | Strength, swing and **Ends too** |
+| **Legato...** | Makes each note last until the next | The gap between them |
+| **Chop...** | Cuts notes into pieces a grid step long | |
+| **Transpose...** | Moves notes up or down | Semitones or steps of the key |
+| **Strum...** | Starts a chord's notes one after another | The step and **From the top note down** |
+| **Humanize...** | Varies the notes a little | Timing and velocity |
+| **Arpeggiate...** | Plays a chord one note at a time | The gate and the order |
 
-| Transform | Settings |
-|---|---|
-| Quantize... (**Ctrl+Shift+U**) | Strength, swing, and **Ends too** to move the notes' ends as well |
-| Legato... | The gap left before the next note |
-| Chop... | Cuts the notes into pieces a step of the grid long |
-| Transpose... | Semitones, or steps with **In key** |
-| Strum... | The step between a chord's notes, and **From the top note down** |
-| Humanize... | How much the timing and the velocity vary |
-| Arpeggiate... | The gate, and the order: up, down, or up and down |
-
-**Right away:** **Quantize** (**Ctrl+U**), **Legato** (**Ctrl+L**) and **Chop** (**Ctrl+E**) apply at once, with the
-settings Quantize..., Legato... and Chop... were given last.
-
-The menu also has **Cut**, **Copy**, **Paste**, **Duplicate**, **Delete** and **Mute**, **Select All Notes** and
-**Deselect All Notes**, and the switches **Drum Mode**, **Ghost Notes** and **Snap to Key**.
-
-## Capture
-
-**Capture** (**Ctrl+Shift+C**) turns what you played in the last 30 seconds, recording or not, into a clip
-([Recording](recording.md#capture)).
+**Quantize** (**Ctrl+U**), **Legato** (**Ctrl+L**) and **Chop** (**Ctrl+E**) apply at once with the settings you used last.
 
 ## Not yet
 
-- Several controller lanes at once, curves, selecting and moving a controller's values, drawing a note's pressure and
-  per-note expression: planned. A note's MIDI channel shows and changes in the inspector.
-- Ghost notes chosen track by track: planned; the switch shows every other track's notes.
-- Flam, velocity scaling, reverse and flip transforms: planned.
-- Editing a whole track in song time rather than clip by clip: planned.
-- Pitch glides sent to plug-ins (MPE): planned.
+- Several controller lanes at once
+- Curves in a controller lane
+- Selecting and moving a controller's values
+- Drawing a note's pressure and per-note expression
+- Choosing which tracks' ghost notes show
+- Flam, velocity scaling, reverse and flip
+- Editing a whole track in song time
+- Pitch glides for plug-ins (MPE)

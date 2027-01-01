@@ -4,6 +4,7 @@
 #include "devices/core/Clock.h"
 #include "model/base/Json.h"
 #include "model/base/RealPath.h"
+#include "model/base/SharedFile.h"
 #include "model/base/WholeFile.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/AppInfo.h"
@@ -477,7 +478,7 @@ struct Library::Indexer
 
             enter (root);
 
-            if (root.isDirectory())
+            if (copyToAsk (root).isDirectory()) // the kept index's read copies the roots meanwhile
                 there.add (root);
         }
 
@@ -520,8 +521,8 @@ struct Library::Indexer
             held = walks->library->index;
         }
 
-        if (known.empty() && factsFile.existsAsFile())
-            known = readFactsFile (factsFile);
+        if (const auto file = copyToAsk (factsFile); known.empty() && file.existsAsFile())
+            known = readFactsFile (file);
 
         // First from their names, with what was read of them before, as it was read; a preset with what its header says, read
         // where the index hasn't it as it is (a file that isn't a preset Phazite reads is left out). A file the index held has
@@ -641,12 +642,12 @@ struct Library::Indexer
             const std::scoped_lock writing (walks->factsFileLock);
 
             if (! shouldStop())
-                writeFactsFile (factsFile, read);
+                writeFactsFile (copyToAsk (factsFile), read);
         }
 
         // And the index, unless a root was left out (one a walk left behind is stuck in): the next start's walk finds it.
         if (keptFile != juce::File() && skip.empty())
-            keepIndex (*walks, keptFile, [this] { return shouldStop(); });
+            keepIndex (*walks, copyToAsk (keptFile), [this] { return shouldStop(); });
     }
 
     // The loop data of the WAV and AIFF files not read before (by their places among the files found), each one's item and
@@ -791,7 +792,7 @@ struct Library::Indexer
             const std::scoped_lock writing (walks->factsFileLock);
 
             if (! shouldStop())
-                writeFactsFile (factsFile, read);
+                writeFactsFile (copyToAsk (factsFile), read);
         }
 
         return true;
@@ -860,8 +861,9 @@ struct Library::Indexer
     // The index kept from the last start, read on a thread of its own beside this walk, which doesn't wait for it, and taken
     // while no index is in yet (the walk hasn't published) and this walk is still the current one: for the roots the library
     // had as it started, or none. With the facts kept beside it, whose loop data its sounds' tags take, as the walk's will.
-    // It touches only what doesn't change once the walk is made, and what the walks share under their locks. Each look at
-    // whether it is replaced marks a step, on its own mark (lastStep, as a walk's shouldStop() marks the walk's).
+    // It touches only what doesn't change once the walk is made, its files asked about through copies, as the walk's thread
+    // does (copyToAsk()), and what the walks share under their locks. Each look at whether it is replaced marks a step, on its
+    // own mark (lastStep, as a walk's shouldStop() marks the walk's).
     void takeKeptIndex (std::atomic<double>& lastStep) const
     {
         const auto isReplaced = [this, &lastStep]
@@ -870,7 +872,9 @@ struct Library::Indexer
             return walks->current.load() != number;
         };
 
-        if (keptFile == juce::File() || ! keptFile.existsAsFile() || keptFile.getSize() > maxKeptBytes)
+        const auto file = copyToAsk (keptFile);
+
+        if (file == juce::File() || ! file.existsAsFile() || file.getSize() > maxKeptBytes)
             return;
 
         {
@@ -889,7 +893,7 @@ struct Library::Indexer
         }
 
         if (before != nullptr)
-            before (keptFile);
+            before (file);
 
         juce::MemoryBlock bytes;
         std::map<juce::String, SoundFacts> known;
@@ -898,11 +902,11 @@ struct Library::Indexer
         {
             const TimedStep timed (Step::kept); // the facts file's read with it
 
-            if (! keptFile.loadFileAsData (bytes) || isReplaced())
+            if (! file.loadFileAsData (bytes) || isReplaced())
                 return;
 
-            if (factsFile.existsAsFile())
-                known = readFactsFile (factsFile);
+            if (const auto keptFacts = copyToAsk (factsFile); keptFacts.existsAsFile())
+                known = readFactsFile (keptFacts);
 
             if (isReplaced())
                 return;
@@ -2862,7 +2866,7 @@ void Library::notePresetSaved (const juce::File& file)
             }
 
             if (keep)
-                keepIndex (*walks, keptFile, shouldStop);
+                keepIndex (*walks, copyToAsk (keptFile), shouldStop);
         });
 }
 

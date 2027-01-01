@@ -135,6 +135,17 @@ juce::AudioBuffer<float> readAudio (const juce::File& file)
     return audio;
 }
 
+// The largest step from one sample to the next in what was played, on its first channel.
+float findLargestStep (const juce::AudioBuffer<float>& audio)
+{
+    auto largest = 0.0f;
+
+    for (int i = 1; i < audio.getNumSamples(); ++i)
+        largest = std::max (largest, std::abs (audio.getSample (0, i) - audio.getSample (0, i - 1)));
+
+    return largest;
+}
+
 // The integrated loudness of a stretch of what was played, in LUFS.
 float measureLoudness (const juce::AudioBuffer<float>& audio, int start, int length)
 {
@@ -443,6 +454,156 @@ TEST_CASE ("After a switch, the version and the song are heard within half a LU 
     const auto heardVersion = measureLoudness (version, 48000, 96000), heardSong = measureLoudness (song, 48000, 96000);
     INFO ("version " << heardVersion << " LUFS, song " << heardSong << " LUFS");
     CHECK (std::abs (heardVersion - heardSong) < 0.5f);
+}
+
+TEST_CASE ("The song turned down to a quieter version stays so from switch to switch, and an edit brings its own level back")
+{
+    // Known bug 294: heard again after a version whose bounce is quieter, the song stayed turned down to it, whatever was
+    // edited, until another bounce was heard or the project closed.
+    TestSong s;
+    TemporaryFolder sounds;
+    const auto track = s.addTrack ("Tone");
+    s.addAudioClip (track, writeSound (sounds.folder.getChildFile ("Tone.wav"), 30.0, 220.0, 0.5f), 0.0);
+    s.setVolume (track, -9.0f);
+    const auto quiet = keepVersion (s.context, "Quiet");
+    bounce (s, quiet);
+    s.setVolume (track, 0.0f);
+    keepVersion (s.context, "Loud"); // the last version, without a bounce
+
+    // The song alone, before anything is compared with it: its own level, and its largest step between two samples.
+    EnginePlayback playback;
+    phazite::playOrStop (*phazite::findSong (s.context));
+    EnginePlayback::waitForFiles();
+    const auto alone = playback.play (2.0);
+    const auto ownLevel = measureLoudness (alone, 48000, 48000);
+    const auto ownStep = findLargestStep (alone);
+
+    // The version, at its own level, as it is the quieter; and the song, as loud as it, at each switch back to it.
+    REQUIRE (phazite::hearVersion (s.context, quiet));
+    EnginePlayback::waitForFiles();
+    const auto quietLevel = measureLoudness (playback.play (2.0), 48000, 48000);
+    CHECK (ownLevel - quietLevel == doctest::Approx (9.0f).epsilon (0.05));
+
+    for (int i = 0; i < 2; ++i)
+    {
+        REQUIRE (phazite::hearVersion (s.context, {}));
+        const auto turnedDown = measureLoudness (playback.play (1.5), 24000, 48000);
+        INFO ("switch " << i << ": the song at " << turnedDown << " LUFS, the version at " << quietLevel);
+        CHECK (std::abs (turnedDown - quietLevel) < 0.5f);
+        REQUIRE (phazite::hearVersion (s.context, quiet));
+        playback.play (0.5);
+    }
+
+    REQUIRE (phazite::hearVersion (s.context, {}));
+    playback.play (0.5);
+
+    // An edit that no sound changes with: the song at its own level again, moving there without a step.
+    s.rename (track, "Lead");
+    const auto edited = playback.play (1.5);
+    CHECK (measureLoudness (edited, 24000, 48000) == doctest::Approx (ownLevel).epsilon (0.005));
+    CHECK (findLargestStep (edited) < ownStep * 1.2f);
+
+    // The version stays the one A/B opens; and the song asked for, which is what is heard, isn't turned down for it.
+    CHECK (phazite::getCompareVersion (s.context) == quiet);
+    REQUIRE (phazite::hearVersion (s.context, {}));
+    CHECK (measureLoudness (playback.play (1.5), 24000, 48000) == doctest::Approx (ownLevel).epsilon (0.005));
+
+    // An edit while the version is heard, the same: the song, at its own level.
+    REQUIRE (phazite::hearVersion (s.context, quiet));
+    playback.play (0.5);
+    s.rename (track, "Tone");
+    CHECK (phazite::getHeardVersion (s.context).isEmpty());
+    const auto editedAgain = playback.play (1.5);
+    CHECK (measureLoudness (editedAgain, 24000, 48000) == doctest::Approx (ownLevel).epsilon (0.005));
+    CHECK (findLargestStep (editedAgain) < ownStep * 1.2f);
+    phazite::stopAndReturn (*phazite::findSong (s.context));
+}
+
+TEST_CASE ("A version heard again after an edit is matched with the song as it is now, not as it was before the edit")
+{
+    TestSong s;
+    TemporaryFolder sounds;
+    const auto track = s.addTrack ("Tone");
+    s.addAudioClip (track, writeSound (sounds.folder.getChildFile ("Tone.wav"), 30.0, 220.0, 0.5f), 0.0);
+    s.setVolume (track, -9.0f);
+    const auto quiet = keepVersion (s.context, "Quiet");
+    bounce (s, quiet);
+    s.setVolume (track, 0.0f);
+
+    EnginePlayback playback;
+    REQUIRE (phazite::hearVersion (s.context, quiet));
+    EnginePlayback::waitForFiles();
+    playback.play (6.0);
+
+    // The song 9 LU louder than the version until now, and 3 LU louder from here.
+    s.setVolume (track, -6.0f);
+    playback.play (1.0);
+    REQUIRE (phazite::hearVersion (s.context, quiet));
+    const auto version = measureLoudness (playback.play (1.5), 24000, 48000);
+    REQUIRE (phazite::hearVersion (s.context, {}));
+    const auto song = measureLoudness (playback.play (1.5), 24000, 48000);
+    INFO ("version " << version << " LUFS, song " << song << " LUFS");
+    CHECK (std::abs (version - song) < 0.5f);
+    phazite::stopAndReturn (*phazite::findSong (s.context));
+}
+
+TEST_CASE ("A version saved while the song is turned down to an older one brings the song's own level back")
+{
+    // The version saved is the one A/B compares with from then on: nothing is left to turn the song down for.
+    TestSong s;
+    TemporaryFolder sounds;
+    const auto track = s.addTrack ("Tone");
+    s.addAudioClip (track, writeSound (sounds.folder.getChildFile ("Tone.wav"), 30.0, 220.0, 0.5f), 0.0);
+    s.setVolume (track, -9.0f);
+    const auto quiet = keepVersion (s.context, "Quiet");
+    bounce (s, quiet);
+    s.setVolume (track, 0.0f);
+
+    EnginePlayback playback;
+    phazite::playOrStop (*phazite::findSong (s.context));
+    EnginePlayback::waitForFiles();
+    const auto ownLevel = measureLoudness (playback.play (2.0), 48000, 48000);
+    REQUIRE (phazite::hearVersion (s.context, quiet));
+    EnginePlayback::waitForFiles();
+    playback.play (2.0);
+    REQUIRE (phazite::hearVersion (s.context, {}));
+    CHECK (measureLoudness (playback.play (1.5), 24000, 48000) < ownLevel - 8.0f);
+
+    const auto loud = keepVersion (s.context, "Loud");
+    CHECK (phazite::getCompareVersion (s.context) == loud);
+    CHECK (measureLoudness (playback.play (1.5), 24000, 48000) == doctest::Approx (ownLevel).epsilon (0.005));
+    phazite::stopAndReturn (*phazite::findSong (s.context));
+}
+
+TEST_CASE ("Stop while a version is heard fades it out over a block, as a switch does, rather than cut it")
+{
+    TestSong s;
+    TemporaryFolder sounds;
+    const auto track = s.addTrack ("Tone");
+    s.addAudioClip (track, writeSound (sounds.folder.getChildFile ("Tone.wav"), 30.0, 220.0, 0.5f), 0.0);
+    const auto version = keepVersion (s.context, "Tone");
+    bounce (s, version);
+
+    EnginePlayback playback;
+    REQUIRE (phazite::hearVersion (s.context, version));
+    EnginePlayback::waitForFiles();
+    auto playing = playback.play (1.0);
+    const auto ownStep = findLargestStep (playing);
+    const auto peak = playing.getMagnitude (0, 0, playing.getNumSamples());
+
+    // Up to a block that ends far from silence, where a cut would show whole.
+    REQUIRE (phazite::test::runTimersUntil (
+        [&playback, &playing, peak]
+        {
+            playing = playback.playSamples (EnginePlayback::blockSize);
+            return std::abs (playing.getSample (0, EnginePlayback::blockSize - 1)) > 0.8f * peak;
+        }));
+
+    phazite::stopAndReturn (*phazite::findSong (s.context));
+    const auto stopped = playback.play (0.2);
+    CHECK (findLargestStep (join ({ &playing, &stopped })) < ownStep * 1.2f);
+    CHECK (stopped.getMagnitude (0, 4800, stopped.getNumSamples() - 4800) == 0.0f);
+    CHECK (phazite::getHeardVersion (s.context) == version); // which the next Play plays
 }
 
 TEST_CASE ("An edit to the song switches back to it, so that what is heard is what is shown; moving the playhead doesn't")

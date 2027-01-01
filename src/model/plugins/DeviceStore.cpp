@@ -129,12 +129,14 @@ juce::String getPluginVersion (const Song& song, DeviceID id)
 
 std::vector<PluginValueSet> getPluginValues (const Song& song, DeviceID id)
 {
+    return holdsPlugin (song, id) ? getPluginValues (getStore (song), id) : std::vector<PluginValueSet>();
+}
+
+std::vector<PluginValueSet> getPluginValues (const DeviceStore& store, DeviceID id)
+{
     std::vector<PluginValueSet> values;
 
-    if (! holdsPlugin (song, id))
-        return values;
-
-    for (const auto& [key, entry] : getStore (song).pluginValues)
+    for (const auto& [key, entry] : store.pluginValues)
         if (key.device == id && entry.isSongs)
             values.push_back ({ .parameter = key.parameter, .value = entry.value });
 
@@ -192,19 +194,20 @@ void setPluginValueOutsideHistory (Song& song, DeviceID id, const juce::String& 
     values->storeOutsideHistory (song, withSongsValue (values->deviceStore.get(), id, parameter, value));
 }
 
-void setPluginStateInStep (Song& song, DeviceID id, const juce::String& base64)
+bool setPluginStateInStep (Song& song, DeviceID id, const juce::String& base64, std::optional<int> program)
 {
     const auto bytes = base64.isNotEmpty() ? readBytes (base64) : std::nullopt;
-    setPluginStateInStep (song, id, bytes.has_value() ? *bytes : juce::MemoryBlock());
+    return setPluginStateInStep (song, id, bytes.has_value() ? *bytes : juce::MemoryBlock(), program);
 }
 
-void setPluginStateInStep (Song& song, DeviceID id, const juce::MemoryBlock& state)
+bool setPluginStateInStep (Song& song, DeviceID id, const juce::MemoryBlock& state, std::optional<int> program)
 {
     auto* values = song.getValues();
 
     if (! holdsPlugin (song, id))
-        return;
+        return false;
 
+    values->storeOutsideHistory (song, withoutHeldValuesOf (values->deviceStore.get(), id));
     auto next = values->deviceStore.get();
     const auto raw = id.getRaw();
 
@@ -213,17 +216,14 @@ void setPluginStateInStep (Song& song, DeviceID id, const juce::MemoryBlock& sta
     else if (const auto* held = next.states.find (raw); held == nullptr || ! (held->get() == state))
         next.states = next.states.set (raw, makeBytes (state));
 
-    values->setDeviceStore (song, std::move (next));
-}
+    if (state.getSize() > 0)
+        for (const auto& [parameter, value] : getPluginValues (song, id))
+            next.pluginValues = next.pluginValues.erase (makeKey (id, parameter));
 
-void setPluginProgramInStep (Song& song, DeviceID id, int program)
-{
-    if (auto* values = song.getValues(); holdsPlugin (song, id))
-    {
-        auto next = values->deviceStore.get();
-        next.programs = withEntry (next.programs, id.getRaw(), program);
-        values->setDeviceStore (song, std::move (next));
-    }
+    if (program.has_value())
+        next.programs = withEntry (next.programs, raw, *program);
+
+    return values->setDeviceStore (song, std::move (next));
 }
 
 void setPluginValueSetByHand (Song& song, DeviceID id, const juce::String& parameter, float value, float held)
@@ -375,8 +375,8 @@ bool setStoreEntries (Song& song, DeviceID id, const DeviceStore& entries)
     if (! (holdsPlugin (song, id) || holdsChain (song, id)))
         return false;
 
-    const auto& now = values->deviceStore.get();
-    auto next = withEntriesOf (now, id, entries);
+    const auto now = values->deviceStore.get();
+    const auto next = withEntriesOf (now, id, entries);
 
     if (next.isSameAs (now))
         return false;
@@ -384,7 +384,8 @@ bool setStoreEntries (Song& song, DeviceID id, const DeviceStore& entries)
     if (next.pluginValues.identity() != now.pluginValues.identity())
         placesBuilt.fetch_add (1, std::memory_order_relaxed);
 
-    return values->setDeviceStore (song, std::move (next));
+    values->storeOutsideHistory (song, withoutHeldValuesOf (now, id));
+    return values->setDeviceStore (song, withEntriesOf (values->deviceStore.get(), id, entries));
 }
 
 std::uint64_t countPluginValuePlacesBuilt() noexcept

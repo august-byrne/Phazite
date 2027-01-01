@@ -29,6 +29,7 @@
 #include <array>
 #include <atomic>
 #include <bitset>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -55,12 +56,17 @@ public:
     // format's as JUCE gives it.
     void prepare (std::unique_ptr<sandbox::BlockChannel>, double sampleRate); // a new channel, for another rate or size
     juce::MemoryBlock getState();
-    void setState (const juce::MemoryBlock&);
-    void setProgram (int index);
-    void setParameter (int index, float value);
     void playLive(); // a render has given it back: told now that it plays live again
     juce::String getParameterText (int index, float value) const;
     float getParameterValue (int index, const juce::String& text) const; // as the plug-in reads text ("-6 dB"), from 0 to 1
+
+    // On the message thread: a state, a program and a value set by hand, each with its number (sandbox/core/Protocol.h:
+    // SetState). What the state set of the parameters that Phazite's engine moves is told whatever the plug-in tells; and
+    // a value set by hand of one of those isn't given to the plug-in, but what the plug-in told of it before is older, and
+    // goes untold.
+    void setState (const juce::MemoryBlock&, std::int64_t number, const std::vector<std::int32_t>& moved);
+    void setProgram (int index, std::int64_t number);
+    void setParameter (int index, float value, std::int64_t number, bool isMoved);
 
     // What the plug-in changed itself since the last call, as notices to Phazite (sandbox/core/Protocol.h), each as its
     // bytes (on the message thread); and the plug-in told whether it plays offline, where the blocks it was handed since say
@@ -88,18 +94,26 @@ private:
     std::array<std::bitset<128>, 16> notesOn;
     bool endsNotes = false;
 
-    // What the plug-in changed, for takeNotices(): each parameter's last value and whether it changed, its gestures in
-    // the order they came, and whether its latency, state or parameters changed.
+    // What the plug-in changed, for takeNotices(): each parameter's last value, whether a state or a program that Phazite
+    // gave set it (told there and then, as the message thread gives it: isBeingGiven()), and whether it changed; its gestures
+    // in the order they came, and whether its latency or its parameters changed. And the number of the state, the program or
+    // the value set by hand it was given last (message thread).
     std::unique_ptr<std::atomic<float>[]> changedValues;
-    std::unique_ptr<std::atomic<bool>[]> changed;
+    std::unique_ptr<std::atomic<bool>[]> changedAsGiven, changed;
+    std::atomic<bool> givingSettings { false };
+    bool isBeingGiven() const noexcept; // whether this thread is giving it a state or a program
+    std::int64_t lastGiven = 0;
+    void noteChange (int index, float value, bool isGiven) noexcept;
     juce::CriticalSection gestureLock;
     std::vector<std::pair<int, bool>> gestures;
-    std::atomic<bool> latencyChanged { false }, stateChanged { false }, parametersChanged { false };
+    std::atomic<bool> latencyChanged { false }, parametersChanged { false };
 
-    // Whether it said its program may have changed (with what else it said: a program change by MIDI or in its window, or a
-    // VST3's restart), and the program Phazite was last told it is on, or set it to (message thread).
-    std::atomic<bool> programMayHaveChanged { false };
-    int toldProgram = 0;
+    // What it said of its settings, for takeNotices(): that they changed, and that its program may have (with what else it
+    // said: a program change by MIDI or in its window, or a VST3's restart); each by itself, or as it was given a state or a
+    // program. Bits of one number, so that a look takes them all at once and one said meanwhile waits for the next.
+    static constexpr int settingsChanged = 1, settingsChangedAsGiven = 2, programMayHaveChanged = 4, programMayHaveChangedAsGiven = 8;
+    std::atomic<int> saidOfSettings { 0 };
+    int toldProgram = 0; // the program Phazite was last told it is on, or set it to (message thread)
 
     // The program a program change in the MIDI Phazite handed it asked for last, the latest winning (the audio thread's to
     // leave; -1 for none), which the message thread sets at its next tick, as the song's own choice, as Phazite's

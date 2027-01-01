@@ -270,6 +270,9 @@ void freezeFromFile (Song& song, TrackID track, const juce::File& rendered, bool
     if (rendered != file && ! rendered.moveFileTo (file) && ! rendered.copyFileTo (file))
         return;
 
+    // Its plug-ins stored as the render left them: on the program its clips' program changes put each on, with the values that
+    // sets, which the next save would store, and the freeze take for a change made since.
+    song.storeDeviceStates (track.getRaw());
     setTrackFrozen (song, track, true, inHistory); // in the caller's step where it says so (Bounce in Place), else outside
 
     // What the track holds as it is frozen, taken here by what keeps the song's frozen tracks (FreezeKeeper, the song's

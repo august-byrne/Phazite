@@ -189,6 +189,9 @@ public:
     // Gives the engine the song as it is now, if this is the project it plays (and none while a render has its plug-ins).
     void update();
 
+    // Another song has taken this one's place (Playing.h): its next plan, at the next turn of the message loop, says so.
+    void chaseControls();
+
     // While a render plays the project's plug-ins (an export, player/project/Export.h), the engine plays nothing of the
     // project, so that the render has them alone; once it is done, what plays them is made anew, prepared again for the
     // device, and the engine plays the project again. Lent, it waits for a block the audio thread is still in (a debugger,

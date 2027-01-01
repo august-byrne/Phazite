@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CatalogueInstalls.h"
 #include "model/base/Json.h"
+#include "model/base/SharedFile.h"
 #include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/engine/AppInfo.h"
@@ -874,7 +875,7 @@ juce::Result PluginInstalls::removeFolder (const juce::String& id, const juce::S
         return juce::Result::ok();
     }
 
-    if (! workFolder.createDirectory())
+    if (! copyToAsk (workFolder).createDirectory()) // other entries' jobs read it meanwhile
         return juce::Result::fail (said::downloads::couldntMakeFolder (workFolder.getFullPathName()));
 
     // Aside first, whole, into the work folder, or not at all: nothing of a plug-in a helper has loaded moves (on Windows).
@@ -895,7 +896,7 @@ juce::Result PluginInstalls::removeFolder (const juce::String& id, const juce::S
 
 void PluginInstalls::tidyWork() const
 {
-    if (isLinkElsewhere (workFolder))
+    if (isLinkElsewhere (copyToAsk (workFolder)))
         return; // what it leads to isn't Phazite's: nothing of it is thrown away
 
     for (const auto& left : workFolder.findChildFiles (juce::File::findFilesAndDirectories, false))

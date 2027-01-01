@@ -8,14 +8,23 @@
 #include "EnginePlayback.h"
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
+#include "TestPlugin.h"
 #include "TestSong.h"
 #include "engine/nodes/DeviceRunner.h"
+#include "model/arrangement/internal/Clips.h"
 #include "model/automation/AutomationModel.h"
+#include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/Selection.h"
 #include "model/base/internal/SongText.h"
+#include "model/commands/internal/Undo.h"
+#include "model/devices/internal/Parameters.h"
+#include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
+#include "model/plugins/internal/DeviceStore.h"
+#include "model/presets/PresetModel.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playhead.h"
@@ -25,14 +34,15 @@
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/ReloadedPlugins.h"
+#include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginHost.h"
 #include "player/plugins/internal/PluginInstances.h"
-#include "player/plugins/internal/SandboxedInstance.h"
 #include "sandbox/core/Vst3State.h"
 #include "vst3/TestVst3s.h"
 
 #include <cmath>
 #include <optional>
+#include <utility>
 
 using phazite::test::EnginePlayback;
 using phazite::test::TestSong;
@@ -111,7 +121,7 @@ phazite::Song& getSong (TestSong& song)
     return *found;
 }
 
-phazite::SandboxedInstance& getSandboxed (TestSong& song, phazite::DeviceID device)
+phazite::HostedPlugin& getSandboxed (TestSong& song, phazite::DeviceID device)
 {
     auto* sandboxed = phazite::findPluginInstance (getSong (song), device);
     REQUIRE (sandboxed != nullptr);
@@ -167,7 +177,7 @@ float readTrim (const juce::MemoryBlock& preset)
     return in.readFloat();
 }
 
-void setTrim (phazite::SandboxedInstance& instance, float trim)
+void setTrim (phazite::HostedPlugin& instance, float trim)
 {
     const auto preset = instance.getRemote().getState (stateMilliseconds);
     REQUIRE (preset.has_value());
@@ -430,6 +440,69 @@ TEST_CASE ("A VST3 effect's latency is compensated: its track lines up with one 
     CHECK (audio.getMagnitude (from, length) < 1.0e-4f);
 }
 
+TEST_CASE ("A preset sets by hand what automation moves of a VST3 too, its switch among them, and its Undo gives back what was "
+           "set before")
+{
+    // JUCE's host tells no value of a state that the VST3 has already, as its switch that automation turned on: the one set by
+    // hand stayed off. And its Undo gives it the state before, which has both where automation moved them to: what it told of it
+    // was taken for what is set by hand.
+    Vst3Plugins plugins;
+    TestSong song;
+    song.setTempo (120.0);
+    const auto effect = song.addEffect (addToneTrack (song, song.firstTrack, 8.0), Vst3Plugins::effectType());
+    auto& model = getSong (song);
+    const phazite::ParameterRef gain { effect, getVst3ID (vst3::effect::gainID) }, invert { effect, getVst3ID (vst3::effect::invertID) };
+    const auto setByHand = [&] (float gainValue, float invertValue)
+    {
+        phazite::test::setValueAsControl (model, gain, gainValue);
+        phazite::test::setValueAsControl (model, invert, invertValue);
+    };
+
+    const auto isSetTo = [&] (float gainValue, float invertValue)
+    {
+        return juce::approximatelyEqual (phazite::getValueSetByHand (model, gain), gainValue)
+               && juce::approximatelyEqual (phazite::getValueSetByHand (model, invert), invertValue);
+    };
+
+    // Once the VST3 has told what it has to tell: it is asked for its state once it is quiet.
+    auto& instance = getSandboxed (song, effect);
+    const auto waitUntilQuiet = [&instance]
+    { REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return ! instance.isStateUnasked() && ! instance.isAskingState(); })); };
+
+    // Its preset, at 0.6 and inverted; then by hand at 0.3 and not, and moved from 0.2 to 0.8 and inverted.
+    const auto preset = song.getSoundsFolder().getChildFile (juce::String ("Inverted") + phazite::presetExtension);
+    setByHand (0.6f, 1.0f);
+    song.saveWithPluginStates();
+    REQUIRE (phazite::saveDevicePreset (song.context, effect, preset));
+    setByHand (0.3f, 0.0f);
+    song.addAutomation (gain, { { phazite::BeatPosition(), 0.2f }, { phazite::BeatPosition::fromBeats (4.0), 0.8f } });
+    song.addAutomation (invert, { { phazite::BeatPosition(), 1.0f }, { phazite::BeatPosition::fromBeats (4.0), 1.0f } });
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    song.run ("transport.playStop");
+    playback.play (1.0);
+    song.saveWithPluginStates(); // which asks it for its state, as it is moved
+    REQUIRE (isSetTo (0.3f, 0.0f));
+
+    REQUIRE (phazite::loadPresetInto (song.context, effect, preset));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return isSetTo (0.6f, 1.0f); }));
+    waitUntilQuiet();
+    CHECK (isSetTo (0.6f, 1.0f));
+
+    phazite::undo (model);
+    CHECK (isSetTo (0.3f, 0.0f));
+    waitUntilQuiet();
+    CHECK (isSetTo (0.3f, 0.0f));
+
+    phazite::redo (model);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return isSetTo (0.6f, 1.0f); }));
+
+    // Moved no more, it plays them.
+    phazite::deleteAutomationPoints (song.context, gain, { 0, 1 });
+    const auto audio = playback.play (0.6);
+    CHECK (levelOf (audio, 0, 0.2, 0.5) == doctest::Approx (toneLevel + juce::Decibels::gainToDecibels (0.6f)).epsilon (0.002));
+    CHECK (isSetTo (0.6f, 1.0f));
+}
+
 TEST_CASE ("A VST3 effect's state goes into the song as a .vstpreset and back, its program set before it, on opening and reloading")
 {
     // The audit of 2026-11-13: a plug-in opened from its project, or reloaded, was given its state, then its program, which
@@ -582,6 +655,28 @@ void playFromMidiInput (phazite::Song& song, const juce::MidiMessage& message)
     REQUIRE (event.has_value());
     host.getEngine().playLive ((std::int64_t) phazite::findSession (song)->getLiveTrack().getRaw(), *event);
 }
+
+// The song kept as a version, whose ID it returns; and one opened live in the song's place.
+juce::String keepVersion (TestSong& song, const juce::String& name)
+{
+    // With the plug-ins' settings in, as the app's Save Version has them: a version without them gives a plug-in none as it opens.
+    REQUIRE (phazite::test::waitForVersionHistory (song.context));
+    phazite::test::waitForPluginStates (getSong (song));
+    phazite::setVersionDraft (song.context, name, {});
+    std::optional<juce::Result> saved;
+    REQUIRE (phazite::saveVersion (song.context, [&saved] (juce::Result r) { saved = r; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&saved] { return saved.has_value(); }));
+    REQUIRE (saved->wasOk());
+    REQUIRE (phazite::test::waitForVersionHistory (song.context));
+    return phazite::getLastVersion (song.context)->id;
+}
+
+void open (TestSong& song, const juce::String& version)
+{
+    REQUIRE (phazite::test::finished (song.context, [&] { return phazite::openVersion (song.context, version); }));
+    REQUIRE (phazite::getOpenVersion (song.context) == version);
+    REQUIRE (phazite::test::waitForVersionHistory (song.context));
+}
 } // namespace
 
 TEST_CASE ("A VST3 instrument bends for a pitch bend played live and one played from a clip, each channel's notes by its own bend")
@@ -733,6 +828,224 @@ TEST_CASE ("A program change sets a VST3's program as the song's own: played fro
     REQUIRE (onProgram (1));
     song.saveWithPluginStates();
     CHECK ((int) phazite::test::copyDevice (s, synth)[phazite::schema::pluginProgram] == 1);
+
+    // Another chosen in Phazite, and the song's after it.
+    instance.setProgram (0);
+    REQUIRE (instance.getProgram() == 0);
+    playFromMidiInput (s, juce::MidiMessage::programChange (1, 1));
+    playback.play (0.1);
+    CHECK (onProgram (1));
+}
+
+TEST_CASE ("A value set by hand that a program of the song's has set since is saved as the program set it")
+{
+    // The song kept the one set by hand before, which the plug-in had again as the project opened, over the program's settings.
+    Vst3Plugins plugins;
+    TestSong song;
+    const auto synth = song.setInstrument (song.firstTrack, Vst3Plugins::synthType());
+    const phazite::ParameterRef level { synth, getVst3ID (vst3::synth::levelID) };
+    const auto findStored = [&] { return phazite::findPluginValue (getSong (song), synth, level.parameter).value_or (-1.0f); };
+    const auto getHeld = [&]
+    {
+        const auto& instance = getSandboxed (song, synth);
+        return instance.getParameterValue (instance.findParameter (level.parameter));
+    };
+
+    phazite::test::setValueAsControl (getSong (song), level, 0.75f);
+    song.saveWithPluginStates();
+    REQUIRE (findStored() == doctest::Approx (0.75f));
+
+    {
+        EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+        phazite::routeLiveMidiInput (getSong (song));
+        playback.play (0.1);
+        playFromMidiInput (getSong (song), juce::MidiMessage::programChange (1, 1));
+        playback.play (0.1);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return juce::exactlyEqual (getHeld(), vst3::synth::programLevels[1]); }));
+    }
+
+    song.saveWithPluginStates();
+    CHECK (findStored() == doctest::Approx (vst3::synth::programLevels[1]));
+    song.reopen();
+    CHECK (getHeld() == doctest::Approx (vst3::synth::programLevels[1]));
+    CHECK (getSandboxed (song, synth).getProgram() == 1);
+}
+
+TEST_CASE ("Back to Now gives a plug-in Now's settings where the version's notes put it on another program and back on Now's")
+{
+    // On Now's program, but with what choosing it sets: the song holds the same of it in both, and it kept the program's
+    // settings in place of the edited ones, which the next save then stored.
+    Vst3Plugins plugins;
+    TestSong song;
+    song.setTempo (120.0);
+    const auto synth = song.setInstrument (song.firstTrack, Vst3Plugins::synthType());
+    auto& s = getSong (song);
+    auto& instance = getSandboxed (song, synth);
+    const phazite::ParameterRef level { synth, getVst3ID (vst3::synth::levelID) };
+    const auto getHeld = [&] { return instance.getParameterValue (instance.findParameter (level.parameter)); };
+    phazite::test::setValueAsControl (s, level, 0.75f);
+    const auto clip = song.addMidiClip (song.firstTrack, 0.0, 4.0);
+    phazite::addControl (s, clip, phazite::BeatPosition(), phazite::ControlKind::programChange, 0, 1, 1);
+    phazite::addControl (s, clip, phazite::BeatPosition::fromBeats (1.0), phazite::ControlKind::programChange, 0, 0, 1);
+
+    const auto version = keepVersion (song, "There and back");
+
+    {
+        const phazite::UndoStep step (s, "Delete");
+        phazite::deleteClips (s, { clip }, false);
+    }
+
+    open (song, version);
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    song.run ("transport.playStop");
+    playback.play (0.25);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.getProgram() == 1; }));
+    playback.play (0.5); // past beat 1
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return instance.getProgram() == 0 && juce::exactlyEqual (getHeld(), vst3::synth::programLevels[0]); }));
+    song.run ("transport.playStop");
+
+    REQUIRE (phazite::backToNow (song.context));
+    REQUIRE (phazite::findPluginInstance (s, synth) == &instance);
+    REQUIRE (instance.getRemote().getState (stateMilliseconds).has_value()); // which it answers once it has what it was given
+    phazite::routeLiveMidiInput (s);
+    playFromMidiInput (s, juce::MidiMessage::noteOn (1, 69, (juce::uint8) 127));
+    CHECK (toneIn (playback.play (0.5), hertzOf (69), 0.1, 0.4) == doctest::Approx (0.75 * fullTone).epsilon (0.01));
+    CHECK (getHeld() == doctest::Approx (0.75f));
+}
+
+TEST_CASE ("Back to Now as the song plays leaves a plug-in on the program that Now's notes, the version's too, put it on; stopped, it "
+           "is as Now stores it")
+{
+    // Given the program and the settings that the song stores, from before its first program change, it played those until
+    // the next one.
+    Vst3Plugins plugins;
+    TestSong song;
+    song.setTempo (120.0);
+    const auto synth = song.setInstrument (song.firstTrack, Vst3Plugins::synthType());
+    const auto other = song.addTrack ("Other");
+    auto& s = getSong (song);
+    auto& instance = getSandboxed (song, synth);
+    const auto clip = song.addMidiClip (song.firstTrack, 0.0, 32.0);
+    phazite::addNote (s, clip, 69, phazite::BeatPosition(), phazite::BeatDuration::fromBeats (32.0), 127, 1);
+    phazite::addControl (s, clip, phazite::BeatPosition::fromBeats (1.0), phazite::ControlKind::programChange, 0, 1, 1);
+    const auto version = keepVersion (song, "The same notes");
+    song.setVolume (other, -6.0f);
+
+    open (song, version);
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    song.run ("transport.playStop");
+    playback.play (1.0); // past beat 1
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.getProgram() == 1; }));
+    const auto given = instance.getRemote().countGiven();
+
+    SUBCASE ("as it plays")
+    {
+        REQUIRE (phazite::backToNow (song.context));
+        CHECK (instance.getRemote().countGiven() == given);
+        const auto audio = playback.play (0.5);
+        CHECK (toneIn (audio, hertzOf (81), 0.1, 0.5) == doctest::Approx (secondProgramTone).epsilon (0.01));
+        CHECK (toneIn (audio, hertzOf (69), 0.1, 0.5) < 0.01 * fullTone);
+        CHECK (instance.getProgram() == 1);
+        song.run ("transport.playStop");
+    }
+
+    SUBCASE ("stopped")
+    {
+        song.run ("transport.playStop");
+        REQUIRE (phazite::backToNow (song.context));
+        CHECK (instance.getProgram() == 0);
+        phazite::routeLiveMidiInput (s);
+        playFromMidiInput (s, juce::MidiMessage::noteOn (1, 69, (juce::uint8) 127));
+        CHECK (toneIn (playback.play (0.5), hertzOf (69), 0.1, 0.4) == doctest::Approx (fullTone).epsilon (0.01));
+    }
+}
+
+TEST_CASE ("A version opened as the song plays, and Back to Now, play the program and the bend that their notes have there at once")
+{
+    // As a jump does: each went on with the other's until the next of its own.
+    Vst3Plugins plugins;
+    TestSong song;
+    song.setTempo (120.0);
+    const auto synth = song.setInstrument (song.firstTrack, Vst3Plugins::synthType());
+    auto& s = getSong (song);
+    auto& instance = getSandboxed (song, synth);
+    const auto clip = song.addMidiClip (song.firstTrack, 0.0, 64.0);
+    phazite::addNote (s, clip, 69, phazite::BeatPosition(), phazite::BeatDuration::fromBeats (64.0), 127, 1);
+    const auto setStart = [&s, clip] (int program, int bend)
+    {
+        using phazite::ControlKind;
+        const phazite::UndoStep step (s, "Change");
+
+        for (const auto& [kind, value] : { std::pair (ControlKind::programChange, program), std::pair (ControlKind::pitchWheel, bend) })
+        {
+            phazite::removeControls (s, clip, kind, 0, 1, phazite::BeatPosition(), phazite::BeatPosition());
+            phazite::addControl (s, clip, phazite::BeatPosition(), kind, 0, value, 1);
+        }
+    };
+
+    setStart (1, 12288); // an octave and a semitone up
+    const auto version = keepVersion (song, "Up");
+    setStart (0, 8192);
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    song.run ("transport.playStop");
+    CHECK (toneIn (playback.play (0.5), hertzOf (69), 0.1, 0.5) == doctest::Approx (fullTone).epsilon (0.01));
+
+    for (int time = 0; time < 2; ++time) // the second as A/B opens it, its song kept
+    {
+        CAPTURE (time);
+        open (song, version);
+        CHECK (toneIn (playback.play (0.5), hertzOf (81, 1.0), 0.1, 0.5) == doctest::Approx (secondProgramTone).epsilon (0.01));
+        CHECK (phazite::test::dispatchMessagesUntil ([&] { return instance.getProgram() == 1; }));
+        REQUIRE (phazite::backToNow (song.context));
+        CHECK (toneIn (playback.play (0.5), hertzOf (69), 0.1, 0.5) == doctest::Approx (fullTone).epsilon (0.01));
+        CHECK (phazite::test::dispatchMessagesUntil ([&] { return instance.getProgram() == 0; }));
+    }
+
+    song.run ("transport.playStop");
+}
+
+TEST_CASE ("A track frozen with a program change in its clip stays frozen as the project is saved")
+{
+    // Its render put the plug-in on the clip's program, with the Level that sets: the next save stored both, which the freeze
+    // took for a change of the plug-in since, and the track unfroze.
+    Vst3Plugins plugins;
+    TestSong song;
+    const auto synth = song.setInstrument (song.firstTrack, Vst3Plugins::synthType());
+    auto& s = getSong (song);
+    const auto clip = song.addMidiClip (song.firstTrack, 0.0, 8.0);
+    phazite::addNote (s, clip, 69, phazite::BeatPosition(), phazite::BeatDuration::fromBeats (8.0), 127, 1);
+    phazite::addControl (s, clip, phazite::BeatPosition::fromBeats (4.0), phazite::ControlKind::programChange, 0, 1, 1);
+
+    SUBCASE ("the program alone")
+    {
+    }
+
+    SUBCASE ("the program, and a value set by hand that it sets")
+    {
+        phazite::test::setValueAsControl (s, { synth, getVst3ID (vst3::synth::levelID) }, 0.75f);
+    }
+
+    song.saveWithPluginStates();
+    phazite::getSelection (song.context).selectOnly (song.firstTrack);
+    song.run ("track.freeze");
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return ! song.renders.finished.isEmpty(); }));
+    REQUIRE (phazite::isFrozen (song.context, song.firstTrack));
+    REQUIRE (getSandboxed (song, synth).getProgram() == 1);
+
+    song.saveWithPluginStates();
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::isFrozen (song.context, song.firstTrack));
+    CHECK (phazite::getPluginProgram (s, synth) == std::optional (1));
+
+    // A program chosen by hand since is a change.
+    {
+        const phazite::UndoStep step (s, "Choose Program");
+        phazite::test::setPluginProgramInStep (s, synth, 0);
+    }
+
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (phazite::isFrozen (song.context, song.firstTrack));
 }
 
 TEST_CASE ("A VST3's program is chased where playback jumps: the one before there, where it differs from the one sent last")

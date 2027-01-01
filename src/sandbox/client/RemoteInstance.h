@@ -10,6 +10,7 @@
 #include "sandbox/core/BlockChannel.h"
 #include "sandbox/core/PluginInfo.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -20,20 +21,35 @@ namespace phazite::sandbox
 class RemoteInstance final
 {
 public:
+    // A parameter's value as the helper told it: one the plug-in set itself, or (isGiven) one that a state or a program
+    // Phazite gave it set; and the count of what the helper had been given by then (countGiven()).
+    struct ToldValue
+    {
+        int index = 0;
+        float value = 0.0f;
+        std::int64_t after = 0;
+        bool isGiven = false;
+    };
+
     struct Listener
     {
         virtual ~Listener() = default;
 
-        virtual void parameterChanged (int index, float value) = 0;
+        virtual void parameterChanged (const ToldValue&) = 0;
         virtual void gestureChanged (int index, bool starting) = 0;
         virtual void latencyChanged (int samples) = 0;
-        virtual void stateChanged() = 0;
+
+        // Something of its settings changed that its values don't say: by itself, or (isGiven) as it took a state or a program
+        // that Phazite gave it; and the count of what the helper had been given by then (countGiven()).
+        virtual void stateChanged (std::int64_t after, bool isGiven) = 0;
         virtual void parametersChanged (const std::vector<ParameterInfo>&) = 0;
         virtual void editorResized (int width, int height) = 0;
         virtual void editorKey (bool isDown, int keyCode, int modifiers, int scanCode) = 0;
 
-        // A parameter's value that a program the song's MIDI set set: the song's, no change of the plug-in's own.
-        virtual void parameterSetByProgram (int /* index */, float /* value */) {}
+        // A program the song's MIDI set, and with it what else that changes of the plug-in; then each parameter's value that it
+        // set: the song's, no change of the plug-in's own.
+        virtual void programPlayed() {}
+        virtual void parameterSetByProgram (const ToldValue&) {}
 
         // Its program changed otherwise than by the song's MIDI (in its own window, or with a state of its own), as the
         // helper told its settings changed with another program than the last it told or was set to: before stateChanged().
@@ -87,16 +103,18 @@ public:
     // sandbox/core/Vst3State.h), within the time, for the tests; none if it didn't come. Given one, or a program (below),
     // within the time, or without waiting (askToSetState(), askToSetProgram()), the answer done once the plug-in has taken
     // it, which holds off the helper's hang while it is kept (Helper::send()): the helper takes what it is asked in turn, so
-    // that what is asked after has its answer after.
+    // that what is asked after has its answer after. What a state given without waiting sets of the parameters moved (by
+    // their places), those that Phazite's engine moves, the helper tells whatever the plug-in tells.
     std::optional<juce::MemoryBlock> getState (int timeoutMilliseconds);
     bool setState (const juce::MemoryBlock&, int timeoutMilliseconds);
-    Answer<messages::SetState> askToSetState (const juce::MemoryBlock&);
+    Answer<messages::SetState> askToSetState (const juce::MemoryBlock&, const std::vector<int>& moved = {});
 
     // Its state asked for without waiting (Helper::send()), and read from the answer once it is done: none if none came.
     Answer<messages::GetState> askState();
     static std::optional<juce::MemoryBlock> readState (const Answer<messages::GetState>&);
 
-    // Its program (one of getInfo().programs): as it opened, then as it was last set or the helper last told (any thread).
+    // Its program (one of getInfo().programs): as it opened, then as it was last set or the helper last told (any thread):
+    // what the helper told of it before it had the one set last is older, and isn't taken.
     int getProgram() const noexcept { return program.load (std::memory_order_relaxed); }
     bool setProgram (int index, int timeoutMilliseconds);
     Answer<messages::SetProgram> askToSetProgram (int index);
@@ -126,11 +144,15 @@ public:
     // Told that a render has given it back: it plays live from now on (Phazite doesn't wait for it).
     void playLive();
 
-    // A value set by hand, from 0 to 1 (Phazite doesn't wait for it), how the plug-in writes a value of a parameter (a text
-    // of maxTextLength characters at most), and the value it reads text as ("-6 dB"), from 0 to 1 (none for what is no
-    // number): each asked without waiting (known bug 166), and read from its answer once it is done (none if none came);
-    // or, for the tests, within the time.
-    void setParameter (int index, float value);
+    // A value set by hand, from 0 to 1 (Phazite doesn't wait for it), which the plug-in isn't given of a parameter that
+    // Phazite's engine moves (isMoved), whose values go with the blocks; and how many states, programs and values set by hand
+    // it was given so far: what the helper told before it had one of them has a lower count (ToldValue). Message thread.
+    void setParameter (int index, float value, bool isMoved = false);
+    std::int64_t countGiven() const noexcept { return numGiven; }
+
+    // How the plug-in writes a value of a parameter (a text of maxTextLength characters at most), and the value it reads text
+    // as ("-6 dB"), from 0 to 1 (none for what is no number): each asked without waiting (known bug 166), and read from its
+    // answer once it is done (none if none came); or, for the tests, within the time.
     Answer<messages::ParameterText> askParameterText (int index, float value);
     Answer<messages::ParameterValue> askParameterValue (int index, const juce::String& text);
     static std::optional<juce::String> readParameterText (const Answer<messages::ParameterText>&);
@@ -158,6 +180,13 @@ private:
     double channelRate = 0.0;
     PluginInfo info;
     std::atomic<int> latency { 0 }, program { 0 };
+    std::int64_t numGiven = 0; // countGiven()
+
+    // The program changed under the lock, with the number of the one set last (0 for none): set on the thread that asks,
+    // taken in as the helper told it, on the pipe's (whether it is another now).
+    juce::CriticalSection programLock;
+    std::int64_t programNumber = 0;
+    bool takeProgram (int told, std::int64_t after);
     std::atomic<Listener*> listener { nullptr };
 };
 } // namespace phazite::sandbox

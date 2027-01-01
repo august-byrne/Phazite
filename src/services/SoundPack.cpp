@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SoundPack.h"
 #include "model/base/Json.h"
+#include "model/base/SharedFile.h"
 #include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/engine/AppInfo.h"
@@ -221,16 +222,17 @@ struct SoundPack::Job : public juce::Thread
 
     void run() override
     {
-        const auto work = getWorkFolderOf (owner.packs);
+        const auto folder = copyToAsk (owner.packs); // the message thread reads the pack's meanwhile
+        const auto work = getWorkFolderOf (folder);
 
         // Another pack's first job may make the folders at the same moment (JUCE's createDirectory() then fails, the folder
         // there): only a folder that isn't there after it fails.
-        const auto made = owner.packs.createDirectory();
+        const auto made = folder.createDirectory();
         const auto working = beginWork (work, [this] (const juce::File& left) { return owner.throwAway (left); }, shouldStop);
         auto result = juce::Result::ok();
 
-        if ((made.failed() && ! owner.packs.isDirectory()) || ! working)
-            result = juce::Result::fail (words::downloads::couldntMakeFolder (owner.packs.getFullPathName()));
+        if ((made.failed() && ! folder.isDirectory()) || ! working)
+            result = juce::Result::fail (words::downloads::couldntMakeFolder (folder.getFullPathName()));
         else
             result = task == Task::remove ? owner.removeFolder (shouldStop) : runInstall (work);
 

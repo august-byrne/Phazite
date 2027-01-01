@@ -86,6 +86,10 @@ struct TestPlugins
     static juce::File getProgramGate();
     static juce::File getProgramSetting();
 
+    // While this file is there, a stand-in is made in the version it names (create()), whatever version its description
+    // says: another version installed since the plug-in was scanned, which every helper started from then on finds.
+    static juce::File getInstalledVersion();
+
     // The playhead stand-in's state: its place in quarter notes (ppqPosition), its time in samples, its tempo, its time
     // signature, whether the song played, and where the bar it is in starts, in quarter notes, and which bar that is; each
     // -1 (0 for the time signature) where the playhead said nothing. And whether it had been told it plays offline

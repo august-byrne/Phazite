@@ -35,8 +35,8 @@ namespace
     // A kind of the map's entries, each beat within its description's range (SongText.h: keepDescribed()), as the readers keep
     // one; the very entries where every one is so already. Kept by beat still: the bound keeps their order. Where the bound
     // puts one on a beat another of its kind is on (two past the song's last beat, both moved to it), they become one: the
-    // later, which is the one that plays (engine/core/TempoMap.cpp: of two at a beat, the later counts), as the file holds one
-    // of a kind at a beat. Two at one beat that the bound didn't move stay as they are (known bug 240).
+    // later, which is the one that plays (engine/core/TempoMap.cpp: of two at a beat, the later counts), as the song and its
+    // file hold one of a kind at a beat.
     template <typename Entry>
     ValueList<Entry> keepBeatsDescribed (const ValueList<Entry>& entries)
     {
@@ -46,20 +46,14 @@ namespace
             return entries;
 
         std::vector<Entry> kept;
-        auto atBeatMoved = false; // whether the bound moved one of those at the last kept entry's beat
 
         for (auto entry : entries)
         {
-            const auto beat = keepDescribed (entry.beat, schema::mapBeat);
-            const auto moved = ! (beat == entry.beat);
-            const auto atSameBeat = ! kept.empty() && kept.back().beat == beat;
-            entry.beat = beat;
+            entry.beat = keepDescribed (entry.beat, schema::mapBeat);
 
-            if (atSameBeat && (moved || atBeatMoved))
-                while (! kept.empty() && kept.back().beat == beat)
-                    kept.pop_back();
+            if (! kept.empty() && kept.back().beat == entry.beat)
+                kept.pop_back();
 
-            atBeatMoved = moved || (atSameBeat && atBeatMoved);
             kept.push_back (entry);
         }
 
@@ -83,7 +77,8 @@ namespace
         song.getValues()->setTempoMap (song, std::move (next));
     }
 
-    // The map with one tempo (by its place in getTempoChanges()) changed in place: its bpm or its curve, never its beat.
+    // The map with one tempo (by its place in getTempoChanges()) changed in place: its bpm, its curve, or its beat between
+    // those beside it.
     template <typename Change>
     TempoMapValue withTempoChanged (const TempoMapValue& map, size_t index, Change&& change)
     {
@@ -601,10 +596,19 @@ namespace
         if (index == 0)
             return {};
 
-        if (index + 1 < map.tempos.size())
-            beat = BeatPosition::min (beat, map.tempos[index + 1].beat - TempoChange::minGap);
+        const auto earliest = map.tempos[index - 1].beat + TempoChange::minGap;
 
-        return BeatPosition::max (beat, map.tempos[index - 1].beat + TempoChange::minGap);
+        if (index + 1 < map.tempos.size())
+        {
+            const auto latest = map.tempos[index + 1].beat - TempoChange::minGap;
+
+            if (latest < earliest)
+                return map.tempos[index].beat;
+
+            beat = BeatPosition::min (beat, latest);
+        }
+
+        return BeatPosition::max (beat, earliest);
     }
 } // namespace
 
@@ -672,24 +676,22 @@ int moveTempoChange (Song& song, int index, BeatPosition beat, double bpm)
     if (! juce::isPositiveAndBelow (index, (int) map.tempos.size()))
         return -1;
 
-    auto entry = map.tempos[(size_t) index];
+    const auto& now = map.tempos[(size_t) index];
     const auto at = keepDescribed (keepBetweenTempos (map, (size_t) index, beat), schema::mapBeat);
     const auto rounded = roundTempo (bpm);
 
-    if (isSameBeat (entry.beat, at) && juce::approximatelyEqual (entry.bpm, rounded))
+    if (isSameBeat (now.beat, at) && juce::approximatelyEqual (now.bpm, rounded))
         return index;
 
-    // Its place among them stays, but where those beside it left no room (known bug 240): then where its element would be read
-    // with its new beat (TempoMapValue.h: placeByBeat()), moved later, before any already at its new beat; moved earlier,
-    // after them.
+    // Between those beside it, so its place among them stays.
     const UndoStep step (song, words::steps::moveTempoChange);
-    entry.beat = at;
-    entry.bpm = rounded;
-    size_t place = 0;
-    auto next = map;
-    next.tempos = placeByBeat (map.tempos, (size_t) index, entry, place);
-    setMap (song, std::move (next));
-    return (int) place;
+    setMap (song, withTempoChanged (map, (size_t) index,
+                                    [at, rounded] (TempoEntry& tempo)
+                                    {
+                                        tempo.beat = at;
+                                        tempo.bpm = rounded;
+                                    }));
+    return index;
 }
 
 void setTempoCurve (Song& song, int index, float curve)

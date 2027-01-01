@@ -38,22 +38,37 @@ void ComparisonState::prepare (double rate, int blockSize)
 
 void ComparisonState::hear (bool version) noexcept
 {
-    hearingVersion.store (version, std::memory_order_release);
+    if (version)
+    {
+        heard.store (Heard::version, std::memory_order_release);
+    }
+    else
+    {
+        // The song in the version's place, compared with it; heard as it is, outside a comparison, it stays so.
+        auto inItsPlace = Heard::version;
+        heard.compare_exchange_strong (inItsPlace, Heard::songCompared, std::memory_order_acq_rel);
+    }
+
     switchesAsked.fetch_add (1, std::memory_order_acq_rel);
+}
+
+void ComparisonState::end() noexcept
+{
+    heard.store (Heard::song, std::memory_order_release);
+    songMeter.reset();
+    versionMeter.reset();
 }
 
 void ComparisonState::match() noexcept
 {
     const auto song = songMeter.getReadings().integrated, version = versionMeter.getReadings().integrated;
-
-    if (! song.has_value() || ! version.has_value())
-        return;
+    const auto areKnown = song.has_value() && version.has_value();
 
     // How much louder the version is (quieter, below 0), in LU: that much off the louder of the two.
-    const auto louder = *version - *song;
-    songGain.store (juce::Decibels::decibelsToGain (std::min (0.0f, louder)), std::memory_order_relaxed);
-    versionGain.store (juce::Decibels::decibelsToGain (-std::max (0.0f, louder)), std::memory_order_relaxed);
-    matchWanted = false;
+    const auto louder = areKnown ? *version - *song : 0.0f;
+    songGain = juce::Decibels::decibelsToGain (std::min (0.0f, louder));
+    versionGain = juce::Decibels::decibelsToGain (-std::max (0.0f, louder));
+    matchWanted = ! areKnown;
 }
 
 void ComparisonState::process (const AudioRegion& bounce, const TempoMap& songTempo, const TempoMap& versionTempo, const float* const* song,
@@ -79,12 +94,10 @@ void ComparisonState::process (const AudioRegion& bounce, const TempoMap& songTe
         nextSongSample = -1;
     }
 
-    if (matchWanted)
-        match();
+    const auto now = heard.load (std::memory_order_acquire);
 
-    const auto version = hearingVersion.load (std::memory_order_acquire);
-    const auto toSong = ! playing ? 1.0f : version ? 0.0f : songGain.load (std::memory_order_relaxed);
-    const auto toVersion = playing && version ? versionGain.load (std::memory_order_relaxed) : 0.0f;
+    // The bounce sounds while the song plays, and a block longer as it stops, over which it fades out.
+    const auto stopping = ! playing && playedVersionGain > 0.0f;
 
     if (playing)
     {
@@ -93,20 +106,34 @@ void ComparisonState::process (const AudioRegion& bounce, const TempoMap& songTe
             position = std::llround (versionTempo.toSamples (songTempo.toBeats ((double) songSample)));
 
         nextSongSample = songSample + numSamples;
-        sound.clear (0, numSamples);
-        float* channels[] = { sound.getWritePointer (0), sound.getWritePointer (1) };
-        bounce.play (channels, position, numSamples, sampleRate, false, scratch);
-        position += numSamples;
-
-        // Both measured as they are, before their gains.
-        const float* versionSound[] = { sound.getReadPointer (0), sound.getReadPointer (1) };
-        songMeter.process (song, 2, numSamples);
-        versionMeter.process (versionSound, 2, numSamples);
     }
     else
     {
         nextSongSample = -1; // playback starting finds the bounce again
     }
+
+    if (playing || stopping)
+    {
+        sound.clear (0, numSamples);
+        float* channels[] = { sound.getWritePointer (0), sound.getWritePointer (1) };
+        bounce.play (channels, position, numSamples, sampleRate, false, scratch, { .continuesOnly = stopping });
+        position += numSamples;
+    }
+
+    if (playing)
+    {
+        // Both measured as they are, before their gains; which are matched after, as the meters start again here once a
+        // comparison has ended (end()).
+        const float* versionSound[] = { sound.getReadPointer (0), sound.getReadPointer (1) };
+        songMeter.process (song, 2, numSamples);
+        versionMeter.process (versionSound, 2, numSamples);
+
+        if (matchWanted)
+            match();
+    }
+
+    const auto toSong = ! playing || now == Heard::song ? 1.0f : now == Heard::version ? 0.0f : songGain;
+    const auto toVersion = playing && now == Heard::version ? versionGain : 0.0f;
 
     for (int channel = 0; channel < numOutputs; ++channel)
     {
@@ -115,7 +142,7 @@ void ComparisonState::process (const AudioRegion& bounce, const TempoMap& songTe
 
         addMoving (outputs[channel], song[channel], playedSongGain, toSong, numSamples);
 
-        if (playing)
+        if (playing || stopping)
             addMoving (outputs[channel], sound.getReadPointer (channel), playedVersionGain, toVersion, numSamples);
     }
 

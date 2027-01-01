@@ -222,7 +222,7 @@ void deleteClips (ProjectContext&, const std::vector<ClipID>&, bool closeGap);
 void toggleClipsMuted (ProjectContext&, const std::vector<ClipID>&);
 void nudgeClips (ProjectContext&, const std::vector<ClipID>&, BeatDuration); // with the automation under them
 
-// Each clip to start at the line of an editor's grid nearest to its start; the automation under it stays where it is.
+// Each clip to start at the line of an editor's grid nearest to its start, with the automation under it.
 void quantizeClips (ProjectContext&, const std::vector<ClipID>&, const GridLines&);
 
 // A step of its own, "Rename Clip" ("Rename Clips" for several): the clips, and their aliases, which play what they play,

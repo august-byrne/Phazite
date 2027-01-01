@@ -113,6 +113,9 @@ public:
     juce::StringArray getLoading() const override { return loading; }
     void store (DeviceID) override {}
     void giveSongState (DeviceID) override {}
+    void beginGivingOnce() override {}
+    bool endGivingOnce() override { return false; }
+    void keepAsSong() override {}
 
     bool askStates (bool all) override
     {
@@ -165,6 +168,7 @@ public:
     void movePlayhead (BeatPosition position) override { moves.push_back (position); }
     void play() override { plays = true; }
     void stop() override { plays = false; }
+    void chaseControls() override {}
     bool playNotes (TrackID, const std::vector<int>&, int, int) override { return false; }
     void stopNotes (TrackID) override {}
     void playPad (DeviceID, int) override {}
@@ -173,6 +177,7 @@ public:
     void setBounceBeside (const juce::File&, const phazite::TempoMapValue&) override {}
     void clearBounceBeside() override {}
     void hearBounce (bool) override {}
+    void endComparison() override {}
 
     bool plays = false, records = false, renders = false;
     BeatPosition playhead;

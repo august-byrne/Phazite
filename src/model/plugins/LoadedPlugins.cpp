@@ -21,6 +21,24 @@ LoadedPlugin* findLoadedPlugin (const Song& song, DeviceID id)
     return plugins != nullptr ? plugins->findPlugin (id) : nullptr;
 }
 
+PluginsGivenOnce::PluginsGivenOnce (const Song& song)
+    : plugins (findLoadedPlugins (song))
+{
+    if (plugins != nullptr)
+        plugins->beginGivingOnce();
+}
+
+PluginsGivenOnce::~PluginsGivenOnce()
+{
+    end();
+}
+
+bool PluginsGivenOnce::end()
+{
+    auto* held = std::exchange (plugins, nullptr);
+    return held != nullptr && held->endGivingOnce();
+}
+
 juce::String getPluginError (const Song& song, DeviceID id)
 {
     const auto* plugins = findLoadedPlugins (song);

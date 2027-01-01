@@ -25,8 +25,9 @@
 // is first used (the area asserts it), findChanges (before, after), the entries that differ between two values (each by
 // its key, with the entry before and after, either none: added or removed), and withChanges (now, changes, direction), the
 // value now with exactly those entries as they were before (ChangeDirection::back) or after (forward), and sizeOfChanges
-// (changes), what changes hold beyond themselves, in bytes (the history's memory: SongHistory::getSizeInBytes()). Its Undo and Redo
-// then put back only the entries their step changed, an entry at a time: where the area is still at
+// (changes), what changes hold beyond themselves, in bytes (the history's memory: SongHistory::getSizeInBytes()). Entries that
+// belong together a type may move as one: DeviceStoreValue.h moves a plug-in's state with all its values set by hand. Its Undo
+// and Redo then put back only the entries their step changed, an entry at a time: where the area is still at
 // the value the step left (or, for a redo, the value it found), the move is to the step's very other value, identity and
 // all, as for a plain value; where something was written outside the history meanwhile, it is to the value now with the
 // step's entries moved. So a write outside the history to entries a step did not change survives that step's Undo and

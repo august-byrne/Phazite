@@ -846,7 +846,7 @@ TEST_CASE ("Merged as states: a plug-in's program and value set by hand changed 
     {
         const phazite::UndoStep step (*parting, "Plug-in");
         plugin = addPluginDevice (*parting, track, TestPlugin::getDescription());
-        phazite::setPluginProgramInStep (*parting, plugin, 1);
+        phazite::test::setPluginProgramInStep (*parting, plugin, 1);
         phazite::setPluginValueSetByHand (*parting, plugin, TestPlugin::gainID, 0.5f, 1.0f);
     }
 
@@ -854,7 +854,7 @@ TEST_CASE ("Merged as states: a plug-in's program and value set by hand changed 
     {
         auto line = phazite::makeSong (phazite::getSongState (*parting));
         const phazite::UndoStep step (*line, "Line");
-        phazite::setPluginProgramInStep (*line, plugin, program);
+        phazite::test::setPluginProgramInStep (*line, plugin, program);
         phazite::setPluginValueSetByHand (*line, plugin, TestPlugin::gainID, gain, 0.5f);
         return line;
     };

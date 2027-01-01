@@ -32,6 +32,7 @@ public:
     void movePlayhead (BeatPosition) override;
     void play() override;
     void stop() override;
+    void chaseControls() override;
     bool playNotes (TrackID, const std::vector<int>& pitches, int velocity, int channel) override;
     void stopNotes (TrackID) override;
     void playPad (DeviceID drumSampler, int pad) override;
@@ -40,6 +41,7 @@ public:
     void setBounceBeside (const juce::File& bounce, const TempoMapValue&) override;
     void clearBounceBeside() override;
     void hearBounce (bool) override;
+    void endComparison() override;
 
 private:
     PlaybackSession& session;

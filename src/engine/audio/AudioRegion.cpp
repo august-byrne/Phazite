@@ -375,6 +375,19 @@ void AudioRegion::play (float* const* channels, std::int64_t songSample, int num
 
     playing.playedTo = to;
 
+    // What wasn't read where it played last went into its resampler as silence, through whose filter the sound would come out
+    // late, and at its level at once, its fade in over by then. So the resampler starts again from where the file plays now,
+    // once that is read; until then it is silent, asking for it.
+    if (playing.missed && playing.conversion != nullptr)
+    {
+        const auto fileSample = std::llround (fileStart + (double) (from - start) * file->getSampleRate() / engineRate);
+
+        if (auto one = 1; fileSample >= 0 && fileSample < file->getLength() && file->getSamples (0, fileSample, one) == nullptr)
+            return;
+
+        playing.conversion->restart (fileSample);
+    }
+
     // What the file plays here, on two channels (a mono file's on both).
     float* sound[] = { scratch.getWritePointer (0), scratch.getWritePointer (1) };
     const auto fileChannels = file->getNumChannels();

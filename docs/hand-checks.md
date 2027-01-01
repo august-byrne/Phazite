@@ -106,7 +106,7 @@ Needs about twenty VST®3 plug-ins, the ones you use most among them. Write what
 |---|---|---|---|---|
 | 33 | Gear > Scan for Plug-ins | Every one is found, and a bad one doesn't stop the scan | P1, G181 | |
 | 34 | Each: play it, open its window at Interface Size 100 % and 150 %, turn a knob there; save, close and open the project | It sounds and draws right, and the knob is where you left it | P2, P3, F24, KB16 | |
-| 35 | Three of them: draw a ramp for a knob (turn it, then Ctrl+Shift+A), choose a sidechain, type into a text field, save and load a preset | The knob follows the ramp, the sidechain is heard, the text arrives, the sound comes back | P4 to P7, X26 | |
+| 35 | Three of them: draw a ramp for a knob (turn it, then Ctrl+Shift+A), choose a sidechain, type into a text field; then save a preset, change the sound, load the preset and press Ctrl+Z | The knob follows the ramp, the sidechain is heard, the text arrives; the preset brings its sound back, and Ctrl+Z yours | P4 to P7, X26 | |
 | 36 | The heaviest: open a project that uses it, press Ctrl+S while it loads; then freeze its track, and export | Phazite never stalls; the frozen track and the export sound as it does live | P8, F5, F22, F23, KB9, BS11 | |
 | 37 | End its `PhaziteHost` in Task Manager while the song plays, then click Reload | The song plays on; the plug-in comes back with its settings | P9, F4, LA4 | |
 

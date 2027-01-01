@@ -17,12 +17,15 @@ namespace phazite::engine
 {
 namespace
 {
-    // What MIDI's Reset All Controllers (RP-015) sets a controller to, as a device takes it, or none for one it leaves as it
-    // is: the mod wheel, breath and the foot to none, expression to full, and the pedals (sustain, portamento, sostenuto,
-    // soft, legato, hold 2) up.
-    std::optional<float> getResetValue (int controller) noexcept
+    // Where a control rests, as a device takes it: the bend in its middle, the channel's pressure at none, and a controller
+    // where MIDI's Reset All Controllers (RP-015) sets it, or none for one it leaves as it is: the mod wheel, breath and the
+    // foot at none, expression at full, and the pedals (sustain, portamento, sostenuto, soft, legato, hold 2) up.
+    std::optional<float> getRestValue (devices::NoteEvent::Type type, int number) noexcept
     {
-        switch (controller)
+        if (type != devices::NoteEvent::Type::controller)
+            return 0.0f;
+
+        switch (number)
         {
             case 1:
             case 2:
@@ -39,6 +42,22 @@ namespace
             default:
                 return std::nullopt;
         }
+    }
+
+    // What puts a control back where it rests, by its place in NoteSequence::Controls.
+    devices::NoteEvent makeRest (size_t place) noexcept
+    {
+        using Type = devices::NoteEvent::Type;
+        const auto channel = (int) (place / NoteSequence::controlsPerChannel);
+        const auto number = place % NoteSequence::controlsPerChannel;
+
+        if (number == NoteSequence::bendPlace)
+            return { Type::pitchBend, 0, 0, 0.0f, channel };
+
+        if (number == NoteSequence::pressurePlace)
+            return { Type::channelPressure, 0, 0, 0.0f, channel };
+
+        return { Type::controller, 0, (int) number, getRestValue (Type::controller, (int) number).value_or (0.0f), channel };
     }
 
     // A note's key among a strip's notes sounding (StripState::sounding): its channel and pitch.
@@ -220,6 +239,13 @@ void Engine::takeEvents (const Span& span, const Plan::Strip& strip) noexcept
     }
 
     addNotes (span, strip);
+
+    // Which controls the song's notes, all there is so far, leave elsewhere than at rest (StripState::controlsAway).
+    if (strip.hasInstrument)
+        for (const auto& event : std::span (state.events.data(), (size_t) state.numEvents))
+            if (const auto place = NoteSequence::findControl (event.type, event.number, event.channel))
+                if (const auto rest = getRestValue (event.type, event.number))
+                    state.controlsAway.set (*place, ! juce::exactlyEqual (event.value, *rest));
 
     // What was played live into it while its sound was made ahead, at the start of what its devices play next
     // (playOwnSoundOrAhead()).
@@ -1196,11 +1222,24 @@ void Engine::addNotes (const Span& span, const Plan::Strip& strip) noexcept
     if (! span.playing)
         return;
 
+    // Whether another song took the place of the one it played last, playing on (or the strip is new to the song: Plan::song).
+    const auto isAnotherSong = std::exchange (state.song, plan.song) != plan.song;
+
     // A note sounding, by its key there (channel x 128 + pitch), ends at a sample.
     const auto endSounding = [&state] (size_t key, int sample)
     { state.addEvent ({ Type::noteOff, sample, (int) (key % 128), 0.0f, (int) (key / 128) }); };
 
-    // None now (the song changed as it played: the track's clips gone, or their notes): what the notes before sounded ends.
+    // What the notes before left elsewhere than at rest, but for the controls that those played now change.
+    const auto putOthersToRest = [&state] (const NoteSequence::Controls& changed)
+    {
+        if (const auto others = state.controlsAway & ~changed; others.any())
+            for (size_t place = 0; place < others.size(); ++place)
+                if (others[place])
+                    state.addEvent (makeRest (place));
+    };
+
+    // None now (the song changed as it played: the track's clips gone, or their notes): what the notes before sounded ends,
+    // and what they left elsewhere goes back to rest (a pedal would hold those notes).
     if (notes == nullptr)
     {
         if (state.sequence != nullptr)
@@ -1209,6 +1248,7 @@ void Engine::addNotes (const Span& span, const Plan::Strip& strip) noexcept
                 if (state.sounding[key])
                     endSounding (key, 0);
 
+            putOthersToRest ({});
             state.sounding.reset();
             state.sequence = nullptr;
         }
@@ -1235,10 +1275,11 @@ void Engine::addNotes (const Span& span, const Plan::Strip& strip) noexcept
     const auto forEachSounding = [notes, fromBeat, firstSampleEnd] (auto&& action)
     { notes->forEachSounding (fromBeat, firstSampleEnd, action); };
 
-    if (state.sequence != notes)
+    if (state.sequence != notes || isAnotherSong)
     {
         // Another sequence (the song changed as it played, or the first): what it doesn't play any more ends, and what it
-        // plays and didn't starts, while the notes both play sound on.
+        // plays and didn't starts, while the notes both play sound on. Another song's may be the same sequence: a note of it
+        // whose end the stretch before left to this one ends here then, as its events are found anew, from this beat.
         std::bitset<16 * 128> nowSounding;
         forEachSounding ([&nowSounding] (const NoteSequence::Note& note) { nowSounding.set (getNoteKey (note.channel, note.pitch)); });
 
@@ -1265,17 +1306,19 @@ void Engine::addNotes (const Span& span, const Plan::Strip& strip) noexcept
         // where the clips hold one; where they hold none before here, the bend's middle, no pressure, and the controllers
         // that MIDI's Reset All Controllers resets (RP-015: the mod wheel, breath, the foot, expression at full and the
         // pedals) to that; any other controller the clips change only later (a volume, a pan) is left as it is, having no
-        // value of its own to go back to. One that changes where playback starts (on its first sample) isn't chased: its own
-        // change plays there, once. Each channel's are its own, chased and reset on that channel. The program too, but only
-        // where it differs from the one sent last to the instrument on that channel (StripState::programsSent): a plug-in
-        // that loads samples for a program mustn't load them again at every round of a loop; and before a channel's first
-        // program change, nothing, so that the instrument keeps the program it has. Not where the song changed as it played
-        // (a new sequence): its controllers are as they were. A search through its changes for each one the track changes,
-        // nothing allocated.
-        const auto chasesControls = span.chase;
+        // value of its own to go back to. Those that the notes before left elsewhere and the clips never change go back so
+        // too, first (another song's pedal, the bend of a lane deleted since). One that changes where playback starts (on its
+        // first sample) isn't chased: its own change plays there, once. Each channel's are its own, chased and reset on that
+        // channel. The program too, but only where it differs from the one sent last to the instrument on that channel
+        // (StripState::programsSent): a plug-in that loads samples for a program mustn't load them again at every round of a
+        // loop; and before a channel's first program change, nothing, so that the instrument keeps the program it has. Not
+        // where the song changed as it played (a new sequence), as its controllers are as they were, but where another song
+        // took its place. A search through its changes for each one the track changes, nothing allocated.
+        const auto chasesControls = span.chase || isAnotherSong;
 
         if (chasesControls)
         {
+            putOthersToRest (notes->getControlsChanged());
             notes->forEachControlAt (fromBeat, firstSampleEnd,
                                      [&state] (const NoteSequence::ControlAt& control)
                                      {
@@ -1290,21 +1333,9 @@ void Engine::addNotes (const Span& span, const Plan::Strip& strip) noexcept
                                              return;
                                          }
 
-                                         if (control.held)
-                                         {
-                                             state.addEvent ({ control.type, 0, control.number, control.value, control.channel });
-                                             return;
-                                         }
-
-                                         if (control.type != Type::controller)
-                                         {
-                                             state.addEvent (
-                                                 { control.type, 0, control.number, 0.0f, control.channel }); // the middle, none
-                                             return;
-                                         }
-
-                                         if (const auto reset = getResetValue (control.number))
-                                             state.addEvent ({ control.type, 0, control.number, *reset, control.channel });
+                                         if (const auto value =
+                                                 control.held ? std::optional (control.value) : getRestValue (control.type, control.number))
+                                             state.addEvent ({ control.type, 0, control.number, *value, control.channel });
                                      });
         }
 

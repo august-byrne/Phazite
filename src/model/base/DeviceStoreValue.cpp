@@ -125,6 +125,34 @@ bool DeviceStore::operator== (const DeviceStore& other) const
            && ! haveDifferentSongsValues (*this, other);
 }
 
+namespace
+{
+    // The plug-ins' values with all those of the plug-ins whose state the changes move as the end they move to has them: the
+    // very map where it has them so. From immer's diff, which skips what the two maps share.
+    PluginValueMap withValuesOfStates (const PluginValueMap& now, const DeviceStoreChanges& changes, ChangeDirection direction)
+    {
+        std::vector<std::uint64_t> plugins;
+
+        for (const auto& state : changes.states)
+            plugins.push_back (state.key);
+
+        std::sort (plugins.begin(), plugins.end());
+        auto next = now;
+
+        const auto take = [&next, &plugins] (const PluginValueKey& key, const PluginValueEntry* wanted)
+        {
+            if (std::binary_search (plugins.begin(), plugins.end(), key.device.getRaw()))
+                next = wanted != nullptr ? next.set (key, *wanted) : next.erase (key);
+        };
+
+        immer::diff (
+            now, direction == ChangeDirection::back ? changes.valuesBefore : changes.valuesAfter, [&take] (const auto& added)
+            { take (added.first, &added.second); }, [&take] (const auto& removed) { take (removed.first, nullptr); },
+            [&take] (const auto&, const auto& wanted) { take (wanted.first, &wanted.second); });
+        return next;
+    }
+} // namespace
+
 DeviceStoreChanges findChanges (const DeviceStore& before, const DeviceStore& after)
 {
     DeviceStoreChanges changes;
@@ -135,12 +163,23 @@ DeviceStoreChanges findChanges (const DeviceStore& before, const DeviceStore& af
     changes.versions = findMapChanges (before.versions, after.versions);
     changes.chainMutes = findMapChanges (before.chainMutes, after.chainMutes);
     changes.chainSolos = findMapChanges (before.chainSolos, after.chainSolos);
+
+    if (! changes.states.empty())
+    {
+        changes.valuesBefore = before.pluginValues;
+        changes.valuesAfter = after.pluginValues;
+    }
+
     return changes;
 }
 
 DeviceStore withChanges (DeviceStore now, const DeviceStoreChanges& changes, ChangeDirection direction)
 {
     now.pluginValues = withMapChanges (std::move (now.pluginValues), changes.pluginValues, direction);
+
+    if (! changes.states.empty())
+        now.pluginValues = withValuesOfStates (now.pluginValues, changes, direction);
+
     now.states = withMapChanges (std::move (now.states), changes.states, direction);
     now.programs = withMapChanges (std::move (now.programs), changes.programs, direction);
     now.formatIDs = withMapChanges (std::move (now.formatIDs), changes.formatIDs, direction);
@@ -152,6 +191,7 @@ DeviceStore withChanges (DeviceStore now, const DeviceStoreChanges& changes, Cha
 
 std::size_t sizeOfChanges (const DeviceStoreChanges& changes)
 {
+    // The plug-ins' values at both ends aside, which the stores hold.
     return sizeOfMapChanges (changes.pluginValues) + sizeOfMapChanges (changes.states) + sizeOfMapChanges (changes.programs)
            + sizeOfMapChanges (changes.formatIDs) + sizeOfMapChanges (changes.versions) + sizeOfMapChanges (changes.chainMutes)
            + sizeOfMapChanges (changes.chainSolos);
@@ -278,6 +318,17 @@ DeviceStore withEntriesOf (const DeviceStore& store, DeviceID id, const DeviceSt
         if (const auto* held = next.pluginValues.find (key); held == nullptr || ! (*held == entry))
             next.pluginValues = next.pluginValues.set (key, entry);
     }
+
+    return next;
+}
+
+DeviceStore withoutHeldValuesOf (const DeviceStore& store, DeviceID id)
+{
+    auto next = store;
+
+    for (const auto& [key, entry] : store.pluginValues)
+        if (key.device == id && ! entry.isSongs)
+            next.pluginValues = next.pluginValues.erase (key);
 
     return next;
 }

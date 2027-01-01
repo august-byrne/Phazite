@@ -10,6 +10,22 @@
 #include <limits>
 #include <string_view>
 
+// Built with AddressSanitizer on Linux (linux-asan): GCC says so by the first, Clang by __has_feature. On Windows it keeps no
+// frames to free (freeFramesLeftByExceptions()) unless it is asked to.
+#if JUCE_LINUX
+ #if defined(__SANITIZE_ADDRESS__)
+  #define PHAZITE_KEEPS_FRAMES 1
+ #elif defined(__has_feature)
+  #if __has_feature(address_sanitizer)
+   #define PHAZITE_KEEPS_FRAMES 1
+  #endif
+ #endif
+#endif
+
+#ifdef PHAZITE_KEEPS_FRAMES
+ #include <sanitizer/asan_interface.h>
+#endif
+
 namespace phazite::test::fuzz
 {
 namespace
@@ -422,6 +438,18 @@ namespace
         "juce_Identifier.cpp:61|juce_JSON.cpp:268";
 
     Totals runRoundsExpecting (const char* assertions, const juce::String& name, int ownRounds, const Round& round);
+
+    // AddressSanitizer keeps what each function holds in a frame of its own, to see it used after its function has returned.
+    // Of the frames an exception leaves behind it frees those deeper than the first function called after the throw: an
+    // exception thrown from the same depth in every round (by JUCE's JSON parser, of a text that isn't JSON) left one or two
+    // each time, until its store was full and every call searched all of it (over two hours for the nightly run's rounds of
+    // a model's answers, three minutes' work, 2026-12-25). Told so here, above them all, it frees every one.
+    void freeFramesLeftByExceptions()
+    {
+#ifdef PHAZITE_KEEPS_FRAMES
+        __asan_handle_no_return();
+#endif
+    }
 } // namespace
 
 Totals runRounds (const juce::String& name, int ownRounds, const Round& round)
@@ -443,6 +471,7 @@ namespace
 
         for (int r = first; r < end; ++r)
         {
+            freeFramesLeftByExceptions();
             Mutator mutator (seed + r);
             juce::MemoryBlock fed;
             const auto problem = round (mutator, fed);

@@ -92,10 +92,10 @@ struct Told final : sandbox::RemoteInstance::Listener
     std::vector<std::pair<int, bool>> gestures;
     std::atomic<int> latency { -1 }, states { 0 };
 
-    void parameterChanged (int index, float value) override
+    void parameterChanged (const sandbox::RemoteInstance::ToldValue& told) override
     {
         const std::lock_guard held (lock);
-        changes.emplace_back (index, value);
+        changes.emplace_back (told.index, told.value);
     }
 
     void gestureChanged (int index, bool starting) override
@@ -105,7 +105,7 @@ struct Told final : sandbox::RemoteInstance::Listener
     }
 
     void latencyChanged (int samples) override { latency = samples; }
-    void stateChanged() override { ++states; }
+    void stateChanged (std::int64_t, bool) override { ++states; }
     void parametersChanged (const std::vector<sandbox::ParameterInfo>&) override {}
     void editorResized (int, int) override {}
     void editorKey (bool, int, int, int) override {}

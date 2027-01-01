@@ -99,7 +99,7 @@ namespace
     }
 } // namespace
 
-SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandboxed, bool rendering)
+SandboxedProcessor::SandboxedProcessor (std::shared_ptr<HostedPlugin> sandboxed, bool rendering)
     : kept (std::move (sandboxed)),
       instance (*kept),
       forRender (rendering),
@@ -296,6 +296,10 @@ void SandboxedProcessor::fadeIn (const devices::ProcessContext& context) noexcep
 void SandboxedProcessor::skip (const devices::ProcessContext& context) noexcept
 {
     keep (context.events);
+
+    for (const auto& change : context.changes)
+        instance.keepChange (change.parameter, change.value);
+
     silence (context);
 }
 
@@ -398,11 +402,11 @@ bool SandboxedProcessor::waitInRender() noexcept
 
     switch (answer)
     {
-        case SandboxedInstance::Answer::played:
+        case HostedPlugin::Answer::played:
             return true;
-        case SandboxedInstance::Answer::cancelled:
+        case HostedPlugin::Answer::cancelled:
             return false;
-        case SandboxedInstance::Answer::gone:
+        case HostedPlugin::Answer::gone:
             break;
     }
 
@@ -425,7 +429,7 @@ void SandboxedProcessor::collect (const devices::ProcessContext& context, std::i
         const auto waited =
             (std::int64_t) (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - since) * 1.0e9);
         const auto deadline =
-            std::max<std::int64_t> (0, SandboxedInstance::getDeadlineNanoseconds (context.numSamples, maximumBlock, rate) - waited);
+            std::max<std::int64_t> (0, HostedPlugin::getDeadlineNanoseconds (context.numSamples, maximumBlock, rate) - waited);
         played = channel.waitForAnswer (0, deadline) == sandbox::BlockChannel::Played::done;
         lateAnswerOn = played ? nullptr : &channel;
     }
@@ -566,8 +570,9 @@ bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexc
 
     // The events that waited for a block, at its start, then its own; those there is no room for wait for the next.
     block.numEvents = 0;
+    std::uint32_t programs = 0;
 
-    const auto send = [this, &block, &channel, &limits] (const devices::NoteEvent& event, int sample) noexcept
+    const auto send = [this, &block, &channel, &limits, &programs] (const devices::NoteEvent& event, int sample) noexcept
     {
         // All notes off on the first channel and on each the plug-in was ever given a note on: a CC 123 on each, at which the
         // helper ends the notes it gave it there (a clip's own CC 123 on a channel ends that channel's alone). Nothing
@@ -604,6 +609,9 @@ bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexc
 
         if (isNoteOn (event))
             channelsWithNotes = (std::uint16_t) (channelsWithNotes | (1u << (event.channel & 15)));
+
+        if (event.type == devices::NoteEvent::Type::programChange)
+            ++programs;
 
         return true;
     };
@@ -649,6 +657,9 @@ bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexc
     block.isPlaying = context.isPlaying ? 1 : 0;
     block.isRendering = context.isRendering ? 1 : 0;
     block.reset = resetWanted ? 1 : 0;
+
+    if (programs > 0)
+        instance.noteProgramsSent (programs);
 
     if (channel.handOver())
     {

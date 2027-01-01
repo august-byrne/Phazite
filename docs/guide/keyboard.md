@@ -1,68 +1,50 @@
 ---
 title: Keyboard shortcuts
-description: Every command that has a key, by area, in Phazite's keymap and beside it in the FL Studio and Ableton Live keymaps.
+description: Every command that has a key in Phazite's three keymaps, and how to change keys.
 sidebar:
   order: 15
 ---
 
-Phazite comes with three keymaps: **Phazite** (the default), **FL Studio** and **Ableton Live**, the last two after
-those apps' manuals. You choose one on the first page of the Welcome window, and change it later in **Keymap**, in the
-menu of the gear at the bottom left.
+Phazite has three sets of shortcuts called keymaps: **Phazite**, **FL Studio** and **Ableton Live**. Choose one in the Welcome window or later under **Keymap** in the menu of the gear at the bottom left.
 
-**Ctrl+K** finds any command by name and shows its keys, so a command without a key is always one search away.
+**Ctrl+K** finds any command by name and shows its keys.
 
 ## Changing keys
 
-**Keyboard Shortcuts** (in the Help menu and the gear's menu) lists every command, a row for each of its keys, with
-where the key comes from: the keymap, or **User** for your own.
+**Help > Keyboard Shortcuts** lists every command with its keys.
 
-- **Search** by a command's name or by a key's name ("undo", "Ctrl+Z"). To find what a key does, click the keyboard
-  button beside the search (**Record Keys**) and press the key: every command it runs shows.
-- **Change a key** with **Change Key...**, **Enter**, a double-click or the pencil on the selected row, and give a command
-  another with **Add Key...**. Press the keys in the card that opens (Escape and Enter count as keys there), then
-  **Tab** to **Assign**. Before you assign it, the card says which other commands have the key and which of them runs
-  when.
-- **A key can have several commands.** Giving a command a key takes it from no other: as with the arrow keys below, the
-  command that can act runs.
-- **Remove Key** (or **Delete**) takes a key from its command alone. **Reset** gives the selected command its keymap's
-  keys again, and **Reset All**, clicked twice, every command.
+- **Find a command** by typing its name or a key. **Record Keys** beside the search finds what a key does when you press it.
+- **Change a key** by double-clicking it. Press the new one, then **Tab** to **Assign**.
+- **Add Key...** gives a command another key. **Remove Key** takes one away.
+- **Reset** gives the selected command its first keys back. **Reset All** does that for every command.
 
-Each keymap keeps your changes to it, saved as you make them.
+Several commands can share a key. Before you assign one, Phazite shows which other commands have it and which of them runs when. Each keymap keeps your changes to it.
 
 ## How the keys work
 
-- **Keys that depend on what is selected.** Some commands share a key, and the one that can act runs. With notes
-  selected, the arrow keys move the notes; with automation points selected, they move the points; otherwise **Up** and
-  **Down** select tracks and **Left** and **Right** nudge clips. **Ctrl+G** groups the selected devices into a
-  container, or else the selected tracks into a folder. **Ctrl+E** chops the selected notes, or else splits clips, and
-  **Ctrl+L** makes the selected notes legato, or else loops the selected time.
-- **Escape** closes an open transform in the piano roll, then deselects the notes, then picks the Smart Tool.
-- **Held keys.** A held key runs its command once, except the commands that take a step (nudging, zooming, transposing,
-  moving through tracks, undo), which repeat.
-- **The time line's commands** (zoom, grid, tools, nudge, quantize) act on the editor you used last: the playlist, the
-  piano roll or the audio clip editor.
-- **Over a plug-in's window,** Play / Stop, Play / Pause, A/B Compare and Automate Last Touched Parameter still work,
-  and so does the computer keyboard.
-- **In a text field,** the keys type. A click anywhere outside the field gives them back to the shortcuts.
-- **On any keyboard layout.** A key is first what is printed on it: letters are the letters marked on the keys, and a
-  key marked - or + zooms out or in wherever it is. A key of the digit row that no shortcut takes as printed is its
-  digit, and where the layout types the digits with Shift, Shift with it is the digit too. So on French AZERTY the &
-  key is 1 and Ctrl with it Ctrl+1, the - key zooms out, and the Mute Tool is **Shift+6** (the key that types 6); on
-  Czech the + key zooms in, the Smart Tool is **Shift+1**, and the finer grid **Ctrl+Shift+1**. **=** works however
-  your layout types it, and **+** zooms in too, so **Ctrl++** and **Alt++** work where **=** needs Shift (German,
-  Spanish, Nordic). A key typed with AltGr runs no shortcut. Left Ctrl and left Alt with a key run its command, and,
-  where the layout has an AltGr character on that key, Windows also takes them for AltGr and types that character
-  (into a text field, if one has the keys).
-- **Ableton Live's Ctrl+Alt digits.** Where AltGr and a digit is a dead key, Windows sends no key at all for Ctrl+Alt
-  and that digit. On Spanish, **Ctrl+Alt+4** (Instrument) doesn't work: use **View > Instrument**, or give it a key of
-  your own in Keyboard Shortcuts. On Czech, where every digit's AltGr is a dead key, **Ctrl+Alt+3** (Piano Roll) and
-  **Ctrl+Alt+4** (Instrument) are **Ctrl+Alt+Shift+3** and **Ctrl+Alt+Shift+4**, as Czech types its digits with Shift.
+**Shared keys** depend on what is selected. The arrow keys move the selected notes or automation points. With none selected, **Up** and **Down** choose a track and **Left** and **Right** nudge clips. **Ctrl+G** groups the selected devices or tracks. **Ctrl+E** chops notes or splits clips. **Ctrl+L** makes notes legato or loops the selected time.
+
+**Escape** closes an open transform. Press it again to deselect the notes and once more to pick the Smart Tool.
+
+**Held keys** repeat the commands that take a step, such as nudging, zooming and undoing.
+
+**Zoom, grid, tool, nudge and quantize commands** act on the editor you used last.
+
+**In a plug-in's window** the keys go to the plug-in. Play / Stop, Play / Pause, A/B Compare and Automate Last Touched Parameter still work there. The computer keyboard still plays notes there while it's on.
+
+**In a text field** the keys type. Click outside the field to use shortcuts again.
+
+### Other keyboard layouts
+
+Phazite goes by what is printed on each key. If your layout needs **Shift** for digits, the digit keys also work without it. The exception is a key that has another shortcut printed on it. On French AZERTY the **-** key zooms out and **Shift+6** picks the Mute Tool. On Czech the **+** key zooms in and **Shift+1** picks the Smart Tool.
+
+Use the left **Ctrl** and **Alt** for shortcuts with both. **AltGr** only types characters.
+
+Two layouts miss keys of the Ableton Live keymap. **Ctrl+Alt+4** (Devices) doesn't work on Spanish. Give that command another key. On Czech, add **Shift** to **Ctrl+Alt+3** and **Ctrl+Alt+4**.
 
 ## The computer keyboard plays notes
 
-**Play Notes with the Computer Keyboard** (**M**; **Ctrl+T** in the FL Studio keymap, or the keyboard button in the
-transport bar) turns your typing keyboard into a piano that plays the selected track's instrument. It starts off, so
-that the single-letter shortcuts work.
+**M** turns your typing keyboard into a piano for the selected track. In the FL Studio keymap it's **Ctrl+T**. The keyboard button on the transport bar does the same.
 
 | Keys (US layout) | Play |
 |---|---|
@@ -71,18 +53,13 @@ that the single-letter shortcuts work.
 | **Z**, **X** | An octave down, an octave up |
 | **C**, **V** | Quieter, louder |
 
-The keys are taken by where they are, so the piano keeps its shape on any layout: on French AZERTY the white keys are
-**Q S D F G H J K L** and **W** goes an octave down (**M**, right of L, still turns the computer keyboard off); on
-German QWERTZ the black keys are **W E T Z U O P** and **Y** goes an octave down. The MIDI settings name the keys as
-your layout types them.
+The piano keeps its shape on every layout. The MIDI settings name the keys as yours types them.
 
-While it plays notes, **Shift** and a letter run that letter's shortcut (**Shift+P** for the Draw tool, for example).
-The digits **1** to **9** pick the tools either way, in the keymaps that have them.
+While it's on, hold **Shift** to use a single-letter shortcut. **Shift+P** picks the Draw Tool, for example.
 
 ## The keys, by area
 
-In the tables, "–" means the keymap gives the command no key. Commands not listed have no key in any keymap: find them
-with **Ctrl+K** or give them one in Keyboard Shortcuts.
+A dash means that the keymap has no key for the command. Commands that have no key in any keymap aren't listed.
 
 ### Transport
 
@@ -278,11 +255,9 @@ with **Ctrl+K** or give them one in Keyboard Shortcuts.
 
 ## The FL Studio keymap's mouse
 
-The FL Studio keymap also changes what the mouse does in the playlist, as FL Studio does:
+The FL Studio keymap also changes what the mouse does in the playlist.
 
-- A right-click on a clip deletes it, and so does dragging on from it over others; **Shift**+right-click opens the menu.
-  In an automation lane, a right-click deletes points the same way.
-- A click on empty space places a copy of the clip you used last. **Ctrl**+drag there selects the clips in a rectangle,
-  as in every keymap.
-- **Ctrl**+drag along the ruler selects that time on every track. A time range selected in the playlist loops while it is
-  selected.
+- Right-click a clip to delete it. Keep dragging to delete others. Automation points work the same way.
+- **Shift**+right-click opens the menu.
+- Click empty space to place a copy of the clip you used last.
+- **Ctrl**+drag along the ruler to select that time on every track. The selected time loops until you deselect it.

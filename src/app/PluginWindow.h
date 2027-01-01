@@ -91,7 +91,7 @@ private:
     struct Opening
     {
         std::unique_ptr<SandboxedEditorRequest> request;
-        std::shared_ptr<SandboxedInstance> instance;
+        std::shared_ptr<HostedPlugin> instance;
         int generation = 0;
     };
 

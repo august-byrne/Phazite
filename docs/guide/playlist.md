@@ -148,8 +148,8 @@ selected clips.
 | Mute | **0** | Mutes or unmutes the selected clips |
 | Consolidate | **Ctrl+J** | Joins the selected clips on each track, or what lies in the range, into one clip |
 
-**Automation goes with the clips.** Moving or copying clips along their track (dragging, nudging, Duplicate, Cut and
-Paste back onto the same track) takes the automation under them along, in the same undo step.
+**Automation goes with the clips.** Moving or copying clips along their track (dragging, nudging, Quantize, Duplicate,
+Cut and Paste back onto the same track) takes the automation under them along, in the same undo step.
 
 A clip's right-click menu has **Cut**, **Copy** and **Paste**; **Split**, **Duplicate**, **Duplicate as Alias**, **Make
 Unique** and **Consolidate**; **Mute** and **Quantize**; for audio clips **Fade Shape**, **Reverse**, **Follow Tempo**,

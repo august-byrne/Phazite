@@ -58,6 +58,7 @@ void StripState::prepare (double sampleRate, int maximumBlockSize)
     sendModulation.assign (volumeModulation.size(), 0.0f);
     channel.prepare (sampleRate);
     sequence = nullptr;
+    song = 0;
     nextEvent = 0;
     sounding.reset();
     mustChase = true;

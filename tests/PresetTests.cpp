@@ -1251,7 +1251,7 @@ TEST_CASE ("A preset's plug-in that isn't installed stays in its place as a miss
             const phazite::UndoStep step (s, "Build");
             phazite::test::addOwnDevice (s, track, phazite::devices::Compressor::typeID);
             plugin = phazite::test::addPluginDevice (s, track, shimmer, juce::MemoryBlock ("settings", 8));
-            phazite::setPluginProgramInStep (s, plugin, 3);
+            phazite::test::setPluginProgramInStep (s, plugin, 3);
             phazite::setMix (s, plugin, 0.5f);
 
             // The same plug-in in a container's chain on the other track.
@@ -1583,7 +1583,7 @@ TEST_SUITE ("golden")
             equalizer = phazite::test::addOwnDevice (s, lead, dev::Equalizer::typeID);
             phazite::setValueSetByHand (s, { equalizer, toID (dev::Equalizer::info.parameters[2].id) }, 0.25f);
             plugin = phazite::test::addPluginDevice (s, lead, shimmer, juce::MemoryBlock ("settings", 8));
-            phazite::setPluginProgramInStep (s, plugin, 3);
+            phazite::test::setPluginProgramInStep (s, plugin, 3);
             phazite::setMix (s, plugin, 0.5f);
 
             // A container of effects in bands: two chains, named, one muted and one soloed, each with a volume, a pan and a

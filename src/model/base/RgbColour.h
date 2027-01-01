@@ -22,10 +22,9 @@ struct RgbColour
 // The colour as text, as DAWproject writes one: "#rrggbb", in small letters.
 juce::String toColourText (RgbColour);
 
-// The colour of a text another program wrote, or nothing for one that is no colour. Its hexadecimal digits alone count, small
-// letters or capitals, wherever they stand, read behind the "ff" of an opaque alpha: the last eight of them all are alpha, red,
-// green and blue, and an alpha of 0 is no colour. So "#rrggbb" and "#aarrggbb" are their colours, and a text of four digits or
-// fewer ("", "#fff", "red") is none. One of five, seven or more than eight digits, or with its alpha last ("#rrggbbaa"), gives
-// a colour too, though not the one it means.
+// The colour of a text another program wrote: "#rrggbb", as DAWproject has it, in small letters or capitals, and without the
+// "#" too. One of eight digits has an alpha at one end or the other ("#aarrggbb", "#rrggbbaa"): the end that is "ff", as a
+// DAW's colours are opaque. Nothing for any other text ("#fff", "rgb(255, 0, 0)", "red"), nor for eight digits of which both
+// ends are "ff" or neither: no colour rather than one the text doesn't mean.
 std::optional<RgbColour> readColourText (const juce::String&);
 } // namespace phazite

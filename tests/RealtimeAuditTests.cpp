@@ -3016,21 +3016,28 @@ TEST_SUITE ("realtime-audit")
         checkPlaybackStaysClean (m);
     }
 
-    TEST_CASE ("Real-time audit: a version's bounce heard in place of the song, both measured as they play")
+    TEST_CASE ("Real-time audit: a version's bounce heard in place of the song, both measured as they play, an edit back to the song "
+               "and the bounce heard again")
     {
         // As Hear It plays it (docs/design/versions.md: Hearing a version): the bounce read from its file after the master, at the
-        // song's beat, the song played and measured beside it, the louder turned down.
+        // song's beat, the song played and measured beside it, the louder turned down; an edit ends the comparison, both
+        // measured anew from there.
         TestSong song;
         addTone (song, song.firstTrack);
         const auto version = keepAndBounce (song, "Tone");
         song.setVolume (song.firstTrack, -6.0f);
+        const auto hear = [&song, &version] { REQUIRE (phazite::hearVersion (song.context, version)); };
 
-        const auto m = playAndMeasure (song,
-                                       [&song, &version]
-                                       {
-                                           REQUIRE (phazite::hearVersion (song.context, version));
-                                           phazite::stopAndReturn (getSong (song)); // played from its start, as the others
-                                       });
+        const auto m = playProjectAndMeasure (
+            song.context,
+            Playing { .before =
+                          [&]
+                      {
+                          hear();
+                          phazite::stopAndReturn (getSong (song)); // played from its start, as the others
+                      },
+                      .edits = { { 100, "an edit, which brings the song back", [&song] { song.setVolume (song.firstTrack, -3.0f); } },
+                                 { 140, "the bounce heard again", hear } } });
         report ("A version's bounce heard in place of the song", m);
         CHECK (m.peakLevel > 0.01f);
         checkPlaybackStaysClean (m);

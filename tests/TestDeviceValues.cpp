@@ -199,6 +199,13 @@ void setPluginStateInStep (Song& song, DeviceID id, const juce::MemoryBlock& sta
     phazite::setPluginStateInStep (song, id, state);
 }
 
+void setPluginProgramInStep (Song& song, DeviceID id, int program)
+{
+    auto entries = getStoreOf (song, id);
+    entries.programs = entries.programs.set (id.getRaw(), program);
+    setStoreEntries (song, id, entries);
+}
+
 void writeDeviceSoundByHand (Song& song, DeviceID id, const juce::Identifier& property, const juce::String& value)
 {
     REQUIRE (phazite::findDevice (song, id) != nullptr);

@@ -49,4 +49,8 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE (TestPlugin)
 };
+
+// Once each loaded plug-in of the song has given its state as it is now, of which Phazite asks it unasked once it is quiet: a
+// store writes its own then, as it does a moment after the last edit.
+void waitForPluginStates (const Song&);
 } // namespace phazite::test

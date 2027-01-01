@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A plug-in hosted in a helper as Phazite's engine plays it: each block straight through the channel of its instance
-// (SandboxedInstance.h), one round trip with a deadline of the block's own length in real time (a millisecond at least),
+// (HostedPlugin.h), one round trip with a deadline of the block's own length in real time (a millisecond at least),
 // so that a plug-in that hangs makes its own blocks late and never the song's. A block the helper hasn't answered in time,
 // one a render holds the channel for, one that holds what isn't a number or comes back otherwise than it went, and every
 // block of a plug-in whose helper has gone or whose channel waits to be prepared are silent: an effect's sound fades out
@@ -14,14 +14,15 @@
 // (OfflineRender::findWait()), so that the user can cancel it. A block the helper answers at once without playing it, as its
 // message thread sets the plug-in (a state, a program, the offline switch: host/core/Instance.h), is silent as a late one is,
 // and starts no hang's clock. The notes of a block that couldn't be handed over, or that the helper didn't play, go with the
-// next that is, at its start, so that no note that ended sounds on; and so do the values the changes of one the helper
-// didn't play left its parameters at (a value automation gives back to the one set by hand comes once). Its mix with what came in is the engine's, as for Phazite's own
-// devices. Its parameters are the plug-in's, by its own IDs for them (a VST3's numbers), so that the song's automation,
-// modulators and macros move them on Phazite's engine as they move its own devices': the block goes whole, with their
-// values on each control point as its changes (devices/core/Processor.h), which the helper plays at their samples.
+// next that is, at its start, so that no note that ended sounds on; and so do the values its changes left the parameters at
+// (one that nothing moves any more goes back to its value set by hand in one block alone). Its mix with what came in is the
+// engine's, as for Phazite's own devices. Its parameters are the plug-in's, by its own IDs for them (a VST3's numbers), so
+// that the song's automation, modulators and macros move them on Phazite's engine as they move its own devices': the block
+// goes whole, with their values on each control point as its changes (devices/core/Processor.h), which the helper plays at
+// their samples.
 #pragma once
 
-#include "SandboxedInstance.h"
+#include "HostedPlugin.h"
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/Processor.h"
 #include "engine/core/FixedList.h"
@@ -40,9 +41,9 @@ class SandboxedProcessor final : public devices::Processor
 {
 public:
     // A plug-in's instance in its helper, which it keeps while it lives; for a render's plan (rendering), which prepares it for
-    // the render's rate apart from the live one and holds it from then until it goes (SandboxedInstance::prepareToRender()),
+    // the render's rate apart from the live one and holds it from then until it goes (HostedPlugin::prepareToRender()),
     // or for live playback.
-    explicit SandboxedProcessor (std::shared_ptr<SandboxedInstance>, bool rendering = false);
+    explicit SandboxedProcessor (std::shared_ptr<HostedPlugin>, bool rendering = false);
     ~SandboxedProcessor() override;
     bool isForRender() const noexcept { return forRender; }
 
@@ -53,7 +54,7 @@ public:
     // instruments of every track play side by side in their helpers (docs/archive/performance-audit.md, section 10). It
     // lives as long as the processor.
     const devices::DeviceInfo& getInfo() const noexcept { return info; }
-    SandboxedInstance& getInstance() const noexcept { return instance; }
+    HostedPlugin& getInstance() const noexcept { return instance; }
 
     // A parameter's index by the plug-in's own ID of it, or -1 for one that isn't the plug-in's (its mix).
     int findParameter (const juce::String& ownID) const;
@@ -87,8 +88,8 @@ public:
     bool isLateAnswerOut() const noexcept { return lateAnswerOn != nullptr; }
 
 private:
-    std::shared_ptr<SandboxedInstance> kept;
-    SandboxedInstance& instance;
+    std::shared_ptr<HostedPlugin> kept;
+    HostedPlugin& instance;
     const bool forRender;
     bool holdsRender = false; // a render's, once it has been prepared
     std::string typeID, name;
@@ -143,7 +144,7 @@ private:
     bool handOver (const devices::ProcessContext&) noexcept;                    // held and handed over, or silent
     void collect (const devices::ProcessContext&, std::int64_t since) noexcept; // its answer, then the channel let go
     bool waitInRender() noexcept;                                               // for a render's block: whether it was answered
-    void skip (const devices::ProcessContext&) noexcept;                        // a block not handed over: its events kept
+    void skip (const devices::ProcessContext&) noexcept; // a block not handed over: its events and changes kept, and silent
     void keep (std::span<const devices::NoteEvent>) noexcept;
     void keepHanded() noexcept;                              // what went with a block the helper didn't play, kept for the next
     void remember (const devices::ProcessContext&) noexcept; // an effect's input, before it is handed over
@@ -154,7 +155,7 @@ private:
 // What the engine plays in a plug-in's place while it still loads, as its project opened (PluginInstances.h): silence, an
 // effect's included, as for a late or crashed plug-in (an effect that can't play is silent, never dry: a limiter passed dry
 // is worse than a gap), so that the strip it is on is silent until it has loaded; then the plug-in's own processor fades
-// its sound in (SandboxedInstance::joinLate()). An instrument or an effect, as its description says.
+// its sound in (HostedPlugin::joinLate()). An instrument or an effect, as its description says.
 class LoadingPlugin final : public devices::Processor
 {
 public:

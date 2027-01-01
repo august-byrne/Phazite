@@ -18,7 +18,7 @@
 // live, for the render's window (findWait()), whose Cancel the user then has. Its
 // plug-ins are told that they play offline while it renders them (each block of a render says so, and the helper sets
 // them so: host/core/Instance.h), and live again as it gives them back, finished or cancelled
-// (SandboxedInstance::letGoOfRender()). Cancelling doesn't wait for a plug-in either. Between two parts of a job, the sound files
+// (HostedPlugin::letGoOfRender()). Cancelling doesn't wait for a plug-in either. Between two parts of a job, the sound files
 // its plan plays let go of what they read before the part just played and not in it, so that a render holds what it plays
 // now, not all it has played: those longer than a short file whose format reads a place again the same, to the last bit
 // (WAV, AIFF, FLAC, Ogg Vorbis); others are kept whole (engine/audio/AudioFile.h: letGoOfUnread()).

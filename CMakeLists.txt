@@ -591,6 +591,7 @@ target_sources(phazite_model PRIVATE
     src/model/base/SendsValue.cpp
     src/model/base/Selection.cpp
     src/model/base/Schema.cpp
+    src/model/base/SharedFile.h
     src/model/base/Song.cpp
     src/model/base/Song.h
     src/model/base/SongHistory.cpp
@@ -912,17 +913,17 @@ target_sources(phazite_player PRIVATE
     src/player/playback/internal/SessionPlaying.h
     src/player/playback/internal/SongPlayer.h
     src/player/playback/internal/SongPlayerParts.h
+    src/player/plugins/HostedPlugin.cpp
     src/player/plugins/PluginFiles.cpp
     src/player/plugins/PluginFiles.h
     src/player/plugins/PluginHost.cpp
     src/player/plugins/PluginInstances.cpp
     src/player/plugins/ReloadedPlugins.cpp
     src/player/plugins/ReloadedPlugins.h
-    src/player/plugins/SandboxedInstance.cpp
     src/player/plugins/SandboxedProcessor.cpp
+    src/player/plugins/internal/HostedPlugin.h
     src/player/plugins/internal/PluginHost.h
     src/player/plugins/internal/PluginInstances.h
-    src/player/plugins/internal/SandboxedInstance.h
     src/player/plugins/internal/SandboxedProcessor.h
     src/player/project/ContextPlayer.cpp
     src/player/project/DawProjectExport.cpp
@@ -1932,19 +1933,23 @@ if(PHAZITE_BUILD_TESTS)
     enable_testing()
 
     # What every test program is made with (tests/README.md): what runs the tests and fails one that a JUCE assertion fires in
-    # (TestRunner.h), what a test needs of it (TestBasics.h), the audio thread's monitor and the report of a stalled test. An
-    # OBJECT library: each program that links it has all of it, the parts that nothing names too (the listener doctest calls,
-    # the program's own malloc and free).
+    # (TestRunner.h), what a test needs of it (TestBasics.h), the audio thread's monitor, and what says where a test stalled or
+    # crashed. An OBJECT library: each program that links it has all of it, the parts that nothing names too (the listener
+    # doctest calls, the program's own malloc and free).
     add_library(phazite_test_support OBJECT)
 
     target_sources(phazite_test_support PRIVATE
         tests/AudioThreadMonitor.cpp
         tests/AudioThreadMonitor.h
+        tests/CrashReport.cpp
+        tests/CrashReport.h
         tests/StallReport.cpp
         tests/StallReport.h
         tests/TestBasics.h
         tests/TestRunner.cpp
-        tests/TestRunner.h)
+        tests/TestRunner.h
+        tests/ThreadStacks.cpp
+        tests/ThreadStacks.h)
 
     target_link_libraries(phazite_test_support
         PUBLIC phazite_juce
@@ -2308,6 +2313,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SfzCheck.h
         tests/SfzReaderTests.cpp
         tests/ShellLayoutTests.cpp
+        tests/SharedFileTests.cpp
         tests/ShippedProgramsTests.cpp
         tests/ShortcutTests.cpp
         tests/ShortcutsEditorTests.cpp
