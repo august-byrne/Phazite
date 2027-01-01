@@ -272,6 +272,7 @@
           "archive": "https://freepats.zenvoid.org/OrchestralStrings/ConcertHarp/ConcertHarp-SFZ+FLAC-20200702.tar.gz",
           "pattern": "/(?P<note>[A-G]b?\\d)_(?P<dynamic>mf|f)1\\.flac",
           "as": {
+            "mf": "mf",
             "f": "ff"
           }
         }
@@ -325,6 +326,578 @@
       ],
       "low": 53,
       "high": 86
+    },
+    {
+      "name": "String Section",
+      "source": "Measured from the Versilian Studios Chamber Orchestra 2, by Versilian Studios (a chamber orchestra's strings; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "ContrabassSusVB.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "mf",
+            "3": "ff"
+          },
+          "keys": [
+            28,
+            35
+          ]
+        },
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "CelloEnsSusVib.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "mf",
+            "3": "ff"
+          },
+          "keys": [
+            36,
+            54
+          ]
+        },
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "ViolaEnsSusVib.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "mf",
+            "2": "ff"
+          },
+          "keys": [
+            55,
+            62
+          ]
+        },
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "ViolinEnsSusVib.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "mf",
+            "2": "ff"
+          },
+          "keys": [
+            63,
+            96
+          ]
+        }
+      ],
+      "low": 28,
+      "high": 96,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "players": 5,
+        "detune": 9,
+        "vibratoRate": 5.6,
+        "vibratoDepth": 20,
+        "drift": 2,
+        "sway": 0.1,
+        "width": 0.8
+      },
+      "release": 0.3,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ],
+      "rise": 0.09,
+      "slides": false
+    },
+    {
+      "name": "Flute",
+      "source": "Measured from the Versilian Studios Chamber Orchestra 2, by Versilian Studios (a flute; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "FluteSusVib.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "ff"
+          }
+        }
+      ],
+      "low": 59,
+      "high": 97,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "vibratoRate": 5.3,
+        "vibratoDepth": 8,
+        "shimmer": 3,
+        "drift": 2,
+        "sway": 0.03
+      },
+      "release": 0.15,
+      "layers": [
+        {
+          "dynamic": "ff",
+          "velocities": [
+            1,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Clarinet",
+      "source": "Measured from the Versilian Studios Chamber Orchestra 2, by Versilian Studios (a clarinet; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "ClarinetSus.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "pp",
+            "2": "mf",
+            "3": "ff"
+          }
+        }
+      ],
+      "low": 49,
+      "high": 91,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "drift": 1,
+        "sway": 0.02
+      },
+      "release": 0.3,
+      "layers": [
+        {
+          "dynamic": "pp",
+          "velocities": [
+            1,
+            59
+          ]
+        },
+        {
+          "dynamic": "mf",
+          "velocities": [
+            60,
+            95
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            96,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Oboe",
+      "source": "Measured from the Versilian Studios Chamber Orchestra 2, by Versilian Studios (an oboe; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "OboeSusVib.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "mf",
+            "3": "ff"
+          }
+        }
+      ],
+      "low": 57,
+      "high": 90,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "vibratoRate": 5.3,
+        "vibratoDepth": 9,
+        "shimmer": 2,
+        "drift": 2,
+        "sway": 0.03
+      },
+      "release": 0.15,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Trumpet",
+      "source": "Measured from the Versilian Studios Chamber Orchestra 2, by Versilian Studios (a trumpet; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "TrumpetSus.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "mf",
+            "3": "ff"
+          }
+        }
+      ],
+      "low": 52,
+      "high": 85,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "vibratoDepth": 1.5,
+        "shimmer": 0.5,
+        "drift": 1.5,
+        "sway": 0.02
+      },
+      "release": 0.3,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "French Horn",
+      "source": "Measured from the Versilian Studios Chamber Orchestra 2, by Versilian Studios (a French horn; CC0 1.0), and above middle C from the University of Iowa's Musical Instrument Samples, which may be used in any project, without restrictions.",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "FHornSus.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "pp",
+            "2": "mf",
+            "3": "ff"
+          },
+          "keys": [
+            33,
+            60
+          ]
+        },
+        {
+          "page": "https://theremin.music.uiowa.edu/MISFrenchhorn.html",
+          "pattern": "Horn\\.(?P<dynamic>pp|mf|ff)\\.(?P<note>[A-G]b?\\d)(?P<last>[A-G]b?\\d)\\.aiff",
+          "only": [
+            63,
+            66,
+            69,
+            72,
+            75,
+            77
+          ]
+        }
+      ],
+      "low": 32,
+      "high": 78,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "vibratoDepth": 0.5,
+        "shimmer": 0.4,
+        "drift": 1.5,
+        "sway": 0.02
+      },
+      "release": 0.3,
+      "layers": [
+        {
+          "dynamic": "pp",
+          "velocities": [
+            1,
+            59
+          ]
+        },
+        {
+          "dynamic": "mf",
+          "velocities": [
+            60,
+            95
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            96,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Trombone",
+      "source": "Measured from the Versilian Studios Chamber Orchestra 2, by Versilian Studios (a trombone; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "TromboneSus.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "pp",
+            "2": "mf",
+            "3": "ff"
+          }
+        }
+      ],
+      "low": 33,
+      "high": 66,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "vibratoDepth": 0.5,
+        "shimmer": 0.4,
+        "drift": 0.8,
+        "sway": 0.02
+      },
+      "release": 0.3,
+      "layers": [
+        {
+          "dynamic": "pp",
+          "velocities": [
+            1,
+            59
+          ]
+        },
+        {
+          "dynamic": "mf",
+          "velocities": [
+            60,
+            95
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            96,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tenor Saxophone",
+      "source": "Measured from the Versilian Community Sample Library, by Versilian Studios (a tenor saxophone; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://www.dropbox.com/s/t9i75ur4i0x0n1j/VCSL-1.2.2-RC.zip?dl=1",
+          "pattern": "/Tenor Saxophone/Non-Vibrato/\\w+_(?P<note>[A-G]#?\\d)_vl(?P<dynamic>\\d)_rr1\\.wav",
+          "octaves": 1,
+          "as": {
+            "2": "mf",
+            "3": "ff"
+          }
+        }
+      ],
+      "low": 43,
+      "high": 77,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "vibratoRate": 5,
+        "vibratoDepth": 14,
+        "shimmer": 1.5,
+        "drift": 3,
+        "sway": 0.05
+      },
+      "release": 0.3,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pipe Organ",
+      "source": "Measured from the Versilian Community Sample Library, by Versilian Studios (a pipe organ; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://www.dropbox.com/s/t9i75ur4i0x0n1j/VCSL-1.2.2-RC.zip?dl=1",
+          "pattern": "/Pipe Organ/Loud/\\w+_(?P<note>[A-G]#?\\d)\\.wav",
+          "octaves": 1
+        }
+      ],
+      "low": 35,
+      "high": 96,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "drift": 0.3
+      },
+      "release": 0.45,
+      "layers": [
+        {
+          "dynamic": "ff",
+          "velocities": [
+            1,
+            127
+          ]
+        }
+      ],
+      "slides": false
+    },
+    {
+      "name": "Harpsichord",
+      "source": "Measured from the Versilian Community Sample Library, by Versilian Studios (a French harpsichord; CC0 1.0).",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "zip": "https://www.dropbox.com/s/t9i75ur4i0x0n1j/VCSL-1.2.2-RC.zip?dl=1",
+          "pattern": "/Harpsichord, French/Sustains/\\w+_(?P<note>[A-G]#?\\d)_rr1_Main\\.wav",
+          "octaves": 1,
+          "channel": 1
+        }
+      ],
+      "low": 25,
+      "high": 82,
+      "every": 1,
+      "near": 0,
+      "partials": 128,
+      "seconds": 5,
+      "release": 0.5,
+      "spread": 0.2,
+      "layers": [
+        {
+          "dynamic": "ff",
+          "velocities": [
+            1,
+            127
+          ]
+        }
+      ],
+      "follow": true
+    },
+    {
+      "name": "Brass Section",
+      "source": "Measured from the Versilian Studios Chamber Orchestra 2, by Versilian Studios (a trumpet and a trombone; CC0 1.0).",
+      "kind": "held",
+      "recordings": [
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "TromboneSus.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "2": "mf",
+            "3": "ff"
+          },
+          "keys": [
+            33,
+            57
+          ]
+        },
+        {
+          "zip": "https://s3.amazonaws.com/VersilianStudios/VSCO-2.1-XRNI-20170216.zip",
+          "inside": "TrumpetSus.xrni",
+          "pattern": "_(?P<note>[a-g]#?\\d)_v(?P<dynamic>\\d)",
+          "octaves": 1,
+          "as": {
+            "1": "mf",
+            "3": "ff"
+          },
+          "keys": [
+            58,
+            85
+          ]
+        }
+      ],
+      "low": 33,
+      "high": 85,
+      "every": 1,
+      "near": 0,
+      "seconds": 3.5,
+      "held": {
+        "players": 4,
+        "detune": 3,
+        "vibratoRate": 5,
+        "vibratoDepth": 2,
+        "drift": 2.5,
+        "sway": 0.05,
+        "width": 0.6
+      },
+      "release": 0.3,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ],
+      "slides": false
     }
   ]
 }

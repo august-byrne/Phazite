@@ -267,8 +267,8 @@ TEST_CASE ("The website's picture of the window" * doctest::test_suite ("site-pi
         dispatchPendingMessages();
         stage.run ("track.shorter");
 
-        // The chords' clip selected and their synth in the lower panel, whose cutoff the lane under them automates.
-        context.getSongSelection().selectOnly (phazite::getClips (context, stage.track ("Chords")).front().id);
+        // The organ's clip selected and its devices in the lower panel, whose filter the lane under it automates.
+        context.getSongSelection().selectOnly (phazite::getClips (context, stage.track ("Organ")).front().id);
 
         if (stage.shows<phazite::ui::Inspector>())
             stage.run ("view.toggleInspector");
@@ -292,7 +292,7 @@ TEST_CASE ("The website's picture of the window" * doctest::test_suite ("site-pi
         }
 
         // The playhead in the second drop, and the whole song in the playlist from its first track.
-        phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (168.0));
+        phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (232.0));
         settle (300);
         stage.playlist().zoomToFit();
         stage.showFirstTrack();
@@ -335,14 +335,14 @@ TEST_CASE ("The website's pictures of the piano roll" * doctest::test_suite ("si
             stage.write ("piano-roll");
         }
 
-        // Four bars of the drop's drums, a clip each.
+        // The drop's first four bars of drums, a clip.
         {
             Stage stage (look, "houseGroove");
             auto& selection = stage.context().getSongSelection();
             selection.clear();
 
             for (const auto& clip : phazite::getClips (stage.context(), stage.track ("Beat")))
-                if (clip.range.getStart().inBeats() >= 64.0 && clip.range.getStart().inBeats() < 80.0)
+                if (clip.range.getStart().inBeats() >= 128.0 && clip.range.getStart().inBeats() < 144.0)
                     selection.add (clip.id);
 
             stage.screen.showView<phazite::ui::PianoRoll> ("view.pianoRoll");
@@ -363,11 +363,11 @@ TEST_CASE ("The website's picture of the mixer, while the song plays" * doctest:
 
         // As wide as the window before the mixer shows, and the selection told of: it then goes along its strips only as far as
         // the selected track's needs, which is not at all, and the picture starts at the drums' bus and the tracks in it.
-        stage.context().getSongSelection().selectOnly (stage.track ("Chords"));
+        stage.context().getSongSelection().selectOnly (stage.track ("Organ"));
         dispatchPendingMessages();
         stage.run ("view.maximizeSong");
         stage.run ("view.mixer");
-        phazite::movePlayhead (stage.context(), phazite::BeatPosition::fromBeats (64.0)); // the drop
+        phazite::movePlayhead (stage.context(), phazite::BeatPosition::fromBeats (128.0)); // the drop
 
         RealTimePlayback playback;
         stage.run ("transport.playStop");
@@ -840,7 +840,7 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
     // none (the Tuner, which has nothing to keep).
     {
         Stage stage (look, "houseGroove");
-        const auto track = stage.track ("Chords");
+        const auto track = stage.track ("Organ");
 
         for (const auto& type : phazite::getDeviceTypes (stage.context()))
         {
@@ -872,7 +872,7 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
     if (isWanted ("Modulators"))
     {
         Stage stage (look, "houseGroove");
-        const auto track = stage.track ("Chords");
+        const auto track = stage.track ("Organ");
         ViewPictures pictures (stage, getDevicePicturesFolder().getChildFile ("modulators"));
         phazite::movePlayhead (stage.context(), phazite::BeatPosition::fromBeats (64.0));
         RealTimePlayback playback;

@@ -7,8 +7,8 @@ The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.ph
 | Instrument | Presets | Kinds |
 |---|---|---|
 | Synth | 147 | Bass, Brass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings, Winds |
-| FM | 55 | Bass, Brass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings, Winds |
-| Sampler | 22 | Bass, FX, Guitar, Keys, Lead, Mallets, Pad, Pluck, Strings |
+| FM | 50 | Bass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck |
+| Sampler | 33 | Bass, Brass, FX, Guitar, Keys, Lead, Mallets, Pad, Pluck, Strings, Winds |
 | Drum Sampler | 10 kits | Acoustic, House, Lo-Fi, 808, 909, Trap, Rhythm Box, Percussion, Synthwave, Dark Synthwave |
 
 | Effect | Presets | Kinds |
@@ -27,7 +27,7 @@ The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.ph
 | Time | 8 | Half Speed, Stutter, Tape Stop |
 | Vocoder | 5 | Formant, Sidechain, Voices |
 
-The kinds follow what Ableton Live, Logic, Bitwig and Arturia sort their factory sounds into: brass, strings, mallets, winds and percussion have kinds of their own rather than sitting under Lead, Pad or Pluck. Each preset's name is its own across the instruments (the FM synth's Brass and the synth's Poly Brass, not two "Brass"), so that a search finds one thing by a name.
+The kinds follow what Ableton Live, Logic, Bitwig and Arturia sort their factory sounds into: brass, strings, mallets, winds and percussion have kinds of their own rather than sitting under Lead, Pad or Pluck. Each preset's name is its own across the instruments (the FM synth's Tine E-Piano and the synth's Soft E-Piano, not two "E-Piano"), so that a search finds one thing by a name.
 
 **Conventions:**
 - **A preset stands on its own,** as what its name says, and is never made for a song (the owner, 2026-11-09: "i want all of the presets to stand on their own two feet ... rather than catering to example songs that might be swapped out whenever i feel like it"). The example songs play presets as they come and mix them: their levels, sends, sidechains and the master's chain, not a preset tuned to the song or a patch the song builds in code.
@@ -127,7 +127,7 @@ leveled.
 
 **Shapes** (the Reverb's Impulse space with a shape of its own, 2026-12-07): Reverse Swell, noise rising by 60 dB over 1.5 s and stopping, the reverse reverb that swells into a vocal or a snare (nothing under 150 Hz or over 9 kHz, Mix 35 %); Gated Drums, the 1980s' gated reverb on a snare, noise held 350 ms and cut in 5 ms after 8 ms of pre-delay (nothing under 200 Hz or over 12 kHz, Mix 30 %); and Short Gate, a tighter 200 ms of it for claps and toms (Mix 25 %). Their wet level is the Impulse space's own, its response's energy made the same as the Room's at its defaults, so a shape at a Mix is about as loud as a Room at it; the Mix is what each is for, as the other reverbs' are. Phazite ships no recorded space: a preset that needs a sound file would carry a file, and Phazite's presets are numbers (a pack of recorded spaces is the owner's to decide).
 
-**FM** (the FM synth, after the DX7's ROM1A, the TX81Z's and the Sega Genesis's voices, decoded from their data and converted as Dexed's engine (msfa) and ymfm work them out: a modulator's index is its level squared times 4π, a DX7 output level OL is a level of 2^((OL - 99) / 16), and the DX7's feedback FB is 2^(FB - 7)): Tine E-Piano (E.PIANO 1), Pick Bass (BASS 1), Brass (BRASS 1), String Section (STRINGS 1), Tubular Bells, Clav, Harpsichord, Flute and Koto from ROM1A, each its six operators made four; Lately Bass from the TX81Z; 16-Bit Bass and Lead from Sonic's first zone; Bell as John Chowning described it (1 : 1.4); and FM drums and Amapiano's log drum. Squelch Bass, Muted Pluck and Reed Lead show its filter's envelope, and the operators' start phases (Start Phase, as Ableton Operator's oscillators have one).
+**FM** (the FM synth, after the DX7's ROM1A, the TX81Z's and the Sega Genesis's voices, decoded from their data and converted as Dexed's engine (msfa) and ymfm work them out: a modulator's index is its level squared times 4π, a DX7 output level OL is a level of 2^((OL - 99) / 16), and the DX7's feedback FB is 2^(FB - 7)): Tine E-Piano (E.PIANO 1), Pick Bass (BASS 1), Tubular Bells, Clav and Koto from ROM1A, each its six operators made four; Lately Bass from the TX81Z; 16-Bit Bass and Lead from Sonic's first zone; Bell as John Chowning described it (1 : 1.4); and FM drums and Amapiano's log drum. Squelch Bass, Muted Pluck and Reed Lead show its filter's envelope, and the operators' start phases (Start Phase, as Ableton Operator's oscillators have one).
 
 **Dark synthwave, after Exodus** (2026-11-10: XCALIBUR's Exodus, an example song, each of its parts rendered alone from its LMMS project by LMMS 1.2.2, its recording separated into stems by BS-RoFormer and MDX23C DrumSep, and each preset fitted on Phazite's own renders to the original's measured settings): the song's sounds as presets for dark synthwave and outrun, each named by its sound and standing on its own. The song plays them as they come and only mixes them.
 - **Drums:** the Dark Synthwave Kit (above).
@@ -246,11 +246,15 @@ Their settings follow published recipes where there are any: Attack Magazine's (
 
 ## Real instruments
 
-Nine presets of the Sampler play a real instrument that comes with Phazite as measurements, no recording and no download ([the sampler's page](design/devices/sampler.md#instruments-made-of-measurements)): Nylon Guitar (Guitar), Piano (Keys), Upright Bass (Bass), Harp (Strings), and Vibraphone, Marimba, Xylophone, Glockenspiel and Kalimba (Mallets). Four took the place of FM presets: Vibraphone, Marimba and Kalimba, and Nylon Guitar that of Nylon Pluck. A sound classifier (AudioSet's labels) took the FM Vibraphone for a synthesizer, Nylon Pluck for a harpsichord, and heard no instrument it knew in the other two. It is as sure of the new ones as of the recordings they are measured from (in brackets): a harp 0.91 (0.93), a double bass 0.77 (0.80), a piano 0.69 (0.67), a vibraphone 0.67 (0.52), a guitar 0.63 (0.62), a marimba or xylophone 0.33 (0.34).
+Twenty presets of the Sampler play a real instrument that comes with Phazite as measurements, no recording and no download ([the sampler's page](design/devices/sampler.md#instruments-made-of-measurements)).
 
-- **Velocity** picks the layer (one to three, from soft to hard) and sets the level as its square. The Kalimba, measured at one strength, opens a low-pass with it too (Filter Velocity 35 %), as a softer thumb sounds duller.
+**Plucked and struck:** Nylon Guitar (Guitar), Piano and Harpsichord (Keys), Upright Bass (Bass), Harp (Strings), and Vibraphone, Marimba, Xylophone, Glockenspiel and Kalimba (Mallets). Five took the place of FM presets: Vibraphone, Marimba, Kalimba and Harpsichord, and Nylon Guitar that of Nylon Pluck. A sound classifier (AudioSet's labels) took the FM Vibraphone for a synthesizer, Nylon Pluck for a harpsichord, and heard no instrument it knew in the FM Marimba and Kalimba. It is as sure of the new ones as of the recordings they are measured from (in brackets): a harp 0.91 (0.93), a double bass 0.77 (0.80), a piano 0.69 (0.67), a vibraphone 0.67 (0.52), a guitar 0.63 (0.62), a marimba or xylophone 0.33 (0.34). Only the harpsichord is still short of its recording, 0.54 (0.72); the FM one was at 0.02.
+
+**Bowed and blown,** which hold for as long as the key: String Section (Strings); Flute, Clarinet, Oboe and Tenor Saxophone (Winds); Trumpet, French Horn, Trombone and Brass Section (Brass); Pipe Organ (Keys). They took the place of the FM synth's String Section, Warm Strings, Flute and Brass, which were heard as a synthesizer, a clarinet and a keyboard. The same classifier hears a trumpet 0.92 (its recording 0.90, the FM Brass 0.08), a flute 0.91 (0.94, the FM Flute 0.13), a saxophone 0.86 (0.76), a clarinet 0.72 (0.47), a French horn 0.63 (0.75), a violin in the strings 0.61 (0.57, the FM String Section 0.01), an organ 0.57 (0.64), and a trombone 0.15 (0.08, a brass instrument 0.53 against 0.55). It knows no oboe; two models of how alike two sounds are put it at 0.95 of its recording. The brass section is four players made of the trumpet and, under B flat 3, the trombone: a trumpet 0.91 (0.90).
+
+- **Velocity** picks the layer (one to three, from soft to hard) and sets the level as its square. The Flute, the Pipe Organ and the Harpsichord have one. The Kalimba, measured at one strength, opens a low-pass with it too (Filter Velocity 35 %), as a softer thumb sounds duller.
 - **The Vibraphone's motor** is its LFO: 5 Hz on the level, 15 % deep.
-- **A key let go** damps the note as the instrument does: a guitar's in 0.13 s, a piano's in 0.25 s, a vibraphone's in 0.5 s. A harp's, a marimba's and the other mallets' ring on for 1 to 2 s.
+- **A key let go** damps the note as the instrument does: a guitar's in 0.13 s, a piano's in 0.25 s, a vibraphone's and a harpsichord's in 0.5 s. A harp's, a marimba's and the other mallets' ring on for 1 to 2 s; a flute's and an oboe's stop in 0.15 s, the other winds', the brass's and the strings' in 0.3 s, the organ's in 0.45 s, as the room they were recorded in lets them go.
 - **Piano or Grand Piano?** Piano is there at once. Grand Piano is a download of 73 MB, with four layers, the sustain pedal's resonance and every note's own colour.
 
 ## Grand Piano
@@ -289,10 +293,10 @@ build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe -
 
 ## What is left
 
-- **What the genres need and no synth stands for:** electric basses, steel-string and clean electric guitars, a horn section, a muted trumpet, and kits for dembow, salsa, samba, amapiano and Rio funk, to be measured from recordings as the nine instruments and the kits are.
+- **What the genres need and no synth stands for:** electric basses, steel-string and clean electric guitars, a muted trumpet, and kits for dembow, salsa, samba, amapiano and Rio funk, to be measured from recordings as the instruments and the kits here are.
 - **Track presets that come with Phazite** (an instrument with its effects and macros, as Live's racks and Logic's patches are), for the sounds whose effects are part of them: the Juno pads with their chorus, the string machine with its ensemble.
 - **An arpeggiator,** for the arps and sequences other libraries have.
-- **Instruments that hold a note** (bowed strings, winds, brass, an organ), measured as the plucked and the struck ones are: a held note is loops of its spectrum, not partials that fall. Until then the FM synth's Flute, Brass and String Section and the synth's strings stand for them.
+- **More ways of playing the strings:** plucked (pizzicato), short (spiccato) and trembling (tremolo). Plucked by a whole section, they don't come out as one string's partials do: heard as nothing it knew, at 0.84 of the recording (2026-12-25).
 - **A drum synth** with knobs for each voice (an 808's Decay and Tone, a 909's Tune and Attack), planned after v1 ([design section 15](design.md#15-sound-generator)): the kits here are each voice at one setting.
 - **Three presets a test holds:** `tests/SynthTests.cpp` checks Clean Sub's, Hypersaw Lead's and Chord Stab's renders bit for bit, so none of them changed in S6.8, though Chord Stab sits 4.4 LU under the plucks' quietest aim (-29.4 LUFS, its chord at -5.1 dBFS): raising it takes that test's hash with it.
 - **Listening:** every number above was measured, not heard; the owner's ears are the last check.

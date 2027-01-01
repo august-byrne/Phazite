@@ -380,8 +380,12 @@ target_sources(phazite_devices PRIVATE
     src/devices/reverb/Reverb.h
     src/devices/sampler/FactorySamples.cpp
     src/devices/sampler/FactorySamples.h
+    src/devices/sampler/HeldNote.cpp
+    src/devices/sampler/HeldNote.h
     src/devices/sampler/MeasuredInstrument.cpp
     src/devices/sampler/MeasuredInstrument.h
+    src/devices/sampler/MeasuredNote.cpp
+    src/devices/sampler/MeasuredNote.h
     src/devices/sampler/SampleAnalysis.cpp
     src/devices/sampler/SampleAnalysis.h
     src/devices/sampler/Sampler.cpp
@@ -1119,9 +1123,11 @@ juce_add_binary_data(phazite_data
         resources/outlines/uk_garage.outline.json
         # Chord progressions (src/model/chords/Progressions.h)
         resources/progressions/progressions.json
-        # The notes of example songs that others made and shared under free licenses (src/model/project/ExampleSongs.h),
-        # credited in resources/licenses/notices.json
-        resources/songs/Exodus.mid
+        # The example songs' notes (src/model/project/ExampleSongs.h); those of a song that someone else made and shared under
+        # a free license (Exodus) are credited in resources/licenses/notices.json
+        "resources/songs/Exodus.mid"
+        "resources/songs/House Groove.mid"
+        "resources/songs/Lo-fi Beat.mid"
         # The notices of the code and fonts from others that Phazite is built with, for the About box (src/model/engine/AppInfo.h)
         resources/licenses/notices.json
         # Phazite's logo, its own drawing (ui::createLogo()), from which the app's icon is made too (juce_add_gui_app below)
@@ -2118,8 +2124,21 @@ endif()
 # phazite-sounds repository (CC0 sample libraries and its own synthesis), and zips it for a release. It is run by hand
 # when the sounds change, not as part of the build. ---
 juce_add_console_app(phazite_soundkit)
-target_sources(phazite_soundkit PRIVATE tools/soundkit/SoundKit.cpp)
-target_link_libraries(phazite_soundkit PRIVATE phazite_devices phazite_juce)
+
+target_sources(phazite_soundkit PRIVATE
+    tools/soundkit/Effects.cpp
+    tools/soundkit/Effects.h
+    tools/soundkit/Loops.cpp
+    tools/soundkit/Loops.h
+    tools/soundkit/Recordings.cpp
+    tools/soundkit/Recordings.h
+    tools/soundkit/SoundKit.cpp
+    tools/soundkit/Sounds.cpp
+    tools/soundkit/Sounds.h
+    tools/soundkit/Synthesis.cpp
+    tools/soundkit/Synthesis.h)
+
+target_link_libraries(phazite_soundkit PRIVATE phazite_engine phazite_devices phazite_juce)
 phazite_add_sanitizer_runtime(phazite_soundkit)
 
 # --- Tests: doctest (MIT, external/doctest). Run them with `ctest --preset <preset>`. ---
@@ -2360,6 +2379,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/HeldFile.cpp
         tests/HeldFile.h
         tests/HeldKeysTests.cpp
+        tests/HeldNoteTests.cpp
         tests/HelperWindows.cpp
         tests/HelperWindows.h
         tests/HttpAnswerTests.cpp

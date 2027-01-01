@@ -81,17 +81,18 @@ keyboard plays it.
 | Song | What it shows |
 | --- | --- |
 | Exodus | Dark synthwave at 114 BPM, by XCALIBUR (CC BY 4.0), played on Phazite's presets: its tempo speeding up and slowing down in the tempo lane, an arpeggio in layers over a bass and a sub, two buses that pump under the kick through sidechains, each drum on a track of its own, plate reverbs, and the master's filters sweeping in automation lanes |
-| Lo-fi Beat | 82 BPM: a lazy, swung kit with fills; shaker, vinyl and rain samples; ninth chords on a wobbling e-piano through a container with macros; an LFO that pans them; a walking bass; automation and a dub delay |
-| House Groove | 124 BPM, with a breakdown and two drops: drums in a bus, samples in the playlist, a bass and chords that pump under the kick through sidechains, a pad, automation, an LFO, risers, and sends to a reverb and a delay |
+| Lo-fi Beat | 78 BPM: a nylon guitar and a vibraphone, two of Phazite's own instruments, take turns over an e-piano on worn tape (a container with macros) and a swung kit with a late snare; vinyl and rain as samples; sidechains, sends to a plate and a delay, a filter on the master, and a tape stop at the end |
+| House Groove | 122 BPM, with a breakdown and two drops: a 909 and hand percussion in a bus, crashes as samples in the playlist, a bass, an organ and strings that pump under the kick through sidechains, a lead's riff and an e-piano's slow tune, automation, risers, and sends to a reverb and a delay |
 
 How they are made:
 
 - Each is built in code through the model's functions, by IDs, as the window builds a song, so that it keeps working
-  however the model holds the song. None is a saved project file.
+  however the model holds the song. None is a saved project file. Its notes are a MIDI file (`resources/songs/`), a track
+  for each part, laid in clips of two, four or eight bars, of which one that comes again is an alias.
 - Each uses Phazite's own devices and presets, each preset as it comes (a device stays at its defaults where a
   preset is missing), and samples that Phazite synthesizes as the song is made. Phazite ships no sound files.
-- A song someone else made ships as its notes alone, a MIDI file (`resources/songs/Exodus.mid`, written from the
-  author's LMMS project by `tools/lmms-to-midi.ps1`), under CC0 or CC BY only: people take an example song apart and
+- A song someone else made ships as its notes alone (`resources/songs/Exodus.mid`, written from the author's LMMS
+  project by `tools/lmms-to-midi.ps1`), under CC0 or CC BY only: people take an example song apart and
   save it as their own, and those licences ask nothing more of what they make than credit. The credit is in the
   song's description, its project's notes (so that it goes with what is made from it) and the About box.
 - Presets are never tuned for a song: a song uses them as they come and only mixes them

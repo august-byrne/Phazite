@@ -86,8 +86,8 @@ TEST_CASE ("The README's picture of the window" * doctest::test_suite ("readme-p
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.registry.invoke ("track.shorter"));
 
-    // The chords' clip selected and their synth in the dock, whose cutoff the lane under the chords automates; no inspector.
-    context.getSongSelection().selectOnly (phazite::getClips (context, findTrack (context, "Chords")).front().id);
+    // The organ's clip selected and its devices in the dock, whose filter the lane under the organ automates; no inspector.
+    context.getSongSelection().selectOnly (phazite::getClips (context, findTrack (context, "Organ")).front().id);
 
     if (isShown<phazite::ui::Inspector> (screen.shell))
         REQUIRE (screen.registry.invoke ("view.toggleInspector"));
@@ -117,7 +117,7 @@ TEST_CASE ("The README's picture of the window" * doctest::test_suite ("readme-p
 
     // The playhead in the second drop, and the whole song in the playlist from its first track. The pointer then leaves the
     // window, so that the hint bar shows the guide's tip rather than what is under it.
-    phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (172.0)); // between two of the ruler's numbers
+    phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (236.0)); // between two of the ruler's numbers
     phazite::test::settle (300);
     auto* playlist = phazite::test::findAll<phazite::ui::Playlist> (screen.shell).getFirst();
     REQUIRE (playlist != nullptr);

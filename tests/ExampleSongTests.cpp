@@ -8,7 +8,6 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "devices/synth/Synth.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -66,6 +65,16 @@ struct Example
     }
 
     std::vector<phazite::ClipInfo> clips (const juce::String& trackName) const { return phazite::getClips (context, track (trackName)); }
+
+    std::vector<phazite::NoteData> notes (const juce::String& trackName) const
+    {
+        std::vector<phazite::ClipID> all;
+
+        for (const auto& clip : clips (trackName))
+            all.push_back (clip.id);
+
+        return phazite::getNotes (context, all);
+    }
 
     bool listens (const juce::String& listener, const juce::String& source) const
     {
@@ -179,15 +188,7 @@ TEST_CASE ("Exodus shows a song by someone else: its notes from a file, its part
         CHECK (phazite::getTempoAt (context, phazite::BeatPosition::fromBeats (beat)) == doctest::Approx (bpm).epsilon (0.01));
     }
 
-    const auto notesOf = [&example, &context] (const juce::String& trackName)
-    {
-        std::vector<phazite::ClipID> clips;
-
-        for (const auto& clip : example.clips (trackName))
-            clips.push_back (clip.id);
-
-        return phazite::getNotes (context, clips);
-    };
+    const auto notesOf = [&example] (const juce::String& trackName) { return example.notes (trackName); };
 
     const auto rangeOf = [&notesOf] (const juce::String& trackName)
     {
@@ -372,60 +373,116 @@ TEST_CASE ("Exodus shows a song by someone else: its notes from a file, its part
     CHECK (phazite::getParameter (context, { findDevice (master, "Limiter"), "gain" }).getValue() == doctest::Approx (8.0f));
 }
 
-TEST_CASE ("House Groove shows a bus, samples, a bass and chords that pump under the kick, a breakdown, automation and sends")
+TEST_CASE ("House Groove shows a bus, samples, what sustains pumping under the kick, two breaks that rise into the drops, and sends")
 {
     Example example ("houseGroove");
     auto& context = example.context;
-    CHECK (example.getSectionNames().joinIntoString (", ") == "Intro, Build-up, Drop, Breakdown, Drop 2, Outro");
-    CHECK (phazite::getLaneChords (context).size() == 64);
+    CHECK (example.getSectionNames().joinIntoString (", ") == "Intro, Groove, Break, Drop, Breakdown, Drop 2, Outro");
 
-    // The drums mix through a bus with a compressor; its samples are audio clips, the crashes rising into the drops
-    // reversed.
+    // A chord a bar, in G minor, from its ninth on.
+    const auto chords = phazite::getLaneChords (context);
+    CHECK (chords.size() == 80);
+    CHECK (phazite::getLaneKeyAt (context, {}) == phazite::Key { 7, phazite::Scale::minor });
+    REQUIRE_FALSE (chords.empty());
+    CHECK (chords.front().name == "Gm9");
+
+    // The notes of its file (resources/songs/House Groove.mid), each part on its track, in clips that play again as aliases.
+    for (const auto& [name, count] :
+         { std::pair ("Beat", 2017), std::pair ("Percussion", 1624), std::pair ("Bass", 338), std::pair ("Organ", 1152),
+           std::pair ("Lead", 288), std::pair ("Strings", 160), std::pair ("Keys", 52), std::pair ("Riser", 2) })
+    {
+        CAPTURE (name);
+        CHECK (example.notes (name).size() == (size_t) count);
+    }
+
+    for (const auto* name : { "Beat", "Percussion", "Bass", "Organ", "Lead" })
+    {
+        CAPTURE (name);
+        const auto clips = example.clips (name);
+        CHECK (std::count_if (clips.begin(), clips.end(), [] (const phazite::ClipInfo& clip) { return clip.linked; }) > 0);
+    }
+
+    // The drums mix through a bus with a compressor; its crashes are audio clips, those rising into a part reversed.
     CHECK (phazite::getTrackRow (context, example.track ("Drums"))->kind == phazite::TrackType::folder);
     CHECK (findDevice (phazite::getEffects (context, example.track ("Drums")), "Compressor").isValid());
-    CHECK (example.clips ("Top Loop").size() == 40);
     const auto crashes = example.clips ("Crash");
-    CHECK (crashes.size() == 5);
+    CHECK (crashes.size() == 9);
     CHECK (std::count_if (crashes.begin(), crashes.end(),
                           [&context] (const phazite::ClipInfo& clip) { return phazite::getAudioClip (context, clip.id)->reversed; })
-           == 2);
+           == 3);
 
-    // The bass and the chords duck under the beat; the chords' filter opens through the build-up, closes in the breakdown
-    // and opens again, and an LFO moves it; the risers' volume rises; a pad plays the breakdown.
-    CHECK (example.listens ("Bass", "Beat"));
-    CHECK (example.listens ("Chords", "Beat"));
-    const auto chords = phazite::getInstrument (context, example.track ("Chords"));
-    REQUIRE (chords.has_value());
-    const phazite::ParameterRef cutoff { chords->id, "cutoff" };
-    CHECK (phazite::getAutomationPoints (context, cutoff).size() == 6);
-    CHECK (phazite::getModulations (context, cutoff).size() == 1);
+    // The bass, the organ and the strings duck under the beat; the organ's filter closes in the break and opens again, the
+    // risers' volume rises, and the master's high-pass thins the bars before each drop.
+    for (const auto* ducked : { "Bass", "Organ", "Strings" })
+    {
+        CAPTURE (ducked);
+        CHECK (example.listens (ducked, "Beat"));
+    }
+
+    const auto organFilter = findDevice (phazite::getEffects (context, example.track ("Organ")), "Filter");
+    REQUIRE (organFilter.isValid());
+    CHECK (phazite::getAutomationPoints (context, { organFilter, "cutoff" }).size() == 9);
     CHECK (phazite::getAutomationPoints (context, phazite::getVolume (context, example.track ("Riser")).getRef()).size() == 4);
-    CHECK_FALSE (example.clips ("Pad").empty());
+    const auto masterFilter = findDevice (phazite::getEffects (context, {}), "Filter");
+    REQUIRE (masterFilter.isValid());
+    CHECK (phazite::getAutomationPoints (context, { masterFilter, "cutoff" }).size() == 7);
 
-    // A reverb and a delay on tracks of their own, and the master's multiband.
+    // A reverb and a delay on tracks of their own, and the master's multiband and limiter.
     CHECK (phazite::getTrackRow (context, example.track ("Reverb"))->takesInOnly);
-    CHECK (example.sends ("Chords", "Reverb"));
-    CHECK (example.sends ("Pad", "Reverb"));
-    CHECK (example.sends ("Lead", "Reverb"));
+
+    for (const auto* sender : { "Organ", "Lead", "Strings", "Keys" })
+    {
+        CAPTURE (sender);
+        CHECK (example.sends (sender, "Reverb"));
+    }
+
     CHECK (example.sends ("Lead", "Delay"));
     CHECK (findDevice (phazite::getEffects (context, {}), "Multiband").isValid());
+    CHECK (findDevice (phazite::getEffects (context, {}), "Limiter").isValid());
 }
 
-TEST_CASE ("Lo-fi Beat shows a container with macros, a wobbling e-piano, samples, a walking bass and a filter on the master")
+TEST_CASE ("Lo-fi Beat shows a container with macros, real instruments, samples, a filter on the master and a tape stop")
 {
     Example example ("loFiBeat");
     auto& context = example.context;
     CHECK (example.getSectionNames().size() == 7); // the lo-fi outline's
     CHECK (example.clips ("Vinyl").size() == 12);
     CHECK (example.clips ("Rain").size() == 4);
-    CHECK_FALSE (example.clips ("Shaker").empty());
 
-    // Ninth chords on the lane.
+    // The notes of its file (resources/songs/Lo-fi Beat.mid), each part on its track.
+    for (const auto& [name, count] : { std::pair ("Beat", 640), std::pair ("Bass", 153), std::pair ("Keys", 325), std::pair ("Guitar", 196),
+                                       std::pair ("Vibes", 61), std::pair ("Pad", 72) })
+    {
+        CAPTURE (name);
+        CHECK (example.notes (name).size() == (size_t) count);
+    }
+
+    // The guitar and the vibraphone are Phazite's own instruments, and the guitar can play its part: no note under its lowest
+    // string, and never more notes at once than it has strings.
+    for (const auto* name : { "Guitar", "Vibes" })
+    {
+        CAPTURE (name);
+        const auto sampler = phazite::getInstrument (context, example.track (name));
+        REQUIRE (sampler.has_value());
+        CHECK (sampler->name == "Sampler");
+    }
+
+    const auto plucked = example.notes ("Guitar");
+
+    for (const auto& note : plucked)
+    {
+        CHECK (note.pitch >= 40);
+        CHECK (std::count_if (plucked.begin(), plucked.end(), [&note] (const phazite::NoteData& other)
+                              { return other.start <= note.start && other.start + other.length > note.start; })
+               <= 6);
+    }
+
+    // Ninth chords on the lane, two of them in one bar of the first loop.
     const auto chords = phazite::getLaneChords (context);
+    CHECK (chords.size() == 55);
     CHECK (std::any_of (chords.begin(), chords.end(), [] (const phazite::LaneChord& chord) { return chord.name.contains ("9"); }));
 
-    // The keys play through a container of tape-like effects, two of its macros named and moving them, and wobble as a tape
-    // does: their own LFO on their pitch.
+    // The keys play through a container of tape-like effects, two of its macros named and moving them, both down.
     const auto keys = example.track ("Keys");
     const auto container = findDevice (phazite::getEffects (context, keys), "Tape");
     REQUIRE (container.isValid());
@@ -435,34 +492,20 @@ TEST_CASE ("Lo-fi Beat shows a container with macros, a wobbling e-piano, sample
         if (! phazite::getModulations (context, macro.id).empty())
             macros.add (macro.name);
 
-    CHECK (macros.joinIntoString (", ") == "Muffle, Drive");
-    const auto piano = phazite::getInstrument (context, keys);
-    REQUIRE (piano.has_value());
-    CHECK (phazite::getParameter (context, { piano->id, "mod3Source" }).getValue()
-           == doctest::Approx ((float) phazite::devices::Synth::ModSource::lfo1));
-    CHECK (phazite::getParameter (context, { piano->id, "mod3Target" }).getValue()
-           == doctest::Approx ((float) phazite::devices::Synth::ModTarget::pitch));
-    CHECK (phazite::getParameter (context, { piano->id, "mod3Amount" }).getValue() > 0.0f);
+    CHECK (macros.joinIntoString (", ") == "Muffle, Wobble");
 
-    // An LFO pans the keys; the drums fade out at the end; the master's filter opens over the intro and closes at the end.
-    const auto pan = phazite::getModulations (context, phazite::getPan (context, keys).getRef());
-    REQUIRE (pan.size() == 1);
-    const auto modulators = phazite::getModulators (context, keys);
-    CHECK (std::any_of (modulators.begin(), modulators.end(), [&pan] (const phazite::ModulatorInfo& m)
-                        { return m.id == pan.front().modulator && m.type == phazite::ModulatorType::lfo; }));
-    CHECK (phazite::getAutomationPoints (context, phazite::getVolume (context, example.track ("Drums")).getRef()).size() == 2);
-    const auto masterFilter = findDevice (phazite::getEffects (context, {}), "Filter");
+    // The pad and the keys duck under the beat; the master's filter opens over the intro, closes for the break and as the song
+    // ends, where a tape stop is switched on.
+    CHECK (example.listens ("Keys", "Beat"));
+    CHECK (example.listens ("Pad", "Beat"));
+    const auto master = phazite::getEffects (context, {});
+    const auto masterFilter = findDevice (master, "Filter"), stop = findDevice (master, "Time");
     REQUIRE (masterFilter.isValid());
-    CHECK (phazite::getAutomationPoints (context, { masterFilter, "cutoff" }).size() == 4);
-    CHECK (example.sends ("Melody", "Delay"));
-
-    // The bass walks: four notes a bar after the intro.
-    std::vector<phazite::ClipID> bassClips;
-
-    for (const auto& clip : example.clips ("Bass"))
-        bassClips.push_back (clip.id);
-
-    CHECK (phazite::getNotes (context, bassClips).size() == 44 * 4);
+    CHECK (phazite::getAutomationPoints (context, { masterFilter, "cutoff" }).size() == 9);
+    REQUIRE (stop.isValid());
+    CHECK (phazite::getAutomationPoints (context, { stop, "engage" }).size() == 2);
+    CHECK (example.sends ("Vibes", "Reverb"));
+    CHECK (example.sends ("Guitar", "Delay"));
 }
 
 // Not a test: the example songs written out to listen to and to measure, each its mix and its stems (a file for each channel
@@ -471,9 +514,9 @@ TEST_CASE ("Lo-fi Beat shows a container with macros, a wobbling e-piano, sample
 //   phazite_tests.exe --test-suite=song-export --no-skip
 // with the environment variable PHAZITE_SONG_EXPORT naming the folder, and PHAZITE_SONG a song's id ("exodus") for that
 // song alone. Each song gets "<name> - mix.wav" and a folder "<name>" of its stems, at 44.1 kHz in floating point, so that
-// nothing in them is clipped or dithered. With PHAZITE_SONG_SOLOS set ("all", or tracks' names between commas), it also
-// gets a folder "<name> solos": the mix again with each of those tracks soloed, which is that track as it sounds in the
-// mix, through its buses and the master, ducked by what it ducks under.
+// nothing in them is clipped or dithered; with PHAZITE_SONG_NO_STEMS set, the mix alone. With PHAZITE_SONG_SOLOS set ("all",
+// or tracks' names between commas), it also gets a folder "<name> solos": the mix again with each of those tracks soloed,
+// which is that track as it sounds in the mix, through its buses and the master, ducked by what it ducks under.
 TEST_CASE ("Song export: each example song's mix and stems as WAV files" * doctest::test_suite ("song-export") * doctest::skip())
 {
     const juce::File folder (juce::SystemStats::getEnvironmentVariable ("PHAZITE_SONG_EXPORT", {}));
@@ -505,12 +548,15 @@ TEST_CASE ("Song export: each example song's mix and stems as WAV files" * docte
         CHECK_MESSAGE (mix.result.wasOk(), mix.result.getErrorMessage().toStdString());
         MESSAGE (song.name << ": " << mix.seconds << " s, " << mix.integratedLufs << " LUFS, true peak " << mix.truePeakDb << " dB");
 
-        settings.stems = true;
-        const auto stems = exportAndWait (folder.getChildFile (juce::String (song.name)), settings);
-        CHECK_MESSAGE (stems.result.wasOk(), stems.result.getErrorMessage().toStdString());
+        if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_SONG_NO_STEMS", {}).isEmpty())
+        {
+            settings.stems = true;
+            const auto stems = exportAndWait (folder.getChildFile (juce::String (song.name)), settings);
+            CHECK_MESSAGE (stems.result.wasOk(), stems.result.getErrorMessage().toStdString());
 
-        for (const auto& file : stems.stems)
-            MESSAGE ("  " << file.getFileName());
+            for (const auto& file : stems.stems)
+                MESSAGE ("  " << file.getFileName());
+        }
 
         if (solos.isEmpty())
             continue;
