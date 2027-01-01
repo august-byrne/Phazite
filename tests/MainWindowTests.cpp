@@ -47,15 +47,18 @@
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/notes/NotesModel.h"
 #include "model/project/NewProject.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/Playhead.h"
+#include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/CataloguePage.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/WindowFrame.h"
@@ -64,6 +67,7 @@
 #include "ui/input/Keymap.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/input/PresetPick.h"
+#include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/project/ProjectView.h"
 #include "ui/shell/CrashReportPanel.h"
@@ -1661,6 +1665,107 @@ TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in 
     CHECK_FALSE (pane.isVisible());
 }
 
+TEST_CASE ("A note about one stem shows its track's clip at the note's bar in the clip editor, after another about the same stem too")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    server.now = juce::Time::currentTimeMillis();
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress());
+    auto& context = screen.session.getContext();
+    auto& shell = screen.window->getShell();
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    REQUIRE (screen.registry.invoke ("view.pianoRoll"));
+    dispatchPendingMessages();
+    auto& playlist = *phazite::test::findAll<phazite::ui::Playlist> (shell).getFirst();
+    const auto* pianoRoll = phazite::test::findAll<phazite::ui::PianoRoll> (shell).getFirst();
+    const auto* audioEditor = phazite::test::findAll<phazite::ui::AudioClipEditor> (shell).getFirst();
+    REQUIRE (pianoRoll != nullptr);
+    REQUIRE (audioEditor != nullptr);
+
+    // A bass and a beat, each with a clip in the first bar and another in the second; and pads with two long ones, the second
+    // a hair after its bar, as a copy put at the end of a file's clip is: a file ends on a whole sample.
+    const phazite::test::TemporaryFolder temp;
+    const auto sound = phazite::test::writeSound (temp.folder.getChildFile ("Beat.wav"), 2.0);
+    auto& song = *phazite::findSong (context);
+    phazite::setTempo (song, 120.0);
+    const auto tracks = phazite::ensureTracks (song, 3);
+    const auto pads = phazite::test::addMidiClip (song, tracks[2], { phazite::test::at (0.0), phazite::test::at (256.0) });
+    const auto morePads = phazite::test::addMidiClip (song, tracks[2], { phazite::test::at (256.00002), phazite::test::at (512.0) });
+    std::vector<phazite::ClipID> bass, beats;
+
+    for (const auto bar : { 0.0, 1.0 })
+    {
+        bass.push_back (
+            phazite::test::addMidiClip (song, tracks[0], { phazite::test::at (4.0 * bar), phazite::test::at (4.0 * bar + 4.0) }));
+        beats.push_back (phazite::test::addAudioClip (song, tracks[1], "Beat", sound, 2.0 * bar, 2.0));
+    }
+
+    // Shared with their stems, and written about.
+    const juce::Time now (server.now);
+    const auto ends = now + juce::RelativeTime::days (28.0);
+    server.add ("link-1", "Night Drive", 0.0, 0);
+    server.setNotes ("link-1", { { .id = "bass-1", .at = 0.0, .bar = 1.0, .text = "Bass, bar 1", .stem = "Bass" },
+                                 { .id = "bass-2", .at = 2.0, .bar = 2.0, .text = "Bass, bar 2", .stem = "Bass" },
+                                 { .id = "beat-1", .at = 0.0, .bar = 1.0, .text = "Beat, bar 1", .stem = "Beat" },
+                                 { .id = "beat-2", .at = 2.0, .bar = 2.0, .text = "Beat, bar 2", .stem = "Beat" },
+                                 { .id = "pads-2", .at = 2.0, .bar = 2.0, .text = "Pads, bar 2", .stem = "Pads" },
+                                 { .id = "pads-50", .at = 98.0, .bar = 50.0, .text = "Pads, bar 50", .stem = "Pads" },
+                                 { .id = "pads-65", .at = 128.0, .bar = 65.0, .text = "Pads, bar 65", .stem = "Pads" },
+                                 { .id = "pads-99", .at = 196.0, .bar = 99.0, .text = "Pads, bar 99", .stem = "Pads" } });
+    screen.services.songLinks.addMix (
+        { .id = "link-1",
+          .page = server.getAddress() + "/s/link-1",
+          .ends = ends,
+          .mixes = { { .number = 1, .title = "Night Drive", .made = now, .ends = ends } } },
+        { { .name = "Bass", .track = tracks[0] }, { .name = "Beat", .track = tracks[1] }, { .name = "Pads", .track = tracks[2] } });
+    screen.services.listenerNotes.look();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return screen.services.listenerNotes.getAll().size() == 8; }));
+
+    const auto goTo = [&] (const juce::String& text)
+    {
+        for (const auto& note : screen.services.listenerNotes.getAll())
+            if (note.said.text == text)
+            {
+                playlist.goToListenerNote (note.name);
+                break;
+            }
+
+        dispatchPendingMessages();
+    };
+
+    for (const auto bar : { 1, 2, 1 })
+    {
+        CAPTURE (bar);
+        goTo ("Bass, bar " + juce::String (bar));
+        CHECK (context.getSongSelection().getTracks() == std::vector { tracks[0] });
+        CHECK (pianoRoll->isVisible());
+        CHECK (pianoRoll->getClips() == std::vector { bass[(size_t) bar - 1] });
+    }
+
+    for (const auto bar : { 2, 1, 2 })
+    {
+        CAPTURE (bar);
+        goTo ("Beat, bar " + juce::String (bar));
+        CHECK (context.getSongSelection().getTracks() == std::vector { tracks[1] });
+        CHECK (audioEditor->isVisible());
+        CHECK (audioEditor->getClip() == beats[(size_t) bar - 1]);
+    }
+
+    CHECK (pianoRoll->getClips() == std::vector { bass[0] }); // as it was, behind the other
+
+    // In a long clip the bar comes into view too.
+    for (const auto bar : { 50, 2, 50, 99, 65, 99 })
+    {
+        CAPTURE (bar);
+        goTo ("Pads, bar " + juce::String (bar));
+        CHECK (pianoRoll->isVisible());
+        CHECK (pianoRoll->getClips() == std::vector { bar < 65 ? pads : morePads });
+        const auto x = pianoRoll->getView().beatToX (phazite::test::at (4.0 * (bar - 1)));
+        CHECK (x >= 0.0);
+        CHECK (x < pianoRoll->getWidth());
+    }
+}
+
 TEST_CASE ("A listener's note brings back the song as it was shared: the version of it that was taken as Share was clicked, and the "
            "track whose stem it is about")
 {
@@ -1745,6 +1850,8 @@ TEST_CASE ("A listener's note brings back the song as it was shared: the version
     CHECK (open ("Louder drums") == versions[0].id);
     CHECK (countTracks() == numTracks + 1);
     CHECK (getPlayhead() == doctest::Approx (2.0));
+    const auto* pianoRoll = phazite::test::findAll<phazite::ui::PianoRoll> (screen.window->getShell()).getFirst();
+    CHECK (pianoRoll->getClips() == std::vector { phazite::getMidiClipNearest (context, last, phazite::test::at (2.0)).value() });
     CHECK (phazite::getCurrentName (*screen.registry.find ("project.openListenerNoteVersion")) == "Back to Now");
     REQUIRE (screen.registry.invoke ("project.openListenerNoteVersion"));
     CHECK (phazite::getOpenVersion (context).isEmpty());

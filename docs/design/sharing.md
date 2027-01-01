@@ -285,8 +285,9 @@ shared ([which version a mix is](#which-version-a-mix-is)), opened as from the V
 Whoever hears one stem alone on the page, and writes a note then, writes about that one. Its note says which, on the
 page and in the song: "Bar 17 · Bass · Mia".
 
-- **Opening it selects the track** that the stem was, which comes into view with its devices, beside the note's bar. Not
-  while a take is being recorded, as a MIDI keyboard plays the selected track.
+- **Opening it selects the track** that the stem was, which comes into view with its devices, beside the note's bar,
+  and the clip editor shows its clip at that bar. Not while a take is being recorded, as a MIDI keyboard plays the
+  selected track.
 - **This computer keeps which track it was,** beside [the mix's version](#which-version-a-mix-is), for the last 50 mixes
   with stems, whatever the track is called since. Where it has gone from the song, or another computer shared the mix,
   it is the track whose stem would have that name now, if there is one.

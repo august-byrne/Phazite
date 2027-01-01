@@ -312,28 +312,7 @@ std::optional<ClipID> getAudioClipNearest (const ProjectContext& context, TrackI
     if (! isClipTrack (context, id))
         return {};
 
-    const auto& song = *findSong (context);
-    std::optional<ClipID> nearest;
-    auto nearestDistance = std::numeric_limits<double>::max();
-
-    for (const auto& clip : getClipValues (song, id))
-    {
-        if (! clip.isAudio())
-            continue;
-
-        const auto range = getLiveClipRange (song, clip);
-        const auto distance = range.contains (beat)
-                                  ? 0.0
-                                  : std::min (std::abs ((range.getStart() - beat).inBeats()), std::abs ((range.getEnd() - beat).inBeats()));
-
-        if (distance < nearestDistance)
-        {
-            nearest = clip.id;
-            nearestDistance = distance;
-        }
-    }
-
-    return nearest;
+    return getClipNearest (*findSong (context), id, ClipValue::Kind::audio, beat);
 }
 
 std::optional<ClipType> getClipTypeToEdit (const ProjectContext& context)

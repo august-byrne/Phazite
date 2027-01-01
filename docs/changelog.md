@@ -22,9 +22,12 @@ as the share link does ([the sharing page](design/sharing.md#its-stems)).
 - **Together they sound like the song,** rather than like an export's stems, which are without the master's effects:
   each has its part of what the master does to all of them.
 - **A note written while one stem is heard alone** says which, "Bar 17 · Bass", and a click on it in the song selects
-  that stem's track.
-- **The piano roll shows the clip that starts at the playhead** when a track is selected, no longer the one before it that
-  ends there.
+  that stem's track and shows its clip at that bar in the clip editor.
+
+A small thing on the way, which doesn't wait for the server:
+
+- **The clip editor shows the clip that starts at the playhead** when a track is selected, no longer the one before it
+  that ends there or fades into it.
 
 ## Phazite for Linux in every release, 2027-01-01
 

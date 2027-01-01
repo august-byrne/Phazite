@@ -24,7 +24,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303, 304, 307, 308 and 315.
+  271, 284, 285, 288, 289, 302, 303, 304, 307, 308, 315 and 316.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -423,6 +423,17 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   block at the band's width (`bi.shortDiff[sfb]`) and not at its place (`bi.shortIndex[sfb]`), and the last band too; with
   both put right, in a copy of the file made to try it, every frame came out as FFmpeg gives it. To fix: report it to
   JUCE with 305, and take the JUCE that has both fixed.
+- **316. Automation written with the loop on can be held over the rest of the loop, after a jump made right as the loop
+  went round** (2027-01-01, found by reading, in the review of where the playhead is after a jump). While a control
+  writes automation, a jump within the moment after the loop went round in which the output isn't heard yet (20 ms,
+  say), or whose fade out (3 ms) reaches past the loop's end, is taken for another time round: at the control's next
+  move the value it held is written from where the playhead landed to the loop's end, and from the loop's start to where
+  it is, over what the lane had there. Undo brings that back. Why: `AutomationWriter::playheadJumped()`
+  (`src/player/playback/AutomationWriter.cpp`) goes on from the landing with the round of the loop that was heard as it
+  jumped, and the landing is on the engine's, which is one further by then (`PlayheadStamps::Place::round`), so that
+  `goRound()` finds a round between them. To fix: the engine counts its rounds from 0 again where a jump lands
+  (`Engine::takeJump()`), a place says which jump it is after (`PlayheadStamps::Stamp::run`), and a pass counts from
+  there with a new one.
 
 ## Notes and clips
 

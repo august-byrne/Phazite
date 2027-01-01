@@ -88,6 +88,10 @@ public:
     // Opens a note where the song is, without going to its bar.
     void choose (const ListenerNotes::Name&);
 
+    // Told the track of the stem that a note is about as the note is gone to, the playhead at its bar and the track selected,
+    // also where it was selected already: what shows that track shows it there.
+    std::function<void (TrackID)> onStemTrackPicked;
+
     // Gives the song the keyboard, from something of a note's that goes, so that Space plays and typing is its shortcuts again.
     void takeKeys();
 

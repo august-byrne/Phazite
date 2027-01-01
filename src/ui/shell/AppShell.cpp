@@ -508,6 +508,7 @@ void AppShell::setListenerNotes (ListenerNotes* notes)
     playlist.onListenerNotesLooked = [this] (const juce::String& problem, int numNew) { showLookResult (problem, numNew); };
     playlist.onHeardVersionNotOpened = [this] (const juce::String& why)
     { notices.show ({ .title = words::appShell::listenerNotes::versionNotOpened, .text = why, .isProblem = true }); };
+    playlist.onStemTrackPicked = [this] (TrackID track) { clipEditor.openClipAtPlayhead (track); };
     projectView.getListenerNotes().setNotes (notes);
     projectView.getListenerNotes().onPicked = goTo;
 

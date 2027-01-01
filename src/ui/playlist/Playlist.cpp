@@ -889,6 +889,11 @@ void Playlist::setListenerNotes (ListenerNotes* notes)
         if (onHeardVersionNotOpened != nullptr)
             onHeardVersionNotOpened (why);
     };
+    listenerNotesLane.onStemTrackPicked = [this] (TrackID track)
+    {
+        if (onStemTrackPicked != nullptr)
+            onStemTrackPicked (track);
+    };
     listenerNotesLane.setNotes (notes);
 }
 

@@ -115,13 +115,27 @@ TEST_CASE ("The piano roll's clips and notes by ID, in song beats")
     CHECK (phazite::getMidiClipNearest (context, song.a, beat (8.0)) == next);
     CHECK (phazite::getMidiClipNearest (context, song.a, beat (7.9)) == song.clip);
     CHECK (phazite::getMidiClipNearest (context, song.a, beat (12.0)) == next);
+
+    // Also where the one before it ends a hair past there, as one recorded over a loop may: on a whole sample.
+    const auto third = phazite::ensureTracks (song.getSong(), 3)[2];
+    phazite::insertMidiClip (song.getSong(), third, { beat (0.0), beat (4.0 + 2.0e-5) }, nullptr);
+    const auto fromFour = phazite::insertMidiClip (song.getSong(), third, { beat (4.0), beat (8.0) }, nullptr);
+    CHECK (phazite::getMidiClipNearest (context, third, beat (4.0)) == fromFour);
+
+    // And over a long one that plays on past its end: the long one from there.
+    const auto longOne = phazite::insertMidiClip (song.getSong(), third, { beat (2.0), beat (16.0) }, nullptr);
+    CHECK (phazite::getMidiClipNearest (context, third, beat (3.9)) == longOne);
+    CHECK (phazite::getMidiClipNearest (context, third, beat (4.0)) == fromFour);
+    CHECK (phazite::getMidiClipNearest (context, third, beat (7.9)) == fromFour);
+    CHECK (phazite::getMidiClipNearest (context, third, beat (8.0)) == longOne);
+    CHECK (phazite::getMidiClipNearest (context, third, beat (20.0)) == longOne);
     CHECK (phazite::canHoldNotes (context, song.a));
     CHECK_FALSE (phazite::hasAudioClips (context, song.a));
 
     // A track shown without clips starts one a bar long for the first note drawn there, without selecting it.
-    const auto third = phazite::ensureTracks (song.getSong(), 3)[2];
-    CHECK_FALSE (phazite::getMidiClipNearest (context, third, beat (0.0)).has_value());
-    const auto started = phazite::addClipForNotes (context, third, beat (8.0));
+    const auto fourth = phazite::ensureTracks (song.getSong(), 4)[3];
+    CHECK_FALSE (phazite::getMidiClipNearest (context, fourth, beat (0.0)).has_value());
+    const auto started = phazite::addClipForNotes (context, fourth, beat (8.0));
     REQUIRE (started.isValid());
     CHECK (phazite::getNoteClip (context, started)->range.getEnd().inBeats() == doctest::Approx (12.0));
     CHECK_FALSE (context.getSongSelection().isSelected (started));

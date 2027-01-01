@@ -570,8 +570,13 @@ void ListenerNotesLane::selectTrackOf (const ListenerNotes::Note& note)
     if (! getTrackRow (context, track).has_value())
         track = findTrackOfStem (context, note.said.stem);
 
-    if (track.isValid())
-        context.getSongSelection().selectOnly (track);
+    if (! track.isValid())
+        return;
+
+    context.getSongSelection().selectOnly (track);
+
+    if (onStemTrackPicked != nullptr)
+        onStemTrackPicked (track);
 }
 
 const ListenerNotes::Note* ListenerNotesLane::findNext (bool forward) const

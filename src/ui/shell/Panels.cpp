@@ -2,6 +2,7 @@
 #include "Panels.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/notes/NotesModel.h"
 #include "model/project/ProjectContext.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/components/ToolRow.h"
@@ -310,6 +311,25 @@ void ClipEditorView::openClip (ClipID clip)
         show (info->kind);
         followClipEditor (context, clip); // the lower panel shows its track (model/mixer/MixerModel.h)
     }
+}
+
+void ClipEditorView::openClipAtPlayhead (TrackID track)
+{
+    const auto playhead = getEditor().getPlayheadBeat();
+    auto clip = getMidiClipNearest (context, track, playhead);
+
+    if (! clip.has_value())
+        clip = getAudioClipNearest (context, track, playhead);
+
+    if (! clip.has_value())
+        return;
+
+    openClip (*clip);
+
+    // It opened at its start, or as it was left. Looked for a thousandth of a beat on: a copy of a loop may start a hair after its
+    // bar.
+    if (const auto info = getClip (context, *clip); info.has_value() && info->range.contains (playhead + BeatDuration::fromBeats (1.0e-3)))
+        getEditor().turnPageToPlayhead();
 }
 
 TimelineEditor& ClipEditorView::getEditor() const noexcept

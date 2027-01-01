@@ -184,7 +184,7 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `TempoLane.*` | The tempo lane under the bar numbers while the song's tempo changes: its points dragged, its lines ramped and bent, with its header. |
 | `ChordLane.*` | The chord lane under the tempo lane, with its header: its chords dragged to another place or longer; a chord too narrow for its name is its block alone. |
 | `ListenerConversation.*` | What is under a listener's note as it is open: its words, the replies to it, each with a menu, and the form in which the user writes one or changes one of theirs, which keeps what was begun until it was sent. |
-| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with the replies to it (`ListenerConversation.*`), Reply, Done, Delete..., the way to those beside it, to the version of the song its writer heard and to the track of the stem it is about; and their commands. |
+| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with the replies to it (`ListenerConversation.*`), Reply, Done, Delete..., the way to those beside it, to the version of the song its writer heard and to the track of the stem it is about, whose clip at its bar the clip editor then shows; and their commands. |
 | `TrackHeights.*` | How tall tracks are shown, and the taller and shorter commands. |
 
 ## pianoroll/

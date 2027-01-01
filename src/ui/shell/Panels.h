@@ -111,6 +111,10 @@ public:
     // Opens a clip: a MIDI clip in the piano roll, an audio clip in the audio clip editor.
     void openClip (ClipID);
 
+    // Opens a track's clip at the playhead, or the one nearest to it, with the playhead in view where it is in the clip. A track
+    // without clips (a bus) changes nothing.
+    void openClipAtPlayhead (TrackID);
+
     TimelineEditor& getEditor() const noexcept;
     bool showsAudioClip() const noexcept { return showingAudio; }
 

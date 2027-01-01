@@ -25,6 +25,7 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <algorithm>
+#include <cmath>
 #include <initializer_list>
 #include <vector>
 
@@ -301,6 +302,55 @@ TEST_CASE ("A clip that follows the tempo keeps its start and its audio, and its
     CHECK_FALSE (song.get().followsTempo);
     phazite::setClipTempo (context, song.audio, 90.0);
     CHECK (song.get().clip.range.getEnd().inBeats() == doctest::Approx (8.0));
+}
+
+TEST_CASE ("Where one of a track's audio clips ends or fades into the next, the one at that beat is the one that plays from there")
+{
+    Song song;
+    auto& context = song.context;
+    constexpr int numBars = 16;
+    constexpr double tempo = 124.0, barSeconds = 240.0 / tempo;
+    phazite::setTempo (*song.song, tempo);
+    const auto file = phazite::test::writeSound (song.temp.folder.getChildFile ("Loop.wav"), 2.0);
+    const auto tracks = phazite::ensureTracks (*song.song, 8);
+    auto track = tracks.begin() + 2; // after the song's own
+
+    // Loops a bar long, one after the other: how long each plays, and how many beats after the one before it starts. Its end is
+    // worked out in seconds, which puts it right where the next one starts, or a hair before or past it; a file's, of whole
+    // samples, is up to one of them past it, where a copy put on its end starts then; and one may fade into the next for a few
+    // milliseconds, as an edit or a punch-in leaves it.
+    struct Row
+    {
+        double seconds, beatsApart;
+    };
+
+    const auto wholeSamples = std::ceil (barSeconds * 44100.0) / 44100.0;
+
+    for (const auto& row :
+         { Row { barSeconds, 4.0 }, Row { barSeconds + 1.0e-9, 4.0 }, Row { barSeconds - 1.0e-9, 4.0 }, Row { wholeSamples, 4.0 },
+           Row { wholeSamples, wholeSamples * tempo / 60.0 }, Row { barSeconds + 0.005, 4.0 } })
+    {
+        CAPTURE (row.seconds);
+        CAPTURE (row.beatsApart);
+        std::vector<phazite::ClipID> loops;
+
+        for (int bar = 0; bar < numBars; ++bar)
+        {
+            auto loop = phazite::makeAudioClip (*song.song, "Loop", file, beat (row.beatsApart * bar), { 0.0, row.seconds });
+            loop.track = *track;
+            loops.push_back (phazite::addClip (*song.song, loop));
+        }
+
+        for (int bar = 0; bar < numBars; ++bar)
+        {
+            CAPTURE (bar);
+            CHECK (phazite::getAudioClipNearest (context, *track, beat (4.0 * bar)) == loops[(size_t) bar]);
+            CHECK (phazite::getAudioClipNearest (context, *track, beat (4.0 * bar + 3.99)) == loops[(size_t) bar]);
+        }
+
+        CHECK (phazite::getAudioClipNearest (context, *track, beat (4.0 * numBars)) == loops.back()); // the nearest
+        ++track;
+    }
 }
 
 TEST_CASE ("The selection says which editor the dock's first tab shows, and which audio clip")

@@ -94,29 +94,7 @@ std::optional<ClipID> getMidiClipNearest (const ProjectContext& context, TrackID
     if (song == nullptr || ! canHold (*song, id))
         return {};
 
-    std::optional<ClipID> nearest;
-    auto nearestDistance = std::numeric_limits<double>::max();
-
-    for (const auto& clip : getClipValues (*song, id))
-    {
-        if (! clip.isMidi())
-            continue;
-
-        const auto range = getClipRange (clip);
-
-        if (range.contains (beat))
-            return clip.id; // not one before it that ends there, which is as near
-
-        const auto distance = std::min (std::abs ((range.getStart() - beat).inBeats()), std::abs ((range.getEnd() - beat).inBeats()));
-
-        if (distance < nearestDistance)
-        {
-            nearest = clip.id;
-            nearestDistance = distance;
-        }
-    }
-
-    return nearest;
+    return getClipNearest (*song, id, ClipValue::Kind::midi, beat);
 }
 
 ClipID addClipForNotes (ProjectContext& context, TrackID id, BeatPosition start)

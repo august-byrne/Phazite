@@ -90,7 +90,7 @@ With **Include Stems** ticked, the page has a **Stems** button. There your liste
 What your listeners write shows in the song too, on a strip above the tracks, at the bar it's about. While the project is open, a new note shows up moments after someone writes it, and a notice tells you.
 
 - **Click a note** to go there and read all of it, with who wrote it and about which mix. Notes close together share one mark. Click it again to get to the next. A dot marks what you haven't read yet.
-- **A note about one stem** says which: your listener heard that one alone when they wrote it. Clicking the note selects its track too.
+- **A note about one stem** says which: your listener heard that one alone when they wrote it. Clicking the note also selects its track, and the clip editor in the lower panel shows that track's clip at the bar.
 - **Reply** answers it. Press **Enter** to send, or **Shift+Enter** for a new line. Everyone with the link sees your reply under the note, marked as the creator's, and can write back. If you type your name, the next reply starts with it.
 - To change or delete your reply, click the **...** beside it. You can delete anyone's reply there.
 - **Open Version** brings back the song as that listener heard it, at the note's bar. The button is then **Back to Now**, which returns to your song as it is. **A/B** (**N**) switches between the two. If the version can't be opened, hold the pointer over the button to see why.

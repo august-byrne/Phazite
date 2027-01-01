@@ -58,6 +58,10 @@ BeatRange getClipRange (const ClipValue&);
 // one an edit is to give it.
 BeatRange getLiveClipRange (const Song&, const ClipValue&);
 
+// A track's clip of a kind at a beat, or else the one nearest to it; nothing where it has none of the kind. Where one ends and
+// the next starts, or fades into it, the one that plays from there.
+std::optional<ClipID> getClipNearest (const Song&, TrackID, ClipValue::Kind, BeatPosition);
+
 // Where a clip is on its track, without the rest of its value: its ID, its kind, its start, and a MIDI clip's length and
 // offset (an audio clip's length is 0, as its value's is), for what walks many clips often. A track's clips', in its order,
 // and every clip's of the song, track by track; and where one is in the song, an audio clip's read from it by its ID.

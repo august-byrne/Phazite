@@ -726,6 +726,17 @@ TEST_CASE ("The clip editor's tab shows the piano roll or the audio clip editor,
     clipEditor.openClip (screen.midi);
     CHECK_FALSE (clipEditor.showsAudioClip());
     CHECK (pianoRoll.getClips() == std::vector<phazite::ClipID> { screen.midi });
+
+    // A track's, at the playhead: of either kind, and as it was for a track without any.
+    clipEditor.openClipAtPlayhead (screen.b);
+    CHECK (clipEditor.showsAudioClip());
+    CHECK (audioEditor.getClip() == screen.vocal);
+    clipEditor.openClipAtPlayhead (screen.a);
+    CHECK_FALSE (clipEditor.showsAudioClip());
+    CHECK (pianoRoll.getClips() == std::vector<phazite::ClipID> { screen.midi });
+    clipEditor.openClipAtPlayhead (phazite::ensureTracks (*screen.song, 3).back());
+    CHECK_FALSE (clipEditor.showsAudioClip());
+    CHECK (pianoRoll.getClips() == std::vector<phazite::ClipID> { screen.midi });
 }
 
 TEST_CASE ("The audio clip editor asks for its content again as its clip stops showing, for its scroll bar")

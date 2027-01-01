@@ -659,19 +659,33 @@ TEST_CASE ("A note about one stem says which, and opening it selects that stem's
     mouse.moveTo (screen.lane.getMarkArea (0).getCentre());
     CHECK (screen.lane.getTooltip().startsWith ("Bar 1" + dot + "No name" + dot));
 
+    // Told each time, with the playhead there, also where the track is selected already: what shows it shows it there.
+    std::vector<phazite::TrackID> told;
+    screen.playlist.onStemTrackPicked = [&] (phazite::TrackID track)
+    {
+        told.push_back (track);
+        CHECK (selection.getTracks() == std::vector { track });
+        CHECK (screen.getPlayhead() == doctest::Approx (8.0));
+    };
+
     REQUIRE_FALSE (isInView (bass));
     const auto steps = screen.song->getHistory().getUndoNames();
     screen.click (3);
     CHECK (screen.getOpen() == "Note 3");
     CHECK (selection.getTracks() == std::vector { bass });
     CHECK (isInView (bass));
+    CHECK (told == std::vector { bass });
+    screen.playlist.goToListenerNote (screen.shared.run->getName ("Note 3"));
+    CHECK (told == std::vector { bass, bass });
     CHECK (screen.song->getHistory().getUndoNames() == steps); // nothing of the song's
 
     // One about all of the song leaves the selection as it is.
+    told.clear();
     screen.context.getSongSelection().selectOnly (tracks[1]);
     screen.run ("transport.previousListenerNote");
     CHECK (screen.getOpen() == "Bass?");
     CHECK (selection.getTracks() == std::vector { tracks[1] });
+    CHECK (told.empty());
 
     SUBCASE ("Whatever the track is called now")
     {
@@ -707,6 +721,7 @@ TEST_CASE ("A note about one stem says which, and opening it selects that stem's
         screen.run ("transport.nextListenerNote");
         CHECK (screen.getOpen() == "Note 3");
         CHECK (selection.getTracks() == std::vector { tracks[1] });
+        CHECK (told.empty());
         phazite::stopRecording (*screen.song);
     }
 }

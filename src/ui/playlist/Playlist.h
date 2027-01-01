@@ -71,6 +71,9 @@ public:
     // Told where the version that a note's writer heard was to be opened and couldn't be: why (the same, onHeardVersionNotOpened).
     std::function<void (const juce::String& why)> onHeardVersionNotOpened;
 
+    // Told the track of the stem that a note is about as the note is gone to (the same, onStemTrackPicked).
+    std::function<void (TrackID)> onStemTrackPicked;
+
     // Adds an audio or MIDI file at the play start (where Space plays from), as the browser's Enter does: onto the
     // selected track if it suits the file, or a new track after it. Returns false if nothing could be added. Its import reads
     // in the background (model/arrangement/internal/AudioWork.h): onBrowserSoundPlaced hears of each file from the browser,

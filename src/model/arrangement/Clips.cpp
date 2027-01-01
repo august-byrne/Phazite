@@ -1008,6 +1008,37 @@ BeatRange getLiveClipRange (const Song& song, const ClipValue& clip)
     return clip.isAudio() ? getAudioClipRange (song, clip) : getClipRange (clip);
 }
 
+std::optional<ClipID> getClipNearest (const Song& song, TrackID track, ClipValue::Kind kind, BeatPosition beat)
+{
+    // Clips that overlap by less than a thousandth of a beat only touch, as in getClipSubRows(): an audio clip ends where its
+    // file's whole samples do, and a recorded one on a whole sample, which may be a hair past the beat the next one starts on.
+    const auto there = beat + BeatDuration::fromBeats (1.0e-3);
+    std::optional<ClipID> nearest;
+    BeatPosition nearestStart;
+    auto nearestDistance = std::numeric_limits<double>::max();
+
+    for (const auto& clip : getClipValues (song, track))
+    {
+        if (clip.kind != kind)
+            continue;
+
+        // One there is nearer than one that ends there; and of two there, the one that starts last, which the other fades into.
+        const auto range = getLiveClipRange (song, clip);
+        const auto distance = range.contains (there)
+                                  ? -1.0
+                                  : std::min (std::abs ((range.getStart() - beat).inBeats()), std::abs ((range.getEnd() - beat).inBeats()));
+
+        if (distance < nearestDistance || (juce::exactlyEqual (distance, nearestDistance) && range.getStart() > nearestStart))
+        {
+            nearest = clip.id;
+            nearestStart = range.getStart();
+            nearestDistance = distance;
+        }
+    }
+
+    return nearest;
+}
+
 BeatRange getClipRange (const Song& song, const ClipPlacement& clip)
 {
     return clip.isAudio() ? getClipRange (song, clip.id) : BeatRange (clip.start, clip.start + clip.length);
