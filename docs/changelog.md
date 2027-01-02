@@ -11,6 +11,14 @@ entries that are new in that version, and the text under it, up to the next head
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Exports of a part or of the notes, and voice memos opened, 2027-01-01
+
+Worked on away from the owner's PC, and asked for by the owner.
+
+- **The two tests that failed in some nightly runs** (known bugs 311 and 312), both wrong in the test alone: the fuzzer's
+  expected a pack for an instrument of Phazite's own, and the count of Select All's work took in the look at the clip
+  renders' folder, where that ended late.
+
 ## Features with AI, from 2027-01-01
 
 Asked for by the owner: four of the features drafted on 2026-12-24.

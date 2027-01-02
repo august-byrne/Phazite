@@ -155,6 +155,10 @@ public:
     // How many renders it has started, all told: for the tests that one isn't tried again.
     int getRendersStarted() const noexcept { return rendersStarted; }
 
+    // Whether the song's cache folder is being looked at, which ends with a look at every clip (handleAsyncUpdate()): for the
+    // tests, which wait for it as their song is made, so that none that counts looks at the clips counts that one too.
+    bool isLookingAtFolder() const noexcept { return looking; }
+
     // How far the renders being made have come, since none was (for the status bar's bar): how many are being made or wait
     // their turn (clips that play the same render count once), and how much of all their frames is done, from 0 to 1, of
     // those whose length their jobs have read; never less than it said last while any are being made.

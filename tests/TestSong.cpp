@@ -5,6 +5,7 @@
 #include "app/AppCommands.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/internal/ClipRenders.h"
 #include "model/automation/AutomationModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/modulation/ModulationModel.h"
@@ -60,6 +61,10 @@ TestSong::TestSong (Start start)
 
     // Its history read, and its initial commit made, as a project's are as it starts.
     REQUIRE (waitForVersionHistory (context));
+
+    // And the folder of its clips' renders looked at, on a thread of low priority, which a busy machine lets wait: what ends
+    // that look goes through every clip, and came in the middle of what a test counted (CI's Windows ASan build, 2026-12-29).
+    REQUIRE (dispatchMessagesUntil ([this] { return ! getClipRenders (context)->isLookingAtFolder(); }));
 
     const auto tracks = getAllPlaylistTracks (context);
     REQUIRE (! tracks.empty());
