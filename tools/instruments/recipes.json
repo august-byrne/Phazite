@@ -125,6 +125,47 @@
       ]
     },
     {
+      "name": "Jazz Guitar",
+      "source": "Measured from Phazite Guitars 1 (the archtop of Shinyguitar, by Drogomir Smolken), which is in the public domain (CC0 1.0).",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "zip": "https://github.com/august-byrne/phazite-sounds/releases/download/guitars-v1/Phazite-Guitars-1.zip",
+          "pattern": "Samples/Jazz/(?P<dynamic>P|MF|F) (?P<note>[A-G]#?\\d) 1\\.flac$"
+        }
+      ],
+      "low": 37,
+      "high": 86,
+      "every": 3,
+      "partials": 48,
+      "seconds": 4,
+      "release": 0.12,
+      "spread": 0.0,
+      "layers": [
+        {
+          "dynamic": "P",
+          "velocities": [
+            1,
+            59
+          ]
+        },
+        {
+          "dynamic": "MF",
+          "velocities": [
+            60,
+            105
+          ]
+        },
+        {
+          "dynamic": "F",
+          "velocities": [
+            106,
+            127
+          ]
+        }
+      ]
+    },
+    {
       "name": "Piano",
       "source": "Measured from the University of Iowa's Musical Instrument Samples (a grand piano), which may be used in any project, without restrictions.",
       "kind": "plucked",
