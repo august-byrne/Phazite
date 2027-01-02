@@ -140,9 +140,10 @@ to five octaves, as the Depth and the LFO say, and never less than 2 samples, gl
 read between samples by 4-point Lagrange interpolation.
 
 The Feedback sets how much the loop loses each time round, from everything at 0 % to 2 % at full. The gains into and
-out of the loop follow it, so that the comb's notches are as deep at any feedback and its peaks rise by as many
-decibels as what lies between them falls, up to 8.5 dB: the level stays about the same wherever the knob is. When the
-Feedback crosses 0, its sign glides through nothing over 10 ms, so a turn across it doesn't click.
+out of the loop follow it, so that the comb's notches are as deep at any feedback, and a sound it sweeps through is as
+loud: half of noise's power passes wherever the knob is, as the peaks rise, by up to 17 dB, and narrow. (The Comb types
+balance a note tuned to their peaks against noise; no note stays on a flanger's.) When the Feedback crosses 0, its sign
+glides through nothing over 10 ms, so a turn across it doesn't click.
 
 ### Phaser
 
@@ -247,9 +248,8 @@ Ten minutes, on chords of a pad or keys, a bass and a guitar or synth line. Hand
 
 - Each mode plays what its device played before S6.10 (`tests/MotionTests.cpp`); a change of mode holds the level
   within 0.6 dB; its LFO follows the song's place, so a loop sweeps alike each time and a render matches live; the
-  flanger's peaks rise as far as what lies between them falls (up to 8.5 dB), so its level holds at any feedback; the
-  phaser's loop is solved within each
-  sample (this page).
+  flanger plays noise under 3 kHz 3 dB under what went in at any feedback, within 1 dB (`tests/MotionEffectTests.cpp`); the phaser's
+  loop is solved within each sample (this page).
 - Against a flagship modulation plug-in: no through-zero flanging, no bucket-brigade or tape character (noise,
   companding, clock), one LFO of two shapes with no envelope follower, no per-voice pan, the phaser's stages at one
   frequency with no barber-pole mode, no self-oscillation (no backlog row).

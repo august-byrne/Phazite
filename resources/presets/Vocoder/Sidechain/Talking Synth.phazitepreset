@@ -1,0 +1,24 @@
+{
+  "kind": "device",
+  "device": {
+    "name": "Vocoder",
+    "instrument": false,
+    "type": "phaziteVocoder",
+    "parameters": {
+      "carrier": "Track",
+      "pitch": 0.0,
+      "bands": "24",
+      "lowFrequency": 100.0,
+      "highFrequency": 10000.0,
+      "bandWidth": 1.0,
+      "formant": 0.0,
+      "attack": 1.0,
+      "release": 15.0,
+      "unvoiced": 0.4,
+      "brightness": 0.25,
+      "stereo": 0.0,
+      "output": 0.0,
+      "mix": 1.0
+    }
+  }
+}

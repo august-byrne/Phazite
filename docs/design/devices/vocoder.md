@@ -15,7 +15,7 @@ Range and the Response.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Carrier | Buzz, Noise, Voice, Track | Buzz | What speaks. Buzz is a bright saw; Noise a whisper; Voice the voice itself, smeared; Track the sound of the track picked as the device's sidechain. |
+| Carrier | Buzz, Noise, Voice, Track | Buzz | What speaks. Buzz is a bright saw; Noise a whisper; Voice the voice itself, which the Formant makes larger or smaller; Track the sound of the track picked as the device's sidechain. |
 | Pitch | -24 to +24 semitones | 0 | The buzz's pitch, from C3. Automating it plays a tune. |
 
 ### Voice
@@ -59,10 +59,19 @@ voice; Noise is white noise from a fixed seed, so a render is the same each time
 the sound of the sidechain's track, both sides together, and silence while none is picked.
 
 The carrier is evened out band by band: each band is divided by the loudest of the carrier's levels there and in its
-two neighbours, so that a lone harmonic isn't raised in the bands around it. That level is never taken as less than a
-floor: 12 dB under what the band would hold of pink noise as loud as the carrier has been lately. So a band the carrier
-hardly reaches, and the carrier's tail, stay down, the vocoder is about as loud as the voice whatever the carrier, and
-it is silent when the carrier is.
+two neighbours, so that a lone harmonic isn't raised in the bands around it. That level is an average over 20 ms, never
+taken as less than a floor: 12 dB under what the band would hold of pink noise as loud as the carrier has been lately. So
+a band the carrier hardly reaches, and the carrier's tail, stay down, the vocoder is about as loud as the voice whatever
+the carrier, and it is silent when the carrier is.
+
+A voice that carries itself is evened out by its own shape, so that the Formant moves that shape and leaves its pitch and
+its level. Its two levels, where a band listens and where it plays, are followed alike: a voice is a train of pulses, whose
+peaks a quick follower reads and whose average a slow one does. Each is the loudest within 110 Hz, half the space between a
+high voice's harmonics, so that the space between two isn't taken for a quiet place in the voice. The floor is 40 dB under,
+as low as a voice's highs are. With the Formant at 0 the voice plays as it came in, within 2 dB in each octave. Moved by 5
+semitones, a sung "a" lies 3.4 to 5.3 dB RMS from the shape asked for, where the voice left alone lies 9 from it
+(`tests/VocoderTests.cpp`). Forty bands from 100 Hz to 10 kHz at a Band Width of 70 % come the nearest, and a voice over
+300 Hz moves less truly.
 
 Unvoiced measures what share of the voice is above 4 kHz and adds white noise to the carrier for it: none at a share
 of 30 %, all of it at 60 %, as loud as the carrier has been lately times the Unvoiced, so a silent carrier stays

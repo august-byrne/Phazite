@@ -9,7 +9,7 @@
       "shape": "Fold",
       "colour": 0.0,
       "tone": -0.25,
-      "output": 0.0,
+      "output": -1.0,
       "autoGain": 1,
       "band": 0,
       "bandLow": 3000.0,

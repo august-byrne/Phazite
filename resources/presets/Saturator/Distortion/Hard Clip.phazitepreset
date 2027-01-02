@@ -9,7 +9,7 @@
       "shape": "Hard",
       "colour": 0.0,
       "tone": 0.0,
-      "output": 3.0,
+      "output": 1.5,
       "autoGain": 1,
       "band": 0,
       "bandLow": 3000.0,

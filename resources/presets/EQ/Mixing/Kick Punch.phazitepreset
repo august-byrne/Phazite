@@ -77,7 +77,7 @@
       "band8Placement": "Stereo",
       "band8Dynamic": 0.0,
       "band8Threshold": -24.0,
-      "output": 0.0,
+      "output": -1.5,
       "phase": "Minimum",
       "mix": 1.0
     }

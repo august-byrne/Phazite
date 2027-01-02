@@ -20,6 +20,7 @@ Some places to start:
 | To | Do |
 |---|---|
 | Even out a vocal | Load the preset **Vocal Leveler**. Raise **Input** to compress more |
+| Bring a vocal to the front | Load the preset **Upfront Vocal** |
 | Pump a bass under a kick | Choose the kick's track under **Sidechain** ([Duck](#duck)) |
 | Cut the noise between drum hits | Load the preset **Drum Gate** |
 | Give a snare more attack | Click **Transient** and raise **Punch** |

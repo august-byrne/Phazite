@@ -82,8 +82,11 @@ namespace
 
     // The comb, as the comb filter's makeComb() (devices/dsp/CombFilter.h) makes it, with the copy lagging so many
     // milliseconds and the feedback's sign as given (it glides): positive, the comb rings at multiples of 1 / the delay
-    // (metallic); negative, it hollows out there. Its notches are as deep at any feedback, and its peaks rise by as many
-    // decibels as what lies between them falls.
+    // (metallic); negative, it hollows out there. Its notches are as deep at any feedback. Its output is its own: of white
+    // noise's power the comb lets through 2 output^2 loss, which an output of loss^-1/2 / 2 keeps at a half, as without
+    // feedback, so that a sound it sweeps through is as loud at any feedback, the peaks rising by up to 17 dB. (The comb
+    // filter's, loss^-1/4 / 2, makes its peaks rise by as much as noise falls, for a note tuned to them; no note stays on
+    // a flanger's, and a sound would only fall, by 6 dB at 70 %.)
     dsp::CombCoefficients makeComb (std::span<const float> values, double milliseconds, float sign, double sampleRate)
     {
         const auto loss = std::pow (leastLoss, std::clamp (std::abs ((double) values[Flanger::feedback]), 0.0, 1.0));
@@ -91,7 +94,7 @@ namespace
         c.delay = (float) std::max (2.0, milliseconds * 0.001 * sampleRate);
         c.feedback = (float) ((double) sign * (1.0 - loss));
         c.input = (float) loss;
-        c.output = (float) (0.5 * std::pow (loss, -0.25));
+        c.output = (float) (0.5 / std::sqrt (loss));
         c.sign = sign;
         return c;
     }

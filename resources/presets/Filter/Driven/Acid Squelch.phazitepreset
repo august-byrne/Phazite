@@ -10,7 +10,7 @@
       "resonance": 0.85,
       "filterSlope": "24 dB",
       "character": "Driven",
-      "drive": 12.0,
+      "drive": 6.0,
       "quality": "2x",
       "mix": 1.0
     }

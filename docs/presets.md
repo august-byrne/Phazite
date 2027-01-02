@@ -13,19 +13,19 @@ The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.ph
 
 | Effect | Presets | Kinds |
 |---|---|---|
-| Age | 14 | Lo-Fi, Mastering, Records, Tapes |
-| Compressor | 15 | Bass, Drums, Gate, Mix Bus, Sidechain, Transient, Vocals |
-| Delay | 14 | Ambient, Clean, Creative, Rhythmic, Vintage |
-| EQ | 19 | Creative, Dynamic, Linear Phase, Mastering, Mid-Side, Mixing |
-| Filter | 13 | Classic, Creative, Driven |
+| Age | 14 | Lo-Fi, Records, Tapes |
+| Compressor | 22 | Bass, Drums, Gate, Guitar, Keys, Mix Bus, Sidechain, Transient, Vocals |
+| Delay | 15 | Ambient, Clean, Creative, Rhythmic, Vintage |
+| EQ | 24 | Creative, Dynamic, Linear Phase, Mastering, Mid-Side, Mixing |
+| Filter | 14 | Classic, Creative, Driven |
 | Limiter | 5 | Mastering, Mixing |
 | Motion | 24 | Chorus, Ensemble, Flanger, Phaser |
-| Multiband | 8 | Creative, Mastering, Mixing |
-| Reverb | 17 | Halls, Plates, Rooms, Shapes |
-| Saturator | 15 | Distortion, Exciter, Warmth |
+| Multiband | 10 | Creative, Mastering, Mixing, Sidechain |
+| Reverb | 19 | Halls, Plates, Rooms, Shapes |
+| Saturator | 16 | Distortion, Exciter, Warmth |
 | Stereo | 7 | Checks, Width |
-| Time | 8 | Half Speed, Stutter, Tape Stop |
-| Vocoder | 5 | Formant, Sidechain, Voices |
+| Time | 9 | Half Speed, Stutter, Tape Stop |
+| Vocoder | 6 | Formant, Sidechain, Voices |
 
 The kinds follow what Ableton Live, Logic, Bitwig and Arturia sort their factory sounds into: brass, strings, mallets, winds and percussion have kinds of their own rather than sitting under Lead, Pad or Pluck. Each preset's name is its own across the instruments (the FM synth's Tine E-Piano and the synth's Soft E-Piano, not two "E-Piano"), so that a search finds one thing by a name.
 
@@ -33,9 +33,9 @@ The kinds follow what Ableton Live, Logic, Bitwig and Arturia sort their factory
 - **A preset stands on its own,** as what its name says, and is never made for a song (the owner, 2026-11-09: "i want all of the presets to stand on their own two feet ... rather than catering to example songs that might be swapped out whenever i feel like it"). The example songs play presets as they come and mix them: their levels, sends, sidechains and the master's chain, not a preset tuned to the song or a patch the song builds in code.
 - **A bass sounds at the note played**, as on Phazite's other instruments and in the piano roll; a sub an octave down is part of the sound where the preset has one.
 - **Velocity changes brightness, not only level,** where a played instrument does: plucks, keys, brass and basses close their filter for softer notes (the synth's Velocity to Cutoff or to a table's position, its base lowered so that a note at velocity 100 sounds as without it; the FM synth's and the sampler's Filter Velocity), about a quarter of an octave darker at velocity 50 than at 100 (the preset report's "Vel oct"). Not where the original doesn't: organs and the harpsichord, whose keys don't change their tone, sine basses, which have no tone to change, Square Pluck and Darksynth Bass, whose originals' velocity changes only their level, and the FM presets, whose modulators follow velocity as their originals' do (the Genesis's chip has no velocity); of these, Squelch Bass, Muted Pluck and Reed Lead close their filter for softer notes as well, about a quarter of an octave darker at velocity 50.
-- **The mod wheel brings in vibrato** on the leads, brass and strings that don't use their LFO otherwise: on the synth, a slot from LFO 1 to the pitch at no amount, which a Mod Wheel slot on that amount raises; on the FM synth, its LFO on at no depth, to the pitch, and the wheel adds to its depth, as on the synths these come from. On most of the synth's basses, plucks and chords it opens the filter, by one to three octaves.
+- **The mod wheel brings in vibrato** on most of the leads, brass and strings that don't use their LFO otherwise: on the synth, a slot from LFO 1 to the pitch at no amount, which a Mod Wheel slot on that amount raises; on the FM synth, its LFO on at no depth, to the pitch, and the wheel adds to its depth, as on the synths these come from. On most of the synth's basses, plucks and chords it opens the filter, by one to three octaves.
 - **Every note on a voice of its own** (2026-11-10), in poly mode: a key played again lets the last note's tail ring under it, so a pluck, a bass or a pad played as repeated notes rings into itself for as long as its release lasts. A preset that should cut its own tail, a sub or an 808 played as a line, is Mono.
-- **The synth's presets play at Quality 1x** but for 13 at 2x, whose sync, pulse width, FM or ringing filter would fold back at 1x: Acid Bass, Growl Bass, Screech Bass, Slap House Bass, Sync Bass, Feedback Lead, Hard Trance Lead, Hoover, Singing Filter, Snarl Lead, Squeal Lead, Sync Lead and Electric Sitar. None needs 4x.
+- **The synth's presets play at Quality 1x** but for 13 at 2x, whose sync, pulse width, FM or driven filter would fold back at 1x: Acid Bass, Growl Bass, Screech Bass, Slap House Bass, Sync Bass, Feedback Lead, Hard Trance Lead, Hoover, Singing Filter, Snarl Lead, Squeal Lead, Sync Lead and Electric Sitar. None needs 4x.
 - **Presets are dry:** no reverb or delay inside them, which users of other libraries prefer (they turn off on-board effects first). Phazite's own effects follow the instrument.
 
 ## Naming classic instruments
@@ -46,7 +46,7 @@ The presets recreate classic instruments' sounds, but are named by their sound, 
 - **Every other classic gets a name for its sound**, as Ableton, Logic and Bitwig name theirs: Acid Bass after the TB-303, Poly Brass after the OB-X, Lately Bass after a patch's own name on the TX81Z. [The tables below](#the-classic-sounds) name each original. Near-variants of a mark ("Moogy", "Wurli") aren't used either: Moog had Cherry Audio rename its "Minimode".
 - **This page names the originals** in plain sentences, to say what a preset is after. The About box and `NOTICES.txt` say that other names of products are their owners' trademarks, named only to say what Phazite works with or what a sound is like, that Phazite isn't affiliated with their owners, and that its presets hold no recordings of their instruments (`resources/licenses/notices.json`).
 
-## The drums and the effects
+## The drums
 
 **Real drums** (the drum sampler's kits, made of measurements of a jazz drummer's kit and of hand percussion: [the drum sampler's page](design/devices/drum-sampler.md#drums-made-of-measurements), `src/devices/drums/FactoryDrums.cpp`). On 2026-12-25 they took the place of kits that were all synthesized, which a sound classifier heard as drum machines whatever they were called. The Punchy, Tight and Wide kits, three more of those, are gone.
 - **Acoustic Kit:** the drums as their microphones heard them (close, overhead and room, mixed and equalized as an engineer would), each at up to four strengths: a kick, a side stick, a snare, a flam where a machine's kit has its clap, a rimshot, two toms tuned to six, a hat closed, by its pedal and half open, a crash and a ride. The hats sit a little to the right, the ride to the left and the toms across, as the audience hears them.
@@ -63,53 +63,298 @@ The presets recreate classic instruments' sounds, but are named by their sound, 
 - **Synthwave Kit** (`src/devices/drums/FactoryDrums.cpp`, from `DrumSynthesis.h`): the 80s' cheap digital drum machines as synthwave plays them, after what its producers, its tutorials and its sample packs say defines it (the research of 2026-11-09: Attack Magazine's and ModeAudio's synthwave drum guides, The Midnight's and Timecop1983's set-ups, the AMS RMX16's manual, the SDS-V's circuit; the Ableton, Sample Magic and TR-707 Synthwave packs). A LinnDrum's or an Oberheim DMX's punchy kick over a sub (a sine falling from 190 to 52 Hz, a wooden knock and a click, clipped a little), snare (175 and 320 Hz under its snares' noise from 1.5 to 9 kHz), clap (the 808's four bursts 9 ms apart, at 1.1 kHz) and rim shot (480 Hz and 1.6 kHz), each as 8-bit mu-law samples at 28 kHz, as those machines held theirs. The gated reverb of the 80s on the snares, the clap and the toms, the genre's signature: a dense, bright room that comes in over 12 ms, holds 150 to 280 ms while falling 3 dB, and is shut in 50 ms whatever the drum's own decay, as the RMX16's Nonlin programs and Hugh Padgham's gated room did (`addGatedReverb()`), 6 to 12 dB under the hit. The Simmons SDS-V's second snare and toms (`makeSimmons()`): a triangle bending down, the toms from about an octave above to 70 to 175 Hz, with noise through a four-pole low-pass sweeping down without resonance, as the SDS-V's toms have none, and a click. And the 909's and the 707's 6-bit hats and cymbals at 25 kHz, their envelope after their grit as their VCAs put it, the open hat choked by the closed and the pedal. Left out, as what reads generic 80s rather than synthwave: congas, cabasa and a booming 808 or DMX kick, and resonant "pew" toms.
 - **Dark Synthwave Kit:** the natural, dark drums of darksynth and outrun, each sound fitted on Phazite's own renders to a measured drum of the kind (the drums of the example song Exodus, by XCALIBUR, CC BY), clean and full band. A short, boomed kick: a sine falling from 410 to 80 Hz in its first milliseconds, swelling in over 9 ms, held 50 ms and cut, its body through a low bell and shelf of its own, the boom an engineer's EQ gives a kick. A low snare at 148 and 170 Hz with further shell modes; a clap of five strikes through a narrow band at 1.19 kHz, a little wide; a struck-metal perc on 37, where General MIDI has its rim shot. Each rings in a room that isn't gated (`addRoom()`): dry in the middle as it is hit, then wide and darker as it falls. A flat, bright open hat held 270 ms and cut; closed hat, pedal hat and crash fitted to their measured originals; synth toms by one rule fitted to three; a second snare and a ride made in the kit's character. Balanced at the quiet ends of the rule: the snares and the clap 5 LU under the kick, the perc 8, the toms 6.5, the open hat 8, the closed hats 9.5 and the cymbals 10.5; under its kick, Sidechain Pump ducks a sound 10.5 dB.
 
-**The sidechain presets** (the compressor's Duck mode, keyed by another track: [design section 9](design.md#9-devices-containers-and-presets); since 2026-11-11, when ducking left the curve for a mode of its own), each measured by the preset report under every kit's kick on every beat at 120 BPM. Sidechain Duck turns a sound down gently under whatever its key plays, a voice or every drum (its key the whole sound): from -24 dB, 7.5 dB down in 5 ms, held as long as the key stays over that, and back in a straight line over 300 ms. Under a kick it goes 7.5 dB down and is back within 3 dB in 280 to 470 ms after a short one (the Acoustic, Dark Synthwave, Lo-Fi, Rhythm Box, Synthwave and Trap kits'); under a long, booming one (the 808's, 909's and House kits') it stays down through the beat, as a ducker follows its key and those ring over -24 dB that long. Sidechain Pump makes dance music's pump, keyed by the kick's attack rather than its body (its key's low cut at 500 Hz, which the click of every kit's kick passes and its body doesn't), so that the duck is as long under any kick, however long it rings: from -28 dB, 10.5 dB down in 1 ms, held 40 ms from the hit and back in a straight line over 230 ms, as the guides set it (an attack of about 1 ms, a release of 80 to 250 ms, about 10 dB for a heavy duck): 10.5 dB down under every kit's kick (9 dB under the 808's, whose attack is soft) and back within 3 dB in 190 to 210 ms. Hearing the attack, it wants the kick alone as its key, a kick's track or a pad on a track of its own, as a "ghost" kick, muted, still is (a muted track still feeds a sidechain): a whole kit on one track would duck it at every snare and hat too. Sidechain Full Pump and Sidechain Deep Pump are the pumps of the original Exodus's two buses, measured on its recording, which the Exodus example song uses: keyed by the kick's attack in the same way, from -28 dB, down in 10 ms, held from the hit and back in a straight line, Full Pump 33.9 dB down, held 40 ms and back over 207 ms, Deep Pump 28.1 dB down, held 46 ms and back over 180 ms. A test plays each under Exodus's kick (the Dark Synthwave Kit's at velocity 100, at 114 BPM) and measures a tone's level in 2 ms windows against the original's: Full Pump's deepest -33.9 dB at 23 ms and back within 12, 6, 3 and 1 dB at 175, 209, 226 and 244 ms, Deep Pump's -28.1 dB at 22 ms and back at 149, 189, 206 and 220 ms; they come within 0.33 and 0.12 dB RMS of those. The original reached its deepest over 20 ms after the kick; theirs go down over 10 ms, so that the softer attacks of other kits' kicks still take them all the way down, and since 2026-11-12 they are all the way down as the kick plays, as the compressor looks ahead by its attack while it ducks, so that a note that starts with the kick doesn't click (its first milliseconds slipped through before). Under every kit's kick they go as deep (29 and 24 dB under the 808's) and are back within 3 dB at 230 and 210 ms.
+## The effects
 
-**The EQ's dynamic and mid-side presets** (since step S6.4, `src/devices/eq/Equalizer.h`), each one band of an EQ otherwise flat: in Dynamic, bands whose gain moves only while their part of the sound is loud, De-Ess (a bell at 7 kHz, Q 2, Dynamic -8 dB from a Threshold of -32 dB), Tame Harshness (a bell at 3 kHz, Q 1.4, Dynamic -6 dB from -30 dB) and Boom Control (a low shelf at 120 Hz, Dynamic -6 dB from -13 dB, which a bass at -18 dBFS RMS stays under, its boomy notes over); in Mid-Side, bands on a part of the stereo image, Wider Top (a high shelf on the Side, +3 dB at 8 kHz), Mono Bass Cleanup (a 24 dB low cut on the Side at 120 Hz, which leaves the bass in the middle) and Centre Presence (a bell on the Mid at 3 kHz, +2 dB). The dynamic ones leave a sound that doesn't reach their Threshold as it is, and Wider Top and Mono Bass Cleanup a sound that is the same on both sides. In Linear Phase (since step S6.4, part B), two EQs whose Phase is Linear, for where a turned phase would comb against a sound that wasn't equalized: Master Air (a 24 dB low cut at 25 Hz and a high shelf of +2 dB at 10 kHz, for a master) and Layer Low Cut (a 24 dB low cut at 90 Hz, for one of several layers or microphones of a source). The others play in Minimum, as they did.
+Each preset was played on the sounds it is for on 2027-01-01 (a kit, a kick, a snare, voices, basses, keys, guitars, pads, a mix, as loud as Phazite's own instruments play them) and measured against the sound that went in: its loudness, its bands, its peaks, its level over time, and how far it is from that sound and from its device's other presets.
 
-**The gate and transient presets** (the compressor's curve drawn as a gate, and its Transient mode; roadmap step S6.3).
-A gate closes as the compressor's gain goes down, at its Attack, and opens as it comes back, at its Release; its Hold
-keeps it open that long after the sound falls under the curve's step, so that it doesn't chatter on a drum's ringing
-tail. Attack and Release reach down to a tenth of a millisecond. Drum Gate gates under -40 dB, opens in half a millisecond, 5 ms
-ahead (its Look-Ahead), so that a hit's start passes whole (its first 2 ms within a decibel of how they came, bleed at
--45 dBFS before it more than 30 dB down: a test plays it), holds 60 ms and closes in half a millisecond, for a tom or a
-kick picked up by other drums' microphones. Noise Gate gates under -50 dB, opens in a millisecond and closes slowly,
-over 150 ms (held 20 ms), for hiss and hum between a voice's or a guitar's phrases. Gated Snare is the eighties' gated
-reverb's shape: under -30 dB, opening in half a millisecond 5 ms ahead, held 250 ms, then shut in a tenth of a
-millisecond.
-More Punch turns each hit's attack up 7.5 dB (Punch 50 %); Tighter Tail turns what follows each hit down 11 dB
-(Sustain -60 %, Speed 15 ms), for a roomy drum or a ringing tom. None turns the level of a steady sound, so none is
-leveled.
+**Levels.** A preset comes out about as loud as the sound went in, mostly within 2 LU on what it is for, so that switching it shows what it does and not that it is louder. Four kinds don't: what is there to make a sound louder (the limiters, the masters, the EQ's lifts); what takes a part of it away (gates, ducks, filters, tape stops); an echo, a reverb, a chorus or a phaser, 1 to 5 LU quieter at its Mix, as the sound makes room for the effect, and a flanger with much Feedback, up to 7; and what an example song plays, which keeps its level.
 
-**The saturator presets**, by how much each colours a sine (the preset report's total harmonic distortion at -18, -12 and -6 dBFS): Subtle Drive 0.3, 1.1 and 4 % (soft clipping at 4 dB of drive; until 2026-11-09 at 0 dB, which left a sound at -18 dBFS almost untouched), Warm Tape 1.4, 2.6 and 5 %, Tube Glow 1.8, 3.5 and 6 %, and Hard Clip and Wave Fold, clean until they clip or fold hard. Two use what roadmap step S6.6 added: Bit Crush, Crush at +12 dB of drive (6 bits), and Bass Warmth, its Band on below 200 Hz driven 9 dB into Tube, which warms a bass's lows and leaves its top as it came. The five from before play exactly as they did: S6.6 added Colour, Band, its Low Cut and High Cut, and Quality at their defaults, which change nothing (a test played each against the saturator as it was, within 129 dB).
+### Age
 
-**The exciter presets** (the Saturator's Exciter kind, since roadmap step S6.6 merged the Exciter into the Saturator's Band): Saturated Highs was fitted to the Calf Exciter on Exodus's ADDsynth arpeggio (scope 2.1 kHz, harmonics 8.07, amount 1.44, blend 0, in the bright state that LMMS 1.2.2 renders and the recording plays) on the Exciter's renders: from 2.1 kHz, Drive 16 dB, Colour 35 %, Amount 180 %. The others are for what producers reach for an exciter for, each gentle on first load: Vocal Air, Snare Crack, Drum Bus Snap, Acoustic Presence, Synth Bite, Top End Restore (new highs for a dull sound) and Gentle Sheen (for a master). Each was converted from the Exciter's settings (Frequency, Drive, Colour, Amount, High Cut, Mix) to the Saturator's: Band on, its Low Cut the Frequency, its High Cut the Exciter's High Cut, Soft, Colour as it was, Auto Gain on, Tone 0, Mix as it was, Output 20 log10 (1 + Amount) dB (the same lift of the band), and the Drive lower, so that the harmonics come out as loud (the band is lifted by 1 + Amount where the Exciter added Amount times its harmonics); then the Drive, and the Low Cut by up to a third of an octave, were tuned until the two devices played a fixed signal (pink noise at -18 dB RMS with sines at 2 and 6 kHz at -12 dB, stereo, 4 s) alike in every third-octave band from 100 Hz to 16 kHz: six within 0.3 to 1.8 dB in every band, Saturated Highs within 2.24 dB and Top End Restore within 2.51 dB, each at its worst in a band beside the Low Cut, where the Low Cut moved a third of an octave up for most of them (the table is on the [Saturator](design/devices/saturator.md)'s page). The Exciter's band fell 48 dB an octave and the Saturator's falls 24, so the bands beside the Low Cut are where they differ most. Vocal Air, Acoustic Presence, Snare Crack and Synth Bite then took the conversion's Drive back (tuned down to match the bands' levels, the first two lifted their band with next to no harmonics), and Acoustic Presence a Tone of -10 %, which takes down the harmonics its curve makes above its band's High Cut.
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Lo-Fi | Broken Player | a breakdown, an intro | a turntable that can't keep its speed, crackling hard, nothing over 6 kHz |
+| Lo-Fi | Dusty Lo-Fi | a beat | dense crackle and a soft top |
+| Lo-Fi | Seasick Warp | pads, keys | a slow swing of 20 cents, about every three seconds |
+| Records | Clean Pressing | a mix | a new record: hardly any wow, a click now and then |
+| Records | Fifties Mono | voices, horns | a mono record of the 1950s |
+| Records | Old 78 | an intro | a shellac record: 250 Hz to 4.5 kHz, a loud surface and a fast wow |
+| Records | Warped Record | arpeggios, keys | a bent record's fast warble, dark and narrow |
+| Records | Worn Record | samples, loops | a record that has been played a lot |
+| Tapes | Chewed Tape | a breakdown | a tape that has been eaten: a deep, uneven wow and holes in the sound |
+| Tapes | Clean Reel | a mix, drums | a studio's tape machine, which hardly shows |
+| Tapes | Tape Saturation | drums | a tape's drive alone, with no wobble and no noise |
+| Tapes | VHS Tape | keys, synths | a videotape's soundtrack: nearly mono, band-limited, its pitch never still |
+| Tapes | Warm Cassette | keys, a mix | a good cassette: a full bottom, a soft top, a little wow |
+| Tapes | Worn Cassette | lo-fi keys and guitars | an old cassette: wow, hiss, and a hole now and then |
 
-**Age's presets** (`src/devices/age/Age.h`; until 2026-11-18 the Vinyl's, which Age's record plays as it did, each preset naming the record as its medium, every part on and the tape's own at nothing): Warped Record is the VyNil effect on Exodus's arpeggio bus (year 1980.22, 33.02 rpm, warp 1, no crackle, no wear), fitted on Phazite's renders of test signals against LMMS 1.2.2's, measured alike: Wow 8.8 cents at 1.82 Hz (VyNil's code turns 60 / rpm times a second), Low Cut 145 Hz, High Cut 5 kHz, Drive 8 %, Width 84 %, Hiss -48 dB, no crackle. Its wow is VyNil's within a tenth of a cent (8.82 and 2.21 cents at its rate and twice it, against 8.79 and 2.15; -13.4 to +4.7 cents against -13.5 to +4.9; 6.44 cents RMS against 6.41), its band within 1.3 dB from 63 Hz to 16 kHz, its hiss -51.2 dBFS RMS against -51.3; on the arpeggio's bus it narrows the sides 1.5 dB as VyNil does and takes 7.9 dB off 8 kHz against 8.0, but 0.67 dB off overall against 1.05. It leaves out VyNil's high-pass on the middle alone, its mono hiss, its third harmonic of the whole sound and its subsonic thumps. The others are for what producers reach for a vinyl effect for, each standing alone: Worn Record, Fifties Mono (a mono LP), Old 78 (wow at 1.3 Hz, a band of 250 Hz to 4.5 kHz, mono, a loud surface), Clean Pressing, Dusty Lo-Fi (dense crackle under a beat), Seasick Warp (20 cents at 0.3 Hz), Broken Player and Subtle Warmth (for a master, no noise). The tapes (Tapes) are each a machine as its name says: Clean Reel, a studio's reel-to-reel (a little drive, a 1.5 dB head bump, hiss at -72 dB, its wow and flutter a fraction of a cent, its band 25 Hz to 18 kHz); Warm Cassette (3 cents of wow, a little flutter, its drive at 40 % and a 2.5 dB head bump, hiss at -60 dB, a rare dropout, a 12 kHz top); Worn Cassette (7 cents of wow, 3.5 of flutter, dropouts at 30 %, hiss at -52 dB, a 9 kHz top); Chewed Tape (a deep, uneven wow of 18 cents at 0.4 Hz, dropouts at 70 %, a 7 kHz top); and Tape Saturation, the Drive part alone (60 %, a 2 dB head bump), every other part off, for a drum bus.
+Warped Record is fitted to the VyNil effect on Exodus's arpeggio bus (33 rpm, warp 1, no crackle, no wear), on Phazite's renders of test signals against LMMS 1.2.2's: its wow 8.82 cents at 1.82 Hz against 8.79, its band within 1.3 dB from 63 Hz to 16 kHz, its hiss -51.2 dBFS RMS against -51.3. It leaves out VyNil's high-pass on the middle alone, its mono hiss, its third harmonic of the whole sound and its subsonic thumps.
 
-**The Filter's Driven presets** (roadmap step S6.6, the [Filter](design/devices/filter.md)'s Character): Acid Squelch, a 24 dB low-pass at 500 Hz, Resonance 85 %, Drive 12 dB, for an acid line whose cutoff is swept; Screaming Sweep, a 12 dB band-pass at 1.2 kHz, Resonance 95 %, Drive 12 dB, to sweep, a loud sound screaming at its cutoff (a saw at 110 Hz peaking at -6 dBFS comes out peaking at -0.8 dBFS, 21 dB louder than through the same band-pass Clean); Warm Ladder, a 24 dB low-pass at 1.2 kHz, Resonance 30 %, Drive 9 dB, thickening a sound as an analog filter driven does; and Self-Oscillating Sine, a 12 dB low-pass at 440 Hz at Resonance 100 %, which sings a sine at its cutoff at -12 dBFS from silence (automate its Cutoff to play it). All at Quality 2x. The nine others keep their sound, Clean at 2x. Effects aren't leveled; each plays the preset tests' beat and tone under full scale.
+### Compressor
 
-**The Stereo presets** (`src/devices/stereo/Stereo.h`): Checks are one switch each, for checking or mending a mix: Mono Check (Mono), Swap Sides, DC Filter, and Mono Bass (the bass under 150 Hz in the middle). Width widens or narrows: Wide Stereo (150 %, its bass kept in the middle), Narrow Image (50 %) and Mono to Stereo (Spread at 60 %, for a mono sound). Each leaves the level as it is.
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Bass | Bass Leveler | a bass | holds its notes at one level: 4:1 from -18 dB |
+| Drums | Crushed Loop | a drum loop | flattened until its room pumps |
+| Drums | Drum Bus Glue | a whole kit | 4:1 from -14 dB, 30 ms late, so that each hit's start stays |
+| Drums | Drum Punch | a kit, a loop | lets 20 ms of each hit through and holds the rest down: 5:1 from -18 dB |
+| Drums | Parallel Smash | a kit | the kit crushed, half and half with itself: its room and its ghost notes come up, its hits stay |
+| Drums | Punchy Kick | a kick | lets its click through and holds its body down |
+| Drums | Snare Snap | a snare | the stick first, then the ring brought up |
+| Gate | Drum Gate | a tom or a kick with other drums on its microphone | shut under -28 dB; it opens 5 ms ahead of a hit, so that the hit's start is whole |
+| Gate | Gated Snare | a snare in a hall | opens over -14 dB, holds for 250 ms and cuts the hall off: the 1980s' gated drums |
+| Gate | Noise Gate | a voice or a guitar | closes slowly on hiss and hum, under -44 dB |
+| Guitar | Strummed Guitar | an acoustic guitar | evens out its strums and leaves the pick in front of them |
+| Keys | Piano Leveler | a piano | brings its loud chords and its soft notes nearer together |
+| Mix Bus | Mix Bus Glue | a mix, a group | 2:1 from -14 dB with a wide knee; it doesn't hear the lows under 90 Hz, so the kick doesn't pump it |
+| Sidechain | Sidechain Duck | a bed under a voice, a bass under a kick | 7.5 dB down while the other track plays, and back over 300 ms |
+| Sidechain | Sidechain Full Pump | a sound that should vanish under the kick | 34 dB down at each kick, and back in 207 ms |
+| Sidechain | Sidechain Pump | chords, pads and basses in dance music | 10.5 dB down at each kick, and back in 230 ms |
+| Transient | Longer Ring | toms, a dry snare | turns what follows each hit up 9 dB |
+| Transient | More Punch | drums | turns each hit's start up 7.5 dB |
+| Transient | Softer Attack | a pick or a stick that is too sharp | turns each hit's start down 7.5 dB |
+| Transient | Tighter Tail | a ringing tom, a roomy kit | turns what follows each hit down 11 dB |
+| Vocals | Upfront Vocal | rap, pop | holds a voice at the front: fast and firm, with a little grit |
+| Vocals | Vocal Leveler | a singing voice | evens it out gently: 3:1 from -20 dB with a wide knee, and slow to let go |
 
-**Time's presets** (`src/devices/time/Time.h`): Half Speed: Half-Time Bars (each bar's first half over the whole bar, an octave down) and Slow Triplets (half-note loops at 2/3, a fifth down). Stutter: Sixteenth Repeat (each beat's first sixteenth, repeated through the beat), Bar Starts (each bar's first beat, repeated, gated to 80 %) and Falling Repeats (sixteenths each half bar, falling an octave by its end, gated to 70 %). Tape Stop: Tape Stop (400 ms, evenly, a 150 ms start), Slow Power Down (a bar, holding its speed then falling, Curve +50 %, a 400 ms start) and Quick Spin Down (120 ms, quickly at first, Curve -60 %, a 60 ms start). Each at a Mix of 100 % and Engage on, never louder than what comes in (its repeats and loops are what came in, crossfaded straight; `tests/TimeTests.cpp`).
+**The gates** are the compressor's curve drawn as a step. A gate closes as the gain goes down, at the Attack, and opens as it comes back, at the Release; the Hold keeps it open that long after the sound falls under the step, so that it doesn't chatter on a ringing drum. Their thresholds are for peaks, which stand 11 dB over a hiss's level and some 20 over a drum's. Drum Gate opens in half a millisecond, 5 ms ahead (its Look-Ahead), and holds 60 ms: a snare with the kick and the hats 26 dB under it on its microphone comes out whole, its ghost notes too, and the kick before it gone; a test holds its first 2 ms within a decibel and bleed at -45 dBFS more than 30 dB down. Noise Gate takes 50 dB off a hiss at -56 dBFS between a voice's phrases and nothing off the words. Gated Snare cuts a hall at a Mix of 25 to 35 % 100 to 200 ms after the snare has died away; a louder hall wants a higher step, or the Reverb's Gated Drums.
 
-**The Tuner has no presets:** it changes no sound, and its one setting, the Reference, is a number typed in (`tests/FactoryPresetTests.cpp` holds it to none).
+**The sidechain presets** (the Duck mode, keyed by another track: [design section 9](design.md#9-devices-containers-and-presets)) are measured by the preset report under every kit's kick on every beat at 120 BPM.
+- **Sidechain Duck** follows the whole of its key, a voice's or a kit's: 7.5 dB down in 5 ms from -24 dB, held as long as the key stays over that, and back in a straight line over 300 ms. Under a short kick (the Acoustic, Dark Synthwave, Lo-Fi, Rhythm Box, Synthwave and Trap kits') it is back within 3 dB in 280 to 470 ms; under a long one (the 808's, 909's and House kits') it stays down through the beat.
+- **Sidechain Pump** hears the kick's attack alone (its key's low cut at 500 Hz, which the click of every kit's kick passes and its body doesn't), so that the duck is as long under any kick: 10.5 dB down in 1 ms, held 40 ms from the hit and back over 230 ms, as the guides to dance music set it. Every kit's kick takes it all the way (the 808's, whose attack is soft, 9 dB), and it is back within 3 dB in 190 to 210 ms. It wants the kick alone as its key, a track or a pad on a track of its own; a muted "ghost" kick still feeds it.
+- **Sidechain Full Pump** is the pump of the original Exodus's bass, measured on its recording: keyed like Sidechain Pump, 33.9 dB down over 10 ms, held 40 ms and back over 207. A test plays it under Exodus's kick and measures a tone against the original's bus: at its deepest at 23 ms, and back within 12, 6, 3 and 1 dB at 175, 209, 226 and 244 ms, within 0.33 dB RMS. The same test plays it as the song sets it on the arpeggio's bus (28.1 dB, held 46 ms, back over 180), within 0.12 dB RMS. All three ducks are all the way down as the kick plays, since the compressor looks ahead by its attack while it ducks, so that a note that starts with the kick doesn't click.
 
-**The Amp has no presets:** its sound is the capture and the cabinet you load, and Phazite comes with neither (`tests/FactoryPresetTests.cpp` holds it to none).
+### Delay
 
-**The delay's presets** (`src/devices/delay/Delay.h`; 2026-11-18, roadmap step S6.6): the six from before (Ambient Trails, Dotted Eighth, Ping-Pong Eighths, Quarter Echo, Dub Echo, Slapback Echo) play as they did, the parameters added at their defaults. Clean Quarter is a quarter-note echo in the Clean character, its top open to 12 kHz; Wide Slap two slaps without feedback, 90 ms on the left and 130 on the right (Link off), which widen a mono sound as a doubled slapback does; Dotted and Straight a dotted eighth on the left and a quarter on the right, so that the two make a rhythm between them; Wobbly Tape a dark quarter-note tape echo whose time wavers (Mod Depth 35 % at 0.8 Hz); Ducked Throw a long half-note ping-pong, ducked 70 % so that its echoes come up in the gaps between phrases, as producers throw a vocal; Dub Swell a dotted quarter in Tape at a Feedback of 97 %, its cuts narrow (400 Hz to 2.2 kHz), whose echoes ring on long and die away darker and thinner; turning its Feedback past 100 % while it plays is the dub move, the echoes swelling until the tape holds them, and back under 100 % they fall again (a preset left past 100 % would ring on after the song stops); and Chorus Echo a 20 ms echo whose time swings 1.8 ms either way at 0.7 Hz, a pitch swing of about 14 cents, a chorus with a little feedback. Stutter Hold (S6.8) is a sixteenth-note echo, Clean, at a Mix of 50 %, for its Freeze: turned on at the end of a phrase, it holds the last sixteenth going round as a stutter for a build-up until it is turned off; its Transition on Fade, so that the Note switched to a 1/32 for a roll doesn't bend the pitch. Each Mix is what the effect wants as an insert, from 20 % to 40 %, and Stutter Hold's 50 %, which its stutter wants heard.
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Ambient | Ambient Trails | pads, guitars | half notes from side to side that fade for a long time |
+| Ambient | Ducked Throw | a voice | half notes from side to side that come up only between its phrases |
+| Clean | Clean Quarter | anything | quarter notes as clear as the sound itself |
+| Clean | Wide Slap | a mono sound | one echo a side, 90 ms left and 130 ms right, which widen it |
+| Creative | Chorus Echo | guitars, keys | a 20 ms echo whose pitch swings by 14 cents: a chorus |
+| Creative | Dub Swell | dub, techno | dotted quarters that hardly fade; turn Feedback past 100 % and they swell |
+| Creative | Stutter Hold | a build-up | sixteenths for the Freeze button, which holds the last one as a stutter |
+| Rhythmic | Dotted Eighth | guitars, plucks | the echo that fills in between straight notes |
+| Rhythmic | Dotted and Straight | plucks, guitars | dotted eighths on the left, quarters on the right: a rhythm between them |
+| Rhythmic | Ping-Pong Eighths | arpeggios, plucks | eighths from side to side |
+| Rhythmic | Quarter Echo | voices, leads | quarter notes off a tape |
+| Rhythmic | Triplet Echo | reggae, hip-hop | quarter-note triplets, which swing against a straight beat |
+| Vintage | Dub Echo | dub, reggae | dotted quarters, dark and thin, for a long time |
+| Vintage | Slapback Echo | rockabilly voices and guitars | one quick echo, after 110 ms |
+| Vintage | Wobbly Tape | lo-fi keys and guitars | dark quarter notes whose pitch wavers |
 
-**What each effect's preset does, measured** (2026-11-18, roadmap step S6.8). Delays: Wide Slap's slaps at 90 and 130 ms, Slapback Echo's at 110, the notes' echoes at their times at 120 BPM (Dotted and Straight 374 and 500 ms, Ping-Pong Eighths 250 ms left and 500 right), Dub Swell's echoes falling only 9.6 dB over four. Reverbs, their decay (T30, broadband, from an impulse) against their names: Concert Hall 2.1 s, Large Hall 2.8, Chamber 1.1, Cathedral 6.0, Ambient Wash 7.6, Endless 17 s in the 30 s measured, the plates 0.95 to 5.0 s, Small Room 0.5 and Drum Ambience 0.4 (the halls 11 to 16 % under their Decay, which their lows keep, the treble falling first). The dynamic EQ: De-Ess takes 6 dB off a sibilant burst at 7 kHz at -12 and -24 dBFS and nothing at -48, Tame Harshness 4.8 dB at 3 kHz, Boom Control 5.2 dB off 60 Hz at -6 dBFS and nothing at -24. The compressor on the 909 Kit's hits: More Punch lifts a kick's first 10 ms 7.4 dB and leaves its tail, its peak against the next 90 ms' RMS from 4.9 to 10.7 dB (a loop's crest from 19.8 to 22.5 dB: punchier, not only louder); Tighter Tail leaves the first 50 ms and takes 4 to 11 dB off what follows; Drum Gate lets a tom's whole tail through to -37 dBFS. The Filter's Self-Oscillating Sine sings 440 Hz at -12 dBFS from a click, Screaming Sweep takes a saw peaking at -6 dBFS to -0.8. Stereo: Mono Check makes left and right one (correlation 1.00), Narrow Image takes noise correlated 0.49 to 0.84, Wide Stereo to 0.39. Motion's and Age's presets measured as their pages say (a pitch swing of 13 cents for Chorus I, 61 for Vibrato; Warped Record's 17.7 cents of wow, Old 78's band). None missed its name; the Delay gained Stutter Hold, for its Freeze (above).
+Each Mix is what the effect wants as an insert, from 20 to 50 %. Dub Swell's Feedback stands at 97 %: past 100 % its echoes swell until the tape holds them, and a preset left there would ring on after the song stops. At 120 BPM the notes' echoes come at their times (Dotted and Straight's at 375 and 500 ms).
 
-**The chorus** (Motion's Chorus mode, `src/devices/motion/Motion.h`; its presets in Motion's Chorus and Ensemble kinds): Chorus I and Chorus II play the Juno-60's two modes (one voice a side, its delay swept from 1.66 to 5.35 ms by a triangle at 0.513 or 0.863 Hz, the sides opposite), and Chorus I + II its two pressed together (from 3.3 to 3.7 ms at 9.75 Hz), their copies darkened above 10 kHz, a guess at what its bucket-brigade lines take; String Ensemble the string machines' ensemble (three voices a side, a third of a cycle apart, each swept by a slow sine and a fast one, 0.6 and 6 Hz); Deep Swirl the many-voiced swirl of Exodus's sub (its Calf MultiChorus: four voices a side, each sweeping its own 3.5 ms of 3.2 to 13.2 ms at 0.7 Hz, 71 degrees apart, the sides opposite, the copies twice as loud as the sound; matched to the original's renders to a hundredth of a millisecond, its post filter's top as a 13 kHz High Cut; it widens a bass's lows too, as the original does); Wide Ensemble six voices for pads and strings; Solid Bass Chorus three for a bass or a lead, its lows under 150 Hz left mono; Steady Widener two shallow voices that widen without moving; Warble a quick, shallow pitch warble (±10 cents at 1.82 Hz, the top rolled off from 4.8 kHz), after the wow of the VyNil effect on Exodus's arpeggio bus; and Subtle Chorus, Doubler, Subtle Width, Lush Ensemble, Vibrato, Tape Wobble and Metallic Chorus for the uses other DAWs' choruses ship presets for.
+### EQ
 
-**Motion's presets** (2026-11-18, roadmap step S6.10): the Chorus's, the Flanger's and the Phaser's, moved into Motion's folder when the three became its modes (Chorus: Chorus/Classic and Chorus/Creative; Ensemble: Chorus/Ensemble; Flanger; Phaser), each converted exactly: its mode, its Feedback divided by how far its mode's engine takes Motion's (0.9 for the chorus, 1 for the flanger, 0.85 for the phaser), a flanger's or a phaser's Mix halved (Motion puts out the effect alone in every mode, so its 50 % is their 100 %), and the other modes' parameters at their defaults. A test played each one against what its device played with the old file before those were removed, sample for sample within 1e-5.
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Creative | Amp Mid Scoop | plucks, guitars | an amplifier's tone controls: 14 dB out at 860 Hz |
+| Creative | Telephone Band | a voice | a telephone: 400 Hz to 3.2 kHz |
+| Dynamic | Boom Control | a bass, a kick | turns the lows down 6 dB, only while they boom |
+| Dynamic | De-Ess | a voice | turns 7 kHz down, only on an "s" |
+| Dynamic | Tame Harshness | voices, leads, cymbals | turns 3 kHz down, only while it is harsh |
+| Linear Phase | Layer Low Cut | one of several layers | a low cut at 90 Hz that stays in phase with the other layers |
+| Linear Phase | Master Air | a master | 2 dB more from 10 kHz, and nothing under 25 Hz |
+| Mastering | Bright Tilt | a dull master | tips it 1.5 dB from the lows to the highs |
+| Mastering | Warm Dark Master | a master that is too bright | fuller at 215 Hz, darker from 680 Hz up |
+| Mid-Side | Centre Presence | a mix | brings the voice in its middle forward |
+| Mid-Side | Mono Bass Cleanup | a mix, a wide bass | everything under 120 Hz in the middle |
+| Mid-Side | Wider Top | a mix, a pad | 3 dB more highs at the sides alone |
+| Mixing | Acoustic Guitar | an acoustic guitar | the body's boom out, the strings forward |
+| Mixing | Bass Weight | a bass | 3 dB more at the bottom, less mud, a little more growl |
+| Mixing | Deep Sub Lift | a sub | 10 dB more at 29 Hz, and lifts at 124 and 262 Hz for smaller speakers |
+| Mixing | Hats Cleanup | hats, cymbals | what the kick and the snare left on their microphone out, a little air |
+| Mixing | Kick Punch | a kick | its thump and its click up, the box between them out |
+| Mixing | Low Cut Cleanup | anything but a bass or a kick | takes the rumble under 100 Hz away |
+| Mixing | Low-End Lift | a thin bass | 5 dB more under 180 Hz |
+| Mixing | Mud Cut | anything muddy | 3 dB less at 300 Hz |
+| Mixing | Piano Clarity | a piano | less mud, and its hammers a little nearer |
+| Mixing | Room for a Voice | the keys, pads and guitars behind a voice | a dip where the words are |
+| Mixing | Snare Body | a snare | fatter at 200 Hz, less box, more stick |
+| Mixing | Vocal Presence | a voice | a low cut, less mud, the words and the breath forward |
 
-**Plates** (the Reverb in Plate mode, Jon Dattorro's plate, JAES 1997): Dark Plate, Long Dark Plate and Airy Plate are the CAPS Plate2x2 settings of Exodus's project: bandwidth 0.502, tail 0.3745 and damping 0.25 on its bass's bus and two of its arpeggio's layers; the tail at its longest, 0.749, on the square layer; and bandwidth 0.733, tail 0.363 and damping 0.21 on the sparkle. CAPS's input bandwidth becomes the High Cut at 6 dB an octave at that one-pole's corner (1.65 and 4 kHz), its damping the Damping at four times its corner, and its decay the Decay measured below 1.5 kHz (2.0, 5.4 and 1.9 s); Diffusion sits at 0.95 to 1, near CAPS's tank gains, and each Mix is the original's balance of wet to dry as an insert (0.28, 0.27 and 0.31). Measured on Phazite's renders against LMMS 1.2.2's: T30, early and late decay within 15 % in every octave from 125 Hz to 8 kHz (the airy plate's T30 at 125 Hz 11 % short), the wet's colour within 0.5 dB, the first sound at 8.9 and 11.9 ms, the echo density over the first 150 ms and the tank's sway; in the song's bars 16 to 24, each plated part within 1.1 dB a third of an octave from 160 Hz to 10 kHz. Vocal Plate and Bright Plate moved from the room's network to the plate on 2026-11-10, as long as before, coming in 15 to 17 ms sooner and denser. Snare Plate is a short, bright plate for snares and claps: 1.2 s, 12 ms of pre-delay, nothing under 300 Hz.
+The dynamic ones leave a sound that stays under their Threshold as it is: De-Ess takes 6 dB off a sibilant burst at 7 kHz at -12 and -24 dBFS and nothing at -48, Tame Harshness 4.8 dB at 3 kHz, Boom Control 5.2 dB off 60 Hz at -6 dBFS and nothing at -24. The Linear Phase ones are for where a turned phase would comb against a sound that wasn't equalized; the others play in Minimum.
 
-**Halls** (the Reverb in Hall mode, its sixteen-line network for long tails, 2026-11-18, roadmap step S6.5): Concert Hall, a concert hall's 2.4 s with 20 ms of pre-delay and its treble fading past 5 kHz; Large Hall, a larger one's 3.2 s; Chamber, an echo chamber's small, bright 1.2 s (Size 30 %, the damping at 12 kHz); Cathedral, a stone nave's dark 7 s (the damping at 2.5 kHz, nothing above 6 kHz); Ambient Wash, 9 s of a dark, smeared wash behind a sound; and Endless, 20 s for drones, which the hall holds without ringing. Large Hall and Ambient Wash were the room's until the hall came, and were set again for it.
+### Filter
 
-**Shapes** (the Reverb's Impulse space with a shape of its own, 2026-12-07): Reverse Swell, noise rising by 60 dB over 1.5 s and stopping, the reverse reverb that swells into a vocal or a snare (nothing under 150 Hz or over 9 kHz, Mix 35 %); Gated Drums, the 1980s' gated reverb on a snare, noise held 350 ms and cut in 5 ms after 8 ms of pre-delay (nothing under 200 Hz or over 12 kHz, Mix 30 %); and Short Gate, a tighter 200 ms of it for claps and toms (Mix 25 %). Their wet level is the Impulse space's own, its response's energy made the same as the Room's at its defaults, so a shape at a Mix is about as loud as a Room at it; the Mix is what each is for, as the other reverbs' are. Phazite ships no recorded space: a preset that needs a sound file would carry a file, and Phazite's presets are numbers (a pack of recorded spaces is the owner's to decide).
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Classic | Band-Pass Radio | voices, drums | a small radio's middle, driven a little |
+| Classic | Gentle Low-Pass | anything | takes the top off from 2 kHz, with no ring |
+| Classic | High-Pass Thin | a build-up | takes everything under 500 Hz away |
+| Classic | Low-Pass Sweep | a build-up, a drop | closed to 800 Hz, with a ring to hear as you open it |
+| Classic | Peaked High-Pass | pads, loops | takes the lows away and lifts what is just above its cutoff |
+| Creative | Lo-Fi Downsample | drums, chiptune | an old sampler's rough top |
+| Creative | Metallic Comb | drums, noise | rings at C5, whatever goes in |
+| Creative | Phaser Filter | pads, guitars | a phaser that stands still until you move its cutoff |
+| Creative | Underwater | a breakdown | everything heard from under the water |
+| Creative | Vowel Talk | pads, basses | speaks a vowel; move its cutoff for the next |
+| Driven | Acid Squelch | acid lines | a low-pass with a ring that squelches as its cutoff moves |
+| Driven | Screaming Sweep | techno, industrial | a band-pass that screams at its cutoff |
+| Driven | Self-Oscillating Sine | drones, effects | sings a sine at its cutoff, with nothing going in |
+| Driven | Warm Ladder | basses, leads | an analog low-pass driven until it thickens the sound |
+
+The Driven ones play the filter with a curve in its loop (the [Filter](design/devices/filter.md)'s Character). Screaming Sweep takes a saw at 110 Hz peaking at -6 dBFS to -0.8, 21 dB louder than the same band-pass Clean; Self-Oscillating Sine sings at -12 dBFS from silence: automate its Cutoff to play it. The Filter has no output level, so the presets that take most of a sound away come out quieter, and the ones that ring or drive it louder.
+
+### Limiter
+
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Mastering | Loud Master | a master | 8 dB into a ceiling of -1 dB |
+| Mastering | Transparent Master | a master | 3 dB into it, letting go slowly, over 250 ms |
+| Mixing | Dense Squeeze | a layer of a mix | 8.5 dB into the ceiling, held down between notes |
+| Mixing | Drum Bus Shaver | a kit | takes the tips off its hits, 4 dB in and back in 30 ms |
+| Mixing | Safety Limiter | anything | touches only a stray peak over -0.3 dB |
+
+### Motion
+
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Chorus | Chorus I | 80s pads, keys, basses | the Juno-60's slower chorus |
+| Chorus | Chorus I + II | organs, pads | the Juno-60's two buttons pressed together: a fast, shallow shimmer |
+| Chorus | Chorus II | 80s pads, keys, basses | the Juno-60's quicker chorus |
+| Chorus | Doubler | a voice, a guitar | played twice, 20 ms apart |
+| Chorus | Metallic Chorus | guitars, keys | a short chorus that feeds back until it rings |
+| Chorus | Rotary Fast | an organ | the same speaker at its fast speed |
+| Chorus | Rotary Slow | an organ | a rotating speaker turning slowly |
+| Chorus | Steady Widener | leads, arpeggios | widens without being heard to move, the lows under 200 Hz left alone |
+| Chorus | Subtle Width | anything | a shallow chorus for width |
+| Chorus | Tape Wobble | keys, guitars | the pitch alone wavers, slowly, as an old tape's does |
+| Chorus | Vibrato | keys, guitars, flutes | a player's vibrato, 5.5 times a second |
+| Ensemble | Deep Swirl | a sub, a pad | four voices a side, swinging wide |
+| Ensemble | Lush Ensemble | pads, strings | three voices a side with a fast shimmer |
+| Ensemble | Solid Bass Chorus | a bass | wide over 150 Hz, still and in the middle under it |
+| Ensemble | String Ensemble | strings, saws | a string machine's three delays |
+| Ensemble | Wide Ensemble | pads, strings | six voices a side |
+| Flanger | Jet Sweep | guitars, drums, a build-up | a jet passing over every two bars |
+| Flanger | Metallic Ring | pads, drums | a slow sweep that rings like metal |
+| Flanger | Negative Flange | guitars, drums | a hollow sweep, its lows left whole |
+| Phaser | Classic Phase | electric pianos, guitars | a pedal's phaser, twice a bar |
+| Phaser | Deep Phase | pads, guitars | four notches, once a bar |
+| Phaser | Resonant Jet | leads, noise | six notches that ring, every two bars |
+| Phaser | Slow Swirl | pads | turns once in four bars |
+| Phaser | Stereo Spin | keys, guitars | turns from side to side once a bar |
+
+Chorus I and Chorus II play the Juno-60's two modes (one voice a side, its delay swept from 1.66 to 5.35 ms by a triangle at 0.513 or 0.863 Hz, the sides opposite), and Chorus I + II its two pressed together (from 3.3 to 3.7 ms at 9.75 Hz), their copies darkened above 10 kHz, a guess at what its bucket-brigade lines take. Deep Swirl is the Calf MultiChorus of Exodus's sub: four voices a side, each sweeping its own 3.5 ms of 3.2 to 13.2 ms at 0.7 Hz, 71 degrees apart, matched to the original's renders to a hundredth of a millisecond; it widens a bass's lows too, as the original does. The rotary pair is a horn that turns 20 cm round its axis, 45 and 400 times a minute: the delay swings 0.58 ms either way, and the pitch 5 cents slow and 42 fast.
+
+### Multiband
+
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Creative | Parallel Squash | drums | each band crushed, half and half with the kit as it is |
+| Creative | Upward Squash | synths, drum loops | brings the quiet parts up and the loud ones down, in every band |
+| Mastering | Bass Heavy | a master | the lows 6 dB up, and held there |
+| Mastering | Gentle Master | a master | 2:1 on what is loud, then a limiter |
+| Mastering | Loud Master | a master | 8 dB into three compressors and a soft clip |
+| Mixing | Bass Control | a bass | holds its lowest notes level and leaves the rest alone |
+| Mixing | De-esser Split Band | a voice | turns everything over 5 kHz down on an "s" |
+| Mixing | Drum Punch | a kit | lets each hit's start through in every band, then holds it down |
+| Mixing | Vocal Polish | a voice | evens out its chest, its words and its breath apart, and lifts the breath |
+| Sidechain | Low Duck | a bass under a kick | ducks only the lows, so that the bass keeps its growl |
+
+Low Duck waits for a track: choose the kick's under Sidechain. Its low band alone listens, 11 dB down under 150 Hz at each kick.
+
+### Reverb
+
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Halls | Ambient Wash | pads, guitars | 9 s of a dark, smeared wash behind the sound |
+| Halls | Cathedral | choirs, organs | a stone nave's dark 7 s, with nothing above 6 kHz |
+| Halls | Chamber | voices, strings | an echo chamber's small, bright 1.2 s |
+| Halls | Concert Hall | an orchestra, a piano | 2.4 s, 20 ms after the sound, its treble fading first |
+| Halls | Endless | drones | 20 s, which the hall holds without ringing |
+| Halls | Large Hall | strings, brass, leads | 3.2 s, 28 ms after the sound |
+| Plates | Airy Plate | plucks, bells | 1.9 s, open, with nothing added above 4 kHz |
+| Plates | Bright Plate | voices, guitars | 1.8 s, bright and quick to come in |
+| Plates | Dark Plate | basses, saws | 2 s from which the top is gone at 1.7 kHz |
+| Plates | Long Dark Plate | sparse plucks | the same plate for 5.4 s, which fills the gaps between notes |
+| Plates | Snare Plate | snares, claps | 1.2 s, bright, with nothing under 300 Hz |
+| Plates | Vocal Plate | a voice | 1.5 s, 40 ms after the voice, so that the words stay clear |
+| Rooms | Drum Ambience | drums | 0.4 s of a small, bright room that is felt more than heard |
+| Rooms | Live Room | drums, guitars | a studio's recording room |
+| Rooms | Small Room | anything dry | 0.6 s that put a sound in a room |
+| Rooms | Tiled Room | voices, claps | a bathroom: small, hard and bright |
+| Shapes | Gated Drums | snares, toms | the 1980s' gated reverb: held for 350 ms, then cut |
+| Shapes | Reverse Swell | voices, snares | swells into the sound for 1.5 s and stops |
+| Shapes | Short Gate | claps, toms | a tighter gate, 200 ms long |
+
+**Plates** (Jon Dattorro's plate, JAES 1997): Dark Plate, Long Dark Plate and Airy Plate are the CAPS Plate2x2 settings of Exodus's project: bandwidth 0.502, tail 0.3745 and damping 0.25; the tail at its longest, 0.749; and bandwidth 0.733, tail 0.363 and damping 0.21. CAPS's input bandwidth becomes the High Cut at 6 dB an octave (1.65 and 4 kHz), its damping the Damping at four times its corner, and its decay the Decay measured below 1.5 kHz; each Mix is the original's balance as an insert. Against LMMS 1.2.2's renders their early and late decay are within 15 % in every octave from 125 Hz to 8 kHz, and their colour within 0.5 dB.
+
+**Shapes** are the Impulse space with a shape of its own: noise that rises 60 dB and stops, or that is held and cut in 5 ms. Phazite ships no recorded space: a preset that needs a sound file would carry a file, and Phazite's presets are numbers (a pack of recorded spaces is the owner's to decide).
+
+**Their decay,** measured from an impulse (T30, broadband): Concert Hall 2.1 s, Large Hall 2.8, Chamber 1.1, Cathedral 6.0, Ambient Wash 7.6, Endless 17 s in the 30 s measured, the plates 0.95 to 5.0 s, Small Room 0.5 and Drum Ambience 0.4. The halls come out 11 to 16 % under their Decay, which their lows keep, the treble falling first.
+
+### Saturator
+
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Distortion | Bit Crush | drums, chiptune | six bits |
+| Distortion | Dirty Drums | drums | the kit clipped hard, half and half with itself |
+| Distortion | Fuzz | basses, leads, guitars | clips the wave almost square, at one level however softly it is played |
+| Distortion | Hard Clip | drums, leads | clips its peaks off |
+| Distortion | Overdrive | keys, organs, guitars | an amplifier turned up: warm, rounded and a little dark |
+| Distortion | Wave Fold | basses, drones | folds its peaks back down |
+| Exciter | Gentle Sheen | a master | 3 dB of new highs over 10 kHz |
+| Exciter | Saturated Highs | arpeggios, synths | drives everything over 2.6 kHz and lifts it |
+| Exciter | Snare Crack | snares, claps | 5 dB of new bite over 4 kHz |
+| Exciter | Top End Restore | an old or a dull recording | makes highs where there are none |
+| Exciter | Vocal Air | a voice | 5 dB of new breath over 7 kHz |
+| Warmth | 808 Grit | an 808, a sub | harmonics that a small speaker can play |
+| Warmth | Bass Warmth | a bass | drives only what is under 200 Hz, and leaves the top as it came |
+| Warmth | Subtle Drive | anything | rounds the peaks, and little else |
+| Warmth | Tube Glow | voices, keys | a tube's even harmonics |
+| Warmth | Warm Tape | drums, a mix | a tape's softer peaks and softer top |
+
+Saturated Highs is fitted to the Calf Exciter on Exodus's arpeggio (scope 2.1 kHz, harmonics 8.07, amount 1.44, blend 0). Auto Gain is on, so that a louder Drive isn't a louder sound, but in Fuzz, which plays as loud whatever goes in.
+
+### Stereo
+
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Checks | DC Filter | a recording that sits off its middle line | brings it back to the middle line |
+| Checks | Mono Bass | a mix, a bass | the lows under 150 Hz in the middle |
+| Checks | Mono Check | a mix | what a phone or a club hears |
+| Checks | Swap Sides | anything | left is right |
+| Width | Mono to Stereo | a mono sound | spreads it to both sides, and adds up to itself in mono |
+| Width | Narrow Image | a sound that is too wide | half as wide |
+| Width | Wide Stereo | pads, a mix | half as wide again, its bass kept in the middle |
+
+The Checks are one switch each, for checking or mending a mix. Mono Check makes left and right one (correlation 1.00), Narrow Image takes noise correlated 0.49 to 0.84, Wide Stereo to 0.39. Each leaves the level as it is, but for Mono to Stereo, up to 1.6 LU louder.
+
+### Time
+
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Half Speed | Half-Time Bars | drum breaks, loops | each bar's first half over the whole bar, an octave down |
+| Half Speed | Slow Triplets | loops, pads | half notes at two thirds of the speed, a fifth down |
+| Stutter | Bar Starts | loops | each bar's first beat four times |
+| Stutter | Falling Repeats | the end of a phrase | sixteenths that fall an octave each half bar |
+| Stutter | Rising Repeats | a build-up | sixteenths that climb an octave through each bar |
+| Stutter | Sixteenth Repeat | loops, voices | each beat's first sixteenth four times |
+| Tape Stop | Quick Spin Down | a fill | stops within 120 ms |
+| Tape Stop | Slow Power Down | the end of a song | holds its speed, then sinks to a stop over a bar |
+| Tape Stop | Tape Stop | a break | stops evenly within 400 ms |
+
+Each is at a Mix of 100 % with Engage on, and never louder than what comes in: its repeats and loops are what came in, crossfaded (`tests/TimeTests.cpp`).
+
+### Vocoder
+
+| Kind | Preset | What it is for | What it does |
+|---|---|---|---|
+| Formant | Formant Down | a voice | a bigger person, at the same pitch |
+| Formant | Formant Up | a voice | a smaller person, at the same pitch |
+| Sidechain | Synth Choir | a voice, with chords on another track | the chords sing the words, softly |
+| Sidechain | Talking Synth | a voice, with a synth on another track | the synth speaks the words, every consonant clear |
+| Voices | Robot Voice | a voice | a robot on one note |
+| Voices | Whisper Voice | a voice | whispers it |
+
+The Formant ones move a voice's formants by 5 semitones and leave its pitch and its level. The Sidechain ones wait for a track: choose the one whose sound should speak beside Track.
+
+### None for the Amp and the Tuner
+
+The Amp's sound is the capture and the cabinet you load, and Phazite comes with neither. The Tuner changes no sound, and its one setting, the Reference, is a number typed in. `tests/FactoryPresetTests.cpp` holds both to none.
 
 ## The classic sounds
 
@@ -182,7 +427,7 @@ What a synth is asked for, whatever the genre; what single genres are made with 
 | Preset | Where it is played | What it is |
 |---|---|---|
 | Choir Pad | film music, ambient | saws that sing an O; the wheel moves the mouth from U to A |
-| Dark Pad | film music, downtempo | a wave between triangle and saw, in two octaves, that opens over two seconds and drifts |
+| Dark Pad | film music, downtempo | a wave between triangle and saw over a saw an octave down, that opens over two seconds and drifts |
 | Drone | film music, ambient | saws over their octave below and a breath of noise, for one long note; the wheel stirs it |
 | Evolving Pad | ambient | a choir of spectra and a vowel that each change at a pace of their own |
 | Harmonic Pad | ambient, trance | harmonics come in one after the other while a chord is held |
@@ -247,7 +492,7 @@ Made on 2026-11-10 from XCALIBUR's Exodus, an example song: each of its parts wa
 - **The sub:** Slow Sweep Bass (Synth), its TripleOscillator: two saws 5.5 cents apart, both starting in phase with every note, under a 12 dB low-pass at Q 2 that closes from about 5.4 kHz to 155 Hz over 8.24 s, so that each held chord sinks from bright to dark, the saws beating once a note; velocity and the mod wheel open it. Through Deep Swirl (above) and Deep Sub Lift (EQ: bells at 29 Hz, +9.7 dB; 124 Hz, +4.3 dB; and 262 Hz, +6.7 dB), the original's +9 dB at 25 to 37 Hz.
 - **The arpeggio, four layers:** Square Pluck (Synth), a bare square (a 50.5 % pulse), unfiltered and mono, falling to silence over 100 ms, as Exodus's BitInvader plays it, into Long Dark Plate; Wide Saw Pluck (Sampler, above) into Dark Plate; Octave Supersaw Pluck (Synth), its ZynAddSubFX layer of saws at one, two and four times the note, an octave under the others: one saw whose eight copies the unison's Two Octaves stack puts on the note and one and two octaves up, 19 cents apart, each drifting up to 18 cents on its own way, so that its beating never repeats, falling to silence over 408 ms, open at full velocity and darker for softer notes by Zyn's law, through Dense Squeeze (Limiter: 8.5 dB into a -0.4 dB ceiling, with a release of 250 ms that holds its reduction between notes, as Calf's limiter does there), Saturated Highs (above), Drum Bus Shaver and Dark Plate; and Sparkle Pluck (FM), two triangles, one phase-modulated 1 : 1 by a third, under a low-pass whose envelope falls from 8.2 kHz as the original's does (+22.6 semitones over 456 ms from 2233 Hz), through Amp Mid Scoop (EQ: an amplifier's tone stack, a scoop of 14.4 dB at 860 Hz with a lift under 260 Hz, within 0.3 dB of the original's) and Airy Plate, which an LFO pans slowly.
 - **The plates:** Dark Plate (2 s) on the bass's bus and on the wide saw and the supersaw, Long Dark Plate (5.4 s) on the square, which fills the gaps between its notes, and Airy Plate (1.9 s) on the sparkle, each an insert before its bus, so that its tail pumps and warbles with it.
-- **The mix:** Sidechain Full Pump and Deep Pump (above) on the bass's bus and the arpeggio's; Warped Record (above) on the arpeggio's; and the master's Warm Dark Master (EQ: a low shelf at 215 Hz, +3.8 dB, a cut of 5.2 dB at 100 Hz, Q 4.8, and two high shelves of -4.3 dB at 680 Hz and 10.3 kHz: the original's CAPS EQ and DJ EQ together, within 0.6 dB RMS over 25 Hz to 16 kHz), Peaked High-Pass (Filter: 12 dB at Q 1.33, a 3 dB peak above its cutoff, as the GLAME Butterworth's) and Gentle Low-Pass (Filter: 12 dB at Q 0.71, with no peak), whose cutoffs the song sweeps.
+- **The mix:** Sidechain Full Pump (above) on the bass's bus, and on the arpeggio's less deep and a little shorter; Warped Record (above) on the arpeggio's; and the master's Warm Dark Master (EQ: a low shelf at 215 Hz, +3.8 dB, a cut of 5.2 dB at 100 Hz, Q 4.8, and two high shelves of -4.3 dB at 680 Hz and 10.3 kHz: the original's CAPS EQ and DJ EQ together, within 0.6 dB RMS over 25 Hz to 16 kHz), Peaked High-Pass (Filter: 12 dB at Q 1.33, a 3 dB peak above its cutoff, as the GLAME Butterworth's) and Gentle Low-Pass (Filter: 12 dB at Q 0.71, with no peak), whose cutoffs the song sweeps.
 
 ## The genres' sounds
 

@@ -123,6 +123,13 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   three added (Slap House Bass, Sweep Pad, and a Distorted 808 in place of the Sampler's); and 37 gone, which were doubles,
   first drafts, or drums that a kit plays better. The mod wheel now opens the filter on most of the Synth's older basses,
   plucks and chords ([presets.md](presets.md#the-classic-sounds)). None of the genres' 76 changed.
+- **The effects' presets, gone through** (2027-01-01): each played on the sounds it is for and measured against what went
+  in. 29 added, among them a rotary speaker, a distorted 808, a fuzz, presets for a guitar, a piano, a kick and a snare,
+  a voice at the front of a mix, and a synth that sings the words; 28 mended, most of them because they came out far
+  louder or quieter than the sound went in; and 8 gone, which were doubles ([presets.md](presets.md#the-effects)).
+- **The Vocoder's Formant makes a voice larger or smaller,** with the Voice as its carrier. Before, it hardly moved the
+  voice's formants, and its highs came out 4 to 6 dB too loud.
+- **Motion's flanger is as loud at any Feedback.** It got quieter the further the knob was turned, by up to 8.5 dB.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 

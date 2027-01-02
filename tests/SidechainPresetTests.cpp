@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The sidechain presets as they duck (resources/presets/Compressor/Sidechain; docs/presets.md): Duck Under's own setting
-// under every factory kit's kick, and Sidechain Full Pump and Deep Pump under Exodus's kick against the original song's two
-// buses. Apart from FactoryPresetTests, which checks every preset, so that each file keeps within CTest's time limit in
-// CI's slowest builds (linux-asan ran the two together past 600 s).
+// under every factory kit's kick, and Sidechain Full Pump under Exodus's kick against the original song's two buses. Apart
+// from FactoryPresetTests, which checks every preset, so that each file keeps within CTest's time limit in CI's slowest
+// builds (linux-asan ran the two together past 600 s).
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
@@ -47,6 +47,8 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -286,23 +288,29 @@ TEST_CASE ("Duck Under pumps under every factory kit's kick at 120 BPM, and no k
     }
 }
 
-TEST_CASE ("Sidechain Full Pump and Deep Pump duck a sound under Exodus's kick as the original song's two buses do")
+TEST_CASE ("Sidechain Full Pump ducks a sound under Exodus's kick as the original song's two buses do, one of them less deep")
 {
     // The original Exodus's pumps, measured on its recording's buses: how far down at the deepest and when, and when back within
     // 12, 6, 3 and 1 dB, in milliseconds from the kick. The Exodus example song keys both by its Kick track, the Dark
-    // Synthwave Kit's kick at velocity 100, at 114 BPM.
+    // Synthwave Kit's kick at velocity 100, at 114 BPM: its bass's as the preset comes, its arpeggio's with a depth, a hold and
+    // a release of its own.
     struct Pump
     {
-        std::string preset;
+        std::string bus;
+        std::vector<std::pair<const char*, float>> own;
         double deepestAt;
         float deepest;
         std::array<double, 4> backAt;
     };
 
-    for (const auto& pump : { Pump { "Sidechain Full Pump", 23.0, -33.9f, { 175.0, 209.0, 226.0, 244.0 } },
-                              Pump { "Sidechain Deep Pump", 22.0, -28.1f, { 149.0, 189.0, 206.0, 220.0 } } })
+    for (const auto& pump : { Pump { "the bass's", {}, 23.0, -33.9f, { 175.0, 209.0, 226.0, 244.0 } },
+                              Pump { "the arpeggio's",
+                                     { { "depth", 28.1f }, { "hold", 46.0f }, { "release", 180.0f } },
+                                     22.0,
+                                     -28.1f,
+                                     { 149.0, 189.0, 206.0, 220.0 } } })
     {
-        CAPTURE (pump.preset);
+        CAPTURE (pump.bus);
 
         // A steady 500 Hz tone, whose level a window of 2 ms (a cycle at 48 kHz) reads alike wherever it starts, through the
         // preset, under the kick on every beat from the third, muted as a sidechain still hears it, its fader as Exodus sets it.
@@ -325,10 +333,13 @@ TEST_CASE ("Sidechain Full Pump and Deep Pump duck a sound under Exodus's kick a
         phazite::setTrackMuted (*phazite::findSong (song.context), kick, true);
         const auto ducker = phazite::duckUnder (song.context, tone, kick);
         REQUIRE (ducker.isValid());
-        REQUIRE (phazite::loadPresetInto (song.context, ducker,
-                                          getFactoryPresets()
-                                              .getChildFile ("Compressor/Sidechain")
-                                              .getChildFile (juce::String (pump.preset) + phazite::presetExtension)));
+        REQUIRE (phazite::loadPresetInto (
+            song.context, ducker,
+            getFactoryPresets().getChildFile ("Compressor/Sidechain/Sidechain Full Pump").withFileExtension (phazite::presetExtension)));
+
+        for (const auto& [id, value] : pump.own)
+            phazite::getDeviceHandle (song.context, ducker).getParameter (id).setValue (value);
+
         REQUIRE (phazite::getDeviceHandle (song.context, ducker).getParameter ("mode").getValue()
                  == doctest::Approx ((float) devices::Compressor::Mode::duck));
 
@@ -383,10 +394,10 @@ TEST_CASE ("Sidechain Full Pump and Deep Pump duck a sound under Exodus's kick a
             squares += (gains[n] - expected[n]) * (gains[n] - expected[n]);
 
         const auto error = std::sqrt (squares / (double) expected.size());
-        MESSAGE (pump.preset << ": deepest " << deepest << " dB at " << deepestAt << " ms; at " << pump.deepestAt << " ms " << gains[0]
-                             << " dB; at " << pump.backAt[0] << ", " << pump.backAt[1] << ", " << pump.backAt[2] << " and "
-                             << pump.backAt[3] << " ms " << gains[1] << ", " << gains[2] << ", " << gains[3] << " and " << gains[4]
-                             << " dB: " << error << " dB RMS from the original");
+        MESSAGE (pump.bus << ": deepest " << deepest << " dB at " << deepestAt << " ms; at " << pump.deepestAt << " ms " << gains[0]
+                          << " dB; at " << pump.backAt[0] << ", " << pump.backAt[1] << ", " << pump.backAt[2] << " and " << pump.backAt[3]
+                          << " ms " << gains[1] << ", " << gains[2] << ", " << gains[3] << " and " << gains[4] << " dB: " << error
+                          << " dB RMS from the original");
         CHECK (error < 1.5);
         CHECK (deepest == doctest::Approx (pump.deepest).epsilon (0.05));
     }

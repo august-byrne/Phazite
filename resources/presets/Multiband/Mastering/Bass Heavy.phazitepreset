@@ -164,7 +164,7 @@
       "highPoint8Type": "Single Curve",
       "masterMode": "On",
       "masterStereo": 0.0,
-      "masterPre": 3.0,
+      "masterPre": 0.0,
       "masterPost": 0.0,
       "masterAttack": 2.0,
       "masterRelease": 0.0,

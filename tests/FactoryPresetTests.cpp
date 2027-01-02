@@ -19,6 +19,7 @@
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/drums/FactoryDrums.h"
+#include "devices/dsp/DelayLine.h"
 #include "devices/dsp/Random.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/dynamics/Limiter.h"
@@ -150,11 +151,12 @@ struct Played
     bool finite = true;
 };
 
-// A device for a preset, prepared, playing the preset's tables and sounds.
-std::unique_ptr<devices::Processor> makeLoaded (const devices::DeviceInfo& info, const juce::var& sounds)
+// A device for a preset, prepared for its values (a look-ahead among them), playing the preset's tables and sounds.
+std::unique_ptr<devices::Processor> makeLoaded (const devices::DeviceInfo& info, const std::vector<float>& values, const juce::var& sounds)
 {
     auto processor = makeProcessor (info);
     REQUIRE (processor != nullptr);
+    processor->takeValuesBeforePrepare (values);
     processor->prepare (testRate, testBlockSize);
 
     if (auto* wavetable = dynamic_cast<devices::Synth*> (processor.get()))
@@ -180,21 +182,27 @@ std::unique_ptr<devices::Processor> makeLoaded (const devices::DeviceInfo& info,
 
 // Plays a device with a preset's values for a second and a half: an instrument a chord and a bass note for half a second
 // (a drum sampler each of its kit's pads in turn, a 32nd note at 120 bpm apart, as a busy beat plays them), an effect a beat of
-// noise bursts over a low tone, with what went in mixed back as its mix says, as Phazite's engine plays it
-// (engine/nodes/DeviceRunner.h).
+// noise bursts over a low tone (one for a voice its consonants, 12 dB under a beat's hits), with what went in mixed back as its
+// mix says, as late as the effect is, as Phazite's engine plays it (engine/nodes/DeviceRunner.h).
 Played play (const devices::DeviceInfo& info, const std::vector<float>& values, const juce::var& sounds)
 {
-    auto processor = makeLoaded (info, sounds);
+    auto processor = makeLoaded (info, values, sounds);
     const auto isInstrument = info.kind == devices::DeviceKind::instrument;
     const auto isDrums = toString (info.typeID) == devices::DrumSampler::typeID;
     const auto numSamples = (int) (1.5 * testRate), release = (int) (0.5 * testRate);
     const auto padSpacing = (int) (testRate / 16.0);
     const auto mixIndex = devices::findParameter (info, devices::mixParameterID);
     const auto mix = mixIndex >= 0 ? values[(size_t) mixIndex] : 1.0f;
+    const auto hits = info.family == devices::DeviceFamily::voice ? 0.125f : 0.5f;
+    const auto dryLate = info.traits.delaysDry ? 0 : processor->getLatencySamples();
     juce::AudioBuffer<float> buffer (2, testBlockSize), dry (2, testBlockSize);
+    std::array<devices::dsp::DelayLine, 2> dryDelays;
     devices::dsp::Random random (7);
     Played played;
     double energy = 0.0;
+
+    for (auto& delay : dryDelays)
+        delay.prepare (std::max (1, dryLate));
 
     for (int done = 0; done < numSamples; done += testBlockSize)
     {
@@ -219,7 +227,7 @@ Played play (const devices::DeviceInfo& info, const std::vector<float>& values, 
         for (int i = 0; i < testBlockSize; ++i)
         {
             const auto t = done + i;
-            const auto burst = (t % 6000) < 600 ? 0.5f * random.nextBipolar() : 0.0f;
+            const auto burst = (t % 6000) < 600 ? hits * random.nextBipolar() : 0.0f;
             const auto tone = 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * t / testRate);
 
             for (int channel = 0; channel < 2; ++channel)
@@ -242,7 +250,8 @@ Played play (const devices::DeviceInfo& info, const std::vector<float>& values, 
         {
             for (int i = 0; i < testBlockSize; ++i)
             {
-                const auto sample = mix * buffer.getSample (channel, i) + (1.0f - mix) * dry.getSample (channel, i);
+                dryDelays[(size_t) channel].push (dry.getSample (channel, i));
+                const auto sample = mix * buffer.getSample (channel, i) + (1.0f - mix) * dryDelays[(size_t) channel].read (dryLate);
                 played.finite = played.finite && std::isfinite (sample);
                 played.peak = std::max (played.peak, std::abs (sample));
 
@@ -284,7 +293,7 @@ struct Heard
 Heard playNotes (const devices::DeviceInfo& info, const std::vector<float>& values, const juce::var& sounds,
                  std::initializer_list<int> notes, double seconds)
 {
-    auto processor = makeLoaded (info, sounds);
+    auto processor = makeLoaded (info, values, sounds);
     phazite::engine::LoudnessMeter meter;
     meter.prepare (testRate, testBlockSize);
     const auto release = (int) (seconds * testRate), numSamples = release + (int) (3.0 * testRate);
