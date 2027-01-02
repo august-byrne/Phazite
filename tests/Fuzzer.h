@@ -77,9 +77,10 @@ struct Totals
 Totals run (const juce::String& name, const std::vector<juce::MemoryBlock>& seeds, Shape, int ownRounds, const Reader&);
 
 // The same, for a case that damages what it feeds itself (one file of several, one piece of a song's), from the round's
-// mutator: each round returns what went wrong, or nothing, and sets what it fed, which a failure writes.
+// mutator: each round returns what went wrong, or nothing, and sets what it fed, which a failure writes. Shape::json where
+// any of it is JSON: JUCE's reader of it asserts against more than its others do, and goes on.
 using Round = std::function<std::string (Mutator&, juce::MemoryBlock& fed)>;
-Totals runRounds (const juce::String& name, int ownRounds, const Round&);
+Totals runRounds (const juce::String& name, int ownRounds, const Round&, Shape = Shape::bytes);
 
 // The first problems of a list, as one line; none for none.
 std::string joinProblems (const std::vector<std::string>&);

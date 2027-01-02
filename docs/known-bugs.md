@@ -634,6 +634,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `src/song/project/UnusedAudio.cpp`). To fix: a quit that finds cancelled work still holding the window goes on once
   the hold has gone, as one asked during a wait for the plug-ins' settings does (`afterPluginStatesGate()`), with a test
   that quits in the middle of a deletion.
+- **323. A list's field lights up only while the mouse is over its arrow, and can stay lit after the mouse has left**
+  (2027-01-02, seen in the Export window on Linux; the code is every system's). Over its text the field stays as it
+  was; moved from the arrow over the text and off the field, the mouse leaves it lit until something paints it again.
+  Why: JUCE paints a list anew as the mouse comes and goes (`juce::ComboBox`, `setRepaintsOnMouseActivity()`), but its
+  text is a label of its own, which takes the mouse there, so that the list hears of the arrow's part alone, while
+  `LookAndFeel::drawComboBox()` (`src/ui/theme/LookAndFeel.cpp`) asks whether the mouse is over any of it
+  (`isMouseOver (true)`). To fix: a label whose text isn't typed into passes the mouse on (`setInterceptsMouseClicks
+  (false, false)` in `LookAndFeel::positionComboBoxText()`), or the list is painted anew as the mouse enters and
+  leaves the label. With a test that moves the mouse over a list's text and away.
 
 ## Tests
 

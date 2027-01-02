@@ -1911,14 +1911,24 @@ TEST_CASE ("The hits of a sound that begins with more than a second of silence a
     juce::FlacAudioFormat flac;
     juce::OggVorbisAudioFormat vorbis;
 
+    // Ogg Vorbis at half the rate, as the encoder JUCE brings reads one past a table of its own at this one, which the sanitizer of
+    // undefined behaviour stops at. JUCE workaround T10 (docs/juce-workarounds.md).
+    juce::AudioBuffer<float> slow (1, sound.getNumSamples() / 2);
+
+    for (int i = 0; i < slow.getNumSamples(); ++i)
+        slow.setSample (0, i, sound.getSample (0, 2 * i));
+
     for (auto* format : std::initializer_list<juce::AudioFormat*> { &aiff, &flac, &vorbis })
     {
+        const auto isVorbis = format == &vorbis;
+        const auto& audio = isVorbis ? slow : sound;
         files.push_back (temp.folder.getChildFile ("Late" + format->getFileExtensions()[0]));
         std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (files.back());
         const auto writer = format->createWriterFor (
-            stream, juce::AudioFormatWriterOptions {}.withSampleRate (44100.0).withNumChannels (1).withBitsPerSample (16));
+            stream,
+            juce::AudioFormatWriterOptions {}.withSampleRate (isVorbis ? 22050.0 : 44100.0).withNumChannels (1).withBitsPerSample (16));
         REQUIRE (writer != nullptr);
-        REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
+        REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
     }
 
     const auto writeWav = [&temp] (const juce::String& name, const juce::AudioBuffer<float>& audio, double sampleRate)
@@ -1950,8 +1960,9 @@ TEST_CASE ("The hits of a sound that begins with more than a second of silence a
         REQUIRE (hits.has_value());
         REQUIRE (hits->size() == times.size());
 
+        // Ogg Vorbis spreads a hit over the block it is in: 46 ms at the most, at this rate.
         for (std::size_t i = 0; i < times.size(); ++i)
-            CHECK (std::abs ((*hits)[i] - times[i]) < 0.01); // Ogg Vorbis spreads a hit a little
+            CHECK (std::abs ((*hits)[i] - times[i]) < (file.hasFileExtension ("ogg") ? 0.05 : 0.01));
     }
 
     // And a header alone, which says that days of sound follow it, costs nothing. In 16 bits, as JUCE's reader takes what isn't
