@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the selection commands do (src/model/arrangement/internal/Selection.h), called directly: each acts on the first kind of
+// What the selection commands do (src/song/arrangement/internal/Selection.h), called directly: each acts on the first kind of
 // thing selected, in the order notes, time range, sections, clips, tracks.
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/transport/internal/Playhead.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/transport/internal/Playhead.h"
 
 #include <algorithm>
 

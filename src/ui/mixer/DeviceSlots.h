@@ -6,7 +6,7 @@
 
 #include "DeviceLists.h"
 #include "StripRows.h"
-#include "model/mixer/MixerModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
 
 #include <functional>

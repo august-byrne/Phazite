@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ClipWaveform.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/base/BackgroundJobs.h"
-#include "model/engine/AudioFiles.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/engine/AudioFiles.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -843,7 +843,7 @@ private:
     }
 
     // The clip's audio file, all of it (ClipWaveformInfo). Shown again once the file is known to be written again in its
-    // place (its identity on the disk as last asked: model/engine/AudioFiles.h), which a paint never asks: a clip whose file
+    // place (its identity on the disk as last asked: song/engine/AudioFiles.h), which a paint never asks: a clip whose file
     // isn't there would ask at every paint.
     void showFile (const juce::File& file)
     {

@@ -2,11 +2,11 @@
 #include "Browser.h"
 #include "devices/core/Clock.h"
 #include "devices/core/OutsideXml.h"
-#include "model/base/NoteValues.h"
-#include "model/base/RealPath.h"
-#include "model/base/WholeFile.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/presets/PresetModel.h"
+#include "song/base/NoteValues.h"
+#include "song/base/RealPath.h"
+#include "song/base/WholeFile.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/presets/PresetModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/AppInFront.h"
 #include "ui/input/LibraryDrag.h"
@@ -14,7 +14,7 @@
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-browser.h>
 #include <PhaziteText/ui-components.h>
 #include <algorithm>
@@ -24,7 +24,7 @@ namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::browser;
 namespace buttons = ::phazite::text::ui::components::buttons;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {
@@ -2805,7 +2805,7 @@ void Browser::startSwap (DeviceID device, int pad)
     if (! swap->isOpen())
     {
         // Held back by another swap's keep, which copies its sounds in (SwapModel.h), only when code asks at the wrong time:
-        // the window takes no click or key from that copy's start (app/InputHold.h, model/arrangement/internal/AudioWork.h),
+        // the window takes no click or key from that copy's start (app/InputHold.h, song/arrangement/internal/AudioWork.h),
         // and the swap asked for by what began the keep waits for it (above). Said, so that what asks so fails clearly,
         // rather than the swap it asked for being dropped without a word.
         jassert (! swap->isHeldBack());

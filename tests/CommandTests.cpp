@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestHelpers.h"
 #include "TestSongOwn.h"
-#include "model/base/internal/Selection.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/commands/internal/UndoCommands.h"
-#include "model/project/internal/Project.h"
+#include "song/base/internal/Selection.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/commands/internal/UndoCommands.h"
+#include "song/project/internal/Project.h"
 
 #include <functional>
 #include <utility>

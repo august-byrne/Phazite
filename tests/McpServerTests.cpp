@@ -4,10 +4,10 @@
 // revisions, notifications and the client's answers (202), JSON-RPC's errors (-32700, -32600, -32601, -32602), the tools'
 // list for each set, and a call's result, a success and a failure.
 #include "TestHelpers.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/engine/AppInfo.h"
 #include "services/AiTools.h"
 #include "services/McpServer.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/engine/AppInfo.h"
 
 #include <memory>
 #include <optional>

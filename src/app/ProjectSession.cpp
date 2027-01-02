@@ -1,20 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ProjectSession.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/base/BackgroundJobs.h"
-#include "model/base/Progress.h"
-#include "model/base/RealPath.h"
-#include "model/engine/AudioFiles.h"
-#include "model/project/ExampleSongs.h"
-#include "model/project/UnusedAudio.h"
-#include "model/project/internal/DawProject.h"
-#include "model/project/internal/ExampleSongs.h"
-#include "model/project/internal/NewProject.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/scripting/AssistantEdits.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/LiveInput.h"
 #include "player/playback/internal/PlaybackSession.h"
@@ -25,6 +10,21 @@
 #include "player/transport/internal/Recording.h"
 #include "player/transport/internal/TakeRecovery.h"
 #include "services/Library.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/base/Progress.h"
+#include "song/base/RealPath.h"
+#include "song/engine/AudioFiles.h"
+#include "song/project/ExampleSongs.h"
+#include "song/project/UnusedAudio.h"
+#include "song/project/internal/DawProject.h"
+#include "song/project/internal/ExampleSongs.h"
+#include "song/project/internal/NewProject.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/scripting/AssistantEdits.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
 #include "text/Text.h"
 #include "ui/components/DialogKeys.h"
 #include "ui/components/WindowFrame.h"
@@ -32,7 +32,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/app.h>
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-input.h>
 #include <algorithm>
@@ -44,7 +44,7 @@ namespace phazite
 {
 namespace words = ::phazite::text::app;
 namespace buttons = ::phazite::text::ui::components::buttons;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {
@@ -54,7 +54,7 @@ namespace
         return chosen.hasFileExtension (Project::fileExtension) ? chosen.getFileNameWithoutExtension() : chosen.getFileName();
     }
 
-    // What other DAWs export (model/project/internal/DawProject.h), which Phazite imports.
+    // What other DAWs export (song/project/internal/DawProject.h), which Phazite imports.
     constexpr const char* dawProjectExtension = ".dawproject";
 
     constexpr int waitShownMilliseconds = 1000; // how long a save or a close waits for plug-ins before the window says so
@@ -1564,7 +1564,7 @@ void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::uniqu
 
     setSong (context, nullptr);
 
-    // What is known of the closed project's files forgotten (model/engine/AudioFiles.h: forgetKnownFiles()), here, where the
+    // What is known of the closed project's files forgotten (song/engine/AudioFiles.h: forgetKnownFiles()), here, where the
     // one project the app plays is swapped, not wherever a song leaves a context (an example song is built in one of its
     // own, while this one may play): nothing that went with the project holds anything of the record, and what the next
     // one's parts need of it they find again (its first plan asks, its devices' sounds as they load).
@@ -1866,7 +1866,7 @@ void ProjectSession::addCommands (CommandRegistry& registry, ProgressHost& host)
                     .isTicked = [this] { return isAutoSaving(); } });
 
     // Save Version: the project saved first, asking where for an untitled one, then a version of its song; a switch to
-    // another branch saves it after (model/versions/VersionsModel.h).
+    // another branch saves it after (song/versions/VersionsModel.h).
     addVersionCommands (registry, context, [this] (std::function<void (bool)> then) { saveThen (std::move (then)); }, host);
 
     registry.add ({ .id = "project.export",

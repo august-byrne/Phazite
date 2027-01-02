@@ -7,7 +7,7 @@
 
 #include "InstrumentFiles.h"
 #include "SoundPackTestHelpers.h"
-#include "model/devices/SamplerInstrumentModel.h"
+#include "song/devices/SamplerInstrumentModel.h"
 
 namespace phazite::test
 {

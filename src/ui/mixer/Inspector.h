@@ -8,8 +8,8 @@
 // value becomes it, and the earliest start and the lowest pitch go there, the others with them.
 #pragma once
 
-#include "model/base/ParameterRef.h"
-#include "model/project/ProjectContext.h"
+#include "song/base/ParameterRef.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/SightWatcher.h"
 

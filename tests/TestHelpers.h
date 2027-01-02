@@ -5,11 +5,11 @@
 #include "TestBasics.h"
 #include "TreeForm.h"
 #include "devices/core/Clock.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/base/Progress.h"
-#include "model/base/internal/SongHistory.h"
-#include "model/base/internal/WholeState.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/base/Progress.h"
+#include "song/base/internal/SongHistory.h"
+#include "song/base/internal/WholeState.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -60,7 +60,7 @@ private:
 };
 
 // Waits until the imports, Normalize and Quantize Audio started in a project have read their audio, in the background
-// (model/arrangement/internal/AudioWork.h), and made their changes.
+// (song/arrangement/internal/AudioWork.h), and made their changes.
 inline void waitForAudioWork (const ProjectContext& context)
 {
     REQUIRE (runTimersUntil ([&context] { return ! isReadingAudio (context); }));
@@ -98,10 +98,10 @@ struct TestProgressHost : public ProgressHost
     bool isShowingProgress() const override { return shown != nullptr; }
 };
 
-// What a project's history that went still writes, waited for (model/versions/VersionsModel.h: waitForVersionsFinished()).
+// What a project's history that went still writes, waited for (song/versions/VersionsModel.h: waitForVersionsFinished()).
 void waitForVersionsWrites();
 
-// Save As of a project (model/project/internal/Project.h: Project::saveCopyAs()), its copy in the background waited for: the
+// Save As of a project (song/project/internal/Project.h: Project::saveCopyAs()), its copy in the background waited for: the
 // new project's file, or none with why in error.
 juce::File saveCopyAs (Project&, const juce::File& parentFolder, const juce::String& name, juce::String& error);
 
@@ -217,7 +217,7 @@ inline juce::File writeClicks (const juce::File& folder, int beats, double bpm)
 }
 
 // Writes a WAV file of silence but for a hit at each of some times (in seconds): a short burst of noise, falling away, which
-// Phazite finds as a hit (model/arrangement/AudioClipModel.h: getTransients()).
+// Phazite finds as a hit (song/arrangement/AudioClipModel.h: getTransients()).
 inline juce::File writeHits (const juce::File& file, double seconds, const std::vector<double>& times)
 {
     constexpr double sampleRate = 44100.0;

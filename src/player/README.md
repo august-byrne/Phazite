@@ -2,7 +2,7 @@
 
 What plays Phazite's song, without window code, in the `phazite_player` static library: the song compiled into what the
 engine plays, the transport, recording, exports, freezes and bounces, the audio devices, live MIDI, previews and the
-plug-ins' hosting. One folder per area, named as the model's area that it plays. The player may include `src/model/`,
+plug-ins' hosting. One folder per area, named as the model's area that it plays. The player may include `src/song/`,
 its `internal/` headers too, `src/engine/`, `src/sandbox/` and `src/devices/`, and nothing above it; the model includes
 nothing of the player ([docs/architecture.md](../../docs/architecture.md)).
 
@@ -10,12 +10,12 @@ It follows the song: the playback session hears each change of the song's values
 changed and gives the engine a new plan. It changes the song through the model's functions, as an edit does. And it
 answers what editing asks of what plays the song, through interfaces of the model's:
 
-- `Playing` (`src/model/base/internal/Playing.h`): `playback/internal/SessionPlaying.h`;
-- `AutomationPasses` (`src/model/base/internal/AutomationPasses.h`): `playback/internal/AutomationWriter.h`;
-- `LoadedPlugins` and `LoadedPlugin` (`src/model/plugins/internal/LoadedPlugins.h`):
+- `Playing` (`src/song/base/internal/Playing.h`): `playback/internal/SessionPlaying.h`;
+- `AutomationPasses` (`src/song/base/internal/AutomationPasses.h`): `playback/internal/AutomationWriter.h`;
+- `LoadedPlugins` and `LoadedPlugin` (`src/song/plugins/internal/LoadedPlugins.h`):
   `plugins/internal/PluginInstances.h` and `plugins/internal/HostedPlugin.h`;
-- `ProjectPlayer` (`src/model/project/internal/ProjectPlayer.h`), what plays the song open in a project context, which
-  a `PlayerMaker` makes (`src/model/project/PlayerMaker.h`): `project/internal/ContextPlayer.h`, made by the engine
+- `ProjectPlayer` (`src/song/project/internal/ProjectPlayer.h`), what plays the song open in a project context, which
+  a `PlayerMaker` makes (`src/song/project/PlayerMaker.h`): `project/internal/ContextPlayer.h`, made by the engine
   context (`engine/EngineContext.h`).
 
 Each area's `internal/` folder holds its insides, for the player, the app and the tests; the UI includes none of them.
@@ -33,15 +33,15 @@ The song as Phazite's engine plays it.
 | `internal/SongPlayer.h` | The song compiled into what the engine plays (plans), with what sounds on kept by the song's IDs and the values set by hand taken in at once; each plan keeps from the plan before each part (a track's notes and audio, a curve, a device's values) whose values in the song are those it was compiled from, which the tests compare with a fresh player's whole compile (`tests/PlanCheck.h`). Its code is in five files, which `internal/SongPlayerParts.h` names. |
 | `internal/SongPlayerParts.h` | What the song player's own `.cpp` files share, and what each of them has. |
 | `internal/PlaybackSession.h` | Each open song's session, which the project context's player makes for it, and `getSession()`, which finds a context's: it gives the engine the song again as it changes, or as the files it plays do (`Song::PlayedFilesListener`), owns the song's plug-in instances and its recorder, plays the transport, takes live MIDI and guide notes into it, and keeps the take it records. With `renderWithOwnEngine()`, the song rendered offline, which the session lends its plug-ins to while it plays them. |
-| `internal/SessionPlaying.h` | A session as editing sees it: the song's `Playing` (`src/model/base/internal/Playing.h`) while its session lives. |
+| `internal/SessionPlaying.h` | A session as editing sees it: the song's `Playing` (`src/song/base/internal/Playing.h`) while its session lives. |
 | `internal/OfflineRender.h` | The song or a part of it played offline on a thread of its own, for an export, a freeze, a bounce or a mix check (whose job is heard, its tracks by themselves too, and writes no file), each job (an export's stem) compiled on the message thread as its turn comes, once the clips' renders it plays are made on its own thread; the sound files it plays let go of what it has played. |
-| `internal/AutomationWriter.h` | The automation written by hand while the engine plays, in touch, latch and write: the song's `AutomationPasses` (`src/model/base/internal/AutomationPasses.h`) while its session lives. |
+| `internal/AutomationWriter.h` | The automation written by hand while the engine plays, in touch, latch and write: the song's `AutomationPasses` (`src/song/base/internal/AutomationPasses.h`) while its session lives. |
 
 ## devices/
 
 | File | What it holds |
 |---|---|
-| `InstrumentLoads.h`, `internal/SamplerInstruments.h` | Instruments loaded for playing, SFZ files' (`src/model/devices/Sfz.h`) and Phazite's own (`src/model/devices/MeasuredInstrumentFile.h`, their notes made here): in the background, shared by every sampler that names the same real path (`makeInstrumentKey()`; its files checked unchanged for a new naming) and stopped once let go of (`SamplerInstruments`, which the playback session owns and polls; `OwnInstrumentLoads` for a render of a song no session plays); the reader's regions made the device's (`mapSfzRegions()`); and what the window shows of it (`InstrumentInfo`, `getInstrumentInfo()`), with the instruments still loading and those of a sound pack just installed, read again. |
+| `InstrumentLoads.h`, `internal/SamplerInstruments.h` | Instruments loaded for playing, SFZ files' (`src/song/devices/Sfz.h`) and Phazite's own (`src/song/devices/MeasuredInstrumentFile.h`, their notes made here): in the background, shared by every sampler that names the same real path (`makeInstrumentKey()`; its files checked unchanged for a new naming) and stopped once let go of (`SamplerInstruments`, which the playback session owns and polls; `OwnInstrumentLoads` for a render of a song no session plays); the reader's regions made the device's (`mapSfzRegions()`); and what the window shows of it (`InstrumentInfo`, `getInstrumentInfo()`), with the instruments still loading and those of a sound pack just installed, read again. |
 | `PlayedDevice.h` | One of Phazite's own devices as the engine plays it, asked for by its handle each time: what goes into it and comes out (`findScope()`), its DSP for what an editor reads without waiting (`findProcessor()`), and the table a synth's oscillator plays. |
 
 ## engine/
@@ -50,7 +50,7 @@ The engine as the app and the UI reach it, and what Phazite opens around it.
 
 | File | What it holds |
 |---|---|
-| `internal/LiveInput.h` | Live MIDI sent to one track of the open project (`src/model/transport/internal/LiveTrack.h`), which follows the selection. |
+| `internal/LiveInput.h` | Live MIDI sent to one track of the open project (`src/song/transport/internal/LiveTrack.h`), which follows the selection. |
 | `Preview.h`, `internal/Preview.h` | Previews from the browser: each sound a plan of its own on the engine for previews, beside the song's; a loop plays in time with the project. |
 | `internal/PreviewLoop.h` | A preview's loop, stretched by Rubber Band into memory as it starts. |
 | `StartupSound.h` | The sound Phazite makes once it has opened, synthesized, its echoes from Phazite's delay, which the previews' engine plays. |
@@ -59,7 +59,7 @@ The engine as the app and the UI reach it, and what Phazite opens around it.
 | `internal/AudioIO.h` | Opens the audio devices and the MIDI inputs through JUCE's device manager, as Phazite's settings keep them, with the recordings' options. |
 | `internal/MidiTap.h` | What the MIDI inputs send that MIDI learn takes before it is played live: a linked controller, or any while a parameter learns, handed to the message thread through a lock-free queue. |
 | `internal/PluginScanner.h` | The plug-in scan, in the helper program, with a time limit for each file, and what a helper says a file holds read with limits (`readScannedPlugins()`). |
-| `EngineContext.h` | The engine context as the UI reaches it: the audio devices, how busy the engine is, the MIDI inputs. It owns the audio device, the plug-in host and Phazite's engine on the device, and makes the player of a project context (`src/model/project/PlayerMaker.h`). |
+| `EngineContext.h` | The engine context as the UI reaches it: the audio devices, how busy the engine is, the MIDI inputs. It owns the audio device, the plug-in host and Phazite's engine on the device, and makes the player of a project context (`src/song/project/PlayerMaker.h`). |
 | `internal/EngineContext.h` | The engine context as the app and the tests make it: `phazite::createEngineContext()`. |
 
 ## mixer/
@@ -67,7 +67,7 @@ The engine as the app and the UI reach it, and what Phazite opens around it.
 | File | What it holds |
 |---|---|
 | `PlayedLevels.h` | What the mixer's meters show while the song plays: each channel's level, as a level source, and the time its devices take, the master's level and loudness, and the delay compensation. |
-| `Freezing.h` | Freezing and bouncing a track in place, and consolidating clips, each a render the progress window shows (`src/model/base/Progress.h`). |
+| `Freezing.h` | Freezing and bouncing a track in place, and consolidating clips, each a render the progress window shows (`src/song/base/Progress.h`). |
 | `LevelSource.h`, `internal/LevelSource.h` | `phazite::LevelSource`, what a meter shows: one of Phazite's engine's meters. |
 | `MixCheckModel.h` | Check Mix: likely problems of the song's mix, each with its tracks, bars and words, found by a render the progress window shows; Show Me, Dismiss and the target of loudness; and its commands, an AI's two among them (`MixCheckCommands.cpp`). |
 | `internal/MixCheck.h` | Its insides: the thresholds, each with its reason, and the rules, plain functions of what was measured (`MixCheckRules.cpp`); the render, which hears the mix and each track beside it, and what the open project keeps of the latest check (`MixCheck.cpp`). |

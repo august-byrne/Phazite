@@ -3,11 +3,11 @@
 // parameter's control, and kept from the plan before where neither its points nor what decides that travel changed.
 #include "engine/automation/Curve.h"
 #include "internal/SongPlayer.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/devices/internal/Parameters.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/devices/internal/Parameters.h"
 
 #include <algorithm>
 #include <atomic>

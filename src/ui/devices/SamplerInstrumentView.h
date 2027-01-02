@@ -13,8 +13,8 @@
 // picture kept until the regions or its size change.
 #pragma once
 
-#include "model/devices/DeviceHandle.h"
 #include "player/devices/InstrumentLoads.h"
+#include "song/devices/DeviceHandle.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

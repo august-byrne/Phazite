@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// DAWproject (model/project/internal/DawProject.h; docs/design/versions.md: DAWproject with versions, steps D1 and D2): a song
+// DAWproject (song/project/internal/DawProject.h; docs/design/versions.md: DAWproject with versions, steps D1 and D2): a song
 // written as one, in DAWproject's names (Project.xsd, version 1.0), what another DAW can't play bounced beside it, and the
 // zip, from the song as it is and from an old version.
 #include "SessionIdle.h"
@@ -16,40 +16,40 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/automation/Curve.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/Progress.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/ElementView.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SectionsValue.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/DeviceType.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/DawProject.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/project/internal/UnsavedProjects.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/project/internal/DawProjectExport.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/Progress.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/ElementView.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SectionsValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/DeviceType.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/DawProject.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/project/internal/UnsavedProjects.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <atomic>
@@ -1179,7 +1179,7 @@ TEST_CASE ("A DAWproject's long exponents are read as the numbers they are only 
 {
     // A reviewer, of known bug 170's fix: every attribute but a name was rewritten, a VST3's device ID of 32 hexadecimal
     // digits starting "5E1234567890" among them. Each attribute is read as the file has it, and a number's exponent JUCE's
-    // reader of numbers would overflow is read as the same number where it is read as one (model/base/Json.h): the tempo
+    // reader of numbers would overflow is read as the same number where it is read as one (song/base/Json.h): the tempo
     // past every double's, which is no tempo, so a new song's 120; a note's time 0.
     Song song;
     auto content = song.describe();

@@ -2,18 +2,18 @@
 #include "InspectorTrackPage.h"
 #include "RoutingMenus.h"
 #include "StripParts.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/automation/AutomationModel.h"
-#include "model/project/ProjectContext.h"
 #include "player/transport/RecordingModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/automation/AutomationModel.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <PhaziteText/model-mixer.h>
+#include <PhaziteText/song-mixer.h>
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/ui-playlist.h>
 
@@ -140,7 +140,7 @@ InspectorTrackPage::InspectorTrackPage (CommandBridge& bridge, ProjectContext& c
     }
 
     setButtonIntent (busButton, ButtonIntent::toggle);
-    busButton.setButtonText (::phazite::text::model::mixer::commands::track::mixAsBus::name);
+    busButton.setButtonText (::phazite::text::song::mixer::commands::track::mixAsBus::name);
     busButton.onClick = [this]
     {
         setMixedAsBus (context, track, ! busButton.getToggleState());

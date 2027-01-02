@@ -16,8 +16,8 @@
 //   "On idea-3, deleted on 14 Nov"); the one picked comes back as a branch.
 #pragma once
 
-#include "model/project/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
+#include "song/project/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
 #include "ui/components/Controls.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/Icons.h"

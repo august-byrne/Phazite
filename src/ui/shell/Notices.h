@@ -11,7 +11,7 @@
 #pragma once
 
 #include "NoticeCard.h"
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/input/CommandBridge.h"
 
 #include <functional>
@@ -76,8 +76,8 @@ private:
 
 //==============================================================================
 // What the open project tells without asking, as notices, as it happens: an edit that started a branch while a version was
-// open (model/versions/VersionsModel.h: takeVersionsNotice()), with the way back to the branch left (version.switchBranch); a
-// parameter learning a MIDI controller (model/midi/MidiLinkModel.h), with Cancel, for as long as it learns (closing it cancels
+// open (song/versions/VersionsModel.h: takeVersionsNotice()), with the way back to the branch left (version.switchBranch); a
+// parameter learning a MIDI controller (song/midi/MidiLinkModel.h), with Cancel, for as long as it learns (closing it cancels
 // too); and then what it linked, as news.
 class ProjectNotices : private ProjectContext::Listener
 {

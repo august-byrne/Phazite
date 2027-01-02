@@ -2,9 +2,9 @@
 #include "ReferenceSplitter.h"
 #include "TreeForm.h"
 
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/WholeState.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/WholeState.h"
 
 #include <cstdint>
 #include <utility>

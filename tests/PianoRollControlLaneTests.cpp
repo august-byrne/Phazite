@@ -4,11 +4,11 @@
 // draw, two clips shown, and the lane each clip opens on.
 #include "EditorScreens.h"
 #include "TestHelpers.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/base/TrackColours.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/Visits.h"
-#include "model/commands/internal/Undo.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/base/TrackColours.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/Visits.h"
+#include "song/commands/internal/Undo.h"
 #include "ui/pianoroll/PianoRollParts.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
@@ -110,7 +110,7 @@ bool isSpacedAtLeastAGap (const Values& values)
     return true;
 }
 
-// The changes of the song its listeners hear: each of its clips' values (model/base/internal/SongValues.h), as the speed
+// The changes of the song its listeners hear: each of its clips' values (song/base/internal/SongValues.h), as the speed
 // gates count them; and how many controllers' values each change of the values took away or brought, clip by clip.
 struct Heard : phazite::ValueArea<phazite::NotesByClip>::Listener
 {

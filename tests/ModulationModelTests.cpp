@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Modulation by IDs and plain values (src/model/modulation/ModulationModel.h; roadmap step 2.3): a track's modulators and
+// Modulation by IDs and plain values (src/song/modulation/ModulationModel.h; roadmap step 2.3): a track's modulators and
 // macros, added and removed as named undo steps; what they modulate, by how much, and what that does to a parameter as
 // the song plays; a modulator's parameters and a step sequencer's steps; and that they are saved with the project.
 #include "EnginePlayback.h"
@@ -9,20 +9,20 @@
 #include "TestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/modulation/Modulators.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/transport/internal/Playback.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <functional>

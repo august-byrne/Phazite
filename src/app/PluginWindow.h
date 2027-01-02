@@ -9,14 +9,14 @@
 // the plug-in) and Send All Keys to the Plug-in; and at its right end, for a plug-in with a sidechain, what the sidechain
 // listens to, its key, picked there (ui/devices/SidechainMenus.h), as Logic's and Cubase's plug-in windows have theirs: the
 // one place to choose it, inside the plug-in, beside its own controls. They are the app's: the model asks for them by the
-// devices' IDs (model/mixer/MixerModel.h: showDeviceWindow()), through the project context's DeviceWindowHost, which
+// devices' IDs (song/mixer/MixerModel.h: showDeviceWindow()), through the project context's DeviceWindowHost, which
 // DeviceWindows is.
 #pragma once
 
 #include "SandboxedEditor.h"
-#include "model/base/IDs.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/base/IDs.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

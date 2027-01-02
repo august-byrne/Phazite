@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Automation written by hand while Phazite's engine plays a project, as the write modes say
-// (model/automation/AutomationValues.h). Each move is written where it was heard as it was made, the playhead heard: the
+// (song/automation/AutomationValues.h). Each move is written where it was heard as it was made, the playhead heard: the
 // engine's, earlier by the output's latency and the song's delay compensation (Engine::getPlayheadBeatBefore()), so that it
 // plays back where the user heard it, as other DAWs write it. On a track that writes, a parameter punches in there: in touch,
 // as its control is grabbed (or, grabbed before, as playback starts); in latch, as it is first moved; in write, every
@@ -20,9 +20,9 @@
 #pragma once
 
 #include "engine/core/PlayheadClock.h"
-#include "model/automation/AutomationValues.h"
-#include "model/base/Song.h"
-#include "model/base/internal/AutomationPasses.h"
+#include "song/automation/AutomationValues.h"
+#include "song/base/Song.h"
+#include "song/base/internal/AutomationPasses.h"
 
 #include <juce_events/juce_events.h>
 

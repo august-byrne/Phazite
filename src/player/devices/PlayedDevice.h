@@ -8,7 +8,7 @@
 #include "devices/core/DeviceScope.h"
 #include "devices/core/Processor.h"
 #include "devices/wavetable/Wavetable.h"
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 
 #include <memory>
 

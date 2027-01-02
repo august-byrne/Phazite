@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the song holds of its own as values: src/model/base/internal/SongOwnValue.h's three values (SongOwnValue, the keyed
+// What the song holds of its own as values: src/song/base/internal/SongOwnValue.h's three values (SongOwnValue, the keyed
 // SongStanding, SongOutside), their conversion from and to the song's root (PHAZITE's properties, LASTKEY, PIANOROLL, MERGING),
 // and the getters every reader of the song's own reads through. The golden projects' roots, a song with every field set through
 // the model and values at each field's bounds, written back as the file holds them; the reader as the song holds it against the
@@ -16,26 +16,26 @@
 #include "TestSongOwn.h"
 #include "TestSongTrees.h"
 #include "TreeForm.h"
-#include "model/arrangement/internal/Grid.h"
-#include "model/arrangement/internal/Outlines.h"
-#include "model/base/GridSettings.h"
-#include "model/base/NoteValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/ValueArea.h"
-#include "model/chords/internal/Chords.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TransportModel.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/transport/RecordingModel.h"
+#include "song/arrangement/internal/Grid.h"
+#include "song/arrangement/internal/Outlines.h"
+#include "song/base/GridSettings.h"
+#include "song/base/NoteValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/ValueArea.h"
+#include "song/chords/internal/Chords.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TransportModel.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Metronome.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <functional>
 #include <optional>

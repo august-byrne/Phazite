@@ -2,18 +2,18 @@
 // The tests' trees given to the model's functions that take its own (TreeForm.h).
 #include "TreeForm.h"
 
-#include "model/base/internal/ElementSink.h"
-#include "model/base/internal/ElementTree.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/WholeState.h"
-#include "model/base/internal/XmlReader.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/StandIns.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
+#include "song/base/internal/ElementSink.h"
+#include "song/base/internal/ElementTree.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/WholeState.h"
+#include "song/base/internal/XmlReader.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/StandIns.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 
 #include <juce_events/juce_events.h>
 

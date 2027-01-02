@@ -13,9 +13,9 @@
 // (player/playback/internal/PlaybackSession.h) while Phazite's engine plays it: without one, nothing records.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/base/Song.h"
-#include "model/base/internal/Selection.h"
+#include "song/base/Beats.h"
+#include "song/base/Song.h"
+#include "song/base/internal/Selection.h"
 
 namespace phazite
 {
@@ -29,7 +29,7 @@ bool canRecord (const Song&);
 
 // Starts recording, playing from where playback starts (after the count-in and the pre-roll, when they are on), or from where
 // the song is if it plays already. Nothing if it can't. With a version open in the song's place, the branch an edit makes is
-// made first (model/commands/internal/Undo.h: Trial::makeWayForEdit()), and nothing records where it can't be.
+// made first (song/commands/internal/Undo.h: Trial::makeWayForEdit()), and nothing records where it can't be.
 void startRecording (Song&);
 
 // Stops recording and playback, back where playback started, and keeps what was played as one undo step, "Record".

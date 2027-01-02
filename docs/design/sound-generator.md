@@ -85,7 +85,7 @@ keep or favourite the ones they like. Its first version is built; what comes aft
 ## In the code
 
 - `src/devices/drums/DrumRecipe.h`: the recipe, its sound and its measures.
-- `src/model/generator/`: the words, the sets, the files with their recipes, and the pad a sound is tried on.
+- `src/song/generator/`: the words, the sets, the files with their recipes, and the pad a sound is tried on.
 - `src/services/SoundGenerator.h`: the sets of this run, locks, holds, keeping and starring, and `sound.generate`.
 - `src/ui/shell/SoundGeneratorPanel.h`: what the window shows; `src/app/SideWindow.h`: the window.
 - Tests: `tests/SoundGeneratorTests.cpp`, `SoundGeneratorPanelTests.cpp`, `MainWindowTests.cpp` (the window) and a case in

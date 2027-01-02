@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The synth in a project (src/model/devices/internal/Wavetables.h): one of Phazite's instruments; what each
+// The synth in a project (src/song/devices/internal/Wavetables.h): one of Phazite's instruments; what each
 // oscillator plays, kept in the project and changed as undo steps; sound files copied into the project and read as Serum
 // writes them; and presets that carry them to another project.
 #include "GoldenFiles.h"
@@ -8,22 +8,22 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/wavetable/FactoryWavetables.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/Wavetables.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/presets/PresetModel.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/Wavetables.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/presets/PresetModel.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 namespace
 {

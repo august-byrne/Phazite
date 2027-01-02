@@ -320,7 +320,7 @@ the engine follows as it follows an edit.
   background as one added does. The song as it is is kept as an automatic save first ("Before Opening a Version"), and the
   plug-ins' own settings are stored before it opens (the command asks them, as Save Version does).
 - **Kept whole:** the version is made the song's in a trial that holds the song's undo history (`Trial::holdHistory()`,
-  `model/commands/internal/Undo.h`), one step that Back to Now puts back, leaving nothing to redo: the song's own undo and
+  `song/commands/internal/Undo.h`), one step that Back to Now puts back, leaving nothing to redo: the song's own undo and
   redo steps are as they were. The song's redo steps are done again first, out of sight, under the version's step, and
   Back to Now undoes them with it, so that Back to Now is undos alone and a version kept as a restore keeps Now's redo
   steps under it, which Undo reaches; the history drops none of its steps meanwhile (`SongHistory::pauseDropping()`), so
@@ -332,7 +332,7 @@ the engine follows as it follows an edit.
   selected meanwhile, and whatever range Now's redo steps, done again under the version and undone with it, set.
 - **A plug-in is given its settings once** as a version opens and once at Back to Now: its program, its state and the
   values set by hand that the song holds at the end of each, none of what the steps to redo set of it, done again and
-  undone out of sight (`PluginsGivenOnce`, `model/plugins/internal/LoadedPlugins.h`). It is given them where they are
+  undone out of sight (`PluginsGivenOnce`, `song/plugins/internal/LoadedPlugins.h`). It is given them where they are
   others than before, and where something else than the song's steps changed it since it had them: its own window, say,
   or a program change in the notes. Where the song plays on with the same program changes on its track, it stays on the
   program they put it on. What it tells of settings as it takes them is no unsaved change, but its track is compared
@@ -748,26 +748,26 @@ comes back as a branch from that version, showing only what the other DAW change
 
 ## In the code
 
-- `src/model/versions/VersionsModel.h`: everything the UI reaches, by plain values and ids, and the commands;
+- `src/song/versions/VersionsModel.h`: everything the UI reaches, by plain values and ids, and the commands;
   `VersionsViewModel.h`: what the Versions view shows, every list, line and word of it, as one plain value it draws.
-- `src/model/versions/internal/VersionHistory.h`: the open song's history, its branches, the merge under way, Local
+- `src/song/versions/internal/VersionHistory.h`: the open song's history, its branches, the merge under way, Local
   History.
-- `src/model/versions/internal/VersionStore.h`, `PieceStore.h`, `SongPieces.h`: the folder, the packs and the pieces,
+- `src/song/versions/internal/VersionStore.h`, `PieceStore.h`, `SongPieces.h`: the folder, the packs and the pieces,
   a version's pieces cut from the song's state as it is written (`splitSong()`), what didn't change since the history's
   last split given again (`SplitMemory`); `StoreSweep.h`: the sweep (its letting go off) and each computer's copy (off with it).
-- `src/model/versions/internal/SongDiff.h`: what differs between two songs, of their states;
+- `src/song/versions/internal/SongDiff.h`: what differs between two songs, of their states;
   `ChangesWorker.h`: the changes of the open song worked out on the history's thread from what changed.
-- `src/model/versions/internal/ApplySong.h`: the song made like another's state with the fewest edits (`makeSongLike()`,
+- `src/song/versions/internal/ApplySong.h`: the song made like another's state with the fewest edits (`makeSongLike()`,
   `makeTrackLike()`, `makeSongTheSame()`), with what its version couldn't read beside it (`StandIns.h`).
-- `src/model/versions/internal/SongMerge.h`: the three-way merge of every line (`mergeSongs()`), of the three songs'
-  states, each written as a tree for it once (`src/model/base/internal/ElementTree.h`: Phazite's own tree, no
+- `src/song/versions/internal/SongMerge.h`: the three-way merge of every line (`mergeSongs()`), of the three songs'
+  states, each written as a tree for it once (`src/song/base/internal/ElementTree.h`: Phazite's own tree, no
   `juce::ValueTree`; the merge's list writes them on the history's thread and Merge merges the same), the merged song
   read back into a state (not for the list, which shows the clashes alone); every merge in the tests compared with the
   merge of their trees it replaced (`tests/MergeAlike.h`). A clash keeps its three elements as the model's trees, and the
   choices read the three songs' (`AreaClashes.h`: `MergeSides`, the trees the merge wrote). The versions, and the
   whole model, hold no `juce::ValueTree` (`tools/check-architecture.sh`:
-  `model-juce-trees`): a version read is a state, or the Document of one read in part (`SongPieces.h`: `JoinedSong`).
-- `src/model/commands/UndoHistory.h`: the undo history as the view lists it.
+  `song-juce-trees`): a version read is a state, or the Document of one read in part (`SongPieces.h`: `JoinedSong`).
+- `src/song/commands/UndoHistory.h`: the undo history as the view lists it.
 - `src/engine/nodes/Comparison.h`: a bounce played after the master.
 - `src/ui/versions/VersionsView.h`, `BranchPicker.h`; `src/ui/shell/ActivityBar.h`, `StatusBar.h`, `TopBar.h` (A/B).
 - Tests: `tests/VersionsTests.cpp`, `VersionsBranchTests.cpp`, `VersionsMergeTests.cpp`, `VersionsMergeWaitingTests.cpp`,

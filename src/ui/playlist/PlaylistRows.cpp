@@ -2,7 +2,7 @@
 // The playlist's tracks shown as rows, and their clips on them.
 #include "PlaylistParts.h"
 #include "TrackHeights.h"
-#include "model/mixer/MixerModel.h"
+#include "song/mixer/MixerModel.h"
 
 #include <algorithm>
 #include <array>

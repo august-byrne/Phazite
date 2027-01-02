@@ -6,12 +6,12 @@
 #include "SharingStandIn.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/base/BackgroundJobs.h"
-#include "model/base/RealPath.h"
-#include "model/base/Utf8.h"
-#include "model/engine/AppInfo.h"
 #include "services/Download.h"
 #include "services/Sharing.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/base/RealPath.h"
+#include "song/base/Utf8.h"
+#include "song/engine/AppInfo.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 

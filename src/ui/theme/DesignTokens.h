@@ -15,8 +15,8 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
-#include "model/base/RgbColour.h"
-#include "model/base/TrackColours.h"
+#include "song/base/RgbColour.h"
+#include "song/base/TrackColours.h"
 
 #include <juce_graphics/juce_graphics.h>
 
@@ -328,10 +328,10 @@ std::optional<juce::Colour> getFamilyColour (DeviceFamily, ThemeName);
 juce::Colour getChangeColour (ChangeKind, ThemeName);
 
 // The hue a theme draws a track colour in (a track's, a section's, a version branch's): what every view draws for a palette's
-// key, never its exchange colour (model/base/TrackColours.h). ui/theme/TrackHue.h has it by a component's theme.
+// key, never its exchange colour (song/base/TrackColours.h). ui/theme/TrackHue.h has it by a component's theme.
 juce::Colour getTrackHue (TrackColourKey, ThemeName);
 
-// A colour as the model holds one (model/base/RgbColour.h), made a juce::Colour, opaque.
+// A colour as the model holds one (song/base/RgbColour.h), made a juce::Colour, opaque.
 juce::Colour toColour (RgbColour) noexcept;
 
 // A theme's colours, as a theme file gives them (resources/design/<theme>.tokens.json; ui/theme/ThemeFile.h reads one): its

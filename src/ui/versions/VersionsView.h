@@ -25,16 +25,16 @@
 //   (version.showAutomatic, in the view's menu) hides them all;
 // - Undo History, the song's undo steps, a click going back or forth to one, folded at first;
 // - and the room the history takes.
-// The sections fold under their headings. What it shows is the model's description of it (model/versions/VersionsViewModel.h),
+// The sections fold under their headings. What it shows is the model's description of it (song/versions/VersionsViewModel.h),
 // which it asks for as the versions change, laying out and painting from it alone; what it does, the model's functions
-// (model/versions/VersionsModel.h) and the commands.
+// (song/versions/VersionsModel.h) and the commands.
 #pragma once
 
-#include "model/commands/UndoHistory.h"
-#include "model/project/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/VersionsViewModel.h"
 #include "services/Settings.h"
+#include "song/commands/UndoHistory.h"
+#include "song/project/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/VersionsViewModel.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/ListRowHover.h"
 #include "ui/components/SectionHeader.h"
@@ -133,7 +133,7 @@ public:
     // Undo History, at the foot (folded at first; as Ableton Live 12.1's, Logic Pro's and Studio One's): the
     // song's undo steps newest first, those undone (which Redo would do again) dimmed above the one the song is at, and under
     // the oldest, the song before them all. A click on a row, or Return on the one selected, goes back or forth to it, undoing
-    // or redoing as Undo and Redo do (model/commands/UndoHistory.h). Its section, its list, its rows (none while it has no
+    // or redoing as Undo and Redo do (song/commands/UndoHistory.h). Its section, its list, its rows (none while it has no
     // steps), a row as screen readers say it, and the row the song is at (none without steps).
     juce::Button& getUndoHistorySection() noexcept;
     juce::ListBox& getUndoHistoryList() noexcept { return undoList; }

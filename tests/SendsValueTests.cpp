@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's sends as values (model/base/internal/SendsValue.h): the conversion
+// The song's sends as values (song/base/internal/SendsValue.h): the conversion
 // between a SEND element and its value (which the sends' readers read a send with), round trip through the golden
 // project's sends and through damaged ones, the helpers that alone write the song's sends, the IDs they hold and name; the
-// sends' readers by ID (model/mixer/internal/Mixer.h), the same as the tree; and the readers that would find nothing without
+// sends' readers by ID (song/mixer/internal/Mixer.h), the same as the tree; and the readers that would find nothing without
 // a word if they missed the sends (a send's lane among its track's, a send's selected points, the DAWproject export), each
 // tested through the model, as the song is built, so that it holds across the sends' leaving the tree.
 //   phazite_tests.exe --test-case="Sends value*"
@@ -13,18 +13,18 @@
 #include "TestSongTrees.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/reverb/Reverb.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SendsValue.h"
-#include "model/base/internal/SongText.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/DawProject.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SendsValue.h"
+#include "song/base/internal/SongText.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/DawProject.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cstdint>

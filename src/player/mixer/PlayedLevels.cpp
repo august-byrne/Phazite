@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PlayedLevels.h"
 #include "internal/LevelSource.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/ProjectContext.h"
 
-#include <PhaziteText/model-mixer.h>
 #include <PhaziteText/player-mixer.h>
+#include <PhaziteText/song-mixer.h>
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -18,7 +18,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::player::mixer;
-namespace outputs = ::phazite::text::model::mixer::outputs; // the master, as the mixer names it
+namespace outputs = ::phazite::text::song::mixer::outputs; // the master, as the mixer names it
 
 namespace
 {

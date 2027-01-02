@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's undo history as a class (model/base/internal/SongHistory.h), with changes of a test's own: one of four numbers
+// The song's undo history as a class (song/base/internal/SongHistory.h), with changes of a test's own: one of four numbers
 // set (a slot), its owner the slot, each change counted while it lives. Its steps, the open step, the redo steps a new step
 // drops and keeps aside, a step taken back alone, its limit, its listeners and its memory; and operations drawn by lot
 // against a model of whole states.
 //   phazite_tests.exe --source-file=*SongHistoryTests*
 #include "TestHelpers.h"
-#include "model/base/Song.h"
-#include "model/base/internal/SongHistory.h"
+#include "song/base/Song.h"
+#include "song/base/internal/SongHistory.h"
 
 #include <algorithm>
 #include <array>

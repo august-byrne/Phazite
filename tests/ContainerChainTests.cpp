@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A container's chains (src/model/mixer/ContainerModel.h; roadmap step 4.11): chains added, copied, moved, renamed and
+// A container's chains (src/song/mixer/ContainerModel.h; roadmap step 4.11): chains added, copied, moved, renamed and
 // removed as named undo steps, their mute and solo as a track's; the split of a container of effects (layers, bands with
 // their crossovers in order, the middle and side, the left and right); instrument containers, whose chains play the notes
 // in their ranges; the chains' volumes, pans and crossovers as parameters that automation and macros move; what Phazite's
@@ -17,22 +17,22 @@
 #include "devices/fm/FmSynth.h"
 #include "devices/saturation/Saturator.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/Selection.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/Selection.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>

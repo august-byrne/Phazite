@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The time line as the editors reach it, in Phazite's beats (src/model/arrangement/TimelineModel.h), and a drag's undo
-// step for the open project (src/model/commands/SongGesture.h).
+// The time line as the editors reach it, in Phazite's beats (src/song/arrangement/TimelineModel.h), and a drag's undo
+// step for the open project (src/song/commands/SongGesture.h).
 #include "TestEngine.h"
 #include "TestHelpers.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/SongGesture.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/SongTempoMap.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/SongGesture.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/SongTempoMap.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
 using phazite::BeatPosition;
 

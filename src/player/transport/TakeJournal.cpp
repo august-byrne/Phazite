@@ -2,12 +2,12 @@
 #include "internal/TakeJournal.h"
 #include "internal/AudioRecorder.h"
 #include "internal/Take.h"
-#include "model/base/Numbers.h"
-#include "model/base/Song.h"
-#include "model/base/TempoValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/CommandValue.h"
-#include "model/project/internal/Project.h"
+#include "song/base/Numbers.h"
+#include "song/base/Song.h"
+#include "song/base/TempoValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/CommandValue.h"
+#include "song/project/internal/Project.h"
 
 #include <algorithm>
 #include <cmath>

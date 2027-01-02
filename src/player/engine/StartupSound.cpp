@@ -2,7 +2,7 @@
 #include "StartupSound.h"
 #include "Preview.h"
 #include "devices/delay/Delay.h"
-#include "model/base/Numbers.h"
+#include "song/base/Numbers.h"
 
 #include <algorithm>
 #include <array>

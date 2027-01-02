@@ -4,7 +4,7 @@
 #pragma once
 
 #include "TimelineView.h"
-#include "model/base/Beats.h"
+#include "song/base/Beats.h"
 
 #include <algorithm>
 

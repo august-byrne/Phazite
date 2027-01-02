@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The tracks' writers on values (model/arrangement/internal/Tracks.h): every writer of
+// The tracks' writers on values (song/arrangement/internal/Tracks.h): every writer of
 // the tracks' own code works its next value out and sets it through the tracks' setters (setTrack(), setNewTracks(),
 // eraseTrack(), setTrackPlace(), setTrackListOrder(), setTrackFields(), and the channels' narrow setters, setChannelVolume()
 // and setChannelPan()), which while the song's tree holds the tracks write it by what differs. Their own cases (a set equal to
@@ -31,24 +31,24 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationValues.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/plugins/internal/PluginInstances.h"
 #include "player/transport/RecordingModel.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationValues.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <functional>
 #include <optional>

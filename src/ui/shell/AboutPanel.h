@@ -2,11 +2,11 @@
 // The About window (Help > About Phazite; docs/design.md, section 22): Phazite's logo, name, version and copyright, the
 // notice the GNU AGPL asks every interactive program under it to show (no warranty, free to share and change, where its text
 // is), its source code's address, and every licence and notice it ships with: a list, Phazite first, then the code and fonts
-// from others (model/engine/AppInfo.h: getThirdPartyNotices()), whose selected row's text shows beside it, read from the
+// from others (song/engine/AppInfo.h: getThirdPartyNotices()), whose selected row's text shows beside it, read from the
 // licences' folder next to the app; and the trademarks' sentences under them.
 #pragma once
 
-#include "model/engine/AppInfo.h"
+#include "song/engine/AppInfo.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

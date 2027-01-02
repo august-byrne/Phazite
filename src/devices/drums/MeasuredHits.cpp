@@ -338,7 +338,7 @@ namespace
 
 std::optional<MeasuredHits> readMeasuredHits (std::string_view json)
 {
-    // JUCE's reader itself, as this is Phazite's own data, compiled in: no one else's text comes here (model/base/Json.h).
+    // JUCE's reader itself, as this is Phazite's own data, compiled in: no one else's text comes here (song/base/Json.h).
     const auto file = juce::JSON::parse (juce::String::fromUTF8 (json.data(), (int) json.size()));
     MeasuredHits hits { .times = readRising (file["times"], 0.001f),
                         .bands = readRising (file["bands"], 1.0f),

@@ -3,36 +3,36 @@
 #include "ReferenceApply.h"
 #include "ReferenceDiff.h"
 #include "TreeForm.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/NoteValues.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/DeviceStoreValue.h"
-#include "model/base/internal/DevicesOutside.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/IDsHeld.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SendsValue.h"
-#include "model/base/internal/SongHistory.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TrackSwitchesValue.h"
-#include "model/base/internal/TracksOutside.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/base/internal/WholeState.h"
-#include "model/chords/internal/Chords.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongPieces.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/NoteValues.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/DeviceStoreValue.h"
+#include "song/base/internal/DevicesOutside.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/IDsHeld.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SendsValue.h"
+#include "song/base/internal/SongHistory.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TrackSwitchesValue.h"
+#include "song/base/internal/TracksOutside.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/chords/internal/Chords.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/Sidechain.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <algorithm>
 #include <atomic>
@@ -98,7 +98,7 @@ namespace
 
     // Whether an element is modulation's: a MODULATOR or a MACRO (of a channel or a container), with what is in it. The
     // modulation pass makes the song's modulators and macros like the other's (makeModulationLike(), below), through modulation's
-    // setters by their IDs (model/modulation/internal/Modulation.h).
+    // setters by their IDs (song/modulation/internal/Modulation.h).
     bool isModulation (const juce::ValueTree& element)
     {
         return element.hasType (schema::MODULATOR) || element.hasType (schema::MACRO);
@@ -303,8 +303,8 @@ namespace
 
     //==============================================================================
     // The song's tracks' clips made like the other's in a pass of their own, once the rest of what is made like the other's
-    // is (the tracks there, each where the other has it), through the clips' functions (model/arrangement/internal/Clips.h)
-    // by the song and the clips' IDs and values (the song's clips' area: model/base/internal/SongValues.h). For each track it
+    // is (the tracks there, each where the other has it), through the clips' functions (song/arrangement/internal/Clips.h)
+    // by the song and the clips' IDs and values (the song's clips' area: song/base/internal/SongValues.h). For each track it
     // makes like the other's: the clips the track holds that the other hasn't there taken away (or left for the track the
     // other has them on, or sent there); each the other holds there set as the other holds it (one on another track now is
     // moved, keeping what it is: its selection too) or added with its ID; and the track's clips put in the other's order.
@@ -776,7 +776,7 @@ namespace
 
     // The song's chord lane made the other song's: a lane or none, as the other has one (its CHORDLANE, read as the song holds
     // a lane: ChordLaneValue.h, readHeldChordLane()), through the chord lane's code, which adds or takes away the song's
-    // CHORDLANE and sets its value, in the mode of the moment (model/chords/internal/Chords.h: makeChordLaneAs(), which writes
+    // CHORDLANE and sets its value, in the mode of the moment (song/chords/internal/Chords.h: makeChordLaneAs(), which writes
     // nothing for the lane the song holds already). The rule for what the other's version couldn't read, as the tempo map's
     // (makeTempoMapLike()): a lane that holds what could not be read is left as the song has it, whole, its being there too
     // (a lane's chords and keys have no identity of their own to keep in the stand-in's place). Whether it wrote.
@@ -792,7 +792,7 @@ namespace
 
     // The song's MIDI links made the other song's: links or none, as the other has a MIDILINKS (read as the song holds links:
     // MidiLinksValue.h, readHeldMidiLinks()), through the MIDI links' code, which sets its value, in the mode of the moment
-    // (model/midi/internal/MidiLinks.h: makeMidiLinksAs(), which writes nothing for the links the song holds already). The rule
+    // (song/midi/internal/MidiLinks.h: makeMidiLinksAs(), which writes nothing for the links the song holds already). The rule
     // for what the other's version couldn't read: a MIDILINKS that stands in for what could not be read is left as the song has
     // it, whole, its being there too; a link that does keeps the song's link of its controller (a link's key) in its place, or
     // none where the song has none, and the rest are the other's. Whether it wrote. Only for the whole song (makeSongLike(),
@@ -837,7 +837,7 @@ namespace
 
     // The song's sections made the other song's: sections or none, as the other has a SECTIONS (read as the song holds them:
     // SectionsValue.h, readHeldSections()), through the sections' code, which sets its value, in the mode of the moment
-    // (model/arrangement/internal/Sections.h: makeSectionsAs(), which writes nothing for the sections the song holds already).
+    // (song/arrangement/internal/Sections.h: makeSectionsAs(), which writes nothing for the sections the song holds already).
     // The rule for what the other's version couldn't read: a SECTIONS that stands in for what could not be read is left as the
     // song has it, whole, its being there too; a section that does keeps the song's section of its ID (a section's key) in its
     // place, or none where the song has none, and the rest are the other's. Whether it wrote. For the whole song (makeSongLike(),
@@ -1072,7 +1072,7 @@ namespace
 
     // The song's modulators and macros that which takes made like the other song's, once the tracks' and the devices' passes put
     // each owner (a track, the master, a container) where the other has it, through modulation's setters by their IDs, in the
-    // mode of the moment (model/modulation/internal/Modulation.h: setModulator(), eraseModulator(), setModulatorOrder(), each of
+    // mode of the moment (song/modulation/internal/Modulation.h: setModulator(), eraseModulator(), setModulatorOrder(), each of
     // which writes nothing for what the song holds already): each the song has that the other hasn't taken out; each the other
     // has (read as the song holds one: OtherModulation) set as it holds it, at its place in its owner's order there (one the song
     // has keeping its place, one it hasn't added there), on the owner it names there; then each owner's in the other's order.
@@ -1624,7 +1624,7 @@ namespace
     }
 
     // The song's devices, containers and chains that which takes made like the other's (OtherDevices), through the devices'
-    // setters by their IDs and places, in the mode of the moment (model/mixer/internal/Mixer.h: setDevice(), setNewDevices(),
+    // setters by their IDs and places, in the mode of the moment (song/mixer/internal/Mixer.h: setDevice(), setNewDevices(),
     // eraseDevice(), setDeviceListOrder(), each of which writes nothing for what the song holds already), once the tracks' pass
     // put each channel where the other has it. In three rounds, so that what moves is the same element, a plug-in keeping its
     // instance, its values, its state and its window's place (a device moved into a container on another track by a version comes
@@ -1817,7 +1817,7 @@ namespace
 
     // What the store holds of the devices and chains the other holds on a channel which takes, made what the other holds of
     // them, once the devices pass put each where the other has it (now: the song's devices as it left them), through the
-    // store's functions by their IDs, in the mode of the moment (model/plugins/internal/DeviceStore.h: setStoreEntries(),
+    // store's functions by their IDs, in the mode of the moment (song/plugins/internal/DeviceStore.h: setStoreEntries(),
     // which writes nothing where the song holds the same): a plug-in's state, program, format ID and version and its values
     // set by hand, and a chain's mute and solo; and with taken everything, a window's place too (view state, which a version
     // applied in the history leaves as it is). Each item's entries a look in the store by its ID (getStoreOf()), compared
@@ -2027,7 +2027,7 @@ namespace
     }
 
     // The whole song's tracks, folders and master made like the other's (their own fields, which folder each is in
-    // and its place there: TracksValue.h, TrackValue), through the tracks' setters (model/arrangement/internal/Tracks.h:
+    // and its place there: TracksValue.h, TrackValue), through the tracks' setters (song/arrangement/internal/Tracks.h:
     // setTrack(), setNewTracks(), setTrackPlace(), eraseTrack()), in the mode of the moment, each writing nothing where the
     // song holds what it would set: the first of the passes of what the song holds, as a track must be in the
     // song before the clip pass gives it its clips (ClipPass: addTrack()). The song's tracks as its area holds them
@@ -2301,7 +2301,7 @@ namespace
     //   - the switches in the step (its Undo puts back what the song held), but those of a track new to the song (cameIn:
     //     its ID not in the song before the apply) that the switches hold no entry of (TrackSwitchesValue.h:
     //     holdsSwitchesOf()), which are written outside the history, as a maker gives a new item's (a duplicate's copy:
-    //     model/arrangement/Tracks.cpp, copyTrackLeaves()): the step's Undo takes the track away and its Redo brings it back
+    //     song/arrangement/Tracks.cpp, copyTrackLeaves()): the step's Undo takes the track away and its Redo brings it back
     //     with what was written for it since (unmuted by hand). A track a step took away that kept an entry gets them in the
     //     step: written outside, that step's Undo would bring the old track back with the version's switches.
     //   - the view of a track that came into the song (cameIn: a track the pass put in as an element of its own) where the

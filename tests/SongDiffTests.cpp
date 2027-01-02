@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The versions' differences of two songs' states (model/versions/internal/SongDiff.h: findChanges() of two SongStates) say what
+// The versions' differences of two songs' states (song/versions/internal/SongDiff.h: findChanges() of two SongStates) say what
 // those of the two songs' trees say (ChangesAlike.h): on the representative song (every kind of track and every piece of
 // Phazite's data a project keeps) against random edits of it, each way, step by step and from the start; against an empty
 // song; a song's state against its own text read back (numbers that differ past the digits written), on that song and on
@@ -16,22 +16,22 @@
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/DeviceStoreValue.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/project/ExampleSongs.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/ExampleSongs.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/project/internal/SongLoader.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/SongDiff.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/DeviceStoreValue.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/project/ExampleSongs.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/ExampleSongs.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/project/internal/SongLoader.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/SongDiff.h"
 
 #include <functional>
 #include <memory>

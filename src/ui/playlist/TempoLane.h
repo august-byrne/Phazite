@@ -6,10 +6,10 @@
 // unless Alt is held, Shift for fine steps), the handle in a ramp's middle bends it, and a double-click deletes a point or
 // straightens a ramp. Right-click for a line's jump or ramp, or a point's Type a Value.... Its header, over the track
 // headers, offers Add Tempo Change and Delete All Tempo Changes, which takes the lane away. It reaches the tempos through the
-// model (model/transport/TempoModel.h).
+// model (song/transport/TempoModel.h).
 #pragma once
 
-#include "model/transport/TempoModel.h"
+#include "song/transport/TempoModel.h"
 #include "ui/components/TypedField.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/timeline/TimelineEditor.h"

@@ -31,13 +31,13 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "devices/drums/DrumSampler.h"
-#include "model/base/internal/Devices.h"
-#include "model/notes/NotesModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/transport/internal/Playback.h"
+#include "song/base/internal/Devices.h"
+#include "song/notes/NotesModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <algorithm>

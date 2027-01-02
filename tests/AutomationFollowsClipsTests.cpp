@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Automation that goes with the clips above it (docs/design.md, section 10; model/automation/internal/Automation.h:
+// Automation that goes with the clips above it (docs/design.md, section 10; song/automation/internal/Automation.h:
 // moveAutomation()): clips nudged, quantized, duplicated or deleted with their gap closed, and time ranges deleted or
 // duplicated on tracks, take the automation of their tracks' parameters with them, in the same undo step; other tracks keep
-// theirs. Time inserted, taken out, moved or copied across the song (model/arrangement/internal/Arrangement.h) takes every
+// theirs. Time inserted, taken out, moved or copied across the song (song/arrangement/internal/Arrangement.h) takes every
 // track's.
 #include "SongCheck.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Arrangement.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/GridSettings.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Arrangement.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/GridSettings.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>

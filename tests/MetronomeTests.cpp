@@ -6,13 +6,13 @@
 #include "engine/core/TempoMap.h"
 #include "engine/transport/Click.h"
 #include "engine/transport/Metronome.h"
-#include "model/base/internal/Selection.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/internal/Project.h"
-#include "model/transport/internal/Metronome.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/transport/internal/CountIn.h"
+#include "song/base/internal/Selection.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/internal/Project.h"
+#include "song/transport/internal/Metronome.h"
 
 #include <algorithm>
 

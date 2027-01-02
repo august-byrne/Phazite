@@ -8,7 +8,7 @@
 // model's ModulationModel.h and ParameterHandles, so the model owns every undo step.
 #pragma once
 
-#include "model/modulation/ModulationModel.h"
+#include "song/modulation/ModulationModel.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/PowerSwitch.h"
 

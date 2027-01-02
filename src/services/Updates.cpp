@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Updates.h"
-#include "model/base/Json.h"
-#include "model/base/Numbers.h"
-#include "model/base/RealPath.h"
-#include "model/base/SharedFile.h"
 #include "services/Download.h"
+#include "song/base/Json.h"
+#include "song/base/Numbers.h"
+#include "song/base/RealPath.h"
+#include "song/base/SharedFile.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 

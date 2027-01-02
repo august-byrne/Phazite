@@ -114,7 +114,7 @@ The apps to measure against are REAPER with OSARA, and Ableton Live 12.
 
 ## In the code
 
-- `src/model/commands/CommandRegistry.h`: every action as a command.
+- `src/song/commands/CommandRegistry.h`: every action as a command.
 - `src/ui/input/KeyDispatcher.h`, `CommandBridge.h`, `Keymap.h`: the keys that run commands.
 - `src/ui/shell/CommandPalette.h`: Search Commands.
 - `src/ui/components/Controls.h`, `ParameterControls` in `src/ui/devices/`, `TypedField.h`: the base controls.

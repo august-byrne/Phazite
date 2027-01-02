@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The project's saved copy as the song's state (model/project/internal/Project.h: savedState, a SongState), and the saves
+// The project's saved copy as the song's state (song/project/internal/Project.h: savedState, a SongState), and the saves
 // that write the song from a state on another thread (Auto Save's save in the background, an autosave):
 // - the project's three answers to whether the song is as saved agree after every random edit, its Undo and its Redo
 //   (UndoCheck.h: SavedCopyCheck: the quick check, area by area; the whole comparison, WholeState.h's holdSameSong(); and
@@ -21,15 +21,15 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/delay/Delay.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <functional>
 #include <memory>
@@ -40,7 +40,7 @@ namespace
 {
 using phazite::test::TestSong;
 
-// The text a save writes of the song as it is now (model/base/internal/SongText.h), as the project file holds it.
+// The text a save writes of the song as it is now (song/base/internal/SongText.h), as the project file holds it.
 juce::String writeTextNow (const phazite::Song& song)
 {
     juce::MemoryOutputStream text;
@@ -260,7 +260,7 @@ TEST_CASE ("A save in the background whose write fails leaves the project unsave
            "writes it")
 {
     // The write made to fail as a full disk fails it, at the step that puts the written file in the project file's place
-    // (model/base/WholeFile.h: WholeFileHook), the same on every system and without rights of any kind.
+    // (song/base/WholeFile.h: WholeFileHook), the same on every system and without rights of any kind.
     TestSong s;
     auto& song = *phazite::findSong (s.context);
     auto& project = s.getProject();

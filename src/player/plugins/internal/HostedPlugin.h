@@ -11,8 +11,8 @@
 // crash, or ended for a hang), it is crashed: it plays nothing, shows no editor, and keeps the state it last had.
 #pragma once
 
-#include "model/plugins/internal/LoadedPlugins.h"
 #include "sandbox/client/RemoteInstance.h"
+#include "song/plugins/internal/LoadedPlugins.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_events/juce_events.h>

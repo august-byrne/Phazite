@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The tracks' area of the song's values (SongValues.h, whose recipe this follows): the song's tracks,
+// folders and master are values, in three areas: their fields written in the undo history alone (SongValues.h:
+// tracks, TracksValue.h: SongTracks, plain), their switches (trackSwitches, TrackSwitchesValue.h: mute, solo, frozen, the
+// automation mode, keyed) and their view (tracksOutside, TracksOutside.h: the view, LANES and LANE, outside the history), which
+// whole state writes into a file's TRACKS and MASTER (WholeState.cpp: writeTrack(), writeMaster()). Here: what the values' listeners are
+// told of them (TrackChange, TrackSwitchChange: SongValues::Listener::tracksChanged(), trackSwitchesChanged(),
+// tracksViewChanged()) and the three tellers; the tracks' setters (members of SongValues) and their order
+// (SongValues::getTrackOrder()); their readers of a song's elements; and their part of the comparison. Message thread, but for
+// the readers and the comparison, which read only what they are given.
+#pragma once
+
+#include "song/base/IDs.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TrackSwitchesValue.h"
+#include "song/base/internal/TracksOutside.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/base/internal/WholeState.h"
+
+#include <juce_core/juce_core.h>
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace phazite
+{
+// A track, a folder or the master that changed (TracksValue.h): its ID; whether it is the master (which is in no
+// list, its ID one a version may give anew); whether it was there and whether it is (both, for one changed in place; the
+// master always); the folder it was in and is in (TrackID() for the top list, and for the master) and its place in that list
+// before and after, for one that came, went or came to another folder (made, place) alone, as a search of the list finds it
+// (-1 where it wasn't, or isn't, for any other change, and for the master); the parts of it that changed; and its value
+// after, for one that is there, valid during the call alone: what plays may set its channel's fader from it at once
+// (SongPlayer.h), as nothing else of the song is read meanwhile. Set its members by name.
+struct TrackChange
+{
+    // The parts, as bits of parts: each its own, as what listens takes each its own way (SongPlayer.h, PlaybackSession.h).
+    enum Part : std::uint16_t
+    {
+        made = 1 << 0,      // added or taken out: alone, or with the folder or the track list it is in; the master's element
+                            // itself put in the song or taken out (a merge's choice of it whole)
+        place = 1 << 1,     // come to another folder: a move is one change of the track, never made (the tracks in a folder
+                            // moved are told nothing: their folder is the same)
+        kind = 1 << 2,      // a track or a folder
+        bus = 1 << 3,       // a folder's bus switch
+        fader = 1 << 4,     // its fader or its VCA (a bus made plain, or a plain folder a bus)
+        name = 1 << 5,      // its name
+        colour = 1 << 6,    // its colour
+        mixer = 1 << 7,     // its volume or its pan
+        key = 1 << 8,       // its key
+        recording = 1 << 9, // its input or its monitoring
+        pad = 1 << 10,      // the drum sampler a pad's own track plays a pad of, or the pad
+        newID = 1 << 11,    // the master's ID, given anew in place (a version's)
+        output = 1 << 12    // the channel its saved output names, or that it has none (trackOutput)
+    };
+
+    TrackID id {};
+    bool onMaster = false;
+    bool wasThere = false, isThere = false;
+    TrackID parentBefore {}, parentAfter {};
+    int indexBefore = -1, indexAfter = -1;
+    std::uint16_t parts = 0;
+    const TrackValue* now = nullptr;
+
+    bool has (std::uint16_t part) const noexcept { return (parts & part) != 0; }
+};
+
+// An entry of the tracks' switches that changed (TrackSwitchesValue.h): which switch; the track it is of (the master's ID
+// for the master's automation mode, and onMaster); and whether the entry came or went (a switch on, or off; an automation
+// mode from read, or back to it), neither for a mode changed to another. Set its members by name.
+struct TrackSwitchChange
+{
+    enum class Field : std::uint8_t
+    {
+        mute,
+        solo,
+        frozen,
+        automationMode
+    };
+
+    Field field = Field::mute;
+    TrackID track {};
+    bool onMaster = false;
+    bool appeared = false, went = false;
+};
+
+// What the values' listeners are told of the tracks (Listener::tracksChanged()): once for each change of the area's value (a
+// step's, an undo's or a redo's whole step, a write outside the history), what differs between the two: each track added,
+// taken out, come to another folder or changed (immer's diff of the map, which skips what the two share: O(changed)), with its
+// folder and, for one that came, went or came to another folder alone, its place in its list before and after, as a search of
+// the list finds it (countTrackListEntriesCompared()); the master where it differs, or where it was put in anew whole
+// (SongTracks::masterPutIn: made); each list whose tracks came in another order (immer's diff of the lists); and the area's
+// whole value after (cheap: it shares what it holds). It listens to the area from its making to its end.
+struct SongValues::TracksTeller final : ValueArea<SongTracks>::Listener
+{
+    TracksTeller (ValueArea<SongTracks>&, juce::ListenerList<SongValues::Listener>&);
+    ~TracksTeller() override;
+
+    ValueArea<SongTracks>& area;
+    juce::ListenerList<SongValues::Listener>& listeners;
+
+    void valueAreaChanged (const SongTracks& before, const SongTracks& after) override;
+
+    JUCE_DECLARE_NON_COPYABLE (TracksTeller)
+};
+
+// What the values' listeners are told of the switches (Listener::trackSwitchesChanged()): once for each change of the area's
+// value (a step's, an undo's or a redo's whole step, a write outside the history), each entry that differs between the two
+// (MapChanges.h, through immer's diff, which skips what the two share), the master's mode named by the master's ID as the
+// tracks' area holds it, and the area's whole value after (cheap: it shares what it holds). It listens to the area from its
+// making to its end.
+struct SongValues::TrackSwitchesTeller final : ValueArea<TrackSwitches>::Listener
+{
+    TrackSwitchesTeller (SongValues&, juce::ListenerList<SongValues::Listener>&);
+    ~TrackSwitchesTeller() override;
+
+    SongValues& values; // the master's ID, as the tracks' area holds it
+    ValueArea<TrackSwitches>& area;
+    juce::ListenerList<SongValues::Listener>& listeners;
+
+    void valueAreaChanged (const TrackSwitches& before, const TrackSwitches& after) override;
+
+    JUCE_DECLARE_NON_COPYABLE (TrackSwitchesTeller)
+};
+
+// What the values' listeners are told of the view (Listener::tracksViewChanged()): once for each write that changes it, each
+// track whose row differs between the two (immer's diff of the map) that the song holds as the tracks' area holds them, and
+// whether the master's did. Nothing of a track the song doesn't hold: one a maker gives its view before it puts the track in
+// the song (its row is new, told by tracksChanged()), or one a step took away (its entry kept for an Undo).
+struct SongValues::TracksViewTeller final : OutsideValue<TracksOutside>::Listener
+{
+    TracksViewTeller (SongValues&, juce::ListenerList<SongValues::Listener>&);
+    ~TracksViewTeller() override;
+
+    SongValues& values; // which tracks the song holds, as the tracks' area holds them
+    OutsideValue<TracksOutside>& area;
+    juce::ListenerList<SongValues::Listener>& listeners;
+
+    void outsideValueChanged (const TracksOutside& before, const TracksOutside& after) override;
+
+    JUCE_DECLARE_NON_COPYABLE (TracksViewTeller)
+};
+
+// The tracks' readers of a song's elements (SongState.h: readSongElements(), a line each): each track's and the master's switches and
+// view into the state; and the tracks themselves, each read once as the song holds it. No tree changed. Any thread.
+template <ElementView View>
+void readHeldTrackLeavesIn (const View& song, SongState&);
+template <ElementView View>
+void readHeldTracksIn (const View& song, SongState&);
+extern template void readHeldTrackLeavesIn (const NodeView&, SongState&);
+extern template void readHeldTrackLeavesIn (const ElementTree&, SongState&);
+extern template void readHeldTracksIn (const NodeView&, SongState&);
+extern template void readHeldTracksIn (const ElementTree&, SongState&);
+
+// A song's tracks as its tree holds them (a file's, a whole copy's), read as the song holds
+// them (readHeldTrack()): each TRACK of the track list and, in a folder, the TRACKs in it (a folder's before them), each list
+// in its element's order; of two of one ID, the first, without what is in it; one whose ID the song can't count on left out
+// with what is in it; and the master (as a song without a MASTER has it, where it has none). What readSongElements() reads once,
+// and the tests.
+SongTracks readHeldTracks (const ElementTree& song);
+
+// How many TRACK elements the tracks' reading of a tree looked at in its walks (readHeldTracks()), by every song
+// since the program started: for the speed gates (tests/PerformanceGateTests.cpp), which count what an edit makes it walk
+// (none: a song holds no tree). Any thread.
+std::uint64_t countTrackElementsWalked() noexcept;
+
+// How many entries of the tracks' lists (a folder's, the top list's) the tracks' teller compared as it worked out what to tell
+// (a track's place in its list, a list's order before and after), by every song since the program started: for the speed
+// gates (tests/PerformanceGateTests.cpp). Any thread.
+std::uint64_t countTrackListEntriesCompared() noexcept;
+} // namespace phazite

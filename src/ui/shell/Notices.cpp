@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Notices.h"
-#include "model/midi/MidiLinkModel.h"
-#include "model/versions/VersionsModel.h"
+#include "song/midi/MidiLinkModel.h"
+#include "song/versions/VersionsModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/WrappedLabel.h"
 #include "ui/input/AppInFront.h"

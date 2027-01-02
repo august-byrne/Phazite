@@ -8,8 +8,8 @@
 #include "devices/filter/FilterEffect.h"
 #include "devices/saturation/Saturator.h"
 #include "devices/synth/Synth.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
 
 #include <algorithm>
 #include <cmath>

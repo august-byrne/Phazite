@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SoundView.h"
-#include "model/base/Numbers.h"
-#include "model/engine/AudioFiles.h"
 #include "services/BrowserModel.h"
+#include "song/base/Numbers.h"
+#include "song/engine/AudioFiles.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 

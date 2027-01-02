@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ProjectView.h"
 #include "devices/core/Clock.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/base/RealPath.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/devices/Sfz.h"
-#include "model/plugins/PluginState.h"
-#include "model/project/UnusedAudio.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/base/RealPath.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/devices/Sfz.h"
+#include "song/plugins/PluginState.h"
+#include "song/project/UnusedAudio.h"
 #include "ui/input/AppInFront.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/PresetPick.h"
@@ -14,7 +14,7 @@
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <PhaziteText/model-project.h>
+#include <PhaziteText/song-project.h>
 #include <PhaziteText/ui-project.h>
 
 #include <algorithm>
@@ -671,7 +671,7 @@ void ProjectView::notesChanged()
 
     if (notesTyping == nullptr)
     {
-        notesTyping = std::make_unique<SongGesture> (context, ::phazite::text::model::project::steps::changeNotes);
+        notesTyping = std::make_unique<SongGesture> (context, ::phazite::text::song::project::steps::changeNotes);
 
         if (! std::exchange (hearsPresses, true))
             juce::Desktop::getInstance().addGlobalMouseListener (pressElsewhere.get());

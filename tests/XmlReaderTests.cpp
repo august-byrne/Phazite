@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Phazite's reader of XML (model/base/internal/XmlReader.h): what it reads of a song's text, what it takes from others' tools
+// Phazite's reader of XML (song/base/internal/XmlReader.h): what it reads of a song's text, what it takes from others' tools
 // (its four leniencies), what it refuses and why, and the values it gives (Held.h) as juce::var gives them; and what XML from
 // outside Phazite is kept from JUCE's reader (devices/core/OutsideXml.h), and a text's bytes as it holds them (Utf8.h).
 #include "TestHelpers.h"
 #include "devices/core/OutsideXml.h"
-#include "model/base/Utf8.h"
-#include "model/base/internal/ElementView.h"
-#include "model/base/internal/Held.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/XmlReader.h"
+#include "song/base/Utf8.h"
+#include "song/base/internal/ElementView.h"
+#include "song/base/internal/Held.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/XmlReader.h"
 
 #include <cmath>
 #include <iterator>
@@ -57,7 +57,7 @@ TEST_CASE ("The reader reads a song's elements and attributes, each value as its
 
 TEST_CASE ("The reader keeps the text between an element's tags where asked, its entities unescaped, and skips it otherwise")
 {
-    // As a DAWproject's metadata holds its comment (model/project/internal/DawProject.h): the element's own text and CDATA,
+    // As a DAWproject's metadata holds its comment (song/project/internal/DawProject.h): the element's own text and CDATA,
     // joined, without its children's or its comments'.
     const std::string text = "<MetaData>\n  <Comment>One &amp; &#x41;<!-- not this --> two<![CDATA[ <three> ]]></Comment>"
                              "<Title>A <b>bold</b> title</Title><Empty/></MetaData>";

@@ -12,7 +12,7 @@
 // cuts itself stops its own earlier hits, as an 808's boom should; a pad muted plays nothing, and while any pad is
 // soloed only the soloed pads play. A new sampler plays the default kit of the sounds Phazite makes
 // (FactoryDrums.h); a pad can play another of them, from the kits that come with Phazite, or a sound file, which the
-// model loads (model/devices/internal/DrumKit.h), and which the sampler swaps in without the audio thread ever waiting
+// model loads (song/devices/internal/DrumKit.h), and which the sampler swaps in without the audio thread ever waiting
 // or freeing memory. A hit that needs a voice while all sound fades out the voice it takes.
 #pragma once
 

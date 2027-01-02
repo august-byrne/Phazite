@@ -5,7 +5,7 @@
 #include "TestCataloguePacks.h"
 #include "TestPacks.h"
 #include "UiTestHelpers.h"
-#include "model/commands/CommandRegistry.h"
+#include "song/commands/CommandRegistry.h"
 #include "ui/input/CommandUI.h"
 #include "ui/shell/Welcome.h"
 #include "ui/theme/DesignTokens.h"

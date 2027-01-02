@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The least and the greatest of places and lengths in the song, and BeatRange's sums of them, as an optimized build works them
 // out, each on its own: what MSVC 19.52 (CI's Windows builds, and so the installer's) got wrong now and then while they went
-// through std::min and std::max, which they no longer can (src/model/base/Beats.h).
+// through std::min and std::max, which they no longer can (src/song/base/Beats.h).
 // And what the compiler makes of std::min, std::max and ?: of a class of their shape: said, not checked, as a compiler's fault
 // isn't mended here. CI's Windows jobs show it in their logs (.github/workflows/ci.yml), so that they tell when it is mended.
 #include "TestHelpers.h"
-#include "model/base/Beats.h"
+#include "song/base/Beats.h"
 
 #include <algorithm>
 #include <cmath>

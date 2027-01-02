@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/AudioRecorder.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Numbers.h"
-#include "model/base/RealPath.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/TracksArea.h"
-#include "model/engine/AppInfo.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/engine/AudioDevices.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Numbers.h"
+#include "song/base/RealPath.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/TracksArea.h"
+#include "song/engine/AppInfo.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <PhaziteText/player-transport.h>
 #include <algorithm>
@@ -44,7 +44,7 @@ juce::File getRecordingsFolder (const Song& song)
     if (const auto& file = song.getFile(); file != juce::File())
         return file.getSiblingFile ("Audio");
 
-    // Spelled as the file system does (model/base/RealPath.h), once, as the app's other folders are.
+    // Spelled as the file system does (song/base/RealPath.h), once, as the app's other folders are.
     static const auto recordings = getRealPath (
         juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (appName).getChildFile ("Recordings"));
     return recordings;

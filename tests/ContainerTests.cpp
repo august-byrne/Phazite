@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Containers by IDs (src/model/mixer/ContainerModel.h; roadmap step 2.4): effects grouped into a container and back as
+// Containers by IDs (src/song/mixer/ContainerModel.h; roadmap step 2.4): effects grouped into a container and back as
 // named undo steps, an empty one added, the container's row of devices and its eight macros, which modulate its devices
 // only, its devices reached by the mixer's functions, a duplicated track's containers with devices and macros of their
 // own, and the commands that group and ungroup the selected devices.
@@ -7,22 +7,22 @@
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/modulation/PlayedModulators.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 namespace
 {

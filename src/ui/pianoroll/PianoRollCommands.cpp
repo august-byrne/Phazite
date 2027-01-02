@@ -2,13 +2,13 @@
 // The piano roll's transforms (quantize, legato, chop, transpose, strum, humanize and arpeggiate, with a preview), its
 // settings' menus, and its commands.
 #include "PianoRollParts.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/mixer/MixerModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-pianoroll.h>
 #include <PhaziteText/units.h>
 #include <string_view>
@@ -17,7 +17,7 @@
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::pianoroll;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 BeatDuration PianoRoll::getGridStepOf (const std::vector<NoteData>& notes) const
 {

@@ -336,18 +336,18 @@ Help > Lessons, and the welcome window's last page, start one of five short less
 
 ## In the code
 
-- `src/model/commands/CommandRegistry.h`: the commands, their search, and `addMacro()`;
-  `src/model/commands/internal/Undo.h`: undo steps, gestures and `undo()` / `redo()`;
-  `src/model/commands/SongGesture.h`: a drag's one step, as the window's tools hold it;
-  `src/model/commands/UndoHistory.h`: the history as the Versions view lists it.
-- `src/model/commands/CommandValue.h`: the values commands take and give back, and JSON read and written;
-  `src/model/scripting/ScriptCommands.h`, `internal/ScriptReads.h`, `ScriptChanges.h`: the script's commands.
+- `src/song/commands/CommandRegistry.h`: the commands, their search, and `addMacro()`;
+  `src/song/commands/internal/Undo.h`: undo steps, gestures and `undo()` / `redo()`;
+  `src/song/commands/SongGesture.h`: a drag's one step, as the window's tools hold it;
+  `src/song/commands/UndoHistory.h`: the history as the Versions view lists it.
+- `src/song/commands/CommandValue.h`: the values commands take and give back, and JSON read and written;
+  `src/song/scripting/ScriptCommands.h`, `internal/ScriptReads.h`, `ScriptChanges.h`: the script's commands.
 - `src/ui/input/CommandBridge.h`, `KeyDispatcher.h`, `CommandUI.h`: the commands as menus and keys reach them, the
   keys' priorities, and menu items that show shortcuts.
 - `src/ui/input/Keymap.h`, `KeymapStore.h`; `resources/keymaps/phazite.json`, `fl_studio.json`, `ableton_live.json`.
 - `src/ui/input/ComputerKeyboard.h`, `KeyboardLayout.h` (the keys' places), `WindowKeys.h`, `PluginKeys.h`,
   `TextFieldRelease.h`; `KeyShares.h` (what else a key does, as the shortcuts editor says it).
-- `src/model/arrangement/internal/Clipboard.h`: Cut, Copy and Paste.
+- `src/song/arrangement/internal/Clipboard.h`: Cut, Copy and Paste.
 - `src/app/MainWindow.cpp`: the menu bar (`getMenuForIndex()`); `src/ui/shell/ActivityBar.h`: the gear's menu.
 - `src/ui/shell/CommandPalette.h`, `SettingsPanel.h` and `ShortcutsEditor.h` (the Settings' Shortcuts page), `HintBar.h`,
   `Lessons.h`, `LessonCard.h`.

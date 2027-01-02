@@ -28,7 +28,7 @@
 #pragma once
 
 #include "devices/core/DeviceParameter.h"
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/PictureList.h"

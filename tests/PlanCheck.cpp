@@ -4,8 +4,8 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/Wavetable.h"
-#include "model/engine/AudioFiles.h"
 #include "player/playback/internal/SongPlayer.h"
+#include "song/engine/AudioFiles.h"
 
 #include <optional>
 #include <span>

@@ -40,8 +40,8 @@
 #include "devices/time/Time.h"
 #include "devices/tuner/Tuner.h"
 #include "devices/vocoder/Vocoder.h"
-#include "model/base/Utf8.h"
-#include "model/mixer/MixerModel.h"
+#include "song/base/Utf8.h"
+#include "song/mixer/MixerModel.h"
 
 #include <PhaziteText/ui-devices.h>
 

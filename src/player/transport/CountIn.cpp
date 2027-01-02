@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/CountIn.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/transport/internal/Metronome.h"
 #include "player/engine/internal/AudioIO.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/transport/internal/Metronome.h"
 
-#include <PhaziteText/model-commands.h>
 #include <PhaziteText/player-transport.h>
+#include <PhaziteText/song-commands.h>
 
 namespace phazite
 {
 namespace words = ::phazite::text::player::transport;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 bool isCountInOn (const AudioIO& audio)
 {

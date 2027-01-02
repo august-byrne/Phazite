@@ -10,7 +10,7 @@
 // may be changed. Nothing here throws: whatever fails is a juce::Result with words for the user.
 #pragma once
 
-#include "model/base/BackgroundJobs.h"
+#include "song/base/BackgroundJobs.h"
 
 #include <juce_core/juce_core.h>
 

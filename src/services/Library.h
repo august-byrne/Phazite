@@ -7,10 +7,10 @@
 #pragma once
 
 #include "Settings.h"
-#include "model/base/BackgroundJobs.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/DeviceType.h"
-#include "model/presets/PresetModel.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/DeviceType.h"
+#include "song/presets/PresetModel.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -31,7 +31,7 @@ namespace phazite
 class EngineContext;
 
 //==============================================================================
-// What the library's index read of a sound file, besides its name: what its loop data say (model/engine/AudioFiles.h), as
+// What the library's index read of a sound file, besides its name: what its loop data say (song/engine/AudioFiles.h), as
 // the file was then (its size, and when it was last changed, in milliseconds).
 struct SoundFacts
 {
@@ -65,8 +65,8 @@ struct LibraryItem
         midi,
         instrument,
         effect,
-        preset,        // a device's, a container's or a track's (model/presets/PresetModel.h)
-        instrumentFile // an SFZ instrument's file (model/devices/SamplerInstrumentModel.h), which a Sampler plays
+        preset,        // a device's, a container's or a track's (song/presets/PresetModel.h)
+        instrumentFile // an SFZ instrument's file (song/devices/SamplerInstrumentModel.h), which a Sampler plays
     };
 
     Kind kind = Kind::sound;
@@ -573,7 +573,7 @@ public:
     void setInCollection (const LibraryItem&, const juce::String& collection, bool);
     std::vector<LibraryItem> getCollection (const juce::String& name) const; // those still there, in the order added
 
-    // A file Phazite renamed or moved itself (a preset of the user's, model/presets/PresetModel.h: renameUserPreset()): its
+    // A file Phazite renamed or moved itself (a preset of the user's, song/presets/PresetModel.h: renameUserPreset()): its
     // place in favorites and in the collections given the file where it is now, by its key and what its start holds now (a
     // preset's text names its folder of sounds, which a rename changes), so that it stays in them at once, as it would once
     // the index found it again by its start, had that not changed. Message thread.

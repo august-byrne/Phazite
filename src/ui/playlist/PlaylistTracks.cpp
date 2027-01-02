@@ -3,20 +3,20 @@
 // playlist's commands.
 #include "PlaylistParts.h"
 #include "TrackHeights.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/generator/SoundTarget.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/generator/SoundTarget.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-playlist.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::playlist;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 void Playlist::addTrackAtEnd (bool folder)
 {

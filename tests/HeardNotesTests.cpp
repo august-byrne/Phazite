@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Notes heard in an audio clip put into the song (src/model/arrangement/HeardNotes.h): as a MIDI clip on a track of its own, and
+// Notes heard in an audio clip put into the song (src/song/arrangement/HeardNotes.h): as a MIDI clip on a track of its own, and
 // as chords in the chord lane, each one exact undo step. The notes are given here; AudioToMidiTests.cpp hears them.
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
-#include "model/arrangement/HeardNotes.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/chords/ChordModel.h"
-#include "model/notes/NotesModel.h"
-#include "model/transport/TempoModel.h"
+#include "song/arrangement/HeardNotes.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/chords/ChordModel.h"
+#include "song/notes/NotesModel.h"
+#include "song/transport/TempoModel.h"
 
 #include <algorithm>
 #include <vector>

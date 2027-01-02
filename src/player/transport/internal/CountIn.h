@@ -4,7 +4,7 @@
 // (player/engine/internal/AudioIO.h). And the commands of both.
 #pragma once
 
-#include "model/base/internal/Selection.h"
+#include "song/base/internal/Selection.h"
 
 namespace phazite
 {

@@ -2,10 +2,10 @@
 // What is dropped on the playlist: audio and MIDI files, presets and SFZ instruments from Explorer, and the browser's sounds,
 // devices, presets and SFZ instruments; and how it scrolls while they are held at its edges.
 #include "PlaylistParts.h"
-#include "model/base/RealPath.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/presets/PresetModel.h"
+#include "song/base/RealPath.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/presets/PresetModel.h"
 #include "ui/input/DropScroll.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"

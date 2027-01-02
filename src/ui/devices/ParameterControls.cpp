@@ -2,7 +2,7 @@
 #include "ParameterControls.h"
 #include "DeviceLayout.h"
 #include "devices/core/Values.h"
-#include "model/base/Utf8.h"
+#include "song/base/Utf8.h"
 #include "ui/components/ValueText.h"
 #include "ui/components/WheelBurst.h"
 #include "ui/theme/ButtonRole.h"

@@ -5,7 +5,7 @@
 // time range or the whole song, as one undo step, and the parts made from the chords follow.
 #pragma once
 
-#include "model/chords/Progressions.h"
+#include "song/chords/Progressions.h"
 #include "ui/components/DisplayTicker.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

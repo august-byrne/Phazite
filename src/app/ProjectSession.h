@@ -5,16 +5,16 @@
 
 #include "InputHold.h"
 #include "SessionState.h"
-#include "model/base/BackgroundJobs.h"
-#include "model/base/internal/Selection.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/NewProject.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/project/internal/UnsavedProjects.h"
 #include "player/engine/EngineContext.h"
 #include "services/RecentProjects.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/base/internal/Selection.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/NewProject.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/project/internal/UnsavedProjects.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -44,7 +44,7 @@ public:
     const SessionState& getState() const noexcept { return state; }
 
     // Whether the open project is a new one that hasn't been saved yet: its first save asks what it is called and where
-    // it goes (model/project/internal/UnsavedProjects.h).
+    // it goes (song/project/internal/UnsavedProjects.h).
     bool isUntitled() const;
     bool hasAutosaveFailed() const; // several autosaves in a row, until one works: the status bar says so
 
@@ -141,7 +141,7 @@ public:
     void exportSong();          // through onExport
     void cleanUpAudio();        // through onCleanUpAudio
 
-    // Import DAWproject... (model/project/internal/DawProject.h): a file chooser, then the file chosen. One exported from a
+    // Import DAWproject... (song/project/internal/DawProject.h): a file chooser, then the file chosen. One exported from a
     // version of the open project comes back as a new branch from that version; any other opens as a new untitled project,
     // after asking whether to save the one that is open.
     void importDawProject();
@@ -150,7 +150,7 @@ public:
     // Makes an untitled project with what the settings choose, and opens it: the new-project window's Create.
     juce::Result createProject (const NewProjectSettings&);
 
-    // Opens an example song (model/project/ExampleSongs.h) as a new untitled project, after asking whether to save the one
+    // Opens an example song (song/project/ExampleSongs.h) as a new untitled project, after asking whether to save the one
     // that is open, with the computer keyboard on its lead: Help > Example Songs.
     void openExampleSong (const juce::String& id);
 
@@ -173,7 +173,7 @@ public:
     void closeThen (std::function<void (bool closed)>);
 
     // As the program quits, once closeThen() said it may: the project closed, then what the versions of the projects that
-    // closed still write (a commit given as it closed: model/versions/VersionsModel.h, countVersionsBeingFinished())
+    // closed still write (a commit given as it closed: song/versions/VersionsModel.h, countVersionsBeingFinished())
     // finished on their own threads, the progress window saying so meanwhile, and then the call back. Its Cancel calls
     // back at once: the program's end finishes them then, without a window.
     void closeAndFinishThen (std::function<void()>);
@@ -201,7 +201,7 @@ public:
     bool isHoldingInput (const juce::Component* modal) const noexcept;
 
     // The window's one hold on its input (InputHold.h), which a wait for the plug-ins' states takes, and the work that reads
-    // audio files too (model/arrangement/internal/AudioWork.h: InputHolder), as the main window gives it them: whether a
+    // audio files too (song/arrangement/internal/AudioWork.h: InputHolder), as the main window gives it them: whether a
     // modal is a hold, isHoldingInput() answers for either.
     InputHold& getInputHold() noexcept { return inputHold; }
     void afterPluginStatesGate (std::function<void()>);
@@ -220,7 +220,7 @@ public:
     void setWorkShownAfter (int milliseconds) noexcept { workShownAfter = milliseconds; }
 
     // Auto Save (File > Auto Save, project.autoSave), as VS Code's: while on, a project with a file of its own saves itself a
-    // moment after each change (model/project/internal/Project.h: AutosaveTimer::setAutoSave()), so its changes show in
+    // moment after each change (song/project/internal/Project.h: AutosaveTimer::setAutoSave()), so its changes show in
     // source control at once; a new project, once its first save put it somewhere. The settings keep it (the main
     // window's), told by onAutoSaveChanged.
     void setAutoSave (bool);

@@ -29,7 +29,7 @@
 //           within it ("~/Music/Kick.wav"), is one Phazite writes itself; nothing for a song without a file
 //   alias   the clips of an alias group (Schema.h: clipLink) hold the same notes and controllers' values (every property of
 //           each NOTE and CONTROL, in the same order), are of one kind, and are two at least
-//   values  of the song's values (model/base/internal/SongValues.h), each area on its own: the clips' lists agree with its
+//   values  of the song's values (song/base/internal/SongValues.h), each area on its own: the clips' lists agree with its
 //           clips (holdsItsLists()) and no alias group is of one clip; each clip on a track of the song that holds clips
 //           (not a folder); every MIDI clip has a value of notes, an audio clip none, and no value belongs to a
 //           clip that isn't a MIDI clip of the song's; the clips of an alias group hold ONE value of notes, or audio clips
@@ -43,9 +43,9 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/Song.h"
-#include "model/base/internal/SchemaDescription.h"
-#include "model/base/internal/SongState.h"
+#include "song/base/Song.h"
+#include "song/base/internal/SchemaDescription.h"
+#include "song/base/internal/SongState.h"
 
 #include <string>
 #include <vector>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SharedVersions.h"
 
-#include "model/versions/VersionsModel.h"
 #include "player/transport/PlaybackModel.h"
 #include "player/transport/RecordingModel.h"
 #include "services/SharingServer.h"
 #include "services/SongLinks.h"
+#include "song/versions/VersionsModel.h"
 
 #include <PhaziteText/services.h>
 

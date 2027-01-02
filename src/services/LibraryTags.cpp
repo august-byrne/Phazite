@@ -3,7 +3,7 @@
 // what search looks through for an item (SearchKey).
 #include "Library.h"
 #include "LibraryParts.h"
-#include "model/engine/AudioFiles.h"
+#include "song/engine/AudioFiles.h"
 #include "text/Text.h"
 
 #include <PhaziteText/services.h>

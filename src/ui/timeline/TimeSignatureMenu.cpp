@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TimeSignatureMenu.h"
 #include "SongPlaceText.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/project/ProjectContext.h"
-#include "model/transport/TempoModel.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/project/ProjectContext.h"
+#include "song/transport/TempoModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/DesignTokens.h"

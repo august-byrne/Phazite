@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Every merge of three songs' states (model/versions/internal/SongMerge.h: mergeSongs()) compared with the merge of their
+// Every merge of three songs' states (song/versions/internal/SongMerge.h: mergeSongs()) compared with the merge of their
 // trees it replaced (ReferenceMerge.h), in every test case but those that time or count what they do (TestMain.cpp). The
 // tree form merges the trees the caller wrote of its states for the merge where it gives them (SongMerge.h: MergeWritten, as
 // the versions' model writes them on its history's thread), else the states written as trees (writeAsReference(), as the store
@@ -25,8 +25,8 @@
 #pragma once
 
 #include "TreeForm.h"
-#include "model/base/internal/SongState.h"
-#include "model/versions/internal/SongMerge.h"
+#include "song/base/internal/SongState.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

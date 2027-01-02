@@ -14,7 +14,7 @@
 #include "DeviceGraph.h"
 #include "GraphChoice.h"
 #include "GraphDot.h"
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 #include "ui/components/DisplayTicker.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

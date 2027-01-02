@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SoundGeneratorPanel.h"
-#include "model/devices/SwapModel.h"
-#include "model/project/ProjectContext.h"
 #include "player/engine/Preview.h"
 #include "services/Settings.h"
+#include "song/devices/SwapModel.h"
+#include "song/project/ProjectContext.h"
 #include "text/Text.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"

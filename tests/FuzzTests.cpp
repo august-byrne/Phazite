@@ -34,40 +34,6 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/audio/RecordingFile.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/arrangement/internal/Transients.h"
-#include "model/base/Json.h"
-#include "model/base/Utf8.h"
-#include "model/base/internal/ElementView.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/XmlReader.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/CommandValue.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/MeasuredInstrumentFile.h"
-#include "model/devices/internal/AmpSound.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/engine/AudioFiles.h"
-#include "model/engine/Mp3File.h"
-#include "model/generator/SoundRecipes.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/presets/PresetModel.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/DawProject.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TransportModel.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/PieceStore.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/StoreSweep.h"
-#include "model/versions/internal/VersionStore.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "player/engine/EngineContext.h"
 #include "player/engine/internal/LiveInput.h"
@@ -99,6 +65,40 @@
 #include "services/Settings.h"
 #include "services/SharingServer.h"
 #include "services/UsageNumbers.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/arrangement/internal/Transients.h"
+#include "song/base/Json.h"
+#include "song/base/Utf8.h"
+#include "song/base/internal/ElementView.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/XmlReader.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/CommandValue.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/MeasuredInstrumentFile.h"
+#include "song/devices/internal/AmpSound.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/engine/AudioFiles.h"
+#include "song/engine/Mp3File.h"
+#include "song/generator/SoundRecipes.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/presets/PresetModel.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/DawProject.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TransportModel.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/PieceStore.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/StoreSweep.h"
+#include "song/versions/internal/VersionStore.h"
 #include "ui/components/ListenerNoteText.h"
 #include "ui/input/Keymap.h"
 #include "ui/shell/SharedSongsPanel.h"
@@ -257,7 +257,7 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
     const auto nearTheLastText = nearTheLast->toString();
 
     // And the representative project with its sound files and plug-ins named from the user's home folder, as Phazite
-    // writes a file there it couldn't copy in ("~/..."; model/base/WholeFile.h: writeSongPath()), one of them out of it,
+    // writes a file there it couldn't copy in ("~/..."; song/base/WholeFile.h: writeSongPath()), one of them out of it,
     // and some that name a root, a share or a drive instead (isBrokenHomePath()).
     auto fromHome = juce::parseXML (golden.getChildFile ("projects/representative.xml"));
     REQUIRE (fromHome != nullptr);
@@ -375,7 +375,7 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
 
 namespace
 {
-// What Phazite's reader of XML made of a text (model/base/internal/XmlReader.h), its text between tags skipped and kept
+// What Phazite's reader of XML made of a text (song/base/internal/XmlReader.h), its text between tags skipped and kept
 // (xml::Text::kept, as a DAWproject's metadata is read): the same refusal with a reason either way, or a Document every
 // element and value of which reads (each value's text unescaped, UTF-8), within the reader's bounds, and, kept, each
 // element's text UTF-8 too.
@@ -998,7 +998,7 @@ TEST_CASE ("Fuzz: a sweep of a folder whose records anyone may have damaged neve
 {
     // A store with what each kind of record names (another computer's branch, logs, a song left on a branch, Local History,
     // the last sweep), a month old; each file but the packs and this computer's record of main damaged in turn, and the
-    // store swept (model/versions/internal/StoreSweep.h). It may keep more, never less: main's version and another
+    // store swept (song/versions/internal/StoreSweep.h). It may keep more, never less: main's version and another
     // computer's always read; where a file that names something no longer reads whole (VersionStore::areRecordsWhole()),
     // nothing is left out at all; else the song left on main and Local History's read unless their own file was the one
     // damaged. And it never loops or crashes.

@@ -9,7 +9,7 @@
 #include "devices/dsp/Math.h"
 #include "devices/dynamics/Compressor.h"
 #include "engine/nodes/DeviceRunner.h"
-#include "model/devices/internal/Parameters.h"
+#include "song/devices/internal/Parameters.h"
 
 #include <algorithm>
 #include <cmath>

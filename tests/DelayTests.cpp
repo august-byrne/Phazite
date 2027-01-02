@@ -11,8 +11,8 @@
 #include "devices/dsp/Filters.h"
 #include "devices/dsp/Math.h"
 #include "devices/dsp/NoteValues.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/presets/internal/Presets.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/presets/internal/Presets.h"
 
 #include <juce_dsp/juce_dsp.h>
 

@@ -4,10 +4,10 @@
 // taps that write them; and what a render leaves out.
 #include "engine/core/Engine.h"
 #include "internal/SongPlayerParts.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Numbers.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/mixer/internal/Mixer.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Numbers.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/mixer/internal/Mixer.h"
 
 #include <algorithm>
 #include <cmath>

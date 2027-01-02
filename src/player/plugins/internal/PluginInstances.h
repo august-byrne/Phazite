@@ -24,13 +24,13 @@
 
 #include "HostedPlugin.h"
 #include "PluginHost.h"
-#include "model/base/IDs.h"
-#include "model/base/ParameterRef.h"
-#include "model/base/PluginIdentity.h"
-#include "model/base/internal/DeviceStoreValue.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongValues.h"
-#include "model/plugins/internal/LoadedPlugins.h"
+#include "song/base/IDs.h"
+#include "song/base/ParameterRef.h"
+#include "song/base/PluginIdentity.h"
+#include "song/base/internal/DeviceStoreValue.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongValues.h"
+#include "song/plugins/internal/LoadedPlugins.h"
 
 #include <juce_events/juce_events.h>
 
@@ -259,7 +259,7 @@ private:
     // where the Undo of a step that took the device away meanwhile finds it (the store keeps a removed device's entries); from
     // its instance (kept until then), with the plug-in's identity as the song named it then. Which device of that ID it is
     // for is told by the identity of the store's state entry as it was when the answer was asked for (PluginBytes, by its
-    // pointer: model/base/internal/DeviceStoreValue.h, rule (e)): the Undo of the removal brings back that same entry; a
+    // pointer: song/base/internal/DeviceStoreValue.h, rule (e)): the Undo of the removal brings back that same entry; a
     // version or a preset brings other bytes, and the answer is no longer that device's. An answer to an ask from before the
     // plug-in's changes as the store counted them (one still to come as it stored) is not its state: it is asked again, and
     // that answer is the one written (the rule askAgainIfOlder() holds for the waits).

@@ -3,7 +3,7 @@
 // Each function takes the open project's context. What they are and what they modulate is ModulationModel.h's.
 #pragma once
 
-#include "model/base/IDs.h"
+#include "song/base/IDs.h"
 
 #include <vector>
 

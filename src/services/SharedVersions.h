@@ -8,7 +8,7 @@
 // computer alone, once the mix is on its link and the version is written, whichever comes last. Message thread.
 #pragma once
 
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>

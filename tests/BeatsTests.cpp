@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Phazite's own beats and IDs (src/model/base/Beats.h and IDs.h), which the model's functions and the UI pass.
+// Phazite's own beats and IDs (src/song/base/Beats.h and IDs.h), which the model's functions and the UI pass.
 #include "TestHelpers.h"
 #include "TestTracks.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/project/internal/Project.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/project/internal/Project.h"
 
 #include <algorithm>
 #include <cmath>

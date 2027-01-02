@@ -217,15 +217,15 @@ then closes it. Opened again, it is where it was, at the genre looked at last.
 ## In the code
 
 - `src/ui/shell/Welcome.h`: the welcome window and its pages.
-- `src/ui/shell/NewProjectPanel.h`, `src/model/project/NewProject.h`: the New Project window and what a new project
+- `src/ui/shell/NewProjectPanel.h`, `src/song/project/NewProject.h`: the New Project window and what a new project
   starts with.
 - `src/ui/shell/Guide.h`: the guide's steps; `src/ui/shell/Lessons.h`, `LessonCard.h`: the lessons.
-- `src/model/project/ExampleSongs.h`: the example songs; `resources/songs/`: the notes of songs others made, each
+- `src/song/project/ExampleSongs.h`: the example songs; `resources/songs/`: the notes of songs others made, each
   with its notice.
-- `src/model/arrangement/Outlines.h`, `internal/Outlines.h`: outlines and applying one;
+- `src/song/arrangement/Outlines.h`, `internal/Outlines.h`: outlines and applying one;
   `resources/outlines/*.outline.json`.
 - `src/ui/shell/GenreGuidePanel.h`, `OutlineStrip.h`: the Genre Guide and its picture of a song's sections;
-  `src/app/SideWindow.h`: its window; `findCommonProgressions()` (`src/model/chords/Progressions.h`): a genre's
+  `src/app/SideWindow.h`: its window; `findCommonProgressions()` (`src/song/chords/Progressions.h`): a genre's
   progressions.
 - Tests: `tests/WelcomeTests.cpp`, `NewProjectTests.cpp` (outlines too), `SectionTests.cpp` (the outlines and applying
   them), `GenreGuideTests.cpp`, `MainWindowTests.cpp` (the Genre Guide's window), `GuideTests.cpp`, `LessonsTests.cpp`,

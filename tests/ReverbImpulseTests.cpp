@@ -17,17 +17,17 @@
 #include "devices/reverb/ImpulseResponse.h"
 #include "devices/reverb/ImpulseSpace.h"
 #include "devices/reverb/Reverb.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/DeviceFiles.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/ReverbSound.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/DeviceFiles.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/devices/internal/ReverbSound.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -847,7 +847,7 @@ TEST_CASE ("Live, a response is made off the audio thread and handed over whole;
 }
 
 //==============================================================================
-// The Impulse space in a project (src/model/devices/internal/ReverbSound.h).
+// The Impulse space in a project (src/song/devices/internal/ReverbSound.h).
 namespace
 {
 // A reverb after a project's first track's devices, without an undo history.

@@ -10,7 +10,7 @@
 #include "RepresentativeSong.h"
 #include "SandboxedPlugins.h"
 #include "TestPlugin.h"
-#include "model/arrangement/PlaylistModel.h"
+#include "song/arrangement/PlaylistModel.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
 #include "ui/mixer/Inspector.h"

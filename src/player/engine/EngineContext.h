@@ -4,8 +4,8 @@
 // it to its services (src/app/AppServices.h) and to its project context, whose player it makes. Message thread only.
 #pragma once
 
-#include "model/mixer/DeviceType.h"
-#include "model/project/PlayerMaker.h"
+#include "song/mixer/DeviceType.h"
+#include "song/project/PlayerMaker.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 

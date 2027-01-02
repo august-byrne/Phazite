@@ -5,9 +5,9 @@
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "UndoCheck.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
 
 #include <atomic>
 #include <memory>

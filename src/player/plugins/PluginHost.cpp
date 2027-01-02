@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/PluginHost.h"
 #include "engine/nodes/DeviceRunner.h"
-#include "model/mixer/internal/Mixer.h"
 #include "sandbox/client/Helper.h"
+#include "song/mixer/internal/Mixer.h"
 
 #include <PhaziteText/player-plugins.h>
 #include <algorithm>

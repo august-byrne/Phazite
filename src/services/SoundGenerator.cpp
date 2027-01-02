@@ -2,23 +2,23 @@
 #include "SoundGenerator.h"
 #include "Library.h"
 #include "Settings.h"
-#include "model/base/Beats.h"
-#include "model/base/RealPath.h"
-#include "model/base/Utf8.h"
-#include "model/chords/ChordModel.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/ProjectContext.h"
-#include "model/transport/TempoModel.h"
+#include "song/base/Beats.h"
+#include "song/base/RealPath.h"
+#include "song/base/Utf8.h"
+#include "song/chords/ChordModel.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/ProjectContext.h"
+#include "song/transport/TempoModel.h"
 
-#include <PhaziteText/model-commands.h>
 #include <PhaziteText/services.h>
+#include <PhaziteText/song-commands.h>
 
 #include <algorithm>
 
 namespace phazite
 {
 namespace words = ::phazite::text::services::soundGenerator;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 using devices::drums::DrumKind;
 using devices::drums::DrumRecipe;

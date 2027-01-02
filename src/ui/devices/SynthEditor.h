@@ -17,7 +17,7 @@
 #include "DeviceEditorBase.h"
 #include "SynthParts.h"
 #include "devices/wavetable/Wavetable.h"
-#include "model/devices/ParameterHandle.h"
+#include "song/devices/ParameterHandle.h"
 #include "ui/components/Controls.h"
 
 #include <array>

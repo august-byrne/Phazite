@@ -3,11 +3,11 @@
 #include "Export.h"
 #include "internal/DawProjectExport.h"
 #include "internal/Export.h"
-#include "model/base/Progress.h"
 #include "player/mixer/internal/MixCheck.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "song/base/Progress.h"
 
 #include <functional>
 #include <memory>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The versions write the song's devices through the devices' setters and the store's functions (roadmap step S5.20, the
-// devices' versions pass; model/versions/ApplySong.cpp: makeDevicesLike(), and a merge's choice: model/mixer/DeviceClashes.cpp):
+// devices' versions pass; song/versions/ApplySong.cpp: makeDevicesLike(), and a merge's choice: song/mixer/DeviceClashes.cpp):
 // a version applied to the whole song, in the history (one step, its Undo and its Redo) and outside it, and the song as
 // copied, after a song changed since in every way a device can (one added, removed, its knob turned, its sound replaced,
 // moved within its chain, grouped into a container, a container taken apart, a chain added and removed, a device moved into
@@ -26,28 +26,28 @@
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/DeviceStoreValue.h"
-#include "model/base/internal/DevicesOutside.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongMerge.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/DeviceStoreValue.h"
+#include "song/base/internal/DevicesOutside.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <cmath>
 #include <cstdint>

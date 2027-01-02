@@ -6,24 +6,24 @@
 #include "internal/OpusWriter.h"
 #include "internal/SharedSong.h"
 #include "internal/SharedStems.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/WholeFile.h"
-#include "model/commands/internal/Undo.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/SoundLoops.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "player/playback/internal/OfflineRender.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/PluginInstances.h"
 #include "player/transport/internal/Playback.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/WholeFile.h"
+#include "song/commands/internal/Undo.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/SoundLoops.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
-#include <PhaziteText/model-project.h>
 #include <PhaziteText/player-project.h>
+#include <PhaziteText/song-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -36,7 +36,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::player::project;
-namespace writing = ::phazite::text::model::project::writing; // what the song's own files say too
+namespace writing = ::phazite::text::song::project::writing; // what the song's own files say too
 
 namespace
 {

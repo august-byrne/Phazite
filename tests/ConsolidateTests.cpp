@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Consolidate (src/player/mixer/Freezing.h, src/model/arrangement/internal/Consolidate.h; docs/archive/recording-audit.md), as
+// Consolidate (src/player/mixer/Freezing.h, src/song/arrangement/internal/Consolidate.h; docs/archive/recording-audit.md), as
 // Ableton Live's: the selected clips on each track, or what lies in a time range selected across tracks, joined into one
 // clip, a MIDI clip of the notes as they play, an audio file rendered before the track's devices, as one undo step.
 #include "TestClips.h"
@@ -10,22 +10,22 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/stereo/Stereo.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Consolidate.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/mixer/Freezing.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Consolidate.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 
@@ -266,7 +266,7 @@ TEST_CASE ("With a time range selected across tracks, Consolidate joins what lie
 TEST_CASE ("The steps of a join over part of a MIDI clip, each checked: the notes read, the range cleared, the clip made, its notes set")
 {
     // In CI's Windows release builds the range's case above found the joined clip without notes, and no build elsewhere
-    // did (known bug 204). The same steps as consolidatePart() takes (model/arrangement/Consolidate.cpp), one at a time,
+    // did (known bug 204). The same steps as consolidatePart() takes (song/arrangement/Consolidate.cpp), one at a time,
     // named the step: the part of the clip in the range, made as BeatRange (std::max (...), std::min (...)) of what the
     // ranges' getters return, came out empty there. Kept, so that a failure names its step again.
     Song song;

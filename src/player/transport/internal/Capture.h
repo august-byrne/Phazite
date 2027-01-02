@@ -12,9 +12,9 @@
 // them (Take.h).
 #pragma once
 
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
-#include "model/base/internal/Selection.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
+#include "song/base/internal/Selection.h"
 
 #include <optional>
 #include <vector>

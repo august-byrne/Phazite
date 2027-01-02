@@ -15,7 +15,7 @@ flowchart TD
     ui["src/ui<br/>the window's components"]
     services["src/services<br/>what the app keeps outside a project"]
     player["src/player<br/>what plays the song"]
-    model["src/model<br/>the song model"]
+    model["src/song<br/>the song model"]
     engine["src/engine<br/>the playback engine"]
     sandbox["src/sandbox<br/>what Phazite shares with its helpers"]
     host["src/host<br/>the helper program, PhaziteHost"]
@@ -55,15 +55,15 @@ layer to `src/text/`.
 
 | Layer | May include | Built into |
 |---|---|---|
-| `src/app/` | `ui/`, `services/`, `player/`, `model/`, `devices/` | `phazite_app` (a library the tests link) and the `Phazite` program (`Main.cpp`) |
-| `src/ui/` | `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | `phazite_ui` |
-| `src/services/` | `player/`, `model/`, `devices/` | `phazite_services` |
-| `src/player/` | `model/` (its `internal/` headers too), `engine/`, `sandbox/`, `devices/` | `phazite_player` |
-| `src/model/` | `engine/`, `sandbox/`, `devices/` | `phazite_model` |
+| `src/app/` | `ui/`, `services/`, `player/`, `song/`, `devices/` | `phazite_app` (a library the tests link) and the `Phazite` program (`Main.cpp`) |
+| `src/ui/` | `services/`, `player/` and `song/` (not their `internal/` headers), `devices/` | `phazite_ui` |
+| `src/services/` | `player/`, `song/`, `devices/` | `phazite_services` |
+| `src/player/` | `song/` (its `internal/` headers too), `engine/`, `sandbox/`, `devices/` | `phazite_player` |
+| `src/song/` | `engine/`, `sandbox/`, `devices/` | `phazite_song` |
 | `src/engine/` | `devices/` | `phazite_engine` |
 | `src/sandbox/` | `devices/` | `phazite_sandbox` |
 | `src/host/` | `sandbox/`, `devices/` | `phazite_host`, and the `PhaziteHost` program |
-| `src/gallery/` | `ui/` and what it may: `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | the `PhaziteGallery` program, which is never installed |
+| `src/gallery/` | `ui/` and what it may: `services/`, `player/` and `song/` (not their `internal/` headers), `devices/` | the `PhaziteGallery` program, which is never installed |
 | `src/devices/` | `text/` | `phazite_devices` |
 | `src/text/` | nothing of the others, and no JUCE | `phazite_text` |
 
@@ -88,7 +88,7 @@ sandbox and the host.
   transport, recording, exports, freezes and bounces, the audio devices, live MIDI and the plug-ins' hosting. It hears
   the song change and answers what editing asks of playback. It has no window code, and an `internal/` folder in each
   area, as the model has.
-- **`src/model/`** is the song model, one folder per area: the song and its rules, the commands with undo, saving and the
+- **`src/song/`** is the song model, one folder per area: the song and its rules, the commands with undo, saving and the
   versions. It has no window code, and each area keeps its insides in an `internal/` folder that the UI never includes. It
   knows nothing of what plays the song: a program that only opens, edits, saves or compares songs needs no more than the
   model and what is below it.
@@ -110,13 +110,13 @@ sandbox and the host.
 
 ## How the song becomes sound
 
-The song lives in the model (`src/model/base/Song.h`) as immutable values, an area for each part of it
-(`src/model/base/internal/SongValues.h`); a project file is the song's form, written from a state of it and read into one,
-and a version's pieces are cut from a state as the same writers write it (`src/model/versions/internal/SongPieces.h`),
+The song lives in the model (`src/song/base/Song.h`) as immutable values, an area for each part of it
+(`src/song/base/internal/SongValues.h`); a project file is the song's form, written from a state of it and read into one,
+and a version's pieces are cut from a state as the same writers write it (`src/song/versions/internal/SongPieces.h`),
 read back into a state, and the song made like that state area by area through each area's own code
-(`src/model/versions/internal/ApplySong.h`). A merge of two lines takes three states and gives one
-(`src/model/versions/internal/SongMerge.h`), going through the songs written into the file's form as a tree of the
-model's own (`src/model/base/internal/ElementTree.h`) by the schema's descriptions alone, and reading the merged song back
+(`src/song/versions/internal/ApplySong.h`). A merge of two lines takes three states and gives one
+(`src/song/versions/internal/SongMerge.h`), going through the songs written into the file's form as a tree of the
+model's own (`src/song/base/internal/ElementTree.h`) by the schema's descriptions alone, and reading the merged song back
 into a state by the song's readers.
 An open song is played by its playback session (`src/player/playback/internal/PlaybackSession.h`), which hears each
 area's changes through the song's one listener (`SongValues::Listener`), marks what changed and compiles the song's
@@ -129,15 +129,15 @@ plan doesn't reset it.
 What editing asks of what plays the song, or tells it beyond the song's own changes, goes through a few small interfaces
 of the model's, which the player answers:
 
-- `Playing` (`src/model/base/internal/Playing.h`), which the session sets on its song (`Song::getPlaying()`): whether it
+- `Playing` (`src/song/base/internal/Playing.h`), which the session sets on its song (`Song::getPlaying()`): whether it
   plays or records, where its playhead is, what a parameter played last, and its plug-ins as they are loaded
-  (`LoadedPlugins`, `src/model/plugins/internal/LoadedPlugins.h`); and what editing has it do, such as play the notes
+  (`LoadedPlugins`, `src/song/plugins/internal/LoadedPlugins.h`); and what editing has it do, such as play the notes
   just drawn;
-- `AutomationPasses` (`src/model/base/internal/AutomationPasses.h`), which the session's automation writer sets on the
+- `AutomationPasses` (`src/song/base/internal/AutomationPasses.h`), which the session's automation writer sets on the
   song (`Song::getAutomationPasses()`): the automation being written by hand;
-- `ProjectPlayer` (`src/model/project/internal/ProjectPlayer.h`), what plays the song open in a project's context: it
+- `ProjectPlayer` (`src/song/project/internal/ProjectPlayer.h`), what plays the song open in a project's context: it
   makes the session of each song opened, knows the plug-ins found by scanning and renders the versions' bounces. The
-  context has a `PlayerMaker` make it (`src/model/project/PlayerMaker.h`), which in the app is the engine context.
+  context has a `PlayerMaker` make it (`src/song/project/PlayerMaker.h`), which in the app is the engine context.
 
 A song that nothing plays has none of them. It is opened, edited, saved and compared the same: it is stopped, its
 playhead where playback starts, and each parameter has the value set by hand (`tests/SongAloneTests.cpp`).
@@ -177,7 +177,7 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **In the model, `base/` includes no other folder.** All that `base/`'s headers declare is defined in `base/` too, so
   that none of its calls leads up.
 - **What edits the song asks the program for its main thread**, the one that makes and changes songs: which thread that
-  is, and to run a job there later (`src/model/base/MainThread.h`). It never names JUCE's message manager, so each program
+  is, and to run a job there later (`src/song/base/MainThread.h`). It never names JUCE's message manager, so each program
   says in one place, as it starts, which thread its songs are on. The app, the gallery and the tests give JUCE's message
   thread. Timers and coalesced updates are JUCE's classes still, and run in its message loop.
 - **The engine, the sandbox, the devices and the helper are engine-neutral.** They know nothing of the song model, so
@@ -187,10 +187,10 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   engine: Rubber Band (`src/devices/stretch/`), r8brain-free-src (`src/devices/amp/RateMatch.cpp`) and
   NeuralAmpModelerCore with Eigen, which `src/devices/amp/NamCapture.cpp` alone includes.
 - **The song's values stay in the model.** The immer library, which holds the song's areas as immutable values
-  (`src/model/base/internal/ValueArea.h`), is included in `src/model/` alone (and the tests): what the window and the
+  (`src/song/base/internal/ValueArea.h`), is included in `src/song/` alone (and the tests): what the window and the
   services get of the song is Phazite's own types, so that how the model holds it can change without them. The player
   reads the values as the model holds them, and its song player names immer for it, through the model's `Immer.h`. A list
-  of theirs is a `ValueList` (`src/model/base/internal/ValueList.h`), never immer's own, whose comparison says that some
+  of theirs is a `ValueList` (`src/song/base/internal/ValueList.h`), never immer's own, whose comparison says that some
   unlike lists are alike.
 - **The UI decides nothing about the project.** It runs a command or calls a function of the model's or the player's, and
   a control changes a parameter through a `ParameterHandle`. Then the rules of editing are in one place, and a redesigned
@@ -207,7 +207,7 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   an Undo puts back whole.
 - **View state is saved without an undo step** and doesn't count as an unsaved change: scrolling or folding a track is
   not an edit.
-- **Every name saved in a project is defined once**, in `src/model/base/internal/Schema.h`, and Phazite saves its own
+- **Every name saved in a project is defined once**, in `src/song/base/internal/Schema.h`, and Phazite saves its own
   values, never a library's enum numbers, so that a library's update can't change what a saved project means.
 - **The text a user reads is in the strings table**, `resources/strings/en/<area>.json` (i18next's JSON format), which
   the build makes into a header an area (`cmake/Strings.cmake`), so that a writer changes a text in one place, a sentence
@@ -251,7 +251,7 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, JUCE modules
 that the model and the layers below it may not include, a folder of `src/ui/` that includes a later one, includes in
-`src/model/base/` of the model's other folders, JUCE's message manager named in the model, window modules and classes
+`src/song/base/` of the model's other folders, JUCE's message manager named in the model, window modules and classes
 below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the song's history
 named in the UI, include loops in the model, the player and the services, `internal/` headers included in the UI and the
 gallery, source files outside an area's folder, includes and CMake source paths that name no file exactly,
@@ -265,9 +265,9 @@ the design tokens. It compares each count with its budget in `tools/architecture
 every count must equal its budget. CI and the pre-commit hook run it; run `sh tools/check-architecture.sh` after changing
 `src/`, `tests/` or `CMakeLists.txt`. A budget goes up only when a planned step moves code between layers on purpose, and
 the commit that raises it says why in an `Architecture-Budget-Raise:` line, which CI and the pre-push hook check. The
-budget of `model-base-upward` never goes up, whatever the message says, but in a merge with a commit that has no budget
+budget of `song-base-upward` never goes up, whatever the message says, but in a merge with a commit that has no budget
 for the rule: its code was never held to one, so the merge sets the budget to the merged code's count.
 
-The script doesn't count everything: a function that a lower layer or `src/model/base/` declares and what is above it
+The script doesn't count everything: a function that a lower layer or `src/song/base/` declares and what is above it
 defines, the undo steps' names and owners, view state, the schema's names and the sizes the design tokens should hold
 beyond fonts and corners are kept by review and by the tests (the golden files among them).

@@ -10,8 +10,8 @@
 // The key's fill tells the states apart as well as colour: lit, out, ringed, faint.
 #pragma once
 
-#include "model/base/IDs.h"
-#include "model/mixer/MixerModel.h"
+#include "song/base/IDs.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/theme/Icons.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

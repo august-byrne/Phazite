@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PresetPick.h"
 #include "LibraryDrag.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/ProjectContext.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/ProjectContext.h"
 
 #include <memory>
 

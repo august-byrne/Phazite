@@ -9,8 +9,8 @@
 // without the web too, and still do once a link has ended. Message thread.
 #pragma once
 
-#include "model/base/BackgroundJobs.h"
 #include "services/SharingServer.h"
+#include "song/base/BackgroundJobs.h"
 
 #include <juce_events/juce_events.h>
 

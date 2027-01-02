@@ -374,7 +374,7 @@ The owner asked for all of it as recommended. Each fix but the nightly run's has
 An audit of how the code is put together (2026-12-24), and the ten changes it asked for. Nothing was meant to look or
 sound different, and the golden files are as they were.
 
-- **What plays the song is a layer of its own**, `src/player/`, above the song in `src/model/`: the playback session, the
+- **What plays the song is a layer of its own**, `src/player/`, above the song in `src/song/`: the playback session, the
   plug-ins, recording, renders, freezing and bounces. A song is opened, edited, undone and saved with no player
   (`tests/SongAloneTests.cpp`), and what it leaves for the main thread to do goes through one function that the app gives
   it, no longer to JUCE's message manager.
@@ -382,7 +382,7 @@ sound different, and the golden files are as they were.
   engine, the sandbox, the song, the player and the services, where one library held them all. `phazite_engine_tests` tests
   the engine with nothing above it and `phazite_song_tests` the song with no player, so a call upward from either doesn't
   link.
-- **The song's foundation**, `src/model/base/`, includes nothing of the model's other folders, and editing asks what plays
+- **The song's foundation**, `src/song/base/`, includes nothing of the model's other folders, and editing asks what plays
   the song for what it needs through small interfaces, which have an answer where nothing plays.
 - **The longest files are split**, each along what it does: `SongPlayer.cpp`, `DawProject.cpp`, the browser's `Library.cpp`
   and the looks' `Materials.cpp`. What a plan's compile cleared by hand is made for each compile.
@@ -855,7 +855,7 @@ that failed before its fix; a line names the bug's number in [known-bugs.md](kno
   under way, or one that went on to the project open now, joins it: one question, and its answer goes to both.
 - **276 Paths spelled with short 8.3 names, or through a link, were taken for other places:** every path that comes in
   (the temporary folder, the app's folders, a dialog's answer, a drop, a project as it opens, the home folder) is
-  spelled as the file system spells it, once, where it comes in (`getRealPath()`, `src/model/base/RealPath.h`); a path
+  spelled as the file system spells it, once, where it comes in (`getRealPath()`, `src/song/base/RealPath.h`); a path
   of 260 characters or more keeps Windows' long form, which opens it.
 - **277 A project on a network share lost its audio's length, and its presets their sounds:** paths within the
   project's or the home folder are read wherever that folder is, a pack's instrument keeps its pack's form, and Save
@@ -999,7 +999,7 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   names, and a new project's outline. The browser's "Get More Plug-ins..." row and the activity bar's Settings
   item take their names from the commands they run, and a lesson's steps are checked to name commands that exist.
 - **A4 (part): the model's, the engine's, the sandbox's and the helper's text in the table** (2026-12-08): every text
-  a user reads in `src/model`, `src/engine`, `src/sandbox` and `src/host` is in the strings table (the `model-*`
+  a user reads in `src/song`, `src/engine`, `src/sandbox` and `src/host` is in the strings table (the `song-*`
   areas, `sandbox.json`, `host.json`), and the rule counts none left there (`user-text` 2759 to 1425). Two things a
   user reads changed: a bounce that fails is titled by a text of its own, where the old title was made by replacing
   a word inside the bounce's title and so also changed a version's name that held the word; and a DAWproject from
@@ -1016,7 +1016,7 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   disk, the notes cut short and the recordings that couldn't be read. The pack is released in the sounds' repository
   (`grand-piano-v1`, with the recipe that makes it from its source), so the download works, and step 4.10 is done.
 - **The model keeps no `juce::ValueTree`** (2026-12-08): the last of JUCE's trees are out of the model, the engine,
-  the sandbox and the devices, and a rule of the architecture check keeps them out (`model-juce-trees`, at none).
+  the sandbox and the devices, and a rule of the architecture check keeps them out (`song-juce-trees`, at none).
   The elements a merge and a clash still work on are the model's own tree, the versions' records are written by a
   plain writer of the same bytes, and the tests keep their trees in one place (`tests/TreeForm.h`). Nothing a user
   sees changed: the golden files are as they were, and a merge's and an apply's random cases are pinned in
@@ -1280,7 +1280,7 @@ Before it every row was checked against the code: finished rows went, and the re
   once, not at every sample, and measures as before.
 - **The progress window's names say what they hold** (2026-12-03): its host is `ProgressHost` with `runProgress()` and
   `progressFinished()`, its panel `ui::ProgressPanel`, and `ProgressItem` with its host has a header of its own
-  (`src/model/base/Progress.h`), out of the mixer's.
+  (`src/song/base/Progress.h`), out of the mixer's.
 - **The file readers' fuzz test fits its time again** (2026-12-03): a seed of three megabytes, changed and zipped
   whole for a round, had made one case four minutes of the file's six and a half (past ten under AddressSanitizer on
   CI); the case takes ten seconds with the seed read once, not fed to the rounds.
@@ -1349,7 +1349,7 @@ Before it every row was checked against the code: finished rows went, and the re
   markers), a track deleted since and put back included; so the group's clips hold the same, as a merge already gave
   them. 2026-11-21.
 - **S5.19 The song's schema as data.** Every element and property a project file holds is described once in code
-  (`src/model/base/internal/Schema.h`): its type, the elements it is on, its range or its words, its default and its
+  (`src/song/base/internal/Schema.h`): its type, the elements it is on, its range or its words, its default and its
   kind. A saved name cannot exist without its description. The loader, the consistency check and the rules of what
   counts as a change read the description where each kept tables of its own, so a range is written in one place;
   `tests/golden/format/song-schema.json` is the description as a test vector for other tools. Nothing a project
@@ -1947,7 +1947,7 @@ too. A line names the bug's number in that list.
 - **106 A DAWproject that would reach 4 GB or 65,535 files** is refused before anything is rendered, saying what to do
   (JUCE workaround W41).
 - **148 Numbers that are not finite:** numbers from plug-ins, files, devices and typed text become whole numbers and
-  floats without undefined conversions (`src/model/base/Numbers.h`); a value typed that is no finite number changes
+  floats without undefined conversions (`src/song/base/Numbers.h`); a value typed that is no finite number changes
   nothing; a MIDI file's far-off events import within a song's beats; a step sequencer's steps and a sound's slices
   are kept within their ranges as a project opens.
 - **170 A number whose exponent JUCE's reader would overflow** is read as the number it is, in projects, the

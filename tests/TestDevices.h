@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Devices made for tests, which songs hold and Phazite's engine plays as its own (registered as such:
-// model/base/internal/Devices.h): an effect (a gain), an instrument that plays the velocity of the note it holds, one
+// song/base/internal/Devices.h): an effect (a gain), an instrument that plays the velocity of the note it holds, one
 // that plays its frequency as a level (on a logarithmic travel), an effect with latency and a mix (a delay), an effect
 // of any latency, an effect that plays its sidechain, one that takes a share of the time, one that calls a test, and one
 // gone wrong.
@@ -12,8 +12,8 @@
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/DelayLine.h"
-#include "model/base/internal/Devices.h"
-#include "model/mixer/internal/Mixer.h"
+#include "song/base/internal/Devices.h"
+#include "song/mixer/internal/Mixer.h"
 
 #include <algorithm>
 #include <array>
@@ -78,7 +78,7 @@ struct TestGain final : devices::Processor
 };
 
 // Test Gain with a sidechain, which it takes and never hears: a sidechain set on it through the model
-// (model/mixer/internal/Sidechain.h: setSidechainSource()) changes nothing of its own sound, but what the song plays around
+// (song/mixer/internal/Sidechain.h: setSidechainSource()) changes nothing of its own sound, but what the song plays around
 // it (the key's wait). 64 samples of latency and a 1.5 s tail, as Test Gain.
 struct TestKeyedGain final : devices::Processor
 {

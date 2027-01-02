@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The devices as values of the song (model/base/internal/DevicesArea.h): a track's
-// devices go with it and come back with it, a container's macros go with the container (model/mixer/internal/Mixer.h:
+// The devices as values of the song (song/base/internal/DevicesArea.h): a track's
+// devices go with it and come back with it, a container's macros go with the container (song/mixer/internal/Mixer.h:
 // forgetWhatNamesTheGone()), and what is made, copied or chosen gives the song its devices through the devices' setters.
 // Each change one exact undo step (UndoCheck.h).
 //   phazite_tests.exe --test-case="Devices' keeper*"
@@ -14,20 +14,20 @@
 #include "UndoCheck.h"
 #include "devices/delay/Delay.h"
 #include "devices/eq/Equalizer.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/DevicesArea.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/DevicesArea.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <functional>
 #include <vector>

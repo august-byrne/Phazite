@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// JSON as Phazite reads it (src/model/base/Json.h): what juce::JSON::parse() reads, but for a text with a number its
+// JSON as Phazite reads it (src/song/base/Json.h): what juce::JSON::parse() reads, but for a text with a number its
 // parser can't count, which is no JSON. Under UndefinedBehaviorSanitizer (linux-asan) these also show that no such number
 // reaches the parser.
 #include "TestHelpers.h"
-#include "model/base/Json.h"
+#include "song/base/Json.h"
 
 #include <cmath>
 

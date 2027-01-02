@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's automation as values (model/base/internal/CurveValues.h): the conversion between the values and the AUTOMATION
+// The song's automation as values (song/base/internal/CurveValues.h): the conversion between the values and the AUTOMATION
 // element (the one place that reads and writes CURVE and POINT by name), round trip through every curve of the golden files
-// and through damaged ones, in their order; the values' helpers; and what reads the song's curves (model/automation/
+// and through damaged ones, in their order; the values' helpers; and what reads the song's curves (song/automation/
 // internal/Automation.h: getCurveKeys(), getCurveValue(), findCurve()...), the same as reading the elements its file form
 // holds.
 //   phazite_tests.exe --test-case="Curve values*"
 #include "GoldenFiles.h"
 #include "TestHelpers.h"
 #include "engine/automation/Curve.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/Song.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/WholeState.h"
-#include "model/project/internal/Project.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/Song.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/WholeState.h"
+#include "song/project/internal/Project.h"
 
 #include <algorithm>
 #include <cstdint>

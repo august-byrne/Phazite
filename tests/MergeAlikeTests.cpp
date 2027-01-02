@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Merging three songs' states (model/versions/internal/SongMerge.h) against the merge of their trees it replaced
+// Merging three songs' states (song/versions/internal/SongMerge.h) against the merge of their trees it replaced
 // (ReferenceMerge.h): every merge any test makes is compared already (MergeAlike.h, TestMain.cpp); these make the merges
 // that reach the most of the rules. Random songs that went on from a parting each their own way, merged both ways, this
 // line's song as it is and the parting's and the other line's as the store reads a version's song (cut into pieces and
@@ -28,28 +28,28 @@
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/ElementTree.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/SongPieces.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/ElementTree.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <algorithm>
 #include <array>

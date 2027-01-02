@@ -9,7 +9,7 @@
 #pragma once
 
 #include "devices/core/DeviceParameter.h"
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 #include "ui/components/TrackSwitch.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

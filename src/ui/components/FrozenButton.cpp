@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "FrozenButton.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/mixer/FreezeModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/mixer/FreezeModel.h"
 #include "ui/theme/ButtonRole.h"
 
 #include <PhaziteText/ui-components.h>

@@ -10,19 +10,19 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/scripting/AssistantEdits.h"
-#include "model/versions/VersionsModel.h"
 #include "services/AssistantChat.h"
 #include "services/ChatSetup.h"
 #include "services/SecretStore.h"
 #include "services/Settings.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/scripting/AssistantEdits.h"
+#include "song/versions/VersionsModel.h"
 
-#include <PhaziteText/model-scripting.h>
 #include <PhaziteText/services.h>
+#include <PhaziteText/song-scripting.h>
 #include <algorithm>
 #include <deque>
 #include <functional>
@@ -425,7 +425,7 @@ TEST_CASE ("The transport bar's Stop ends the answer and its calls, each of whic
     const auto last = song.getAsked().back();
 
     CHECK (textOf (messageOf (last, -3), "role") == "tool");
-    CHECK (textOf (messageOf (last, -3), "content").contains (juce::String (::phazite::text::model::scripting::assistant::stoppedHere)));
+    CHECK (textOf (messageOf (last, -3), "content").contains (juce::String (::phazite::text::song::scripting::assistant::stoppedHere)));
     CHECK (textOf (messageOf (last, -2), "role") == "tool");
     CHECK (textOf (messageOf (last, -2), "content").contains (juce::String (words::stoppedCall)));
 

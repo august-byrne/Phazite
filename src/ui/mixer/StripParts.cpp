@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "StripParts.h"
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/ModulatorDrag.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandBridge.h"

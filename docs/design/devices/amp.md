@@ -112,6 +112,6 @@ Output. It has no picture, so its parts keep their own widths, at the left, in a
 
 - `src/devices/amp/`: `Amp.h` (the device), `CaptureFile.h`, `Capture.h`, `NamCapture.cpp`, `CaptureStage.h`,
   `RateMatch.h`.
-- `src/model/devices/internal/AmpSound.h`: its files in the song. `src/ui/devices/AmpEditor.h`: its editor.
+- `src/song/devices/internal/AmpSound.h`: its files in the song. `src/ui/devices/AmpEditor.h`: its editor.
 - Tests: `tests/AmpTests.cpp`, `tests/AmpCaptureTests.cpp`, and its rows in `tests/DeviceConformanceTests.cpp`,
   `tests/RealtimeAuditTests.cpp` and `tests/FuzzTests.cpp`.

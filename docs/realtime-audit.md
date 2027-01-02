@@ -128,7 +128,7 @@ Steady playback is clean everywhere, and the warm-up nearly so: what is left is 
 
 **11. Stretched, pitched and reversed clips** (measured, steps 1.5, 2.6 and 2.18).
 - **What:** stretching or pitching audio as it plays would grow the stretcher's buffers on the audio thread, and cost far more than reading a file.
-- **Action:** since step 2.18 (2026-10-28) Phazite renders those clips itself, with Rubber Band's R3 engine, on two background threads of its own (`model/arrangement/internal/ClipRenders.h`), and the engine plays each render as a plain clip: only a file read, ahead of where it plays, by the engine's reading thread (`engine/audio/FileReader.h`). The clip is silent until its render is ready, usually well under a second for a loop. The audit's two scenarios play from those renders.
+- **Action:** since step 2.18 (2026-10-28) Phazite renders those clips itself, with Rubber Band's R3 engine, on two background threads of its own (`song/arrangement/internal/ClipRenders.h`), and the engine plays each render as a plain clip: only a file read, ahead of where it plays, by the engine's reading thread (`engine/audio/FileReader.h`). The clip is silent until its render is ready, usually well under a second for a loop. The audit's two scenarios play from those renders.
 
 **13. Recording** (measured, step 3.4; through Phazite's engine since 2026-11-02).
 - **What:** a take must not lock, allocate or write files on the audio thread, and must not lose its first blocks while the message thread is slow to hear that recording started.

@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's sections as a value (model/base/internal/SectionsValue.h): the conversion between the value and the SECTIONS
+// The song's sections as a value (song/base/internal/SectionsValue.h): the conversion between the value and the SECTIONS
 // element (the one place that reads and writes SECTION by name), round trip through the sections of the golden files and
-// through damaged ones; a merge's clash on a section's property; and the sections' readers on the value (model/arrangement/
+// through damaged ones; a merge's clash on a section's property; and the sections' readers on the value (song/arrangement/
 // internal/Sections.h, the selection's), the same as reading the elements the loader leaves.
 //   phazite_tests.exe --test-case="Sections value*"
 #include "GoldenFiles.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SectionsValue.h"
-#include "model/base/internal/Selection.h"
-#include "model/base/internal/SongState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SectionsValue.h"
+#include "song/base/internal/Selection.h"
+#include "song/base/internal/SongState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <juce_graphics/juce_graphics.h>
 

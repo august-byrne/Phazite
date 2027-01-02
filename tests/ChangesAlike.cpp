@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ChangesAlike.h"
 #include "TestHelpers.h"
-#include "model/base/internal/Schema.h"
+#include "song/base/internal/Schema.h"
 
 #include <atomic>
 #include <iostream>

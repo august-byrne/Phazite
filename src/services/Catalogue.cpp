@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Catalogue.h"
-#include "model/base/Json.h"
-#include "model/base/WholeFile.h"
+#include "song/base/Json.h"
+#include "song/base/WholeFile.h"
 
 #include <set>
 

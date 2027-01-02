@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What a track without a name of its own is called (model/arrangement/internal/TrackNames.h; the owner, 2026-12-22): after the
+// What a track without a name of its own is called (song/arrangement/internal/TrackNames.h; the owner, 2026-12-22): after the
 // instrument on it, by the preset it was given, else its own name, until a name is typed.
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -10,21 +10,21 @@
 #include "devices/fm/FmSynth.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/TrackNames.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/SongDiff.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/TrackNames.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/SongDiff.h"
 
 #include <utility>
 #include <vector>

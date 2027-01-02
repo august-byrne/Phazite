@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The chords some notes make (src/model/chords/ChordDetection.h), on notes given: what Detect Chords hears in a clip once the
+// The chords some notes make (src/song/chords/ChordDetection.h), on notes given: what Detect Chords hears in a clip once the
 // model has made notes of it (AudioToMidiTests.cpp).
 #include "TestHelpers.h"
-#include "model/chords/ChordDetection.h"
+#include "song/chords/ChordDetection.h"
 
 #include <initializer_list>
 #include <vector>

@@ -5,24 +5,24 @@
 # - a budget goes up only when a plan step moves code between layers on purpose: that commit's message has a line
 #   Architecture-Budget-Raise: <rule> <old> -> <new>: <reason>
 #   (CI and pre-push check it), and it is committed with git -c phazite.allowBudgetIncrease=true commit.
-# - the budget of model-base-upward never goes up, whatever the message says, but in a merge with a commit that has no
+# - the budget of song-base-upward never goes up, whatever the message says, but in a merge with a commit that has no
 #   budget for the rule: its code was never held to one, so set the merged code's count
 # On a merge conflict here, keep the higher number of each rule, then run sh tools/check-architecture.sh --update
 # (it only lowers budgets: to the merged code's counts).
 
 upward-includes                0
-model-window-includes          0
-model-window-references        0
-model-undo-steps               0
-model-include-loops            0
+song-window-includes           0
+song-window-references         0
+song-undo-steps                0
+song-include-loops             0
 ui-internal-includes           0
 ui-undo-steps                  0
 flat-files                     0
 unresolved-includes            0
 cmake-sources                  0
 
-# The JUCE modules that src/model and the layers below it may include (juce_modules in tools/check-architecture.sh):
-# src/model juce_core, juce_events, juce_audio_basics, juce_audio_formats and juce_cryptography, src/devices and src/engine
+# The JUCE modules that src/song and the layers below it may include (juce_modules in tools/check-architecture.sh):
+# src/song juce_core, juce_events, juce_audio_basics, juce_audio_formats and juce_cryptography, src/devices and src/engine
 # juce_core, juce_audio_basics and juce_dsp, src/sandbox juce_core, juce_events and juce_audio_basics, src/text none. This
 # stays 0.
 layer-juce-modules             0
@@ -31,12 +31,12 @@ layer-juce-modules             0
 # tools/check-architecture.sh; src/ui/README.md). This stays 0.
 ui-folder-order                0
 
-# src/model/base is what the other folders of src/model stand on, and includes none of them. This stays 0.
-model-base-upward              0
+# src/song/base is what the other folders of src/song stand on, and includes none of them. This stays 0.
+song-base-upward               0
 
 # What edits the song names JUCE's message manager nowhere: it asks the program for its main thread
-# (src/model/base/MainThread.h). What plays it, src/player, names JUCE's. This stays 0.
-model-message-manager          0
+# (src/song/base/MainThread.h). What plays it, src/player, names JUCE's. This stays 0.
+song-message-manager           0
 
 # Phazite has no Tracktion Engine: nothing in src/, tests/ or tools/ may include or name it, and this stays 0.
 tracktion                      0
@@ -49,28 +49,28 @@ thread-kills                   0
 # it, add a token instead.
 ui-design-literals             0
 
-# The immer library, which holds the song's values (src/model/base/internal/ValueArea.h), is included in src/model alone
+# The immer library, which holds the song's values (src/song/base/internal/ValueArea.h), is included in src/song alone
 # (and the tests): the window and the services get Phazite's own types of the song, and the song player has the model's
 # Immer.h. This stays 0.
-immer-outside-model            0
+immer-outside-song             0
 
-# The song's values hold their lists as a ValueList (src/model/base/internal/ValueList.h), whose comparison is Phazite's own,
+# The song's values hold their lists as a ValueList (src/song/base/internal/ValueList.h), whose comparison is Phazite's own,
 # as immer's says that some unlike lists are alike: nothing else in src/ names immer's lists, and this stays 0.
 immer-lists                    0
 
-# The song's undo history is Phazite's own (src/model/base/internal/SongHistory.h): nothing in src/ names
+# The song's undo history is Phazite's own (src/song/base/internal/SongHistory.h): nothing in src/ names
 # juce::UndoManager or juce::UndoableAction, and this stays 0.
 juce-undo                      0
 
-# The song and what plays it hold no JUCE tree: no line in src/model, src/player, src/engine, src/sandbox or src/devices
+# The song and what plays it hold no JUCE tree: no line in src/song, src/player, src/engine, src/sandbox or src/devices
 # names ValueTree (comments too) or includes juce_data_structures; the model's own tree is ElementTree
-# (src/model/base/internal/ElementView.h), and the tests keep their juce::ValueTree in tests/TreeForm.h. This stays 0.
-model-juce-trees               0
+# (src/song/base/internal/ElementView.h), and the tests keep their juce::ValueTree in tests/TreeForm.h. This stays 0.
+song-juce-trees                0
 
 # The text a user reads is in the strings table (resources/strings/en, src/text/README.md): the string literals in src/
 # (but the gallery) that the rule takes for user text, the text left to move. Each piece of roadmap A4 lowers it, to 0.
 user-text                         0
-# A juce::String made from a std::string_view's data() reads its bytes as ASCII: phazite::toString (src/model/base/Utf8.h) reads UTF-8.
+# A juce::String made from a std::string_view's data() reads its bytes as ASCII: phazite::toString (src/song/base/Utf8.h) reads UTF-8.
 utf8-views                     0
 # XML from outside Phazite is read through devices::parseOutsideXml() (src/devices/core/OutsideXml.h): nothing else in
 # src/ names juce::parseXML or juce::XmlDocument, and this stays 0.

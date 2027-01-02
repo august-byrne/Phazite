@@ -4,7 +4,7 @@ Makes Phazite's own instruments (`resources/instruments/*.phaziteinstrument`) an
 recordings of real ones. A file holds measurements, no recording. What is measured and why is on [the sampler's
 page](../../docs/design/devices/sampler.md), "Instruments made of measurements", and [the drum
 sampler's](../../docs/design/devices/drum-sampler.md), "Drums made of measurements"; how a file is written, in
-`src/model/devices/MeasuredInstrumentFile.h` and `src/devices/drums/MeasuredHits.h`.
+`src/song/devices/MeasuredInstrumentFile.h` and `src/devices/drums/MeasuredHits.h`.
 
 | File | What it holds |
 |---|---|

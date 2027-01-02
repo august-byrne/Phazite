@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the tests of the script's commands (src/model/scripting/ScriptCommands.h) share: arguments and results made and read as
+// What the tests of the script's commands (src/song/scripting/ScriptCommands.h) share: arguments and results made and read as
 // values (CommandValue.h), and a command run as a read, as a change checked with UndoCheck (UndoCheck.h: one undo step named
 // after it), or as a refusal, which leaves the song and its history as they were.
 #pragma once
@@ -8,12 +8,12 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/CommandValue.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/CommandValue.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <cstdint>
 #include <initializer_list>

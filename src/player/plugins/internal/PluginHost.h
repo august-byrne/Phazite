@@ -14,8 +14,8 @@
 #pragma once
 
 #include "HostedPlugin.h"
-#include "model/base/BackgroundJobs.h"
-#include "model/base/PluginIdentity.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/base/PluginIdentity.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -198,7 +198,7 @@ private:
 };
 
 // What a song names a plug-in by, of JUCE's description of it; and the description of the plug-in scanning found that a song
-// names (model/mixer/internal/Mixer.h: findKnownPlugin()), or none.
+// names (song/mixer/internal/Mixer.h: findKnownPlugin()), or none.
 PluginIdentity fromDescription (const juce::PluginDescription&);
 std::optional<juce::PluginDescription> findKnownPlugin (const PluginHost&, const PluginIdentity&);
 } // namespace phazite

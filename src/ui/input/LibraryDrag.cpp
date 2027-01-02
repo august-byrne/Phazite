@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LibraryDrag.h"
-#include "model/devices/SamplerInstrumentModel.h"
+#include "song/devices/SamplerInstrumentModel.h"
 
 #include <PhaziteText/ui-input.h>
 
@@ -10,7 +10,7 @@ namespace words = ::phazite::text::ui::input;
 
 namespace
 {
-    // Which plug-in a dragged device is (model/base/PluginIdentity.h), as its description carries it.
+    // Which plug-in a dragged device is (song/base/PluginIdentity.h), as its description carries it.
     juce::var describeIdentity (const PluginIdentity& identity)
     {
         auto* object = new juce::DynamicObject();

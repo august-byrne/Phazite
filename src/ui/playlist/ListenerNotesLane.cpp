@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ListenerNotesLane.h"
 
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/ProjectContext.h"
-#include "model/transport/TransportModel.h"
-#include "model/versions/VersionsModel.h"
 #include "player/project/SharedSong.h"
 #include "player/transport/RecordingModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/ProjectContext.h"
+#include "song/transport/TransportModel.h"
+#include "song/versions/VersionsModel.h"
 #include "text/Text.h"
 #include "ui/components/ListenerNoteText.h"
 #include "ui/input/CommandUI.h"
@@ -17,8 +17,8 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/timeline/TimelineGesture.h"
 
-#include <PhaziteText/model-commands.h>
-#include <PhaziteText/model-versions.h>
+#include <PhaziteText/song-commands.h>
+#include <PhaziteText/song-versions.h>
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-playlist.h>
 #include <algorithm>
@@ -30,8 +30,8 @@ namespace phazite::ui
 namespace words = ::phazite::text::ui::playlist::listenerNotesLane;
 namespace shared = ::phazite::text::ui::components;
 namespace commandWords = ::phazite::text::ui::playlist::commands;
-namespace versionWords = ::phazite::text::model::versions::commands::version;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace versionWords = ::phazite::text::song::versions::commands::version;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {
@@ -584,7 +584,7 @@ const ListenerNotes::Note* ListenerNotesLane::findNext (bool forward) const
     if (notes == nullptr || ! context.hasProject())
         return nullptr;
 
-    constexpr double pressedAgain = 1.0; // seconds, as for the way back to a section (model/transport/Playhead.cpp)
+    constexpr double pressedAgain = 1.0; // seconds, as for the way back to a section (song/transport/Playhead.cpp)
     const auto playhead = editor.getPlayheadBeat();
     auto bar = getBarPlace (context, playhead);
 

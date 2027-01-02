@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PlaylistParts.h"
 #include "TrackHeights.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/mixer/MixerModel.h"
 #include "services/Settings.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"

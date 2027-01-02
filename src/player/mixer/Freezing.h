@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Freezing a track and bouncing it in place, and consolidating clips (docs/design.md, section 18; roadmap step 2.11), by IDs,
 // for the UI and the commands. Each renders a track's sound to a file on a thread of its own, which the app shows in a
-// progress window with Cancel (ProgressHost, model/base/Progress.h):
+// progress window with Cancel (ProgressHost, song/base/Progress.h):
 // - Freeze renders the file that a frozen track plays (FreezeModel.h). Not an undo step.
 // - Bounce in Place renders a track through its instrument and devices, before its fader, onto a new audio track under it,
 //   in the project's Audio folder, and mutes the original (shown as it was): one undo step, "Bounce in Place".
@@ -14,8 +14,8 @@
 // frozen or bounced: its file would hold their sound.
 #pragma once
 
-#include "model/base/IDs.h"
-#include "model/base/Progress.h"
+#include "song/base/IDs.h"
+#include "song/base/Progress.h"
 
 #include <juce_core/juce_core.h>
 

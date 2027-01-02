@@ -14,7 +14,7 @@
 // and beside the macros, which stay.
 #pragma once
 
-#include "model/mixer/ContainerModel.h"
+#include "song/mixer/ContainerModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/devices/DeviceEditors.h"

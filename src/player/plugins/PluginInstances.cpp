@@ -2,15 +2,15 @@
 #include "internal/PluginInstances.h"
 #include "devices/core/Clock.h"
 #include "internal/PluginHost.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/PluginIdentity.h"
-#include "model/base/internal/Schema.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/NoteElements.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/transport/internal/Playhead.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "sandbox/core/Vst3State.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/PluginIdentity.h"
+#include "song/base/internal/Schema.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/NoteElements.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/transport/internal/Playhead.h"
 
 #include <PhaziteText/player-plugins.h>
 #include <algorithm>

@@ -1,0 +1,57 @@
+{
+  "kinds_note": "The kinds of drum the sound generator makes (src/song/generator/SoundWords.cpp), as a list to pick from shows them and as a sound's description begins. The words a user types for them are the code's, not these.",
+  "kinds": {
+    "kick": "Kick",
+    "bass808_note": "A long, tuned kick used as the bass, after the TR-808's: only ever called by its number.",
+    "bass808": "808",
+    "snare": "Snare",
+    "clap": "Clap",
+    "closedHat": "Closed Hat",
+    "openHat": "Open Hat",
+    "tom": "Tom",
+    "rim": "Rimshot",
+    "percussion": "Percussion"
+  },
+  "characters_note": "The words for a sound's character, as switches in the sound generator's window. A sound's description uses described's.",
+  "characters": {
+    "punchy": "Punchy",
+    "boomy": "Boomy",
+    "tight": "Tight",
+    "dirty": "Dirty",
+    "dark": "Dark",
+    "bright": "Bright",
+    "shortSound": "Short",
+    "longSound": "Long",
+    "loFi": "Lo-fi"
+  },
+  "described_note": "The words for what a sound is like, inside its description: \"Kick: G1, short and bright\".",
+  "described": {
+    "punchy": "punchy",
+    "dirty": "dirty",
+    "dark": "dark",
+    "bright": "bright",
+    "shortSound": "short",
+    "longSound": "long",
+    "loFi": "lo-fi"
+  },
+  "traits_note": "What of a generated sound can be held while others are made: one word each, on a switch.",
+  "traits": {
+    "pitch": "Pitch",
+    "bend_note": "How far the pitch falls as the drum is hit.",
+    "bend": "Pitch Drop",
+    "length": "Length",
+    "attack": "Attack",
+    "noise": "Noise",
+    "tone_note": "How bright or dark it is.",
+    "tone": "Brightness",
+    "drive": "Drive",
+    "grit_note": "How much of an old sampler's rough sound it has.",
+    "grit": "Grit"
+  },
+  "sound_note": "A generated sound, in a row and for a screen reader: {{kind}} is one of kinds, {{details}} a list of its note and of described's words (\"G1, short and bright\").",
+  "sound": "{{kind}}: {{details}}",
+  "couldntMake": "Phazite couldn't make the sound's file.",
+  "couldntSave_note": "{{folder}} is a full path, {{reason}} a sentence that says why.",
+  "couldntSave": "Phazite couldn't save the sound in {{folder}}. {{reason}}",
+  "noProject": "Open a project first: a sound you keep goes into its folder."
+}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's tempo and time signature (src/model/transport/internal/Tempo.h), and what a change of tempo stretches:
+// The song's tempo and time signature (src/song/transport/internal/Tempo.h), and what a change of tempo stretches:
 // samples that follow it, which Phazite renders (roadmap step 2.18), and patterns unless they keep their speed.
 #include "EnginePlayback.h"
 #include "SongCheck.h"
@@ -11,29 +11,6 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/arrangement/internal/Clipboard.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/MixerModel.h"
-#include "model/notes/NotesModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/SongTempoMap.h"
-#include "model/transport/TempoModel.h"
-#include "model/transport/TransportModel.h"
-#include "model/transport/internal/LiveTrack.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/engine/Preview.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
@@ -41,6 +18,29 @@
 #include "player/engine/internal/Preview.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/arrangement/internal/Clipboard.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/MixerModel.h"
+#include "song/notes/NotesModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/SongTempoMap.h"
+#include "song/transport/TempoModel.h"
+#include "song/transport/TransportModel.h"
+#include "song/transport/internal/LiveTrack.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <atomic>
@@ -76,7 +76,7 @@ std::pair<double, int> findLoudestMillisecond (const float* samples, int from, i
 }
 
 // A folder for a case's loop, of a name no other case uses: what Phazite knows of a file's identity is kept by its path for
-// the whole run (model/engine/AudioFiles.h), trusted for a second, and a temporary folder's name comes again.
+// the whole run (song/engine/AudioFiles.h), trusted for a second, and a temporary folder's name comes again.
 juce::File ownFolder (const juce::File& in, const juce::String& name)
 {
     return in.getChildFile (name + " " + juce::Uuid().toString());
@@ -265,7 +265,7 @@ TEST_CASE ("A project's renders are made in the background, and one that no clip
     const auto track = phazite::getTrackIDs (song)[0];
 
     // A loop rendered in no time, and one so long that its render is still going when the tempo changes back (a tempo in
-    // a file's name counts for files of up to a minute: model/engine/AudioFiles.h).
+    // a file's name counts for files of up to a minute: song/engine/AudioFiles.h).
     const auto shortLoop =
         phazite::importFile (song, track, writeClicks (temp.folder.getChildFile ("Short"), 4, 120.0), phazite::BeatPosition());
     const auto longLoop =

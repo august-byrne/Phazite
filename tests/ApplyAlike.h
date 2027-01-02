@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Every call that makes a song like another (model/versions/internal/ApplySong.h) compared with the same call of the tree
+// Every call that makes a song like another (song/versions/internal/ApplySong.h) compared with the same call of the tree
 // form (ReferenceApply.h), in every test case but those that time or count what they do (TestMain.cpp). The song before the
 // call is copied into a song of its own, and the tree form makes that copy like the other song given as a tree: the tree the
 // other was read from where the test names it (TreeGiven, below: ApplyFromTree.h's calls, and the damaged versions' test,
@@ -21,10 +21,10 @@
 // damaged versions' test (ApplyAlikeTests.cpp) gives the tree form the tree the store joins, for both.
 #pragma once
 
-#include "model/base/Song.h"
-#include "model/base/internal/SongState.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/StandIns.h"
+#include "song/base/Song.h"
+#include "song/base/internal/SongState.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/StandIns.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

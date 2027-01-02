@@ -5,8 +5,8 @@
 // while Phazite is in front. A song that plays while no one touches Phazite is no use of a part.
 #pragma once
 
-#include "model/commands/CommandRegistry.h"
 #include "services/UsageNumbers.h"
+#include "song/commands/CommandRegistry.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

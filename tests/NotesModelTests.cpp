@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's notes as the piano roll reaches them, by IDs and plain values (src/model/notes/NotesModel.h), and the notes
+// The song's notes as the piano roll reaches them, by IDs and plain values (src/song/notes/NotesModel.h), and the notes
 // selected, by IDs (SongSelection).
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 

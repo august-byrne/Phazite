@@ -51,7 +51,7 @@ Build Phazite first, as [docs/building.md](docs/building.md) describes: on Windo
 | `src/ui/` | What you see and touch, by area: the theme and design tokens, base controls, keys and keymaps, device editors, the time line the editors share, and one folder per view (playlist, piano roll, audio clip editor, mixer, browser, project, versions, and the window's shell) |
 | `src/services/` | What the app keeps outside a project: settings, recent projects, the browser's library, the Phazite Sounds download and the update check |
 | `src/player/` | What plays the song, by area (playback, transport, project, mixer, modulation, devices, engine, plugins): the song compiled into what the engine plays, recording, exports, freezes and bounces, the audio devices, and the plug-ins hosted in helpers, without window code |
-| `src/model/` | The song model, by area (base, commands, devices, engine, project, transport, arrangement, notes, chords, midi, mixer, plugins, presets, automation, modulation, versions), without window code: the song, what edits it, saving and the versions, none of which needs what plays the song |
+| `src/song/` | The song model, by area (base, commands, devices, engine, project, transport, arrangement, notes, chords, midi, mixer, plugins, presets, automation, modulation, versions), without window code: the song, what edits it, saving and the versions, none of which needs what plays the song |
 | `src/engine/` | Phazite's own playback engine, which plays what the player compiles from the song, live and in renders |
 | `src/sandbox/` | What Phazite shares with the helper processes that host plug-ins, so that one that crashes can't take Phazite with it: shared memory, the channel a plug-in's blocks go through, the control channel's messages |
 | `src/host/` | The helper program that hosts plug-ins for Phazite (`PhaziteHost`, next to the app) |
@@ -70,7 +70,7 @@ Each folder under `src/`, and `tests/`, `tools/` and `resources/`, has a `README
 
 The code is layered so that the UI can change without touching the rules of editing, every edit can be tested without a window, and parts of the engine could be replaced later. [docs/architecture.md](docs/architecture.md) draws the layers, says which may include which and how the song becomes sound, and explains why each rule exists. In short:
 
-- **Dependencies point down**, as the map in [docs/architecture.md](docs/architecture.md#the-layers) shows, and never the other way round: what plays the song (`src/player/`) knows the song (`src/model/`), which can be made, edited and saved with nothing that plays it.
+- **Dependencies point down**, as the map in [docs/architecture.md](docs/architecture.md#the-layers) shows, and never the other way round: what plays the song (`src/player/`) knows the song (`src/song/`), which can be made, edited and saved with nothing that plays it.
 - **No window code below the UI**, and **the insides of the model and the player stay inside them**: the UI calls functions of theirs that take and return Phazite's own types (IDs and plain values), and includes none of their `internal/` headers.
 - **The UI decides nothing about the project:** it runs a command or calls such a function, and every change to a project is one named undo step.
 - **Every user action is a command**, with a stable id such as `edit.undo`, a name and a description; default shortcuts go in the keymaps in `resources/keymaps/`, not in code.
@@ -108,9 +108,9 @@ it. Its "Terms" section says which word and which spelling a thing takes. To add
 2. Include the area's header and name the area at the top of the file's namespace, `words` for the file's own area:
 
    ```cpp
-   #include <PhaziteText/model-project.h>
+   #include <PhaziteText/song-project.h>
 
-   namespace words = ::phazite::text::model::project;
+   namespace words = ::phazite::text::song::project;
 
    reportProblem (context, words::couldntMakeFolder (folder.getFullPathName()));
    ```

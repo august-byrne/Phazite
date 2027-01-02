@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The versions' store swept (model/versions/internal/StoreSweep.h; docs/design/versions.md: The store; roadmap S4.4): what
+// The versions' store swept (song/versions/internal/StoreSweep.h; docs/design/versions.md: The store; roadmap S4.4): what
 // each kind of naming keeps, what goes once this computer wrote it more than 30 days before the keeping time and nothing
 // names it, that nothing younger goes, that each computer sweeps only its own packs, that a clock set ahead and a long
 // break let go of no more than a week's worth, and that a write that fails, a crash, a pack another program holds and a
@@ -14,18 +14,18 @@
 #include "TestSongTrees.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongText.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/StoreSweep.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongText.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/StoreSweep.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 
 #include <algorithm>
 #include <optional>

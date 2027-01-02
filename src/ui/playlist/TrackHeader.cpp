@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TrackHeader.h"
 #include "TrackHeights.h"
-#include "model/mixer/MixerModel.h"
 #include "player/mixer/PlayedLevels.h"
 #include "player/transport/RecordingModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"

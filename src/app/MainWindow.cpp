@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainWindow.h"
 #include "SideWindow.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/Outlines.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/engine/AppInfo.h"
-#include "model/project/ExampleSongs.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/VersionsModel.h"
 #include "player/engine/StartupSound.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
@@ -19,6 +9,16 @@
 #include "player/project/internal/Export.h"
 #include "player/project/internal/SharedSong.h"
 #include "services/SoundGenerator.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/Outlines.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/engine/AppInfo.h"
+#include "song/project/ExampleSongs.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/VersionsModel.h"
 #include "ui/components/DialogKeys.h"
 #include "ui/components/ParameterText.h"
 #include "ui/components/WindowFrame.h"
@@ -42,7 +42,7 @@
 #include "ui/theme/Materials.h"
 
 #include <PhaziteText/app.h>
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
@@ -55,7 +55,7 @@ namespace phazite
 {
 namespace words = ::phazite::text::app;
 namespace buttons = ::phazite::text::ui::components::buttons;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 namespace submenus = ::phazite::text::ui::input::submenus;
 
 namespace
@@ -2061,7 +2061,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
                 addOne (lessonsMenu, "help.stopLesson");
                 menu.addSubMenu (submenus::lessons, lessonsMenu);
 
-                // Songs that show what Phazite does, each opening as a new project (model/project/ExampleSongs.h).
+                // Songs that show what Phazite does, each opening as a new project (song/project/ExampleSongs.h).
                 juce::PopupMenu examplesMenu;
 
                 for (const auto& song : getExampleSongs())

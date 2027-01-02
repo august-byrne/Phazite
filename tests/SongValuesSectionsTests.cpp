@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later The song's sections as an area of its values (model/base/internal/SongValues.h,
+// SPDX-License-Identifier: AGPL-3.0-or-later The song's sections as an area of its values (song/base/internal/SongValues.h,
 // SectionsArea.h). What hears the sections change hears it from one place
 // (Listener::sectionsChanged()), which the sections' area tells, by the IDs of the sections added, taken out or changed: for each
 // edit made through the model, once for each change of the value, its Undo and its Redo once, and nothing of another area;
@@ -19,24 +19,24 @@
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/Arrangement.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/IDsHeld.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SectionsArea.h"
-#include "model/base/internal/SectionsValue.h"
-#include "model/base/internal/Selection.h"
-#include "model/base/internal/SongValues.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/VersionHistory.h"
+#include "song/arrangement/internal/Arrangement.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/IDsHeld.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SectionsArea.h"
+#include "song/base/internal/SectionsValue.h"
+#include "song/base/internal/Selection.h"
+#include "song/base/internal/SongValues.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <array>

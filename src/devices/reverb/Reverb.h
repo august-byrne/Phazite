@@ -97,7 +97,7 @@ public:
     static impulse::Source getSource (std::span<const float> parameters);
 
     // Message thread: the sound its Impulse space's Sound source plays (nullptr for none), and the sound it holds. The model
-    // loads it from the song (model/devices/internal/ReverbSound.h).
+    // loads it from the song (song/devices/internal/ReverbSound.h).
     // getSoundNumber() changes each time a sound is set (any thread, without a lock), so that its editor asks for the sound
     // only then.
     void setSound (std::shared_ptr<const impulse::Sound> sound) { impulseSpace.setSound (std::move (sound)); }

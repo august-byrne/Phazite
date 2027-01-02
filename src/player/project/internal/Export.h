@@ -3,9 +3,9 @@
 // exported, the channels its stems are, and starting one. Not for the UI.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
 
 #include <functional>
 #include <memory>
@@ -18,14 +18,14 @@ struct ExportSettings;
 class PluginHost;
 class SongExport;
 
-// The song's time that an export covers: from its start to its end (model/transport/internal/Playhead.h: getSongEnd()).
+// The song's time that an export covers: from its start to its end (song/transport/internal/Playhead.h: getSongEnd()).
 BeatRange getExportRange (const Song&);
 
 // Whether the song can be exported: it has clips, and isn't recording.
 bool canExport (const Song&);
 
 // The channels that an export of stems writes a file for, by their tracks' IDs, in the mixer's order: each channel that
-// plays into the master (model/mixer/internal/Mixer.h: getOutput(); one without an output doesn't), a track outside a bus,
+// plays into the master (song/mixer/internal/Mixer.h: getOutput(); one without an output doesn't), a track outside a bus,
 // a bus with the tracks in it, a track with the channels that play into it (Schema.h: trackOutput) as a bus is, that the
 // song plays (not muted, nor left silent by a solo) and that has something to play (clips, a channel with clips playing
 // into it or sending to it). A plain folder has no sound of its own: its tracks are stems; a channel that plays into a bus
@@ -43,7 +43,7 @@ juce::String getStemFileName (int index, const juce::String& channelName, const 
 std::unique_ptr<SongExport> startExport (Song&, const juce::File&, const ExportSettings&,
                                          std::function<void (const ExportReport&)> onFinished);
 
-// The same of a song that no project's session plays (an old version's song: model/versions/), into a file, with plug-in
+// The same of a song that no project's session plays (an old version's song: song/versions/), into a file, with plug-in
 // instances of its own in the plug-in host, made as it starts, in the background: at a low priority, on one thread, while
 // the open song plays on.
 std::unique_ptr<SongExport> startBackgroundExport (Song&, PluginHost&, const juce::File&, const ExportSettings&,

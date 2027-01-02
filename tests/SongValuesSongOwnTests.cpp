@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What hears the song's own change hears it from one place (model/base/internal/SongValues.h: Listener::songOwnChanged(),
+// What hears the song's own change hears it from one place (song/base/internal/SongValues.h: Listener::songOwnChanged(),
 // songStandingChanged(), songOutsideChanged()), each value once for each change of it (roadmap step S5.20, the song's own:
-// its three areas hold it beside the song's tree, and each tells the changes of its own value: model/base/internal/
+// its three areas hold it beside the song's tree, and each tells the changes of its own value: song/base/internal/
 // SongOwnArea.h). Each writer of the song's own, through its setter (SongOwnValue.h), tells its value once with what differs,
 // makes the undo step it always made or none, and its Undo and its Redo tell once each; what is written outside the history
 // survives the Undo of a step that changed another entry of the song's standing; what plays makes a plan for the loop and the
@@ -17,30 +17,30 @@
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/Outlines.h"
-#include "model/arrangement/internal/Grid.h"
-#include "model/arrangement/internal/Outlines.h"
-#include "model/base/GridSettings.h"
-#include "model/base/NoteValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnArea.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongValues.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TransportModel.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/VersionHistory.h"
+#include "song/arrangement/Outlines.h"
+#include "song/arrangement/internal/Grid.h"
+#include "song/arrangement/internal/Outlines.h"
+#include "song/base/GridSettings.h"
+#include "song/base/NoteValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnArea.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongValues.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TransportModel.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Metronome.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <functional>
 #include <optional>

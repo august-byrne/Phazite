@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Settings.h"
-#include "model/base/Json.h"
-#include "model/engine/AppInfo.h"
+#include "song/base/Json.h"
+#include "song/engine/AppInfo.h"
 
 #include <cmath>
 

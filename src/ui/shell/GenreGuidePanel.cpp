@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "GenreGuidePanel.h"
-#include "model/base/RealPath.h"
-#include "model/chords/ChordModel.h"
-#include "model/project/ProjectContext.h"
 #include "player/engine/Preview.h"
+#include "song/base/RealPath.h"
+#include "song/chords/ChordModel.h"
+#include "song/project/ProjectContext.h"
 #include "text/Text.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/ButtonRole.h"

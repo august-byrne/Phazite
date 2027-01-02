@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The merge of three songs' trees as the model made it before it merged their states (model/versions/SongMerge.cpp), kept
+// The merge of three songs' trees as the model made it before it merged their states (song/versions/SongMerge.cpp), kept
 // whole for the comparison (MergeAlike.h). Its code is the model's as it was, but for its namespace and for what the model's
 // merge has been fixed in since, alike in both (the master matched by its type, whatever its ID on each side: findTrack();
 // a clash on a track given a new ID by the ID its line names: mergeSongs()); goes when the versions keep no trees.
 #include "ReferenceMerge.h"
 #include "ReferenceDiff.h"
 #include "TreeForm.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/versions/internal/SongDiff.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/versions/internal/SongDiff.h"
 
 #include <algorithm>
 #include <array>
@@ -29,7 +29,7 @@ namespace
 {
     // An audio clip (to) given what another of its alias group shares with it (from's: AudioClips.h: shareTheSound()), in
     // place of its own: the shared properties in the order the model listed them as the tree form was frozen, and the warp
-    // markers (the model's, before it merged states: model/arrangement/AudioClips.cpp).
+    // markers (the model's, before it merged states: song/arrangement/AudioClips.cpp).
     void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to)
     {
         if (shareTheSound (from, to))
@@ -57,7 +57,7 @@ namespace
     }
 
     // Gives a clip (to) another's notes and controllers' values (from's, its alias group's keeper), in the same order and with
-    // the same IDs, where its own were (the model's, before it merged states: model/base/ClipNotesValue.cpp).
+    // the same IDs, where its own were (the model's, before it merged states: song/base/ClipNotesValue.cpp).
     void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to)
     {
         const auto eventsOf = [] (const juce::ValueTree& clip)
@@ -98,7 +98,7 @@ namespace
             to.addChild (event.createCopy(), place++, nullptr);
     }
 
-    // The same value as a file holds it (model/base/internal/SongText.h), none the same as none only.
+    // The same value as a file holds it (song/base/internal/SongText.h), none the same as none only.
     bool isSameValueOrNone (const juce::var& a, const juce::var& b)
     {
         if (a.isVoid() || b.isVoid())
@@ -902,7 +902,7 @@ namespace
                     merge (inBase, ours, theirs);
 
                     // Values set back to their defaults, some on each side, can leave none: the song keeps no VALUES without
-                    // values (model/mixer/internal/Mixer.h: setDeviceValue(), and modulation's writers of its own values).
+                    // values (song/mixer/internal/Mixer.h: setDeviceValue(), and modulation's writers of its own values).
                     if (ours.hasType (schema::VALUES) && ours.getNumProperties() == 0 && ours.getNumChildren() == 0)
                     {
                         r.removeChild (ours, nullptr);

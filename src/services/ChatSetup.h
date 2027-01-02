@@ -9,11 +9,11 @@
 // thread.
 #pragma once
 
-#include "model/base/BackgroundJobs.h"
 #include "services/ChatExchange.h"
 #include "services/ChatFormats.h"
 #include "services/SecretStore.h"
 #include "services/Settings.h"
+#include "song/base/BackgroundJobs.h"
 
 #include <juce_events/juce_events.h>
 

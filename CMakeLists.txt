@@ -13,7 +13,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/PhaziteHelpers.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/PhaziteNotices.cmake")
 
 # Phazite's copyright notice, and where its source code and its releases are: the About box, the installer, the app's version
-# information, NOTICES.txt and the update check say them (src/model/engine/AppInfo.h, src/services/Updates.h).
+# information, NOTICES.txt and the update check say them (src/song/engine/AppInfo.h, src/services/Updates.h).
 set(PHAZITE_COPYRIGHT "Copyright (C) 2026 the Phazite contributors")
 set(PHAZITE_SOURCE_URL "https://github.com/august-byrne/Phazite")
 
@@ -528,397 +528,397 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(phazite_sandbox PRIVATE src/sandbox/client/HelperProcess_linux.cpp)
 endif()
 
-add_library(phazite_model STATIC)
+add_library(phazite_song STATIC)
 
-target_sources(phazite_model PRIVATE
-    src/model/arrangement/Arrangement.cpp
-    src/model/arrangement/AudioClipModel.cpp
-    src/model/arrangement/AudioClipModel.h
-    src/model/arrangement/AudioClips.cpp
-    src/model/arrangement/AudioWork.cpp
-    src/model/arrangement/ClipAudio.cpp
-    src/model/arrangement/ClipAudio.h
-    src/model/arrangement/ClipRenders.cpp
-    src/model/arrangement/Clipboard.cpp
-    src/model/arrangement/Clips.cpp
-    src/model/arrangement/ClipTakes.cpp
-    src/model/arrangement/ClipTakes.h
-    src/model/arrangement/Consolidate.cpp
-    src/model/arrangement/Grid.cpp
-    src/model/arrangement/HeardNotes.cpp
-    src/model/arrangement/HeardNotes.h
-    src/model/arrangement/Import.cpp
-    src/model/arrangement/Outlines.cpp
-    src/model/arrangement/Outlines.h
-    src/model/arrangement/PlaylistModel.cpp
-    src/model/arrangement/PlaylistModel.h
-    src/model/arrangement/PlaylistValues.h
-    src/model/arrangement/Sections.cpp
-    src/model/arrangement/Selection.cpp
-    src/model/arrangement/SongRange.cpp
-    src/model/arrangement/SongRange.h
-    src/model/arrangement/SongSelection.cpp
-    src/model/arrangement/SongSelection.h
-    src/model/arrangement/TimelineModel.cpp
-    src/model/arrangement/TimelineModel.h
-    src/model/arrangement/TrackNames.cpp
-    src/model/arrangement/TrackWriters.cpp
-    src/model/arrangement/Tracks.cpp
-    src/model/arrangement/Transients.cpp
-    src/model/arrangement/internal/Arrangement.h
-    src/model/arrangement/internal/AudioClips.h
-    src/model/arrangement/internal/AudioWork.h
-    src/model/arrangement/internal/ClipRenders.h
-    src/model/arrangement/internal/Clipboard.h
-    src/model/arrangement/internal/Clips.h
-    src/model/arrangement/internal/ClipTakes.h
-    src/model/arrangement/internal/Consolidate.h
-    src/model/arrangement/internal/Grid.h
-    src/model/arrangement/internal/Import.h
-    src/model/arrangement/internal/Outlines.h
-    src/model/arrangement/internal/Sections.h
-    src/model/arrangement/internal/Selection.h
-    src/model/arrangement/internal/SongRange.h
-    src/model/arrangement/internal/SongSelection.h
-    src/model/arrangement/internal/TrackNames.h
-    src/model/arrangement/internal/Tracks.h
-    src/model/arrangement/internal/Transients.h
-    src/model/automation/Automation.cpp
-    src/model/automation/AutomationModel.cpp
-    src/model/automation/AutomationModel.h
-    src/model/automation/AutomationValues.cpp
-    src/model/automation/AutomationValues.h
-    src/model/automation/internal/Automation.h
-    src/model/base/BackgroundJobs.cpp
-    src/model/base/BackgroundJobs.h
-    src/model/base/Beats.h
-    src/model/base/ChordLaneArea.cpp
-    src/model/base/ChordLaneValue.cpp
-    src/model/base/ClipNotesValue.cpp
-    src/model/base/ClipsArea.cpp
-    src/model/base/ClipsValue.cpp
-    src/model/base/ContainerValues.h
-    src/model/base/ControlKinds.h
-    src/model/base/CurvesArea.cpp
-    src/model/base/CurveValues.cpp
-    src/model/base/Devices.cpp
-    src/model/base/DevicesArea.cpp
-    src/model/base/DeviceStoreArea.cpp
-    src/model/base/DeviceStoreValue.cpp
-    src/model/base/DevicesValue.cpp
-    src/model/base/ElementSink.cpp
-    src/model/base/ElementTree.cpp
-    src/model/base/ElementView.cpp
-    src/model/base/GridSettings.cpp
-    src/model/base/GridSettings.h
-    src/model/base/Held.cpp
-    src/model/base/IDs.h
-    src/model/base/IDsHeld.cpp
-    src/model/base/Json.cpp
-    src/model/base/Json.h
-    src/model/base/KeptByAge.h
-    src/model/base/MainThread.cpp
-    src/model/base/MainThread.h
-    src/model/base/MidiLinksArea.cpp
-    src/model/base/MidiLinksValue.cpp
-    src/model/base/ModulationArea.cpp
-    src/model/base/ModulationValue.cpp
-    src/model/base/NotesArea.cpp
-    src/model/base/NoteValues.cpp
-    src/model/base/NoteValues.h
-    src/model/base/Numbers.h
-    src/model/base/ParameterRef.h
-    src/model/base/PluginIdentity.h
-    src/model/base/Progress.h
-    src/model/base/RealPath.cpp
-    src/model/base/RealPath.h
-    src/model/base/RgbColour.cpp
-    src/model/base/RgbColour.h
-    src/model/base/SavedValues.cpp
-    src/model/base/SectionsArea.cpp
-    src/model/base/SectionsValue.cpp
-    src/model/base/SendsArea.cpp
-    src/model/base/SendsValue.cpp
-    src/model/base/Selection.cpp
-    src/model/base/Schema.cpp
-    src/model/base/SharedFile.h
-    src/model/base/Song.cpp
-    src/model/base/Song.h
-    src/model/base/SongHistory.cpp
-    src/model/base/SongOwnArea.cpp
-    src/model/base/SongOwnValue.cpp
-    src/model/base/SongText.cpp
-    src/model/base/SongValues.cpp
-    src/model/base/TempoMapArea.cpp
-    src/model/base/TempoMapValue.cpp
-    src/model/base/TempoValues.cpp
-    src/model/base/TempoValues.h
-    src/model/base/Toggles.h
-    src/model/base/TrackColours.cpp
-    src/model/base/TrackColours.h
-    src/model/base/TrackSwitchesValue.cpp
-    src/model/base/TracksArea.cpp
-    src/model/base/TracksOutside.cpp
-    src/model/base/TracksValue.cpp
-    src/model/base/UnitText.cpp
-    src/model/base/UnitText.h
-    src/model/base/Utf8.h
-    src/model/base/Visits.cpp
-    src/model/base/WholeFile.cpp
-    src/model/base/WholeFile.h
-    src/model/base/WholeState.cpp
-    src/model/base/XmlReader.cpp
-    src/model/base/internal/AutomationPasses.h
-    src/model/base/internal/ChordLaneArea.h
-    src/model/base/internal/ChordLaneValue.h
-    src/model/base/internal/ClipNotesValue.h
-    src/model/base/internal/ClipsArea.h
-    src/model/base/internal/ClipsValue.h
-    src/model/base/internal/CurveValues.h
-    src/model/base/internal/Devices.h
-    src/model/base/internal/DevicesArea.h
-    src/model/base/internal/DeviceStoreArea.h
-    src/model/base/internal/DeviceStoreValue.h
-    src/model/base/internal/DevicesOutside.h
-    src/model/base/internal/DevicesValue.h
-    src/model/base/internal/ElementSink.h
-    src/model/base/internal/ElementTree.h
-    src/model/base/internal/ElementView.h
-    src/model/base/internal/Held.h
-    src/model/base/internal/CurvesArea.h
-    src/model/base/internal/IDsHeld.h
-    src/model/base/internal/Immer.h
-    src/model/base/internal/MapChanges.h
-    src/model/base/internal/MidiLinksArea.h
-    src/model/base/internal/MidiLinksValue.h
-    src/model/base/internal/ModulationArea.h
-    src/model/base/internal/ModulationValue.h
-    src/model/base/internal/NameID.h
-    src/model/base/internal/NotesArea.h
-    src/model/base/internal/OutsideValue.h
-    src/model/base/internal/Playing.h
-    src/model/base/internal/SavedValues.h
-    src/model/base/internal/Schema.h
-    src/model/base/internal/SchemaDescription.h
-    src/model/base/internal/SectionsArea.h
-    src/model/base/internal/SectionsValue.h
-    src/model/base/internal/SendsArea.h
-    src/model/base/internal/SendsValue.h
-    src/model/base/internal/Selection.h
-    src/model/base/internal/SongHistory.h
-    src/model/base/internal/SongOwnArea.h
-    src/model/base/internal/SongOwnValue.h
-    src/model/base/internal/SongState.h
-    src/model/base/internal/SongValues.h
-    src/model/base/internal/SongText.h
-    src/model/base/internal/TempoMapArea.h
-    src/model/base/internal/TempoMapValue.h
-    src/model/base/internal/TrackSwitchesValue.h
-    src/model/base/internal/TracksArea.h
-    src/model/base/internal/TracksOutside.h
-    src/model/base/internal/TracksValue.h
-    src/model/base/internal/ValueArea.h
-    src/model/base/internal/ValueList.h
-    src/model/base/internal/Visits.h
-    src/model/base/internal/WholeState.h
-    src/model/base/internal/XmlReader.h
-    src/model/chords/ChordDetection.cpp
-    src/model/chords/ChordDetection.h
-    src/model/chords/ChordModel.cpp
-    src/model/chords/ChordModel.h
-    src/model/chords/ChordValues.cpp
-    src/model/chords/ChordValues.h
-    src/model/chords/Chords.cpp
-    src/model/chords/Progressions.cpp
-    src/model/chords/Progressions.h
-    src/model/chords/internal/Chords.h
-    src/model/commands/CommandRegistry.cpp
-    src/model/commands/CommandRegistry.h
-    src/model/commands/CommandValue.cpp
-    src/model/commands/CommandValue.h
-    src/model/commands/SongGesture.cpp
-    src/model/commands/SongGesture.h
-    src/model/commands/Undo.cpp
-    src/model/commands/UndoCommands.cpp
-    src/model/commands/UndoHistory.cpp
-    src/model/commands/UndoHistory.h
-    src/model/commands/internal/Undo.h
-    src/model/commands/internal/UndoCommands.h
-    src/model/devices/AmpSound.cpp
-    src/model/devices/DeviceHandle.cpp
-    src/model/devices/DeviceHandle.h
-    src/model/devices/DeviceFiles.cpp
-    src/model/devices/DrumKit.cpp
-    src/model/devices/InstrumentPaths.cpp
-    src/model/devices/MeasuredInstrumentFile.cpp
-    src/model/devices/MeasuredInstrumentFile.h
-    src/model/devices/ParameterHandle.cpp
-    src/model/devices/ParameterHandle.h
-    src/model/devices/Parameters.cpp
-    src/model/devices/ReverbSound.cpp
-    src/model/devices/SamplerInstrumentModel.h
-    src/model/devices/SamplerSound.cpp
-    src/model/devices/Sfz.cpp
-    src/model/devices/Sfz.h
-    src/model/devices/Swap.cpp
-    src/model/devices/SwapModel.h
-    src/model/devices/Wavetables.cpp
-    src/model/devices/internal/AmpSound.h
-    src/model/devices/internal/DeviceFiles.h
-    src/model/devices/internal/DeviceHandle.h
-    src/model/devices/internal/DrumKit.h
-    src/model/devices/internal/InstrumentPaths.h
-    src/model/devices/internal/ParameterHandle.h
-    src/model/devices/internal/Parameters.h
-    src/model/devices/internal/ReverbSound.h
-    src/model/devices/internal/SamplerSound.h
-    src/model/devices/internal/Swap.h
-    src/model/devices/internal/Wavetables.h
-    src/model/engine/AppInfo.cpp
-    src/model/engine/AppInfo.h
-    src/model/engine/AudioFiles.cpp
-    src/model/engine/AudioFiles.h
-    src/model/engine/Mp3File.cpp
-    src/model/engine/Mp3File.h
-    src/model/generator/SoundRecipes.cpp
-    src/model/generator/SoundRecipes.h
-    src/model/generator/SoundSets.cpp
-    src/model/generator/SoundSets.h
-    src/model/generator/SoundTarget.cpp
-    src/model/generator/SoundTarget.h
-    src/model/generator/SoundWords.cpp
-    src/model/generator/SoundWords.h
-    src/model/mixer/Buses.cpp
-    src/model/mixer/ContainerModel.cpp
-    src/model/mixer/ContainerModel.h
-    src/model/mixer/Containers.cpp
-    src/model/mixer/DeviceClashes.cpp
-    src/model/mixer/DeviceType.h
-    src/model/mixer/DeviceWriters.cpp
-    src/model/mixer/Freeze.cpp
-    src/model/mixer/FreezeModel.h
-    src/model/mixer/MixHandle.cpp
-    src/model/mixer/MixHandle.h
-    src/model/mixer/Mixer.cpp
-    src/model/mixer/MixerModel.cpp
-    src/model/mixer/MixerModel.h
-    src/model/mixer/Sidechain.cpp
-    src/model/mixer/SidechainChoice.h
-    src/model/mixer/SoundLoops.cpp
-    src/model/mixer/internal/Buses.h
-    src/model/mixer/internal/Containers.h
-    src/model/mixer/internal/Freeze.h
-    src/model/mixer/internal/MixHandle.h
-    src/model/mixer/internal/Mixer.h
-    src/model/mixer/internal/Sidechain.h
-    src/model/mixer/internal/SoundLoops.h
-    src/model/midi/MidiLinkModel.cpp
-    src/model/midi/MidiLinkModel.h
-    src/model/midi/MidiLinkValues.h
-    src/model/midi/MidiLinks.cpp
-    src/model/midi/internal/MidiLinks.h
-    src/model/modulation/Modulation.cpp
-    src/model/modulation/ModulationModel.cpp
-    src/model/modulation/ModulationModel.h
-    src/model/modulation/ModulationValues.cpp
-    src/model/modulation/ModulationValues.h
-    src/model/modulation/internal/Modulation.h
-    src/model/notes/Notes.cpp
-    src/model/notes/NotesModel.cpp
-    src/model/notes/NotesModel.h
-    src/model/notes/internal/NoteElements.h
-    src/model/notes/internal/Notes.h
-    src/model/plugins/DeviceStore.cpp
-    src/model/plugins/LoadedPlugins.cpp
-    src/model/plugins/PluginState.h
-    src/model/plugins/internal/DeviceStore.h
-    src/model/plugins/internal/LoadedPlugins.h
-    src/model/presets/PresetModel.h
-    src/model/presets/Presets.cpp
-    src/model/presets/internal/Presets.h
-    src/model/project/DawProjectImport.cpp
-    src/model/project/DawProjectReader.cpp
-    src/model/project/DawProjectWriter.cpp
-    src/model/project/ExampleSongs.cpp
-    src/model/project/ExampleSongs.h
-    src/model/project/NewProject.cpp
-    src/model/project/NewProject.h
-    src/model/project/PlayerMaker.h
-    src/model/project/Project.cpp
-    src/model/project/ProjectContents.cpp
-    src/model/project/ProjectContents.h
-    src/model/project/ProjectContext.cpp
-    src/model/project/ProjectContext.h
-    src/model/project/SongLoader.cpp
-    src/model/project/UnsavedProjects.cpp
-    src/model/project/UnusedAudio.cpp
-    src/model/project/UnusedAudio.h
-    src/model/project/internal/DawProject.h
-    src/model/project/internal/ExampleSongs.h
-    src/model/project/internal/NewProject.h
-    src/model/project/internal/Project.h
-    src/model/project/internal/SongLoader.h
-    src/model/project/internal/ProjectContext.h
-    src/model/project/internal/ProjectPlayer.h
-    src/model/project/internal/UnsavedProjects.h
-    src/model/scripting/AssistantClient.h
-    src/model/scripting/AssistantEdits.cpp
-    src/model/scripting/AssistantEdits.h
-    src/model/scripting/ScriptArguments.cpp
-    src/model/scripting/ScriptChanges.cpp
-    src/model/scripting/ScriptClipChanges.cpp
-    src/model/scripting/ScriptCommands.cpp
-    src/model/scripting/ScriptCommands.h
-    src/model/scripting/ScriptDeviceChanges.cpp
-    src/model/scripting/ScriptReads.cpp
-    src/model/scripting/ScriptValues.cpp
-    src/model/scripting/internal/AssistantEdits.h
-    src/model/scripting/internal/ScriptArguments.h
-    src/model/scripting/internal/ScriptChanges.h
-    src/model/scripting/internal/ScriptReads.h
-    src/model/scripting/internal/ScriptValues.h
-    src/model/transport/LiveTrack.cpp
-    src/model/transport/Loop.cpp
-    src/model/transport/Metronome.cpp
-    src/model/transport/Playhead.cpp
-    src/model/transport/RecordingValues.h
-    src/model/transport/SongTempoMap.cpp
-    src/model/transport/SongTempoMap.h
-    src/model/transport/Tempo.cpp
-    src/model/transport/TempoModel.cpp
-    src/model/transport/TempoModel.h
-    src/model/transport/TransportModel.cpp
-    src/model/transport/TransportModel.h
-    src/model/transport/internal/LiveTrack.h
-    src/model/transport/internal/Loop.h
-    src/model/transport/internal/Metronome.h
-    src/model/transport/internal/Playhead.h
-    src/model/transport/internal/Tempo.h
-    src/model/versions/ApplySong.cpp
-    src/model/versions/ChangesWorker.cpp
-    src/model/versions/PieceStore.cpp
-    src/model/versions/SongDiff.cpp
-    src/model/versions/SongMerge.cpp
-    src/model/versions/SongPieces.cpp
-    src/model/versions/StandIns.cpp
-    src/model/versions/StoreSweep.cpp
-    src/model/versions/VersionHistory.cpp
-    src/model/versions/VersionStore.cpp
-    src/model/versions/VersionsModel.cpp
-    src/model/versions/VersionsModel.h
-    src/model/versions/VersionsViewModel.cpp
-    src/model/versions/VersionsViewModel.h
-    src/model/versions/internal/ApplySong.h
-    src/model/versions/internal/AreaClashes.h
-    src/model/versions/internal/ChangesWorker.h
-    src/model/versions/internal/PieceStore.h
-    src/model/versions/internal/SongDiff.h
-    src/model/versions/internal/SongMerge.h
-    src/model/versions/internal/SongPieces.h
-    src/model/versions/internal/StandIns.h
-    src/model/versions/internal/StoreSweep.h
-    src/model/versions/internal/VersionHistory.h
-    src/model/versions/internal/VersionStore.h)
+target_sources(phazite_song PRIVATE
+    src/song/arrangement/Arrangement.cpp
+    src/song/arrangement/AudioClipModel.cpp
+    src/song/arrangement/AudioClipModel.h
+    src/song/arrangement/AudioClips.cpp
+    src/song/arrangement/AudioWork.cpp
+    src/song/arrangement/ClipAudio.cpp
+    src/song/arrangement/ClipAudio.h
+    src/song/arrangement/ClipRenders.cpp
+    src/song/arrangement/Clipboard.cpp
+    src/song/arrangement/Clips.cpp
+    src/song/arrangement/ClipTakes.cpp
+    src/song/arrangement/ClipTakes.h
+    src/song/arrangement/Consolidate.cpp
+    src/song/arrangement/Grid.cpp
+    src/song/arrangement/HeardNotes.cpp
+    src/song/arrangement/HeardNotes.h
+    src/song/arrangement/Import.cpp
+    src/song/arrangement/Outlines.cpp
+    src/song/arrangement/Outlines.h
+    src/song/arrangement/PlaylistModel.cpp
+    src/song/arrangement/PlaylistModel.h
+    src/song/arrangement/PlaylistValues.h
+    src/song/arrangement/Sections.cpp
+    src/song/arrangement/Selection.cpp
+    src/song/arrangement/SongRange.cpp
+    src/song/arrangement/SongRange.h
+    src/song/arrangement/SongSelection.cpp
+    src/song/arrangement/SongSelection.h
+    src/song/arrangement/TimelineModel.cpp
+    src/song/arrangement/TimelineModel.h
+    src/song/arrangement/TrackNames.cpp
+    src/song/arrangement/TrackWriters.cpp
+    src/song/arrangement/Tracks.cpp
+    src/song/arrangement/Transients.cpp
+    src/song/arrangement/internal/Arrangement.h
+    src/song/arrangement/internal/AudioClips.h
+    src/song/arrangement/internal/AudioWork.h
+    src/song/arrangement/internal/ClipRenders.h
+    src/song/arrangement/internal/Clipboard.h
+    src/song/arrangement/internal/Clips.h
+    src/song/arrangement/internal/ClipTakes.h
+    src/song/arrangement/internal/Consolidate.h
+    src/song/arrangement/internal/Grid.h
+    src/song/arrangement/internal/Import.h
+    src/song/arrangement/internal/Outlines.h
+    src/song/arrangement/internal/Sections.h
+    src/song/arrangement/internal/Selection.h
+    src/song/arrangement/internal/SongRange.h
+    src/song/arrangement/internal/SongSelection.h
+    src/song/arrangement/internal/TrackNames.h
+    src/song/arrangement/internal/Tracks.h
+    src/song/arrangement/internal/Transients.h
+    src/song/automation/Automation.cpp
+    src/song/automation/AutomationModel.cpp
+    src/song/automation/AutomationModel.h
+    src/song/automation/AutomationValues.cpp
+    src/song/automation/AutomationValues.h
+    src/song/automation/internal/Automation.h
+    src/song/base/BackgroundJobs.cpp
+    src/song/base/BackgroundJobs.h
+    src/song/base/Beats.h
+    src/song/base/ChordLaneArea.cpp
+    src/song/base/ChordLaneValue.cpp
+    src/song/base/ClipNotesValue.cpp
+    src/song/base/ClipsArea.cpp
+    src/song/base/ClipsValue.cpp
+    src/song/base/ContainerValues.h
+    src/song/base/ControlKinds.h
+    src/song/base/CurvesArea.cpp
+    src/song/base/CurveValues.cpp
+    src/song/base/Devices.cpp
+    src/song/base/DevicesArea.cpp
+    src/song/base/DeviceStoreArea.cpp
+    src/song/base/DeviceStoreValue.cpp
+    src/song/base/DevicesValue.cpp
+    src/song/base/ElementSink.cpp
+    src/song/base/ElementTree.cpp
+    src/song/base/ElementView.cpp
+    src/song/base/GridSettings.cpp
+    src/song/base/GridSettings.h
+    src/song/base/Held.cpp
+    src/song/base/IDs.h
+    src/song/base/IDsHeld.cpp
+    src/song/base/Json.cpp
+    src/song/base/Json.h
+    src/song/base/KeptByAge.h
+    src/song/base/MainThread.cpp
+    src/song/base/MainThread.h
+    src/song/base/MidiLinksArea.cpp
+    src/song/base/MidiLinksValue.cpp
+    src/song/base/ModulationArea.cpp
+    src/song/base/ModulationValue.cpp
+    src/song/base/NotesArea.cpp
+    src/song/base/NoteValues.cpp
+    src/song/base/NoteValues.h
+    src/song/base/Numbers.h
+    src/song/base/ParameterRef.h
+    src/song/base/PluginIdentity.h
+    src/song/base/Progress.h
+    src/song/base/RealPath.cpp
+    src/song/base/RealPath.h
+    src/song/base/RgbColour.cpp
+    src/song/base/RgbColour.h
+    src/song/base/SavedValues.cpp
+    src/song/base/SectionsArea.cpp
+    src/song/base/SectionsValue.cpp
+    src/song/base/SendsArea.cpp
+    src/song/base/SendsValue.cpp
+    src/song/base/Selection.cpp
+    src/song/base/Schema.cpp
+    src/song/base/SharedFile.h
+    src/song/base/Song.cpp
+    src/song/base/Song.h
+    src/song/base/SongHistory.cpp
+    src/song/base/SongOwnArea.cpp
+    src/song/base/SongOwnValue.cpp
+    src/song/base/SongText.cpp
+    src/song/base/SongValues.cpp
+    src/song/base/TempoMapArea.cpp
+    src/song/base/TempoMapValue.cpp
+    src/song/base/TempoValues.cpp
+    src/song/base/TempoValues.h
+    src/song/base/Toggles.h
+    src/song/base/TrackColours.cpp
+    src/song/base/TrackColours.h
+    src/song/base/TrackSwitchesValue.cpp
+    src/song/base/TracksArea.cpp
+    src/song/base/TracksOutside.cpp
+    src/song/base/TracksValue.cpp
+    src/song/base/UnitText.cpp
+    src/song/base/UnitText.h
+    src/song/base/Utf8.h
+    src/song/base/Visits.cpp
+    src/song/base/WholeFile.cpp
+    src/song/base/WholeFile.h
+    src/song/base/WholeState.cpp
+    src/song/base/XmlReader.cpp
+    src/song/base/internal/AutomationPasses.h
+    src/song/base/internal/ChordLaneArea.h
+    src/song/base/internal/ChordLaneValue.h
+    src/song/base/internal/ClipNotesValue.h
+    src/song/base/internal/ClipsArea.h
+    src/song/base/internal/ClipsValue.h
+    src/song/base/internal/CurveValues.h
+    src/song/base/internal/Devices.h
+    src/song/base/internal/DevicesArea.h
+    src/song/base/internal/DeviceStoreArea.h
+    src/song/base/internal/DeviceStoreValue.h
+    src/song/base/internal/DevicesOutside.h
+    src/song/base/internal/DevicesValue.h
+    src/song/base/internal/ElementSink.h
+    src/song/base/internal/ElementTree.h
+    src/song/base/internal/ElementView.h
+    src/song/base/internal/Held.h
+    src/song/base/internal/CurvesArea.h
+    src/song/base/internal/IDsHeld.h
+    src/song/base/internal/Immer.h
+    src/song/base/internal/MapChanges.h
+    src/song/base/internal/MidiLinksArea.h
+    src/song/base/internal/MidiLinksValue.h
+    src/song/base/internal/ModulationArea.h
+    src/song/base/internal/ModulationValue.h
+    src/song/base/internal/NameID.h
+    src/song/base/internal/NotesArea.h
+    src/song/base/internal/OutsideValue.h
+    src/song/base/internal/Playing.h
+    src/song/base/internal/SavedValues.h
+    src/song/base/internal/Schema.h
+    src/song/base/internal/SchemaDescription.h
+    src/song/base/internal/SectionsArea.h
+    src/song/base/internal/SectionsValue.h
+    src/song/base/internal/SendsArea.h
+    src/song/base/internal/SendsValue.h
+    src/song/base/internal/Selection.h
+    src/song/base/internal/SongHistory.h
+    src/song/base/internal/SongOwnArea.h
+    src/song/base/internal/SongOwnValue.h
+    src/song/base/internal/SongState.h
+    src/song/base/internal/SongValues.h
+    src/song/base/internal/SongText.h
+    src/song/base/internal/TempoMapArea.h
+    src/song/base/internal/TempoMapValue.h
+    src/song/base/internal/TrackSwitchesValue.h
+    src/song/base/internal/TracksArea.h
+    src/song/base/internal/TracksOutside.h
+    src/song/base/internal/TracksValue.h
+    src/song/base/internal/ValueArea.h
+    src/song/base/internal/ValueList.h
+    src/song/base/internal/Visits.h
+    src/song/base/internal/WholeState.h
+    src/song/base/internal/XmlReader.h
+    src/song/chords/ChordDetection.cpp
+    src/song/chords/ChordDetection.h
+    src/song/chords/ChordModel.cpp
+    src/song/chords/ChordModel.h
+    src/song/chords/ChordValues.cpp
+    src/song/chords/ChordValues.h
+    src/song/chords/Chords.cpp
+    src/song/chords/Progressions.cpp
+    src/song/chords/Progressions.h
+    src/song/chords/internal/Chords.h
+    src/song/commands/CommandRegistry.cpp
+    src/song/commands/CommandRegistry.h
+    src/song/commands/CommandValue.cpp
+    src/song/commands/CommandValue.h
+    src/song/commands/SongGesture.cpp
+    src/song/commands/SongGesture.h
+    src/song/commands/Undo.cpp
+    src/song/commands/UndoCommands.cpp
+    src/song/commands/UndoHistory.cpp
+    src/song/commands/UndoHistory.h
+    src/song/commands/internal/Undo.h
+    src/song/commands/internal/UndoCommands.h
+    src/song/devices/AmpSound.cpp
+    src/song/devices/DeviceHandle.cpp
+    src/song/devices/DeviceHandle.h
+    src/song/devices/DeviceFiles.cpp
+    src/song/devices/DrumKit.cpp
+    src/song/devices/InstrumentPaths.cpp
+    src/song/devices/MeasuredInstrumentFile.cpp
+    src/song/devices/MeasuredInstrumentFile.h
+    src/song/devices/ParameterHandle.cpp
+    src/song/devices/ParameterHandle.h
+    src/song/devices/Parameters.cpp
+    src/song/devices/ReverbSound.cpp
+    src/song/devices/SamplerInstrumentModel.h
+    src/song/devices/SamplerSound.cpp
+    src/song/devices/Sfz.cpp
+    src/song/devices/Sfz.h
+    src/song/devices/Swap.cpp
+    src/song/devices/SwapModel.h
+    src/song/devices/Wavetables.cpp
+    src/song/devices/internal/AmpSound.h
+    src/song/devices/internal/DeviceFiles.h
+    src/song/devices/internal/DeviceHandle.h
+    src/song/devices/internal/DrumKit.h
+    src/song/devices/internal/InstrumentPaths.h
+    src/song/devices/internal/ParameterHandle.h
+    src/song/devices/internal/Parameters.h
+    src/song/devices/internal/ReverbSound.h
+    src/song/devices/internal/SamplerSound.h
+    src/song/devices/internal/Swap.h
+    src/song/devices/internal/Wavetables.h
+    src/song/engine/AppInfo.cpp
+    src/song/engine/AppInfo.h
+    src/song/engine/AudioFiles.cpp
+    src/song/engine/AudioFiles.h
+    src/song/engine/Mp3File.cpp
+    src/song/engine/Mp3File.h
+    src/song/generator/SoundRecipes.cpp
+    src/song/generator/SoundRecipes.h
+    src/song/generator/SoundSets.cpp
+    src/song/generator/SoundSets.h
+    src/song/generator/SoundTarget.cpp
+    src/song/generator/SoundTarget.h
+    src/song/generator/SoundWords.cpp
+    src/song/generator/SoundWords.h
+    src/song/mixer/Buses.cpp
+    src/song/mixer/ContainerModel.cpp
+    src/song/mixer/ContainerModel.h
+    src/song/mixer/Containers.cpp
+    src/song/mixer/DeviceClashes.cpp
+    src/song/mixer/DeviceType.h
+    src/song/mixer/DeviceWriters.cpp
+    src/song/mixer/Freeze.cpp
+    src/song/mixer/FreezeModel.h
+    src/song/mixer/MixHandle.cpp
+    src/song/mixer/MixHandle.h
+    src/song/mixer/Mixer.cpp
+    src/song/mixer/MixerModel.cpp
+    src/song/mixer/MixerModel.h
+    src/song/mixer/Sidechain.cpp
+    src/song/mixer/SidechainChoice.h
+    src/song/mixer/SoundLoops.cpp
+    src/song/mixer/internal/Buses.h
+    src/song/mixer/internal/Containers.h
+    src/song/mixer/internal/Freeze.h
+    src/song/mixer/internal/MixHandle.h
+    src/song/mixer/internal/Mixer.h
+    src/song/mixer/internal/Sidechain.h
+    src/song/mixer/internal/SoundLoops.h
+    src/song/midi/MidiLinkModel.cpp
+    src/song/midi/MidiLinkModel.h
+    src/song/midi/MidiLinkValues.h
+    src/song/midi/MidiLinks.cpp
+    src/song/midi/internal/MidiLinks.h
+    src/song/modulation/Modulation.cpp
+    src/song/modulation/ModulationModel.cpp
+    src/song/modulation/ModulationModel.h
+    src/song/modulation/ModulationValues.cpp
+    src/song/modulation/ModulationValues.h
+    src/song/modulation/internal/Modulation.h
+    src/song/notes/Notes.cpp
+    src/song/notes/NotesModel.cpp
+    src/song/notes/NotesModel.h
+    src/song/notes/internal/NoteElements.h
+    src/song/notes/internal/Notes.h
+    src/song/plugins/DeviceStore.cpp
+    src/song/plugins/LoadedPlugins.cpp
+    src/song/plugins/PluginState.h
+    src/song/plugins/internal/DeviceStore.h
+    src/song/plugins/internal/LoadedPlugins.h
+    src/song/presets/PresetModel.h
+    src/song/presets/Presets.cpp
+    src/song/presets/internal/Presets.h
+    src/song/project/DawProjectImport.cpp
+    src/song/project/DawProjectReader.cpp
+    src/song/project/DawProjectWriter.cpp
+    src/song/project/ExampleSongs.cpp
+    src/song/project/ExampleSongs.h
+    src/song/project/NewProject.cpp
+    src/song/project/NewProject.h
+    src/song/project/PlayerMaker.h
+    src/song/project/Project.cpp
+    src/song/project/ProjectContents.cpp
+    src/song/project/ProjectContents.h
+    src/song/project/ProjectContext.cpp
+    src/song/project/ProjectContext.h
+    src/song/project/SongLoader.cpp
+    src/song/project/UnsavedProjects.cpp
+    src/song/project/UnusedAudio.cpp
+    src/song/project/UnusedAudio.h
+    src/song/project/internal/DawProject.h
+    src/song/project/internal/ExampleSongs.h
+    src/song/project/internal/NewProject.h
+    src/song/project/internal/Project.h
+    src/song/project/internal/SongLoader.h
+    src/song/project/internal/ProjectContext.h
+    src/song/project/internal/ProjectPlayer.h
+    src/song/project/internal/UnsavedProjects.h
+    src/song/scripting/AssistantClient.h
+    src/song/scripting/AssistantEdits.cpp
+    src/song/scripting/AssistantEdits.h
+    src/song/scripting/ScriptArguments.cpp
+    src/song/scripting/ScriptChanges.cpp
+    src/song/scripting/ScriptClipChanges.cpp
+    src/song/scripting/ScriptCommands.cpp
+    src/song/scripting/ScriptCommands.h
+    src/song/scripting/ScriptDeviceChanges.cpp
+    src/song/scripting/ScriptReads.cpp
+    src/song/scripting/ScriptValues.cpp
+    src/song/scripting/internal/AssistantEdits.h
+    src/song/scripting/internal/ScriptArguments.h
+    src/song/scripting/internal/ScriptChanges.h
+    src/song/scripting/internal/ScriptReads.h
+    src/song/scripting/internal/ScriptValues.h
+    src/song/transport/LiveTrack.cpp
+    src/song/transport/Loop.cpp
+    src/song/transport/Metronome.cpp
+    src/song/transport/Playhead.cpp
+    src/song/transport/RecordingValues.h
+    src/song/transport/SongTempoMap.cpp
+    src/song/transport/SongTempoMap.h
+    src/song/transport/Tempo.cpp
+    src/song/transport/TempoModel.cpp
+    src/song/transport/TempoModel.h
+    src/song/transport/TransportModel.cpp
+    src/song/transport/TransportModel.h
+    src/song/transport/internal/LiveTrack.h
+    src/song/transport/internal/Loop.h
+    src/song/transport/internal/Metronome.h
+    src/song/transport/internal/Playhead.h
+    src/song/transport/internal/Tempo.h
+    src/song/versions/ApplySong.cpp
+    src/song/versions/ChangesWorker.cpp
+    src/song/versions/PieceStore.cpp
+    src/song/versions/SongDiff.cpp
+    src/song/versions/SongMerge.cpp
+    src/song/versions/SongPieces.cpp
+    src/song/versions/StandIns.cpp
+    src/song/versions/StoreSweep.cpp
+    src/song/versions/VersionHistory.cpp
+    src/song/versions/VersionStore.cpp
+    src/song/versions/VersionsModel.cpp
+    src/song/versions/VersionsModel.h
+    src/song/versions/VersionsViewModel.cpp
+    src/song/versions/VersionsViewModel.h
+    src/song/versions/internal/ApplySong.h
+    src/song/versions/internal/AreaClashes.h
+    src/song/versions/internal/ChangesWorker.h
+    src/song/versions/internal/PieceStore.h
+    src/song/versions/internal/SongDiff.h
+    src/song/versions/internal/SongMerge.h
+    src/song/versions/internal/SongPieces.h
+    src/song/versions/internal/StandIns.h
+    src/song/versions/internal/StoreSweep.h
+    src/song/versions/internal/VersionHistory.h
+    src/song/versions/internal/VersionStore.h)
 
 # What plays the song (it uses the model; the model never uses it).
 add_library(phazite_player STATIC)
@@ -1139,7 +1139,7 @@ juce_add_binary_data(phazite_data
         resources/keymaps/phazite.json
         resources/keymaps/fl_studio.json
         resources/keymaps/ableton_live.json
-        # Song outlines: every file named *.outline.json here is one (src/model/arrangement/Outlines.h)
+        # Song outlines: every file named *.outline.json here is one (src/song/arrangement/Outlines.h)
         resources/outlines/afrobeats.outline.json
         resources/outlines/blues.outline.json
         resources/outlines/bossa_nova.outline.json
@@ -1173,17 +1173,17 @@ juce_add_binary_data(phazite_data
         resources/outlines/trance.outline.json
         resources/outlines/trap.outline.json
         resources/outlines/uk_garage.outline.json
-        # Chord progressions (src/model/chords/Progressions.h)
+        # Chord progressions (src/song/chords/Progressions.h)
         resources/progressions/progressions.json
         # The licences and notices of the models Phazite downloads when asked (src/services/ModelStore.h)
         resources/models/basic_pitch.license.txt
         resources/models/basic_pitch.notice.txt
-        # The example songs' notes (src/model/project/ExampleSongs.h); those of a song that someone else made and shared under
+        # The example songs' notes (src/song/project/ExampleSongs.h); those of a song that someone else made and shared under
         # a free license (Exodus) are credited in resources/licenses/notices.json
         "resources/songs/Exodus.mid"
         "resources/songs/House Groove.mid"
         "resources/songs/Lo-fi Beat.mid"
-        # The notices of the code and fonts from others that Phazite is built with, for the About box (src/model/engine/AppInfo.h)
+        # The notices of the code and fonts from others that Phazite is built with, for the About box (src/song/engine/AppInfo.h)
         resources/licenses/notices.json
         # Phazite's logo, its own drawing (ui::createLogo()), from which the app's icon is made too (juce_add_gui_app below)
         resources/logo/phazite.svg
@@ -1390,9 +1390,9 @@ endif()
 
 phazite_optimize_in_debug(phazite_lame)
 
-# immer 0.9.1 (BSL-1.0), header-only: the song's values, held in src/model/ (model/base/internal/ValueArea.h; roadmap step
-# S5.20), which tools/check-architecture.sh keeps there (immer-outside-model). The model's headers include it (through
-# model/base/internal/Immer.h, which turns off MSVC's C4702 in immer's headers, which this mark doesn't reach), so its folder
+# immer 0.9.1 (BSL-1.0), header-only: the song's values, held in src/song/ (song/base/internal/ValueArea.h; roadmap step
+# S5.20), which tools/check-architecture.sh keeps there (immer-outside-song). The model's headers include it (through
+# song/base/internal/Immer.h, which turns off MSVC's C4702 in immer's headers, which this mark doesn't reach), so its folder
 # reaches every target that links the model: PUBLIC, and as the folder of a system's headers (SYSTEM), so that it raises no
 # warning in Phazite's build. Its own CMakeLists.txt, with its tests, examples and extras, isn't read.
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/immer/immer/flex_vector.hpp")
@@ -1401,15 +1401,15 @@ if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/immer/immer/flex_vector.hpp")
         "  git submodule update --init --recursive --depth 1")
 endif()
 
-target_include_directories(phazite_model SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/external/immer")
+target_include_directories(phazite_song SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/external/immer")
 
 # immer's list of free nodes is off: threads share it without a lock, and it can hand one node to two of them
-# (model/base/internal/Immer.h says how, and asserts that the setting is there). PUBLIC, as immer's folder is, so that every
+# (song/base/internal/Immer.h says how, and asserts that the setting is there). PUBLIC, as immer's folder is, so that every
 # file that can read immer's headers is compiled with it and a program's values are all of one kind.
-target_compile_definitions(phazite_model PUBLIC IMMER_NO_FREE_LIST=1)
+target_compile_definitions(phazite_song PUBLIC IMMER_NO_FREE_LIST=1)
 
-# What src/model/engine/AppInfo.cpp says of Phazite.
-target_compile_definitions(phazite_model PRIVATE
+# What src/song/engine/AppInfo.cpp says of Phazite.
+target_compile_definitions(phazite_song PRIVATE
     PHAZITE_VERSION_STRING="${PROJECT_VERSION}"
     PHAZITE_COPYRIGHT_STRING="${PHAZITE_COPYRIGHT}"
     PHAZITE_SOURCE_URL="${PHAZITE_SOURCE_URL}")
@@ -1433,9 +1433,9 @@ set(PHAZITE_TEXT_AREAS
     devices-motion devices-multiband devices-phaser devices-reverb devices-sampler devices-samples devices-saturator
     devices-stereo devices-synth devices-time devices-tuner devices-vocoder devices-wavetables
     units
-    model-arrangement model-automation model-base model-chords model-commands model-devices model-engine model-examples
-    model-generator model-midi model-mixer model-modulation model-notes model-presets model-project model-scripting
-    model-transport model-versions
+    song-arrangement song-automation song-base song-chords song-commands song-devices song-engine song-examples
+    song-generator song-midi song-mixer song-modulation song-notes song-presets song-project song-scripting
+    song-transport song-versions
     player-devices player-engine player-mixer player-playback player-plugins player-project player-transport
     services engine sandbox host
     ui-theme ui-components ui-input ui-devices ui-timeline ui-playlist ui-pianoroll ui-audioclip ui-mixer ui-browser ui-project
@@ -1515,16 +1515,16 @@ target_link_libraries(phazite_sandbox
     PUBLIC phazite_juce
     PRIVATE phazite_devices phazite_text)
 
-target_link_libraries(phazite_model
+target_link_libraries(phazite_song
     PUBLIC phazite_engine phazite_sandbox phazite_devices phazite_text phazite_juce
     PRIVATE phazite_data)
 
 target_link_libraries(phazite_player
-    PUBLIC phazite_model phazite_engine phazite_sandbox phazite_devices phazite_juce
+    PUBLIC phazite_song phazite_engine phazite_sandbox phazite_devices phazite_juce
     PRIVATE phazite_text phazite_lame)
 
 target_link_libraries(phazite_services
-    PUBLIC phazite_player phazite_model phazite_juce
+    PUBLIC phazite_player phazite_song phazite_juce
     PRIVATE phazite_devices phazite_text phazite_data)
 
 # --- Precompiled headers: JUCE's module headers, read once for each library's own files rather than by every file again,
@@ -1547,7 +1547,7 @@ set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine
 phazite_precompile_juce(phazite_devices juce_core juce_audio_basics juce_dsp)
 phazite_precompile_juce(phazite_engine juce_core juce_audio_basics)
 phazite_precompile_juce(phazite_sandbox juce_core juce_events)
-phazite_precompile_juce(phazite_model juce_core juce_events juce_audio_basics juce_audio_formats)
+phazite_precompile_juce(phazite_song juce_core juce_events juce_audio_basics juce_audio_formats)
 phazite_precompile_juce(phazite_player juce_core juce_events juce_audio_basics juce_audio_formats)
 phazite_precompile_juce(phazite_services juce_core juce_events juce_data_structures)
 
@@ -2016,7 +2016,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/versions/VersionsView.h)
 
 target_link_libraries(phazite_ui
-    PUBLIC phazite_services phazite_player phazite_model phazite_devices phazite_text phazite_juce
+    PUBLIC phazite_services phazite_player phazite_song phazite_devices phazite_text phazite_juce
     PRIVATE phazite_data)
 phazite_use_design_tokens(phazite_ui)
 phazite_precompile_juce(phazite_ui ${PHAZITE_UI_MODULES})
@@ -2059,7 +2059,7 @@ endif()
 phazite_use_design_tokens(phazite_app)
 phazite_precompile_juce(phazite_app ${PHAZITE_UI_MODULES})
 target_link_libraries(phazite_app
-    PUBLIC phazite_ui phazite_services phazite_player phazite_model phazite_juce
+    PUBLIC phazite_ui phazite_services phazite_player phazite_song phazite_juce
     PRIVATE phazite_devices phazite_text)
 
 # --- The app ---
@@ -2085,7 +2085,7 @@ target_compile_definitions(Phazite PRIVATE
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Phazite,JUCE_VERSION>")
 
 phazite_use_design_tokens(Phazite)
-target_link_libraries(Phazite PRIVATE phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_text
+target_link_libraries(Phazite PRIVATE phazite_app phazite_ui phazite_services phazite_player phazite_song phazite_text
     phazite_juce)
 phazite_add_sanitizer_runtime(Phazite)
 phazite_name_places(Phazite)
@@ -2119,7 +2119,7 @@ target_compile_definitions(PhaziteGallery PRIVATE
     PHAZITE_DESIGN_TOKENS_SOURCE="${PHAZITE_DESIGN_TOKENS_DIR}")
 
 phazite_use_design_tokens(PhaziteGallery)
-target_link_libraries(PhaziteGallery PRIVATE phazite_ui phazite_services phazite_model phazite_text phazite_juce)
+target_link_libraries(PhaziteGallery PRIVATE phazite_ui phazite_services phazite_song phazite_text phazite_juce)
 phazite_add_sanitizer_runtime(PhaziteGallery)
 
 # --- PhaziteHost: the helper program that hosts plug-ins for Phazite, each in a process of its own or with others, so
@@ -2165,7 +2165,7 @@ phazite_write_notices("${CMAKE_BINARY_DIR}/notices")
 #   (fonts/Inter, fonts/Newsreader), as CLAUDE.md asks of fonts; ui::LookAndFeel loads them from there;
 # - Phazite's own presets for its devices, data files that the browser and the devices' Presets menus list
 #   (presets/<device>/<kind>); services/Library.h finds them there;
-# - Phazite's own instruments, which its sampler plays (instruments/: model/devices/MeasuredInstrumentFile.h);
+# - Phazite's own instruments, which its sampler plays (instruments/: song/devices/MeasuredInstrumentFile.h);
 # - the catalogue of free plug-ins that can be installed from inside Phazite (catalogue/catalogue.json:
 #   services/Catalogue.h);
 # - the notices above (licenses/, NOTICES.txt).
@@ -2319,8 +2319,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/SongAloneTests.cpp)
 
     phazite_make_test_program(phazite_song_tests)
-    target_link_libraries(phazite_song_tests PRIVATE phazite_model phazite_devices phazite_juce)
-    phazite_link_whole(phazite_song_tests phazite_model)
+    target_link_libraries(phazite_song_tests PRIVATE phazite_song phazite_devices phazite_juce)
+    phazite_link_whole(phazite_song_tests phazite_song)
 
     # phazite_tests: every other test, with the whole app.
     juce_add_console_app(phazite_tests)
@@ -2836,7 +2836,7 @@ if(PHAZITE_BUILD_TESTS)
     phazite_make_test_program(phazite_tests)
     phazite_use_design_tokens(phazite_tests)
     target_link_libraries(phazite_tests PRIVATE
-        phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_sandbox phazite_engine phazite_devices
+        phazite_app phazite_ui phazite_services phazite_player phazite_song phazite_sandbox phazite_engine phazite_devices
         phazite_text phazite_juce)
 
     # The Amp's tests compare it with the library that plays its captures, on the library's own example models.

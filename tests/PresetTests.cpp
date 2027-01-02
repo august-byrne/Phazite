@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Presets (src/model/presets/PresetModel.h; roadmap step 2.4): what a device's, a container's and a track's preset hold
+// Presets (src/song/presets/PresetModel.h; roadmap step 2.4): what a device's, a container's and a track's preset hold
 // and leave out, in Phazite's own names with nothing of the song's own elements, reading what a file holds, and putting
 // presets into another project as one undo step. Its "done when": a container saved as a preset loads into another
 // project with its macros working. And a device's preset loaded into a device of its kind, as a plug-in window's Load
@@ -19,32 +19,32 @@
 #include "devices/eq/Equalizer.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/DeviceType.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/presets/PresetModel.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/DeviceType.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/presets/PresetModel.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <limits>
 #include <memory>
@@ -501,7 +501,7 @@ TEST_CASE ("A container's and a track's presets keep their macros' names and val
            "what each modulates")
 {
     // What each preset reads of the song's modulation (Presets.cpp: a container's macros, a track's modulators and macros),
-    // which reads it by IDs (model/modulation/internal/Modulation.h): built and checked through the model, so that it holds
+    // which reads it by IDs (song/modulation/internal/Modulation.h): built and checked through the model, so that it holds
     // wherever the song keeps its modulation. Each preset in a subcase of its own, which fails alone.
     phazite::test::TemporaryFolder temp;
     const auto file = temp.folder.getChildFile ("Moving" + juce::String (phazite::presetExtension));

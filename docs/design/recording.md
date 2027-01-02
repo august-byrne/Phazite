@@ -430,21 +430,21 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
 
 ## In the code
 
-- `src/player/transport/RecordingModel.h`, with the values of `src/model/transport/RecordingValues.h`: recording as
+- `src/player/transport/RecordingModel.h`, with the values of `src/song/transport/RecordingValues.h`: recording as
   the UI reaches it (inputs, arming, how loud an input comes in, monitoring, what is being recorded now,
-  `addTrackForInput()`, `describeRecordTargets()`); punch in `src/model/transport/TransportModel.h`, a clip's takes in
-  `src/model/arrangement/ClipTakes.h`.
+  `addTrackForInput()`, `describeRecordTargets()`); punch in `src/song/transport/TransportModel.h`, a clip's takes in
+  `src/song/arrangement/ClipTakes.h`.
 - `src/player/transport/internal/Recording.h`: Record, Record Again, the pre-roll (`findRecordFrom()`), Overdub,
-  Quantize Recordings and Arm Track, with the commands Punch In (`src/model/transport/internal/Loop.h`), Next and
-  Previous Take (`src/model/arrangement/internal/ClipTakes.h`).
+  Quantize Recordings and Arm Track, with the commands Punch In (`src/song/transport/internal/Loop.h`), Next and
+  Previous Take (`src/song/arrangement/internal/ClipTakes.h`).
 - `src/player/transport/internal/Take.h`: a take recorded through Phazite's engine, and where its clips go.
 - `src/player/transport/internal/TakeJournal.h`: what a take writes down for a crash, and a sound file's header put
   right; `TakeRecovery.h` beside it: the takes put back as their project opens.
 - `src/player/transport/internal/AudioRecorder.h`: arming, the device's inputs the tracks need, `TakeLoop`.
-- `src/player/transport/internal/Capture.h`, `CountIn.h`; `src/model/transport/internal/Metronome.h`, `Playhead.h`
+- `src/player/transport/internal/Capture.h`, `CountIn.h`; `src/song/transport/internal/Metronome.h`, `Playhead.h`
   (`movePlayhead()`).
 - `src/player/playback/internal/PlaybackSession.h`: `startTake()`, `startTakeAgain()`, `locateWhileRecording()`.
-- `src/model/transport/internal/LiveTrack.h`: the track that live MIDI plays; `src/player/engine/internal/LiveInput.h`,
+- `src/song/transport/internal/LiveTrack.h`: the track that live MIDI plays; `src/player/engine/internal/LiveInput.h`,
   `AudioIO.h` (the recordings' options and the Recording correction).
 - `src/engine/core/Recording.h`: what the engine records of a take; `src/engine/core/Engine.h`: the song started again
   (`startAgain()`) and the inputs' meters (`getInputMeter()`); `src/engine/transport/Click.h`: the click.

@@ -56,7 +56,7 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 
 - The project file is the song alone, Phazite's own document, as XML: its tracks and clips with their notes, its
   devices, automation and modulation, its sections, the tempo map, the chord lane, and its view state.
-- Every name in it is defined once, in `src/model/base/internal/Schema.h`. Phazite saves its own values, names or its
+- Every name in it is defined once, in `src/song/base/internal/Schema.h`. Phazite saves its own values, names or its
   own enums, never a library's enum numbers.
 - Each value is written in one way, the same in the project file and in the versions' pieces. A choice is saved by
   its name, not its number. Each property is on a line of its own, in the order of their names, so that a tool that
@@ -83,7 +83,7 @@ Projects, presets and DAWprojects come from other people, so every file Phazite 
 says, it can't crash Phazite or make it do anything but open a song.
 
 - **A project is made consistent as it opens** (`makeDocumentConsistent()`, on what Phazite's own reader of XML read:
-  `src/model/project/internal/SongLoader.h`), whoever wrote it, and the same for its autosave,
+  `src/song/project/internal/SongLoader.h`), whoever wrote it, and the same for its autosave,
   a backup and a version's song. An element Phazite knows, where it doesn't belong, is left out, and one of a type it doesn't know stays untouched; every
   number is brought within its range, and one that is no number at all takes its default; IDs held twice or missing
   are given anew; what names something the song hasn't (a lane, a curve, a modulation, a sidechain, a pad's track) is
@@ -110,7 +110,7 @@ A preset takes its sounds from its own folder only (a full path in one is not fo
 to a helper are read back from shared memory. A DAWproject that would hold 4 GB or more, or more than 65,534 files, is
 refused before its bounces are rendered, its bounces counted as large as they can render: Phazite's zip writer, as JUCE's,
 keeps sizes and places in 32 bits and has no ZIP64, and readers take 0xFFFF files for ZIP64's marker
-(`checkDawProjectFits()`, `src/model/project/internal/DawProject.h`; JUCE workaround W41). It copies each file into the
+(`checkDawProjectFits()`, `src/song/project/internal/DawProject.h`; JUCE workaround W41). It copies each file into the
 archive a part at a time, never holding it whole, and a cancel stops it between two parts, leaving no archive.
 
 ## Saving
@@ -187,7 +187,7 @@ that can't be read.
 ### Written whole or not at all
 
 Every file that holds the user's work is written whole or not at all: the project file, the autosave and the
-history's files (`writeWholeFile()` in `src/model/base/WholeFile.h`).
+history's files (`writeWholeFile()` in `src/song/base/WholeFile.h`).
 
 - The new contents go into a temporary file beside the old one and are flushed to the disk.
 - The temporary file takes the old file's place only once every write worked.
@@ -330,7 +330,7 @@ For a song sent to someone or put online: 3:30 takes about 8 MB at 320 kbps, whe
   here, and a tag in its first frame says how long the coder's is. Phazite writes the tag, and heeds it in every MP3 it
   opens: one imported starts with its sound, and is as long as it. Playback gives each sample at its place, the same
   however it gets there, and what is damaged in a file's sound is silent and moves nothing. JUCE's own reader does none
-  of this (`src/model/engine/Mp3File.h`, JUCE workaround W97).
+  of this (`src/song/engine/Mp3File.h`, JUCE workaround W97).
 
 **The encoder is LAME's,** its release 4.0 at its quality setting 4. It was chosen on 2026-12-28, by measuring free
 encoders on 16 stretches of music, of 6 to 8 seconds: three of House Groove's mix and four of its stems, two singers,
@@ -510,27 +510,27 @@ is, or the version selected in the history, into the project's `Renders` folder 
 
 ## In the code
 
-- `src/model/project/internal/Project.h`: the project folder, `Project::create()`, `open()`, `save()`, the autosave,
-  Auto Save (`AutosaveTimer`), backups, `openWithSong()`, `readNewestBackup()`; `src/model/project/internal/SongLoader.h`:
+- `src/song/project/internal/Project.h`: the project folder, `Project::create()`, `open()`, `save()`, the autosave,
+  Auto Save (`AutosaveTimer`), backups, `openWithSong()`, `readNewestBackup()`; `src/song/project/internal/SongLoader.h`:
   the loader (`readSongText()`, `makeDocumentConsistent()`, `loadSong()`).
-- `src/model/base/WholeFile.h`: `writeWholeFile()`; `src/model/base/KeptByAge.h`: what the backups and Local History
+- `src/song/base/WholeFile.h`: `writeWholeFile()`; `src/song/base/KeptByAge.h`: what the backups and Local History
   keep as they grow old.
-- `src/model/project/internal/UnsavedProjects.h`: untitled projects' folders and what a crash left in them.
-- `src/model/project/ProjectContext.h`: the open project as commands and views find it.
+- `src/song/project/internal/UnsavedProjects.h`: untitled projects' folders and what a crash left in them.
+- `src/song/project/ProjectContext.h`: the open project as commands and views find it.
 - `src/app/ProjectSession.h`: opening, saving, closing and their questions; `src/app/SessionState.h`: what the session
   is doing, and what it does when asked for something while it waits; `src/app/RunMarker.h`: whether the last run
   closed properly.
-- `src/model/base/Song.h`, `src/model/base/internal/Schema.h`, `src/model/base/internal/SongText.h`: the song, its
+- `src/song/base/Song.h`, `src/song/base/internal/Schema.h`, `src/song/base/internal/SongText.h`: the song, its
   names, and how it is written as text.
 - `src/player/project/Export.h`, `internal/Export.h`: Export Song and stems; `src/ui/shell/ExportPanel.h`.
-- `src/player/project/internal/Mp3Writer.h`: an MP3 written with LAME (`external/lame/`); `src/model/engine/Mp3File.h`: an
+- `src/player/project/internal/Mp3Writer.h`: an MP3 written with LAME (`external/lame/`); `src/song/engine/Mp3File.h`: an
   MP3 read in place.
 - `src/player/playback/internal/OfflineRender.h`: the song played offline, its tails and its plug-ins' failures.
-- `src/player/mixer/Freezing.h`: Freeze Track and Bounce in Place; `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`:
-  the tracks that are frozen; `src/model/base/Progress.h`, `src/ui/shell/ProgressPanel.h`: the progress window that the
+- `src/player/mixer/Freezing.h`: Freeze Track and Bounce in Place; `src/song/mixer/FreezeModel.h`, `internal/Freeze.h`:
+  the tracks that are frozen; `src/song/base/Progress.h`, `src/ui/shell/ProgressPanel.h`: the progress window that the
   renders and the project's waits show in.
-- `src/model/project/UnusedAudio.h`, `src/ui/shell/CleanUpPanel.h`: Clean Up Unused Audio.
-- `src/model/project/internal/DawProject.h`, `src/player/project/internal/DawProjectExport.h`: DAWproject export and
+- `src/song/project/UnusedAudio.h`, `src/ui/shell/CleanUpPanel.h`: Clean Up Unused Audio.
+- `src/song/project/internal/DawProject.h`, `src/player/project/internal/DawProjectExport.h`: DAWproject export and
   import.
 - Tests: `tests/ProjectTests.cpp`, `tests/WholeFileTests.cpp`, `tests/ExportTests.cpp`, `tests/Mp3FileTests.cpp`,
   `tests/FreezeTests.cpp`, `tests/CleanUpTests.cpp`, `tests/DawProjectTests.cpp`, `tests/GoldenFormatTests.cpp`; for

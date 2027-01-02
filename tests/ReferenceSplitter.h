@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A second writer of a song's pieces (docs/versions-format.md), apart from the model's cutter (model/versions/internal/
+// A second writer of a song's pieces (docs/versions-format.md), apart from the model's cutter (song/versions/internal/
 // SongPieces.h: splitSong()): it walks a song's tree element by element and writes each piece with SongText.h's plain
 // functions, as the format describes them. The tests compare the cutter's pieces with its, names and bytes
 // (PiecesAlike.h: checkPiecesAlike(); TestMain.cpp: every split of a song's state in every test), so that the cutter's way
@@ -14,8 +14,8 @@
 // a state written or a version's song joined and made consistent.
 #pragma once
 
-#include "model/base/internal/SongState.h"
-#include "model/versions/internal/SongPieces.h"
+#include "song/base/internal/SongState.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

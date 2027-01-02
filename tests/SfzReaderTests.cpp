@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The reader of SFZ files (model/devices/Sfz.h): each field of a region from each opcode and alias, the levels a region
+// The reader of SFZ files (song/devices/Sfz.h): each field of a region from each opcode and alias, the levels a region
 // takes its opcodes from, the text's forms, #define and #include, the paths it takes and refuses, controllers read once at
 // their starting values, keyswitches, the regions it leaves out and why, what it didn't read, its limits, and that it
 // reads in time linear in the text. Every instrument read is checked (SfzCheck.h). The texts are written for the tests.
@@ -7,7 +7,7 @@
 #include "RealPaths.h"
 #include "SfzCheck.h"
 #include "TestHelpers.h"
-#include "model/devices/Sfz.h"
+#include "song/devices/Sfz.h"
 
 #include <filesystem>
 #include <fstream>

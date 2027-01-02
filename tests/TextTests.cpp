@@ -7,12 +7,12 @@
 #include "TestHelpers.h"
 
 #include "devices/core/DeviceInfo.h"
-#include "model/base/UnitText.h"
-#include "model/base/Utf8.h"
+#include "song/base/UnitText.h"
+#include "song/base/Utf8.h"
 #include "text/Text.h"
 #include "ui/components/ValueText.h"
 #include <PhaziteText/lists.h>
-#include <PhaziteText/model-versions.h>
+#include <PhaziteText/song-versions.h>
 #include <PhaziteText/tests.h>
 #include <PhaziteText/units.h>
 
@@ -202,7 +202,7 @@ TEST_CASE ("A list of any length reads as a sentence lists it, and a version's a
     some.add ("Lead");
     CHECK (listed() == "Bass, Drums, Left, Keys and Lead");
 
-    namespace ago = phazite::text::model::versions::ago;
+    namespace ago = phazite::text::song::versions::ago;
     CHECK (juce::String (ago::justNow) == "just now");
     CHECK (juce::String (ago::minutes (1)) == "1 minute ago");
     CHECK (juce::String (ago::minutes (2)) == "2 minutes ago");

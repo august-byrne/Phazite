@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the playlist's drags in its lanes do (PlaylistDrags.h).
 #include "PlaylistDrags.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/TimelineModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/TimelineModel.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <algorithm>
@@ -141,7 +141,7 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
     playlist.showCaughtEdge (caught.has_value() && delta == caught->delta ? std::optional (caught->edge) : std::nullopt);
 
     // Up or down by whole rows, as long as every clip lands on a track that can hold it: not a folder or the master's
-    // row, and of its kind (audio and notes don't share a track: model/arrangement/PlaylistModel.h, canPlaceClips()). Where
+    // row, and of its kind (audio and notes don't share a track: song/arrangement/PlaylistModel.h, canPlaceClips()). Where
     // they can't go, they stay on the rows they can, and the hint bar says why. A clip in a collapsed folder has no row to go
     // from: with one among them they all move in time alone, each on its track.
     refusal.clear();

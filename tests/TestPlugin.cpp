@@ -4,11 +4,11 @@
 #include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "host/TestPlugins.h"
-#include "model/mixer/DeviceType.h"
-#include "model/mixer/internal/Mixer.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/plugins/internal/PluginHost.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/mixer/DeviceType.h"
+#include "song/mixer/internal/Mixer.h"
 
 #include <algorithm>
 

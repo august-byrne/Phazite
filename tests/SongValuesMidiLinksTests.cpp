@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later The song's MIDI links as an area of its values (model/base/internal/SongValues.h,
+// SPDX-License-Identifier: AGPL-3.0-or-later The song's MIDI links as an area of its values (song/base/internal/SongValues.h,
 // MidiLinksArea.h). What hears the links change hears it from one place
 // (Listener::midiLinksChanged()), which the links' area tells: for each edit made through the model, its Undo and its Redo, once
 // for each change of the value, and nothing of another area; another area's change tells it nothing. A song's file holds a
@@ -21,28 +21,28 @@
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/MidiLinksValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/MidiTap.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/MidiLinksValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <array>
 #include <functional>

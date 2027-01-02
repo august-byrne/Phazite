@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// How the song's time signatures are changed from a menu (model/transport/TempoModel.h), the same wherever one shows: the menu
+// How the song's time signatures are changed from a menu (song/transport/TempoModel.h), the same wherever one shows: the menu
 // of the one in effect at a place, which its flag in a ruler (RulerBars.h) and the transport bar's time signature open; the
 // choices for one from a bar on, in a ruler's menu; and the field that one the menus don't list is typed in.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/base/TempoValues.h"
+#include "song/base/Beats.h"
+#include "song/base/TempoValues.h"
 #include "ui/components/TypedField.h"
 #include "ui/input/CommandBridge.h"
 

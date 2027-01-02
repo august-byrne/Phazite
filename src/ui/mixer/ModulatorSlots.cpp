@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ModulatorSlots.h"
 #include "StripParts.h"
-#include "model/automation/AutomationModel.h"
 #include "player/modulation/PlayedModulators.h"
+#include "song/automation/AutomationModel.h"
 #include "ui/components/ModulatorDrag.h"
 #include "ui/devices/ModulatorEditor.h"
 #include "ui/theme/ButtonRole.h"

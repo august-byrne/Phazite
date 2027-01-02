@@ -434,7 +434,7 @@ in the Sampler, so this set judges it as it stands.
 ## Instruments
 
 A song's Sampler names an instrument's file, an SFZ file or one of Phazite's own (its `instrument`,
-`docs/project-format.md`), and plays it in Instrument mode (named in `src/model/devices/internal/InstrumentPaths.h`,
+`docs/project-format.md`), and plays it in Instrument mode (named in `src/song/devices/internal/InstrumentPaths.h`,
 loaded in `src/player/devices/internal/SamplerInstruments.h`). The instrument is named where it is, never copied:
 instruments are hundreds of megabytes that many songs share, so nothing of one goes into the project's folder, a preset's
 folder of sounds or a version, and Clean Up never offers its recordings
@@ -452,7 +452,7 @@ along, by its whole path, as the copy doesn't hold it.
 - **In a sound pack.** An instrument in Phazite's sound packs (`Documents/Phazite/Packs`: Phazite Grand Piano's
   Grand Piano, which the Grand Piano preset plays) is named by its pack, `pack:Phazite Grand Piano/Grand Piano.sfz`
   (`docs/project-format.md`), so that a project or a preset that plays it finds it in another computer's packs. The app
-  tells the model where the packs are as it starts (`setPacksFolder()`, `src/model/devices/SamplerInstrumentModel.h`).
+  tells the model where the packs are as it starts (`setPacksFolder()`, `src/song/devices/SamplerInstrumentModel.h`).
   A project opened where the pack isn't installed keeps the name and plays the track silent; its notice says so once
   ("An instrument's sound pack isn't installed": "Grand Piano" needs the Phazite Grand Piano pack...), and the Project
   view's row for the missing instrument offers the pack's download in place of Locate.... Once a pack is installed,
@@ -546,7 +546,7 @@ along, by its whole path, as the copy doesn't hold it.
 
 **A note that is struck or plucked** is a few dozen partials, each at a pitch that stays and at a level that falls in a way of
 its own, and what is left beside them: the finger, the pick, the mallet, the wood. So a file of an instrument
-(`src/model/devices/MeasuredInstrumentFile.h` has its form) holds, for a note every few keys in one to three layers of
+(`src/song/devices/MeasuredInstrumentFile.h` has its form) holds, for a note every few keys in one to three layers of
 velocity:
 
 - each partial's pitch over the note's, where in its turn it starts, and its level at some 20 to 30 times, 3 ms after the
@@ -732,9 +732,9 @@ such characters, by design, to name the file on disk: what shows one (a missing 
   `src/devices/sampler/FactorySamples.h`. Shared:
   `src/devices/dsp/SincReader.h`, `src/devices/dsp/SpectralLoop.h`, `src/devices/dsp/MultimodeFilter.h`,
   `src/devices/dsp/Envelopes.h`.
-- Model: `src/model/devices/internal/SamplerSound.h` (choosing and loading the sound, the root key, the slices changed
-  by hand, Slices to Clip), `src/model/devices/internal/DeviceFiles.h` (the project's copy of a sound file),
-  `src/model/devices/Sfz.h` (the reader of SFZ files), `src/model/devices/MeasuredInstrumentFile.h` (the reader of
+- Model: `src/song/devices/internal/SamplerSound.h` (choosing and loading the sound, the root key, the slices changed
+  by hand, Slices to Clip), `src/song/devices/internal/DeviceFiles.h` (the project's copy of a sound file),
+  `src/song/devices/Sfz.h` (the reader of SFZ files), `src/song/devices/MeasuredInstrumentFile.h` (the reader of
   Phazite's own instruments).
 - Editor: `src/ui/devices/SamplerEditor.h`, `src/ui/devices/SamplerEditor.cpp`, with the envelope, filter and LFO views
   of `src/ui/devices/SynthParts.h`.

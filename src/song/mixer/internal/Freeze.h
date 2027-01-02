@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Frozen tracks' insides (song/mixer/FreezeModel.h), for the model, the app and tests. A frozen track (Schema.h:
+// trackFrozen) plays its frozen file in place of its clips and its frozen devices, those before the first that must hear
+// another track live; the devices after them, its fader and its sends play on as they are. The file, which a render makes
+// (player/mixer/Freezing.h), is in the song's cache folder, its project's Cache folder, so that a frozen track opens frozen.
+// Freezing and unfreezing aren't undo steps.
+#pragma once
+
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TempoMapValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/mixer/FreezeModel.h"
+
+#include <juce_events/juce_events.h>
+
+#include <functional>
+#include <map>
+#include <set>
+#include <vector>
+
+namespace phazite
+{
+// Whether a track can be frozen or bounced: one of the playlist's with sound of its own, not a folder (nor the master), by its
+// kind (song/arrangement/internal/Tracks.h).
+bool canRender (const Song&, TrackID);
+
+// A track's frozen devices, whose sound its frozen file holds, in their order: its devices and containers up to the first
+// that listens to a sidechain (or holds one that does), which must hear the other track's sound live. None for a
+// folder, which isn't frozen.
+std::vector<DeviceID> getFrozenDevices (const Song&, TrackID);
+
+// Where a track's frozen file is: in the song's cache folder, "Frozen", its ID and ".wav", a WAV file of 32-bit floats as
+// Phazite's engine renders it, from the song's start.
+juce::File getFrozenFile (const Song&, TrackID);
+
+// Freezes a track with a file rendered from it, before its fader, through its frozen devices, which becomes its frozen file:
+// the song's track is frozen (Schema.h: trackFrozen), and what plays the song plays the file. What its plug-ins keep of
+// their own is stored first, as the render left them (Song::storeDeviceStates()). Not an undo step, but where it is a part of
+// one that freezes the track as it does something else (Bounce in Place), in that step where inHistory says so.
+void freezeFromFile (Song&, TrackID, const juce::File& rendered, bool inHistory = false);
+
+// Plays a frozen track live again: the song's track isn't frozen. Not an undo step. Its frozen file stays until the cache
+// is purged.
+void unfreeze (Song&, TrackID);
+
+// Whether a device's sound is in its track's frozen file: the track is frozen, and the device is one of its frozen devices,
+// or in one of its frozen containers.
+bool isFrozenDevice (const Song&, DeviceID);
+
+// The tracks that play their frozen files, top to bottom.
+std::vector<TrackID> getFrozenTracks (const Song&);
+
+//==============================================================================
+// As a project opens: the song's frozen tracks whose frozen files aren't in its cache folder any more play live, without
+// an undo step.
+void forgetMissingFrozenFiles (Song&);
+
+// Deletes from the song's cache folder what nothing in the song uses: renders of clips that have changed since
+// (song/arrangement/internal/ClipRenders.h), and the frozen files of tracks that aren't frozen, or are gone. When a
+// project closes (when it opens, its clips haven't yet asked for the renders they use).
+void purgeCache (Song&);
+
+//==============================================================================
+// Keeps a song's frozen tracks honest while the project context holds it: a frozen track whose file no longer holds what
+// the song would play is unfrozen (by undo or redo too), so that what plays is always what is shown. What a file holds:
+// the track's clips with their notes, its frozen devices with what they are set to, its modulators and macros, which can
+// move them, their automation, and the song's tempos, as the file is in seconds. It compares that with a copy taken when
+// the track was frozen (or came back frozen, by undo), or the project opened, so that notifications that change nothing
+// leave it frozen, and so do changes of what plays after the file: the track's fader, its sends, its name.
+//
+// Every change is compared at the next turn of the message loop, or as the song is stored or a plan of it compiled, whichever
+// comes first (Song::PendingWriter): what changed heard from the song's values (SongValues::Listener), which a listener
+// only marks (song/base/internal/SongValues.h: during an undo the step's areas move back one after another). A frozen track
+// whose clip changed plays live from then, and no save, version or plan takes it frozen meanwhile. A track frozen keeps a
+// copy of what it holds as it is frozen, which freezeFromFile() has this take at once (Song::writePending()), and else the
+// later moment takes; one that came back frozen (by an undo or a redo) is compared with what its file was kept with as it
+// was frozen, if this saw it frozen before.
+class FreezeKeeper : private SongValues::Listener,
+                     private Song::PendingWriter,
+                     private juce::AsyncUpdater
+{
+public:
+    explicit FreezeKeeper (Song&);
+    ~FreezeKeeper() override;
+
+    // The song made another branch's in place by apply (song/versions/internal/VersionHistory.h: finishSwitch()), which this
+    // doesn't watch, and which says whether it was. A track frozen there stays frozen only if its file holds what it plays
+    // there, as far as this knows: what the file held as the track was last frozen (on any branch: a track's file is its
+    // own, getFrozenFile(), whichever froze it), or as the project opened. Every other plays live.
+    bool keepThrough (const std::function<bool()>& apply);
+
+    // What a frozen track's file holds, as the song held it then: its parts (its frozen devices, a frozen container with its
+    // chains and their devices, without its macros) by their IDs, in their order, as the song's values hold them
+    // (song/base/internal/WholeState.h: the devices' value and the store's, kept whole, which share what they hold), its
+    // clips and their notes among those values, the song's tempos (TempoMapValue.h), which put its notes and clips where
+    // they are in seconds (its time signatures put nothing there), the curves of what it plays the automation of (its
+    // frozen devices', those in its frozen containers and their chains', and its macros' values: CurveValues.h), in the
+    // song's order of its curves, and its modulators and macros, which can move them, as values (ModulationValue.h): its
+    // own, in their order, then each frozen container's macros, in the frozen devices' order.
+    struct Holds
+    {
+        std::vector<DeviceID> parts;
+        SongState values;
+        ValueList<TempoEntry> tempos;
+        SongCurves curves;
+        std::vector<ModulatorValue> modulators;
+    };
+
+private:
+    Song& song;
+    std::map<TrackID, Holds> frozen;   // what each frozen track's file holds
+    std::map<TrackID, Holds> files;    // and each track's file, kept as it is unfrozen, as the file stays
+    std::vector<ClipID> notesChanged;  // the clips whose notes changed, compared at the next turn of the message loop
+    std::set<TrackID> clipTracks;      // the frozen tracks whose clips changed, the same
+    std::set<TrackID> toTake;          // the tracks frozen since, whose holdings the later moment takes (noteFrozenTracks())
+    std::set<DeviceID> curveOwners;    // what the curves that changed are of, the tracks that hold them compared the same
+    std::set<TrackID> modulatorTracks; // the frozen tracks a modulator or a macro that changed was on or is on, the same
+    bool checking = false;
+
+    // The frozen tracks whose curves compared the same as their files' at their last comparison, with the same holdings, and
+    // none of whose curves was told changed since (curvesChanged()): compared without reading their curves (compare()). The
+    // same of their modulators and macros, none of which was told changed since (modulationChanged()).
+    std::set<TrackID> curvesAsFrozen, modulatorsAsFrozen;
+
+    // What the values told, for the next turn: the frozen tracks taken again (after an undo or a redo), these tracks
+    // compared, every frozen track compared.
+    struct Waiting
+    {
+        bool takeTracks = false, all = false;
+        std::set<TrackID> tracks;
+        bool noteTracks = false, cameIn = false; // the frozen tracks noted at the later moment (tracksChanged()), as if come in
+    };
+
+    Waiting waiting;
+
+    std::vector<TrackID> takeFrozenTracks (bool fromFiles = false);
+    void noteFrozenTracks (bool cameIn);                // the same at the later moment (markTrack()), from the tracks alone
+    void keepAsFrozen (const std::set<TrackID>& known); // of curvesAsFrozen and modulatorsAsFrozen, those whose holdings were kept
+    void compare (TrackID);
+    void compareMarked(); // what waits: the clips', and what the values told during an undo or a redo
+    void forgetMarked();
+
+    // The notes of a frozen track's clip, its clips, and the tempo map (every frozen track's), heard as the song's values
+    // change: marked, and compared once the step is whole (a listener of the values reads nothing of the song as it is told:
+    // SongValues.h). The chord lane (chordLaneChanged()): nothing, as no frozen track's file holds anything of chords or keys;
+    // nor the MIDI links (midiLinksChanged()), which turn parameters live and are nothing a frozen file plays.
+    void clipNotesChanged (const std::vector<ClipID>&) override;
+    void clipsChanged (const std::vector<SongValues::ClipChange>&, const std::vector<TrackID>& reordered) override;
+    void tempoMapChanged() override;
+
+    // The sections (sectionsChanged()): nothing, as no frozen track's file holds anything of them.
+
+    // The curves that changed (SongValues.h): their devices
+    // marked, and the frozen tracks whose files play the automation of any of them compared at the later moment.
+    void curvesChanged (const std::vector<ParameterRef>&) override;
+
+    // The modulators and macros that changed (SongValues.h):
+    // the frozen tracks they were on and are on (a container's macros' by its channel), and those whose modulators came in
+    // another order, marked and compared at the later moment, their modulators read and compared too (modulatorsAsFrozen).
+    void modulationChanged (const std::vector<SongValues::ModulationChange>&, const std::vector<ModulatorPlace>& reordered) override;
+
+    // The devices, containers and chains that changed (SongValues.h):
+    // the frozen tracks they were on and are on, and those whose devices came in
+    // another order, marked and compared at the later moment. Its Holds keep its
+    // frozen devices by their IDs, with the song's devices and store as they were (Holds::values): compared as values, by
+    // identity first, never written into elements.
+    void devicesChanged (const std::vector<SongValues::DeviceChange>&, const std::vector<DevicePlace>& reordered,
+                         const SongDevices& now) override;
+
+    // The devices' store (SongValues.h): the frozen track of each item whose song's entries
+    // changed (its channel, as the change names it), marked and compared at the later moment, as a change of a DEVICE's or a
+    // CHAIN's property or of a VALUE marked it; not a plug-in's state, which every save stores again, which the comparison
+    // leaves out too.
+    void deviceStoreChanged (const std::vector<SongValues::DeviceStoreChange>&, const DeviceStore& now) override;
+
+    // The tracks that changed (SongValues.h):
+    // each track marked and compared at the later moment, and the folder it was in and is in where it came
+    // or went; and the tracks that are frozen noted again at the later moment
+    // (noteFrozenTracks(), which reads the song: never as it is told; during an undo or a redo taken again then, as
+    // the values tell them), one that came in noted as having come in. Their switches the same, a track frozen or played live
+    // again among them (design J.4). The master's, nothing (no track's file holds anything of it); nor the view
+    // (tracksViewChanged()), which no frozen file holds. As the frozen tracks are noted at the later moment, a frozen track
+    // moved, or deleted and brought back, within one turn of the message loop stays known as frozen and isn't compared with
+    // its file again.
+    void tracksChanged (const std::vector<TrackChange>&, const std::vector<TrackID>& reordered, const SongTracks& now) override;
+    void trackSwitchesChanged (const std::vector<TrackSwitchChange>&, const TrackSwitches& now) override;
+    // What tracksChanged() and trackSwitchesChanged() mark of each: the frozen tracks noted again only where the change can
+    // make another set of tracks the frozen ones.
+    void markTrack (TrackID track, bool cameIn, bool mayChangeFrozen);
+
+    // The sends that changed (SongValues.h): the frozen track a send goes into now, whose file doesn't hold what comes in,
+    // marked and compared at the later moment. Of a track's own sends, nothing: a frozen file is its track before its
+    // fader, which its sends come after (its Holds keep its frozen devices, the song's values, its tempos, its frozen
+    // devices' curves and its modulators, no send, nor a send's level's curve: getFrozenCurveOwners()).
+    void sendsChanged (const std::vector<SongValues::SendChange>&, const std::vector<TrackID>& reordered, const SongSends& now) override;
+
+    // The song's own (songOwnChanged(), songStandingChanged(), songOutsideChanged()): nothing, as no frozen track's file holds
+    // anything of it.
+
+    void handleAsyncUpdate() override { compareMarked(); }
+    void writePending() override; // what is marked compared now, but during an undo or a redo (Song.h)
+
+    JUCE_DECLARE_NON_COPYABLE (FreezeKeeper)
+};
+} // namespace phazite

@@ -7,7 +7,7 @@
 // for where its content ends (KeptSong.h).
 #pragma once
 
-#include "model/base/Beats.h"
+#include "song/base/Beats.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

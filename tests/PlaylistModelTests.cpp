@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The playlist as the UI reaches it, by IDs and plain values (src/model/arrangement/PlaylistModel.h), and the time range
-// selected across tracks by IDs (src/model/arrangement/SongRange.h).
+// The playlist as the UI reaches it, by IDs and plain values (src/song/arrangement/PlaylistModel.h), and the time range
+// selected across tracks by IDs (src/song/arrangement/SongRange.h).
 #include "TestClips.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/SongRange.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/GridSettings.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playhead.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/SongRange.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/GridSettings.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Playhead.h"
 
 namespace
 {

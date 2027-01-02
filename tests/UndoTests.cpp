@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Undo, redo and the undo convention (src/model/commands/internal/Undo.h): a change of its own begins a named UndoStep, which
+// Undo, redo and the undo convention (src/song/commands/internal/Undo.h): a change of its own begins a named UndoStep, which
 // joins a step already in progress for the same song, and a drag is a Gesture. And the check that Undo and Redo are exact
 // (UndoCheck.h): what it finds and what it leaves out, and the song's changes it guards beyond the commands' script
 // (tests/CommandGoldenTests.cpp).
@@ -12,24 +12,24 @@
 #include "TestTracks.h"
 #include "UndoCheck.h"
 #include "devices/reverb/Reverb.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/UndoHistory.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Metronome.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/UndoHistory.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Metronome.h"
 
 #include <functional>
 #include <optional>

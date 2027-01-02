@@ -5,16 +5,16 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/base/WholeFile.h"
-#include "model/engine/AudioFiles.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/engine/EngineContext.h"
 #include "player/engine/Preview.h"
 #include "player/engine/internal/Preview.h"
 #include "services/Library.h"
+#include "song/base/WholeFile.h"
+#include "song/engine/AudioFiles.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <atomic>

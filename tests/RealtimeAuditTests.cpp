@@ -50,42 +50,6 @@
 #include "devices/vocoder/Vocoder.h"
 #include "devices/wavetable/FactoryWavetables.h"
 #include "engine/core/Recording.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/AmpSound.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/devices/internal/Wavetables.h"
-#include "model/engine/AudioFiles.h"
-#include "model/midi/MidiLinkModel.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/devices/internal/SamplerInstruments.h"
@@ -100,6 +64,42 @@
 #include "player/transport/RecordingModel.h"
 #include "player/transport/internal/Playback.h"
 #include "player/transport/internal/Recording.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/AmpSound.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/devices/internal/Wavetables.h"
+#include "song/engine/AudioFiles.h"
+#include "song/midi/MidiLinkModel.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/Sidechain.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
@@ -196,7 +196,7 @@ void addTone (const TestSong& song, phazite::TrackID track)
 }
 
 // A device as Phazite's engine plays it, while it plays the device's project: what its editor's displays read and its
-// pads play (model/devices/DeviceHandle.h).
+// pads play (song/devices/DeviceHandle.h).
 phazite::engine::DeviceRunner& getPlayed (const TestSong& song, phazite::DeviceID device)
 {
     auto* session = phazite::findPlayingSession (getSong (song));
@@ -1465,7 +1465,7 @@ TEST_SUITE ("realtime-audit")
         addTone (song, track);
         const auto eq = song.addEffect (track, Equalizer::typeID);
 
-        // Each moves a band's gain, as Phazite sets them up (model/modulation/internal/Modulation.h).
+        // Each moves a band's gain, as Phazite sets them up (song/modulation/internal/Modulation.h).
         int band = 0;
 
         for (const auto type : phazite::allModulatorTypes)
@@ -1520,7 +1520,7 @@ TEST_SUITE ("realtime-audit")
         const auto eq = song.addEffect (track, Equalizer::typeID);
         const auto compressor = song.addEffect (track, phazite::devices::Compressor::typeID);
 
-        // Grouped as Phazite groups them (model/mixer/internal/Containers.h).
+        // Grouped as Phazite groups them (song/mixer/internal/Containers.h).
         const auto container = phazite::groupIntoContainer (song.context, { eq, compressor });
         REQUIRE (container.isValid());
         phazite::setMix (getSong (song), container, 0.5f);
@@ -1548,7 +1548,7 @@ TEST_SUITE ("realtime-audit")
         addTone (song, track);
 
         // A container of effects split into three bands, an effect in each, the second band's crossover moved by the track's
-        // LFO and the third chain's volume by a macro (model/mixer/ContainerModel.h).
+        // LFO and the third chain's volume by a macro (song/mixer/ContainerModel.h).
         const auto bands = phazite::addContainer (context, track);
         REQUIRE (phazite::addChain (context, bands).isValid());
         REQUIRE (phazite::addChain (context, bands).isValid());
@@ -3388,7 +3388,7 @@ TEST_SUITE ("realtime-audit")
     TEST_CASE ("Real-time audit: edited while it plays: a plain folder's VCA turned and a track's pan set, from the tracks' values "
                "the song tells, undone and redone")
     {
-        // The tracks' listener (model/base/internal/TracksArea.h) hands what plays the tracks whole: a plain folder's VCA turns
+        // The tracks' listener (song/base/internal/TracksArea.h) hands what plays the tracks whole: a plain folder's VCA turns
         // the faders of the tracks in it at once, from the lists handed (SongPlayer::takeTracks()), without a plan.
         TestSong song;
         const auto keys = song.firstTrack;

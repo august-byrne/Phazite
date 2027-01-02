@@ -8,11 +8,11 @@
 #include "HeldFile.h"
 #include "TestEngine.h"
 #include "TestSong.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/engine/EngineContext.h"
 #include "player/plugins/PluginFiles.h"
 #include "player/plugins/internal/PluginInstances.h"
 #include "services/CatalogueInstalls.h"
+#include "song/project/internal/ProjectContext.h"
 #include "vst3/TestVst3s.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>

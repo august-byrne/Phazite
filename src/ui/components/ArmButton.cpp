@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArmButton.h"
 #include "PowerSwitch.h"
-#include "model/arrangement/PlaylistModel.h"
 #include "player/transport/RecordingModel.h"
+#include "song/arrangement/PlaylistModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"

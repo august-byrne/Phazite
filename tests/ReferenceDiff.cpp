@@ -3,11 +3,11 @@
 #include "ReferenceDiff.h"
 #include "TreeForm.h"
 
-#include "model/base/Numbers.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/mixer/internal/Mixer.h"
+#include "song/base/Numbers.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/mixer/internal/Mixer.h"
 
 #include <algorithm>
 #include <cmath>

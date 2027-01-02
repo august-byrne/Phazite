@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What hears the song's clips change hears it from one place, by IDs (model/base/internal/SongValues.h:
+// What hears the song's clips change hears it from one place, by IDs (song/base/internal/SongValues.h:
 // Listener::clipsChanged()), which the song's clips' area tells at each change of its value. For each kind of change made
 // through the model's functions, the calls it tells, folded per undo step (each clip's track before the step and after it,
 // and the tracks whose clips came in another order), are what the clips' values say changed; its Undo tells the mirror of
@@ -9,14 +9,14 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestTracks.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clipboard.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/SongValues.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clipboard.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/SongValues.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <functional>

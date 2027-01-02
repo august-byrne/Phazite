@@ -4,7 +4,7 @@
 #include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/commands/CommandRegistry.h"
+#include "song/commands/CommandRegistry.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/shell/CommandPalette.h"
 

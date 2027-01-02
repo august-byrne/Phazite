@@ -3,10 +3,10 @@
 #include "ReferenceSplitter.h"
 #include "TestHelpers.h"
 #include "TreeForm.h"
-#include "model/base/internal/ElementSink.h"
-#include "model/base/internal/ElementView.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/WholeState.h"
+#include "song/base/internal/ElementSink.h"
+#include "song/base/internal/ElementView.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/WholeState.h"
 
 #include <cstdint>
 #include <optional>

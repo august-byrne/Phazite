@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Modulation's writers on its values (model/modulation/internal/Modulation.h):
+// Modulation's writers on its values (song/modulation/internal/Modulation.h):
 // every edit of a modulator or a macro works its next value out and sets it through modulation's setters (setModulator(),
 // eraseModulator(), setModulatorOrder(), setAllModulation()) into modulation's area. Each edit leaves the song, written whole
 // (WholeState.h), holding the element Phazite's writers always left (built here as they built it, on an element of the test's
@@ -21,25 +21,25 @@
 #include "TestTracks.h"
 #include "TreeForm.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/Json.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongMerge.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/Json.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <algorithm>
 #include <cmath>
@@ -77,8 +77,8 @@ const phazite::devices::ParameterInfo& infoOf (phazite::devices::ModulatorKind k
     return phazite::devices::getModulatorParameters (kind)[(size_t) index];
 }
 
-// What modulation's writers wrote before they worked on values (model/modulation/Modulation.cpp and
-// model/devices/Parameters.cpp up to roadmap step S5.20's third piece), on elements of the test's own: the tree each edit
+// What modulation's writers wrote before they worked on values (song/modulation/Modulation.cpp and
+// song/devices/Parameters.cpp up to roadmap step S5.20's third piece), on elements of the test's own: the tree each edit
 // must still leave.
 namespace asBefore
 {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the open project holds, as the Project view shows it (src/model/project/ProjectContents.h): its notes, the audio files
+// What the open project holds, as the Project view shows it (src/song/project/ProjectContents.h): its notes, the audio files
 // its song plays and its plug-ins, by the project's context.
 #include "InstrumentFiles.h"
 #include "TestCaptures.h"
@@ -10,20 +10,20 @@
 #include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/sampler/Sampler.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/SongGesture.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/devices/internal/AmpSound.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/plugins/PluginState.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/SongGesture.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/devices/internal/AmpSound.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/plugins/PluginState.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 TEST_CASE ("The project's notes are the song's, each change an undo step, a gesture's changes one, and kept in its file")
 {

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A preset picked, by any way a preset is picked: Enter or a double-click in the browser, a drag onto the playlist, a track,
 // a channel or the master, or Swap. A preset whose sampler plays an instrument from a sound pack this computer hasn't (the
-// Grand Piano needs Phazite Grand Piano: model/presets/PresetModel.h, findPackMissingFor()) isn't put at once: the window
+// Grand Piano needs Phazite Grand Piano: song/presets/PresetModel.h, findPackMissingFor()) isn't put at once: the window
 // offers the pack (the offer the shell sets: one card with Download and Cancel, ui/shell/PackCard.h), and the preset goes
 // where it was asked once the pack is installed, as one undo step, exactly as if the pack had been there; nothing if the
 // project changed meanwhile, or if where it was asked to go has gone. Every way of picking a preset goes through
 // pickPreset(), so that none of them puts one whose pack is missing. Message thread.
 #pragma once
 
-#include "model/base/IDs.h"
+#include "song/base/IDs.h"
 
 #include <juce_core/juce_core.h>
 

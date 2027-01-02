@@ -5,14 +5,14 @@
 #include "SongCheck.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/SongPlayer.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <limits>
@@ -179,7 +179,7 @@ void UndoCheck::compare (const juce::String& what, const juce::String& when, con
 
     // The song's values hold together, each area's by its rule (SongCheck.h: findValueProblems()): among them, no area holds
     // anything of a track the song doesn't hold but the kept entries of the keyed and outside values, as what takes a track
-    // out erases what it held first (model/arrangement/internal/Tracks.h: eraseTrackHoldings()).
+    // out erases what it held first (song/arrangement/internal/Tracks.h: eraseTrackHoldings()).
     if (const auto problems = findValueProblems (song); ! problems.empty())
     {
         juce::StringArray lines;
@@ -368,7 +368,7 @@ void UndoCheck::stepBackOrForth (const juce::String& what, const std::function<v
 void UndoCheck::walkBackAndForth()
 {
     // The whole song as the walk begins, once the message loop has turned after the last step: what follows a step there (a
-    // frozen track whose clip it changed plays live again: model/mixer/internal/Freeze.h) has followed it, as the walk's end
+    // frozen track whose clip it changed plays live again: song/mixer/internal/Freeze.h) has followed it, as the walk's end
     // below waits for too.
     catchUp();
     dispatchPendingMessages();
@@ -413,7 +413,7 @@ void UndoCheck::walkBackAndForth()
     }
 
     // The whole song, what is no undo step with it, once the message loop has turned: what follows a step's undo and redo
-    // there (a frozen track whose clips the walk changed plays live again at the next turn: model/mixer/internal/Freeze.h)
+    // there (a frozen track whose clips the walk changed plays live again at the next turn: song/mixer/internal/Freeze.h)
     // has followed it, as it does in the app.
     dispatchPendingMessages();
     compare ("The walk", "back to where the check began and forth again, the whole song isn't as it was", whole,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The tree form of making a song like another (model/versions/internal/ApplySong.h), as the model had it before its passes read
+// The tree form of making a song like another (song/versions/internal/ApplySong.h), as the model had it before its passes read
 // the other song's state: each pass reads the other's whole tree, its stand-ins as elements in their places. Kept as it was
 // (but for what the model's has been fixed in since, alike in both: a track's line looked for among the tracks alone, the
 // master's by its flag: makeTrackLike()), for the tests alone, as a second form every apply of the model's is compared with
@@ -8,9 +8,9 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
-#include "model/base/internal/SongState.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
+#include "song/base/internal/SongState.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

@@ -11,8 +11,8 @@
 #pragma once
 
 #include "OutlineStrip.h"
-#include "model/base/NoteValues.h"
-#include "model/chords/Progressions.h"
+#include "song/base/NoteValues.h"
+#include "song/chords/Progressions.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/ListRowHover.h"
 #include "ui/mixer/InspectorPage.h"

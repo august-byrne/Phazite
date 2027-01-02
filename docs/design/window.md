@@ -188,7 +188,7 @@ Rules:
   The engine plays a straight ramp exactly and a bent one in short straight pieces.
 - A tempo change that is moved stays between those beside it, no nearer to either than a 64th of a beat, and a ramp bends
   only so far that it still runs from one tempo to the next. The model keeps both (`TempoChange`,
-  `src/model/base/TempoValues.h`). A file may hold a ramp bent further, which plays as the file has it, or tempo changes so
+  `src/song/base/TempoValues.h`). A file may hold a ramp bent further, which plays as the file has it, or tempo changes so
   near each other that one between them has no such room: that one stays on its beat, and only its tempo moves (the owner,
   2026-12-25).
 - Samples that follow the tempo stretch along its changes, ramps included, each beat of their audio on a beat of the
@@ -829,7 +829,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   manager, and `src/ui/theme/WindowHints.h` what it tells it.
 - `src/ui/shell/Panels.h`: the two rows of areas and the views that move between them.
 - `src/ui/shell/PanelLayout.h`: which panels show, their sizes, the dividers and the lower panel's buttons.
-- `src/ui/shell/TempoStretchPanel.h`, `src/ui/playlist/TempoLane.h`, `src/model/transport/TempoModel.h`,
+- `src/ui/shell/TempoStretchPanel.h`, `src/ui/playlist/TempoLane.h`, `src/song/transport/TempoModel.h`,
   `src/engine/core/TempoMap.h`: the tempo.
 - `src/ui/shell/Notices.h` (with `ProjectNotices`, what the open project tells in them), `NoticeCard.h`, `DeviceNotices.h`.
 - `src/ui/project/ProjectView.h`, `src/ui/versions/VersionsView.h`, `src/ui/browser/Browser.h`: the left panel's views.
@@ -838,7 +838,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   `src/ui/input/DropScroll.h` (that, in every view that scrolls; the playlist scrolls itself).
 - `resources/design/*.tokens.json` (the tokens), `cmake/DesignTokens.cmake` (made into C++), `src/ui/theme/DesignTokens.h`,
   `ThemeFile.h`, `LookAndFeel.h`, `Materials.h` (the materials), `ButtonRole.h` (a button's role and intent), `TrackHue.h`
-  (a track colour's hue in a look), `Popups.h`, `Icons.h`; `src/model/base/TrackColours.h` (the eight keys);
+  (a track colour's hue in a look), `Popups.h`, `Icons.h`; `src/song/base/TrackColours.h` (the eight keys);
   `src/gallery/` (the gallery); `resources/logo/phazite.svg`;
   `src/player/engine/StartupSound.h`.
 - `resources/strings/en/*.json` (the strings table), `cmake/Strings.cmake` (made into C++), `src/text/Text.h`.

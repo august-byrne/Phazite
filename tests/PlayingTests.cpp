@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What editing asks of what plays a song, and tells it (src/model/base/internal/Playing.h), and of the song's hosted plug-ins as
-// they are loaded (src/model/plugins/internal/LoadedPlugins.h): of a song that nobody plays, of one that a stand-in plays, and
+// What editing asks of what plays a song, and tells it (src/song/base/internal/Playing.h), and of the song's hosted plug-ins as
+// they are loaded (src/song/plugins/internal/LoadedPlugins.h): of a song that nobody plays, of one that a stand-in plays, and
 // of one that a project's playback session plays.
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/Beats.h"
-#include "model/base/ParameterRef.h"
-#include "model/base/Song.h"
-#include "model/base/internal/Playing.h"
-#include "model/devices/internal/ParameterHandle.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
-#include "model/plugins/PluginState.h"
-#include "model/plugins/internal/LoadedPlugins.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/LiveTrack.h"
-#include "model/transport/internal/Playhead.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/Beats.h"
+#include "song/base/ParameterRef.h"
+#include "song/base/Song.h"
+#include "song/base/internal/Playing.h"
+#include "song/devices/internal/ParameterHandle.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/Sidechain.h"
+#include "song/plugins/PluginState.h"
+#include "song/plugins/internal/LoadedPlugins.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/LiveTrack.h"
+#include "song/transport/internal/Playhead.h"
 
 #include <algorithm>
 #include <functional>

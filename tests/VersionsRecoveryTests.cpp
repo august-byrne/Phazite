@@ -6,12 +6,12 @@
 #include "TestSong.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
-#include "model/base/internal/Schema.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
+#include "song/base/internal/Schema.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 #include "ui/versions/BranchPicker.h"
 
 namespace

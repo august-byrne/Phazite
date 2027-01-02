@@ -11,11 +11,11 @@
 //   (with its Reload under the pointer), not installed here, or off; a click selects it and shows it in the Devices view.
 // - MIDI Links: each MIDI controller linked to a parameter (MIDI learn), "CC 21, Channel 1", and what it turns; a click selects
 //   its device, or else its track, and shows it; its Remove under the pointer, or selected, removes the link.
-// By the model's functions (model/project/ProjectContents.h) and the commands. It reads them again at its next tick after the
+// By the model's functions (song/project/ProjectContents.h) and the commands. It reads them again at its next tick after the
 // song changes, and every few seconds while it shows (the plug-ins' states, which tell no one as they change). While it can't
 // be seen (another view in the left panel, the panel hidden or behind a maximized one) it reads nothing and its timer rests;
 // it reads everything as it comes into sight (isInSight(), SightWatcher.h). It asks nothing of the disk itself: which audio
-// files are missing (MissingAudioCheck) and how many in the project's folder are unused (model/project/UnusedAudio.h:
+// files are missing (MissingAudioCheck) and how many in the project's folder are unused (song/project/UnusedAudio.h:
 // UnusedAudioFinder) are found in the background, showing what it knew meanwhile, and looked for again only once something
 // could have changed them: it was shown, the song or its versions changed, Phazite came to the front again (files gone or
 // come from outside), Clean Up deleted files, or a look Clean Up refused (the versions being read or written, an import under
@@ -23,11 +23,11 @@
 #pragma once
 
 #include "ListenerNotesPane.h"
-#include "model/commands/SongGesture.h"
-#include "model/midi/MidiLinkModel.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/UnusedAudio.h"
+#include "song/commands/SongGesture.h"
+#include "song/midi/MidiLinkModel.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/UnusedAudio.h"
 #include "ui/components/ListRowHover.h"
 #include "ui/components/SectionHeader.h"
 #include "ui/components/SightWatcher.h"

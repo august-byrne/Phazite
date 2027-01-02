@@ -15,14 +15,14 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/fm/FmSynth.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/chords/ChordModel.h"
-#include "model/notes/NotesModel.h"
 #include "services/AudioToMidi.h"
 #include "services/ModelRunner.h"
 #include "services/ModelStore.h"
 #include "services/Settings.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/chords/ChordModel.h"
+#include "song/notes/NotesModel.h"
 #include "ui/shell/AudioToMidiPanel.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>

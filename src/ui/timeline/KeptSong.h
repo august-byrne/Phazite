@@ -4,9 +4,9 @@
 // which it keeps, or reads again, what it reads lazily.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/project/ProjectContext.h"
-#include "model/transport/SongTempoMap.h"
+#include "song/base/Beats.h"
+#include "song/project/ProjectContext.h"
+#include "song/transport/SongTempoMap.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -24,7 +24,7 @@ public:
     KeptSong (ProjectContext&, juce::Component& ruler);
     ~KeptSong() override;
 
-    // The song's tempo map and time signatures as it keeps them (model/transport/SongTempoMap.h), which the editor's ruler,
+    // The song's tempo map and time signatures as it keeps them (song/transport/SongTempoMap.h), which the editor's ruler,
     // its grid's lines and the parts that draw its time line paint from: taken as another project opens and as the song's
     // tempo map changes (SongChanges::tempo), and again by what changes it and shows it at once (the tempo lane's own edits).
     const SongTempoMap& getTempoMap() const noexcept { return tempoMap; }

@@ -4,12 +4,12 @@
 #include "engine/nodes/Comparison.h"
 #include "engine/nodes/DeviceNode.h"
 #include "internal/PlaybackSession.h"
-#include "model/base/ParameterRef.h"
-#include "model/base/internal/TempoMapValue.h"
-#include "model/transport/internal/Playhead.h"
 #include "player/plugins/internal/PluginInstances.h"
 #include "player/transport/internal/Playback.h"
 #include "player/transport/internal/Take.h"
+#include "song/base/ParameterRef.h"
+#include "song/base/internal/TempoMapValue.h"
+#include "song/transport/internal/Playhead.h"
 
 #include <cstdint>
 #include <memory>

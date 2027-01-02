@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The tracks' switches and view are areas of the song's values (roadmap step S5.20, the tracks' leaf switch;
-// model/base/internal/SongValues.h: trackSwitches, keyed; tracksOutside, outside the history; TracksArea.h). A track deleted
+// song/base/internal/SongValues.h: trackSwitches, keyed; tracksOutside, outside the history; TracksArea.h). A track deleted
 // keeps its entries, which its Undo brings back with it; a duplicate's copy takes its
 // original's (its frozen switch aside), its lanes by the copy's IDs, its switches outside the history (a mute taken off the
 // copy since survives the step's Undo and Redo); a version's track new to the song, which the switches hold no entry of,
@@ -15,21 +15,21 @@
 #include "TestSongTrees.h"
 #include "TestTracks.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationValues.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TrackSwitchesValue.h"
-#include "model/base/internal/TracksOutside.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongMerge.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationValues.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TrackSwitchesValue.h"
+#include "song/base/internal/TracksOutside.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <optional>
 #include <vector>

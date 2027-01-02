@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What plays the song open in a project context, as the context holds it (src/model/project/internal/ProjectPlayer.h): when a
+// What plays the song open in a project context, as the context holds it (src/song/project/internal/ProjectPlayer.h): when a
 // player is given a song and lets go of it, what the context does with what a player tells it, and what the versions have it
 // render, with a stand-in for the player; the engine context's own (src/player/project/internal/ContextPlayer.h), whose renders
 // VersionsHearingTests.cpp and DawProjectTests.cpp check; and a context that has none.
@@ -9,30 +9,30 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Beats.h"
-#include "model/base/ParameterRef.h"
-#include "model/base/PluginIdentity.h"
-#include "model/base/Progress.h"
-#include "model/base/Song.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/DeviceType.h"
-#include "model/mixer/MixerModel.h"
-#include "model/notes/NotesModel.h"
-#include "model/plugins/PluginState.h"
-#include "model/project/PlayerMaker.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/project/internal/ProjectPlayer.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Beats.h"
+#include "song/base/ParameterRef.h"
+#include "song/base/PluginIdentity.h"
+#include "song/base/Progress.h"
+#include "song/base/Song.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/DeviceType.h"
+#include "song/mixer/MixerModel.h"
+#include "song/notes/NotesModel.h"
+#include "song/plugins/PluginState.h"
+#include "song/project/PlayerMaker.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/project/internal/ProjectPlayer.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <functional>

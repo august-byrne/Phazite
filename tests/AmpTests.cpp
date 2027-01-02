@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Amp (src/devices/amp/Amp.h): what each of its parts does to a sound, alone; its capture at another rate as late as it
 // says; and its captures handed over live, made off the audio thread, faded one into the other, let go of and freed. In a
-// project (src/model/devices/internal/AmpSound.h): a capture and a cabinet put on it, each an undo step, copied into the
+// project (src/song/devices/internal/AmpSound.h): a capture and a cabinet put on it, each an undo step, copied into the
 // project, saved and opened with it and carried by its preset. And its editor (src/ui/devices/AmpEditor.h). The captures are
 // made here (TestCaptures.h), so that each test knows what its capture does to a sound; AmpCaptureTests.cpp compares the
 // library's.
@@ -18,15 +18,15 @@
 #include "devices/delay/Delay.h"
 #include "devices/reverb/ImpulseResponse.h"
 #include "engine/nodes/DeviceRunner.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongHistory.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/AmpSound.h"
-#include "model/devices/internal/DeviceFiles.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongHistory.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/AmpSound.h"
+#include "song/devices/internal/DeviceFiles.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/ProjectContext.h"
 #include "ui/devices/AmpEditor.h"
 #include "ui/devices/DeviceEditors.h"
 

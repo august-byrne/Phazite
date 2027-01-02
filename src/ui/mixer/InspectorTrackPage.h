@@ -8,7 +8,7 @@
 #include "DeviceSlots.h"
 #include "InspectorPage.h"
 #include "StripRows.h"
-#include "model/mixer/MixerModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/FrozenButton.h"
 #include "ui/components/TrackSwitch.h"

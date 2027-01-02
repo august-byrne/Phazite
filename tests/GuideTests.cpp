@@ -3,8 +3,8 @@
 // the keymap in use, each step gone once it is done in any way, and kept done in the settings.
 #include "TestHelpers.h"
 #include "TestKeyboardLayouts.h"
-#include "model/commands/CommandRegistry.h"
 #include "services/Settings.h"
+#include "song/commands/CommandRegistry.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/shell/Guide.h"
 

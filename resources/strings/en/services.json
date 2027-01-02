@@ -264,7 +264,7 @@
   },
   "soundGenerator_note": "The sound generator (src/services/SoundGenerator.cpp): why it made nothing, and its command, sound.generate, which an assistant runs with arguments and people don't see.",
   "soundGenerator": {
-    "noKind_note": "Neither the type nor the words typed name a drum. The names are those of model-generator's kinds.",
+    "noKind_note": "Neither the type nor the words typed name a drum. The names are those of song-generator's kinds.",
     "noKind": "Say which drum to make: a kick, 808, snare, clap, closed hat, open hat, tom, rimshot or percussion.",
     "aroundAlone": "Give a recipe to vary, or a type and words, not both.",
     "badRecipe": "This isn't a recipe Phazite can use: give one as sound.generate gave it.",

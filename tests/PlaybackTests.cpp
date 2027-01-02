@@ -14,29 +14,6 @@
 #include "devices/eq/Equalizer.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/Outlines.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Outlines.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/internal/ApplySong.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/mixer/Freezing.h"
 #include "player/playback/internal/PlaybackSession.h"
@@ -47,6 +24,29 @@
 #include "player/transport/internal/Playback.h"
 #include "sandbox/client/Helper.h"
 #include "sandbox/client/RemoteInstance.h"
+#include "song/arrangement/Outlines.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Outlines.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Metronome.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/internal/ApplySong.h"
 
 #include <algorithm>
 #include <memory>
@@ -643,7 +643,7 @@ TEST_CASE ("A tempo change places every kept audio clip again, where the new tem
 {
     // Known bug 124's review: a player keeps each track's audio from plan to plan, placed in seconds; a tempo change moves
     // it, and the file it plays is the same. Phazite's clock held: within a second of its last ask, the disk isn't asked
-    // about the file again (trustFilesMilliseconds, model/engine/AudioFiles.h).
+    // about the file again (trustFilesMilliseconds, song/engine/AudioFiles.h).
     const phazite::test::HeldClock clock;
     phazite::test::TemporaryFolder temp;
     const auto song = phazite::createSong();

@@ -16,27 +16,27 @@
 #include "devices/modulation/Modulators.h"
 #include "devices/synth/Synth.h"
 #include "devices/tuner/Tuner.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Grid.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Metronome.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
 #include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Grid.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Metronome.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
@@ -80,7 +80,7 @@ juce::String describeChanges (phazite::ProjectContext& context)
     return describe (phazite::getChangesSinceLastVersion (withChangesIn (context)));
 }
 
-// The versions' commands as the app registers them (model/versions/VersionsModel.h), for a test's song, whose saves always
+// The versions' commands as the app registers them (song/versions/VersionsModel.h), for a test's song, whose saves always
 // succeed; each run as a menu runs it, which must be enabled.
 struct VersionCommands
 {
@@ -650,7 +650,7 @@ TEST_CASE ("A copy of a project takes its versions with it")
 
 TEST_CASE ("A version names a file under the user's home folder from there, ~/, in its song and its list of files, and finds it")
 {
-    // As the project file does (model/base/WholeFile.h: writeSongPath()): a version's song and its FILEs go where the project
+    // As the project file does (song/base/WholeFile.h: writeSongPath()): a version's song and its FILEs go where the project
     // goes, and a full path under the home folder names the user.
     TemporaryFolder temp;
     const auto home = temp.folder.getChildFile ("Home of someone");

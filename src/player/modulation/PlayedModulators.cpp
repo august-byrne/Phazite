@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PlayedModulators.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <juce_core/juce_core.h>
 

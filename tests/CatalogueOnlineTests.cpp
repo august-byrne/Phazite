@@ -12,14 +12,14 @@
 // printed, and added to the file that PHAZITE_CATALOGUE_REPORT names, if it names one.
 #include "CatalogueTestHelpers.h"
 #include "TestSong.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/devices/Sfz.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "services/CatalogueInstalls.h"
 #include "services/Download.h"
 #include "services/SoundPack.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/devices/Sfz.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <array>

@@ -19,27 +19,27 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/transport/internal/Playback.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <map>
@@ -260,7 +260,7 @@ TEST_CASE ("A knob changed on both sides is a clash, this side's value kept, wit
 
 TEST_CASE ("Values set back to their defaults, one on each side, leave a device no values, as it was made")
 {
-    // The song keeps no value at its default, nor values without any (model/mixer/internal/Mixer.h: setDeviceValue()), and a
+    // The song keeps no value at its default, nor values without any (song/mixer/internal/Mixer.h: setDeviceValue()), and a
     // merge leaves none either.
     Sides sides;
     const auto device = phazite::test::addOwnDevice (*sides.base, sides.tracks[1], phazite::devices::Synth::typeID);

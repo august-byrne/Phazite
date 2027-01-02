@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the song holds of its own is three areas of its values (model/base/internal/
+// What the song holds of its own is three areas of its values (song/base/internal/
 // SongOwnArea.h), with its count of IDs (Song.h: makeID(), which tells no one), which a whole copy writes in their places;
 // the keyed standing undoes by entry, a key set outside the history surviving the Undo of a step that changed another entry;
 // each writer's step is exact (UndoCheck); a file with what Phazite doesn't know at its root opens and saves without it, and
@@ -18,27 +18,27 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Grid.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/GridSettings.h"
-#include "model/base/NoteValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnArea.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongValues.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
+#include "song/arrangement/internal/Grid.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/GridSettings.h"
+#include "song/base/NoteValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnArea.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongValues.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 
 #include <algorithm>
 #include <cstdint>

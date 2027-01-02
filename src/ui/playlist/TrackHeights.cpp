@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TrackHeights.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/ProjectContext.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/ProjectContext.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-playlist.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::playlist;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {

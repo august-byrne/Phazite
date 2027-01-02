@@ -8,7 +8,7 @@
 // same constants, so that a clip gives the notes Basic Pitch itself gives.
 #pragma once
 
-#include "model/arrangement/HeardNotes.h"
+#include "song/arrangement/HeardNotes.h"
 
 #include <cstddef>
 #include <functional>

@@ -619,7 +619,7 @@
         "numbers": { "$type": "dimension", "$value": { "value": 18, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
     "LiftTint": {
-        "$description": "What is selected among things side by side, a mixer strip or a track's header in the playlist, stands on its surface made lighter, with everything on it (ui/theme/DesignTokens.h: getLiftedPalette(); the owner, 2026-12-22: a lighter strip is understood at once, where a wash of its colour measured as little as 1.15 to 1 against the others): the surface and the lines on it this far toward the text colour in the dark mode, and this far toward white in the light; the muted text this far toward the text colour, and the text to the bright one in the dark mode, so that both still read 4.5 to 1 and a switch's mark 3 to 1; and one that isn't selected while the lower panel shows its devices (model/mixer/MixerModel.h: getShownChannel()) lifted this share of that. In the light mode, whose surfaces are near white, it has an edge as well, in the muted text colour this opaque, which reads 3 to 1 on the surface around it.",
+        "$description": "What is selected among things side by side, a mixer strip or a track's header in the playlist, stands on its surface made lighter, with everything on it (ui/theme/DesignTokens.h: getLiftedPalette(); the owner, 2026-12-22: a lighter strip is understood at once, where a wash of its colour measured as little as 1.15 to 1 against the others): the surface and the lines on it this far toward the text colour in the dark mode, and this far toward white in the light; the muted text this far toward the text colour, and the text to the bright one in the dark mode, so that both still read 4.5 to 1 and a switch's mark 3 to 1; and one that isn't selected while the lower panel shows its devices (song/mixer/MixerModel.h: getShownChannel()) lifted this share of that. In the light mode, whose surfaces are near white, it has an edge as well, in the muted text colour this opaque, which reads 3 to 1 on the surface around it.",
         "dark": { "$type": "number", "$value": 0.24, "$extensions": { "phazite": { "cpp": "float" } } },
         "light": { "$type": "number", "$value": 1.0, "$extensions": { "phazite": { "cpp": "float" } } },
         "muted": { "$type": "number", "$value": 0.9, "$extensions": { "phazite": { "cpp": "float" } } },
@@ -643,7 +643,7 @@
         "corner": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "FolderTint": {
-        "$description": "How a folder's row in the playlist shows its tracks' clips (model/arrangement/PlaylistModel.h: getFolderSummary()): a thin lane for each track that holds clips, at most this tall (pixels), between this much room above and below; each clip a bar in its track's color (alphas, a muted one fainter), a pixel apart from the next lane's.",
+        "$description": "How a folder's row in the playlist shows its tracks' clips (song/arrangement/PlaylistModel.h: getFolderSummary()): a thin lane for each track that holds clips, at most this tall (pixels), between this much room above and below; each clip a bar in its track's color (alphas, a muted one fainter), a pixel apart from the next lane's.",
         "tallestLane": { "$type": "dimension", "$value": { "value": 5.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "inset": { "$type": "dimension", "$value": { "value": 3, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "clip": { "$type": "number", "$value": 0.8, "$extensions": { "phazite": { "cpp": "float" } } },
@@ -753,7 +753,7 @@
         "mark": { "$type": "dimension", "$value": { "value": 6.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "NoteMarkTint": {
-        "$description": "The piano roll's marks on slide and portamento notes (model/base/NoteValues.h), in the note's ink at its start: a slide note's triangle, pointing on as FL Studio's slide icon does, and a portamento note's rising stroke, each at most this big, this far inside the note, the stroke this thick (pixels).",
+        "$description": "The piano roll's marks on slide and portamento notes (song/base/NoteValues.h), in the note's ink at its start: a slide note's triangle, pointing on as FL Studio's slide icon does, and a portamento note's rising stroke, each at most this big, this far inside the note, the stroke this thick (pixels).",
         "size": { "$type": "dimension", "$value": { "value": 8.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "inset": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "stroke": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }

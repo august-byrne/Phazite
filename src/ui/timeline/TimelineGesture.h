@@ -8,11 +8,11 @@
 
 #include "TimelineEditor.h"
 #include "TimelineView.h"
-#include "model/arrangement/SongRange.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/base/IDs.h"
-#include "model/commands/SongGesture.h"
-#include "model/project/ProjectContext.h"
+#include "song/arrangement/SongRange.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/base/IDs.h"
+#include "song/commands/SongGesture.h"
+#include "song/project/ProjectContext.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Phazite's state in a project file (src/model/base/internal/Schema.h): the song's count of IDs, and the description of
+// Phazite's state in a project file (src/song/base/internal/Schema.h): the song's count of IDs, and the description of
 // what a song holds, which the loader and the consistency check read.
 #include "GoldenFiles.h"
 #include "SongCheck.h"
@@ -7,23 +7,23 @@
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "TestTracks.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/ChordLaneValue.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/IDsHeld.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TrackSwitchesValue.h"
-#include "model/base/internal/TracksOutside.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/ChordLaneValue.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/IDsHeld.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TrackSwitchesValue.h"
+#include "song/base/internal/TracksOutside.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>
@@ -174,7 +174,7 @@ TEST_CASE ("An ID two items of a song hold is found, whatever their kinds; none 
 }
 
 //==============================================================================
-// The description of the song (Schema.h, SchemaDescription.h), and the loader (model/project/internal/Project.h:
+// The description of the song (Schema.h, SchemaDescription.h), and the loader (song/project/internal/Project.h:
 // makeConsistent()) and the consistency check (SongCheck.h), which read it.
 namespace
 {

@@ -4,7 +4,7 @@
 //
 // An MP3 begins with a little silence of its coder's and ends with some, in whole frames of 1152 samples. The file's first
 // frame, LAME's tag, says how much of each there is, so that a player that reads it, as most do, plays the song from its
-// first sample to its last and nothing besides; so does Phazite's own reader (model/engine/Mp3File.h).
+// first sample to its last and nothing besides; so does Phazite's own reader (song/engine/Mp3File.h).
 #pragma once
 
 #include <juce_audio_formats/juce_audio_formats.h>

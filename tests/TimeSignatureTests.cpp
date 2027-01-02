@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The time signature's changes along the song in the model (src/model/transport/internal/Tempo.h; roadmap step S7.8): added,
+// The time signature's changes along the song in the model (src/song/transport/internal/Tempo.h; roadmap step S7.8): added,
 // changed, moved and deleted, each on a bar's start and one exact undo step; those after one staying with the music, the bar
 // before them cut short and completed; sections that take theirs along; and what the metronome, the count-in and the bars
 // make of them. The rulers' flags are TimeSignatureFlagTests.cpp's.
@@ -13,23 +13,23 @@
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"
 #include "engine/transport/Click.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/arrangement/internal/Arrangement.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/chords/ChordModel.h"
-#include "model/chords/Progressions.h"
-#include "model/chords/internal/Chords.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TempoModel.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/LiveInput.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/arrangement/internal/Arrangement.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/chords/ChordModel.h"
+#include "song/chords/Progressions.h"
+#include "song/chords/internal/Chords.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TempoModel.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <cmath>
 #include <functional>

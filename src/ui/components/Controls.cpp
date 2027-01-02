@@ -7,10 +7,10 @@
 #include "WheelLatch.h"
 #include "devices/core/Clock.h"
 #include "devices/core/Values.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/Utf8.h"
-#include "model/midi/MidiLinkModel.h"
-#include "model/mixer/MixerModel.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/Utf8.h"
+#include "song/midi/MidiLinkModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -1413,7 +1413,7 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
     menu.addItem (words::controls::menu::deleteAutomation, isAutomated (handle), false,
                   act ([] (ParameterHandle& h) { deleteAutomation (h); }));
 
-    // MIDI learn (model/midi/MidiLinkModel.h): the next knob or fader moved on a MIDI controller turns it; and its link removed.
+    // MIDI learn (song/midi/MidiLinkModel.h): the next knob or fader moved on a MIDI controller turns it; and its link removed.
     if (canLearnMidi (handle))
     {
         if (isLearningMidi (handle))

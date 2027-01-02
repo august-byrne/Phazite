@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What a device is and what its parameters are, without any engine (docs/design.md, section 24). The DSP of each of
-// Phazite's devices describes itself with these: the model names its parameters by them (src/model/devices/), which
+// Phazite's devices describes itself with these: the model names its parameters by them (src/song/devices/), which
 // automation and modulators move, editors show them, and the DSP reads their current values from its runner
-// (engine/nodes/DeviceRunner.h). Type and parameter IDs are saved in projects (model/base/internal/Schema.h).
+// (engine/nodes/DeviceRunner.h). Type and parameter IDs are saved in projects (song/base/internal/Schema.h).
 #pragma once
 
 #include "DeviceParameter.h"
@@ -62,7 +62,7 @@ struct ParameterInfo
     // in whole numbers without one.
     std::optional<float> step {};
 
-    // For Unit::choice: the name each choice is saved by in projects and presets (model/base/internal/Schema.h: VALUES), as
+    // For Unit::choice: the name each choice is saved by in projects and presets (song/base/internal/Schema.h: VALUES), as
     // many as there are choices: so that what editors show can change (or be translated) without changing what songs hold.
     // Every choice has them (isValid() holds it to that): a list of numbers or signs that reads the same in every language
     // ("1", "2x") may be its own. After what descriptions give in order.

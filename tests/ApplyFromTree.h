@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The functions that make a song like another (model/versions/internal/ApplySong.h) given the other as a tree, as many tests
+// The functions that make a song like another (song/versions/internal/ApplySong.h) given the other as a tree, as many tests
 // hold it (a song's copy: copyWholeSong(); a version's song read: VersionHistory::readSong()): the tree read into a state with
 // its stand-ins kept beside it (TreeForm.h: readSongTreeInPart(), the tests' form of the model's reading of a version's
 // song in part), then made like it as the model makes it; the comparison with the tree form (ApplyAlike.h) given the tree.
@@ -7,10 +7,10 @@
 
 #include "ApplyAlike.h"
 #include "TreeForm.h"
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/SongPieces.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

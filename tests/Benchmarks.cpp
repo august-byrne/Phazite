@@ -63,40 +63,6 @@
 #include "engine/nodes/DeviceRunner.h"
 #include "engine/nodes/Strip.h"
 #include "host/ThreadCpu.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/ElementView.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/XmlReader.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/devices/internal/AmpSound.h"
-#include "model/devices/internal/ParameterHandle.h"
-#include "model/devices/internal/ReverbSound.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/project/internal/SongLoader.h"
-#include "model/transport/internal/LiveTrack.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/LiveInput.h"
@@ -108,6 +74,40 @@
 #include "player/project/internal/Export.h"
 #include "player/transport/internal/Playback.h"
 #include "services/Library.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/ElementView.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/XmlReader.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/devices/internal/AmpSound.h"
+#include "song/devices/internal/ParameterHandle.h"
+#include "song/devices/internal/ReverbSound.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/project/internal/SongLoader.h"
+#include "song/transport/internal/LiveTrack.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/EqEditor.h"
@@ -1714,7 +1714,7 @@ TEST_CASE ("Benchmark: a sound file of 20 s at 192 kHz in stereo read for the Re
            "opens, on the message thread"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
-    // As SongPlayer::loadSounds() reads a device's sound when a project opens (model/devices/internal/ReverbSound.h,
+    // As SongPlayer::loadSounds() reads a device's sound when a project opens (song/devices/internal/ReverbSound.h,
     // SamplerSound.h): the file decoded, and for the sampler its hits found and its octaves made. Each read afresh.
     phazite::test::TemporaryFolder temp;
     const auto file = temp.folder.getChildFile ("Long.wav");
@@ -2395,7 +2395,7 @@ TEST_CASE ("Benchmark: the versions' changes on a song of 100 tracks, the messag
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
     // What the versions promise (docs/design/versions-cut.md): the Versions view never stalls the window on a large song. The changes
-    // since the last version are worked out on the history's thread (model/versions/internal/ChangesWorker.h): for each edit,
+    // since the last version are worked out on the history's thread (song/versions/internal/ChangesWorker.h): for each edit,
     // what the message thread does as the badge and the view ask for them (the song's state taken and handed over), how long
     // until they are in, and, against them, the whole song compared: as trees (what a merge's preview compares), as values of
     // states that share nothing (a version read as a state), and as values of the song's state against the one the version
@@ -2454,7 +2454,7 @@ TEST_CASE ("Benchmark: the versions' changes on a song of 100 tracks, the messag
 TEST_CASE ("Benchmark: a version of a song of 100 tracks saved, and saved again after one small edit" * doctest::test_suite ("benchmark")
            * doctest::skip())
 {
-    // What a commit spends on the history's thread cutting the song into its pieces (model/versions/internal/SongPieces.h:
+    // What a commit spends on the history's thread cutting the song into its pieces (song/versions/internal/SongPieces.h:
     // splitSong()), cold and after one note added (the split before it kept), and a whole Save Version after one note added,
     // to its end (its pieces written, its record, the branch's). The median of 5.
     phazite::test::TestSong s;
@@ -3161,11 +3161,11 @@ TEST_CASE ("Benchmark: saving and opening a big project" * doctest::test_suite (
 TEST_CASE ("Benchmark: a song of 100,000 notes read from its text as it opens, and loaded from a version's pieces"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
-    // What opening a song costs before anything of it plays (model/project/internal/SongLoader.h: readSongText()), in its
+    // What opening a song costs before anything of it plays (song/project/internal/SongLoader.h: readSongText()), in its
     // parts, each on a line of its own so that each can be compared with what was measured before it: Phazite's reader of XML
     // alone (XmlReader.h: read()); the loader's passes alone, on a Document read already (makeDocumentConsistent(): what
     // makeConsistent() was on a tree, 226 ms on 2026-11-16); the areas' readers alone, on a Document made consistent and
-    // complete (SongState.h: readSongElements()); and the whole. And what a version's song costs (model/versions/internal/
+    // complete (SongState.h: readSongElements()); and the whole. And what a version's song costs (song/versions/internal/
     // SongPieces.h): its pieces joined as a Document (joinSongDocument(): what joinSong() was, 599 ms), the loader on it
     // (loadCommitDocument()), and the whole. 40 tracks of 2,500 notes each, as a project file holds them. The median of 5.
     auto made = phazite::createSong();
@@ -5430,7 +5430,7 @@ TEST_CASE ("Benchmark: a clip's 5,000 notes read and changed through the model: 
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
     // What reading a clip's notes and changing them costs, by how a note is reached, the clip's notes a
-    // value the song holds beside its tree (model/base/internal/SongValues.h; model/notes/internal/Notes.h). Each way does the
+    // value the song holds beside its tree (song/base/internal/SongValues.h; song/notes/internal/Notes.h). Each way does the
     // same work on the same clip, in turns, so that what the machine does meanwhile falls on all of them alike.
     using phazite::test::at;
     using phazite::test::lasting;
@@ -5591,7 +5591,7 @@ TEST_CASE ("Benchmark: notes as values on a song of 100 tracks: a drag's step an
            "an edit through aliases, a whole copy, and what a drag keeps"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
-    // The notes as values (model/base/internal/SongValues.h), each edit one change
+    // The notes as values (song/base/internal/SongValues.h), each edit one change
     // of its clip's value in the song's undo history. A song of 100 tracks, each with a clip of 16 notes, the first with one
     // of 5,000, and a clip of 64 notes with seven aliases on other tracks. Each timing the median of its runs.
     using phazite::test::at;

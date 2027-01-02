@@ -1352,7 +1352,7 @@
       "assign": "Assign"
     }
   },
-  "soundPanel_note": "The Sound Generator window (src/ui/shell/SoundGeneratorPanel.cpp), which makes drum sounds a set at a time. The names of the drums, characters and traits are in model-generator.",
+  "soundPanel_note": "The Sound Generator window (src/ui/shell/SoundGeneratorPanel.cpp), which makes drum sounds a set at a time. The names of the drums, characters and traits are in song-generator.",
   "soundPanel": {
     "titles_note": "What a screen reader says a control is.",
     "titles": {
@@ -1637,7 +1637,7 @@
       "masterVolume": "Master volume",
       "compare": "A/B"
     },
-    "assistant_note": "Beside A/B while an AI client edits the song through AI Control (model/scripting/AssistantEdits.h): {{client}} is the client's name as it gave it (\"LM Studio\"), {{branch}} the branch its changes go on (\"LM Studio 14:32\"); stop is its button's word, title what screen readers call the label. Once stopped, appsStopped and letContinue stand there until the user lets AI apps change the song again.",
+    "assistant_note": "Beside A/B while an AI client edits the song through AI Control (song/scripting/AssistantEdits.h): {{client}} is the client's name as it gave it (\"LM Studio\"), {{branch}} the branch its changes go on (\"LM Studio 14:32\"); stop is its button's word, title what screen readers call the label. Once stopped, appsStopped and letContinue stand there until the user lets AI apps change the song again.",
     "assistant": {
       "editing": "{{client}} is editing",
       "editingTip": "Its changes go on the branch {{branch}}.",

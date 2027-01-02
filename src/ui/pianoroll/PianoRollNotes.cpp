@@ -2,7 +2,7 @@
 // The piano roll's note grid: finding the notes under the mouse, the hint for what it does there, and drawing the rows and
 // notes. What the tools do with the mouse is PianoRollNoteTools.cpp's.
 #include "PianoRollParts.h"
-#include "model/chords/ChordModel.h"
+#include "song/chords/ChordModel.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"

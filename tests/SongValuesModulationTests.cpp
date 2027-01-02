@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What hears the song's modulation change hears it from one place (model/base/internal/SongValues.h:
+// What hears the song's modulation change hears it from one place (song/base/internal/SongValues.h:
 // Listener::modulationChanged()), by the modulators' and macros' IDs. For each
 // edit of modulation made through the model, its Undo and its Redo, the listener is told every modulator and macro that
 // differs before and after, compared as values (getModulationValue(), independent of what tells it), with where it was and
@@ -23,32 +23,32 @@
 #include "TestTracks.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TracksArea.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/SwapModel.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/midi/MidiLinkModel.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/presets/PresetModel.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/VersionHistory.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TracksArea.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/SwapModel.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/midi/MidiLinkModel.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/presets/PresetModel.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <array>
@@ -1109,7 +1109,7 @@ TEST_CASE ("Song values' modulation: Swap's trial of a preset on a track with mo
 
 TEST_CASE ("Song values' modulation: a learning device's removal heard by the MIDI linker looks at no modulation")
 {
-    // The linker hears a device taken out from the devices' listener, by its ID (model/midi/internal/MidiLinks.h), and ends
+    // The linker hears a device taken out from the devices' listener, by its ID (song/midi/internal/MidiLinks.h), and ends
     // learning without a look at modulation. The device taken out through the devices' setter, outside the history, so that
     // no step's work runs meanwhile.
     phazite::test::TestSong s;

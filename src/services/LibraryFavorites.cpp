@@ -4,7 +4,7 @@
 #include "Library.h"
 #include "LibraryParts.h"
 #include "Settings.h"
-#include "model/base/Json.h"
+#include "song/base/Json.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 

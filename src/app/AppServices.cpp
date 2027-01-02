@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AppServices.h"
 #include "devices/core/OutsideXml.h"
-#include "model/base/Numbers.h"
-#include "model/base/RealPath.h"
-#include "model/base/Song.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/versions/VersionsModel.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/Preview.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "song/base/Numbers.h"
+#include "song/base/RealPath.h"
+#include "song/base/Song.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/versions/VersionsModel.h"
 
 namespace phazite
 {
 namespace
 {
     // The installs' options, on the services' engine, whose plug-in list what they install joins; their folders spelled as the
-    // file system does, as every folder the services take (model/base/RealPath.h).
+    // file system does, as every folder the services take (song/base/RealPath.h).
     PluginInstalls::Options withEngine (PluginInstalls::Options options, EngineContext& engine)
     {
         options.engine = &engine;

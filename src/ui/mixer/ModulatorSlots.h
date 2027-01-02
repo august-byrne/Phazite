@@ -2,8 +2,8 @@
 // A channel's modulators and macros, as the Devices view's column shows them (docs/design.md, section 10; roadmap step 2.3).
 #pragma once
 
-#include "model/modulation/ModulationModel.h"
-#include "model/project/ProjectContext.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/Controls.h"
 
 #include <vector>

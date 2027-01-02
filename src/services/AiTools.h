@@ -5,7 +5,7 @@
 // well among a short list of tools; the full set has every command an AI may run.
 #pragma once
 
-#include "model/commands/CommandRegistry.h"
+#include "song/commands/CommandRegistry.h"
 
 #include <juce_core/juce_core.h>
 

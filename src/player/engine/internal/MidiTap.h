@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the MIDI inputs send that MIDI learn takes (model/midi/MidiLinkModel.h), before it is played live: a controller
+// What the MIDI inputs send that MIDI learn takes (song/midi/MidiLinkModel.h), before it is played live: a controller
 // linked to a parameter (diverted), or, while a parameter learns, any controller that can be linked (0 to 119). Those go
 // into a queue for the message thread, which wakes to take them, and nowhere else: not to the instrument, nor into a take
 // or Capture. AudioIO (AudioIO.h) holds one; the session the engine plays (player/playback/internal/PlaybackSession.h) says

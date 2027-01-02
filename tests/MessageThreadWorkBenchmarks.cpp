@@ -7,16 +7,16 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/drums/DrumSampler.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/SwapModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "services/BrowserModel.h"
 #include "services/Library.h"
 #include "services/SoundPack.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/SwapModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 

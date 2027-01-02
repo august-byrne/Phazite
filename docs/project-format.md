@@ -3,7 +3,7 @@
 *How a Phazite project is kept on disk, for anyone writing a tool that reads or writes one: its folder, its `.phazite`
 file and what the song in it holds. Written 2026-11-09, from the [format audit](archive/format-audit.md). The song's elements and
 properties are described one by one, with their types and ranges, in
-[`src/model/base/internal/Schema.h`](../src/model/base/internal/Schema.h), the one place Phazite names them; the
+[`src/song/base/internal/Schema.h`](../src/song/base/internal/Schema.h), the one place Phazite names them; the
 history beside the project is [versions-format.md](versions-format.md). Where this file and the code disagree, the code is
 right and this file has a bug.*
 
@@ -52,7 +52,7 @@ numbers in 15 significant digits, true and false as `1` and `0`, text without th
 `<` `>` `"` tab, line feed and carriage return escaped. Every other character is written as it is, in UTF-8.
 
 A reader must take any XML 1.0 (other writers may indent differently). Phazite reads the file with a reader of its own
-([`src/model/base/internal/XmlReader.h`](../src/model/base/internal/XmlReader.h)): XML 1.0's elements and attributes, the
+([`src/song/base/internal/XmlReader.h`](../src/song/base/internal/XmlReader.h)): XML 1.0's elements and attributes, the
 five named entities and character references, the declaration, comments and processing instructions skipped, text and
 CDATA between tags dropped, a document type declaration skipped with nothing in it expanded; UTF-8 (a byte-order mark
 skipped), or UTF-16 with its byte-order mark. It takes what Phazite always opened, though XML doesn't: a name of any
@@ -193,7 +193,7 @@ where playback starts), and where it stands in its versions, are saved, but are 
 as `uncountedProperties` and `uncountedElements`.
 
 **The description.** Every element and property a song holds is described once in Phazite's code
-(`src/model/base/internal/Schema.h`), and
+(`src/song/base/internal/Schema.h`), and
 [`tests/golden/format/song-schema.json`](../tests/golden/format/song-schema.json) is that description as data, the test
 vector for the song's names, types and ranges: `elements`, each with its `name`, the elements it goes `in` (none for
 `PHAZITE`), its `kind` (`song`, `view` or `state`) and whether it is `counted` as a change with everything in it; and
@@ -258,7 +258,7 @@ state goes into a DAWproject as it is, since both hold its preset file.
 Phazite opens projects that others made, so it takes every project file as untrusted, its own included. A file that
 isn't XML (section 2), or whose element isn't `PHAZITE`, is refused with a reason. Any other is made consistent as it
 opens, by the loader's passes on what the reader read (`makeDocumentConsistent()`, in
-[`src/model/project/internal/SongLoader.h`](../src/model/project/internal/SongLoader.h)), before each part of the song
+[`src/song/project/internal/SongLoader.h`](../src/song/project/internal/SongLoader.h)), before each part of the song
 is read into its values, with no undo step; a file Phazite wrote is consistent already and comes through unchanged:
 - **Places and kinds:** an element Phazite knows, where `Schema.h` doesn't put it, or a device or modulator of a type
   Phazite hasn't, is left out with all it holds (a clip anywhere but on a track: a folder holds none); an element or a property of a type Phazite doesn't know goes as the song opens (section 2); a property that should be one of a set of words
@@ -290,7 +290,7 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   with its new numbering (`idNumbering`, made from the song as it was, so that the same file gets the same IDs and the
   same stamp at every opening). Any other file's IDs and `nextID` stay as they are, so a song can never run out of IDs. A
   file with IDs just below 3 * 2^60 (another program's, or Phazite's after a session on one) opens as it is, and what that
-  session made gets its new IDs at the next opening, once (`renumberMark` in `src/model/base/internal/Schema.h` says what
+  session made gets its new IDs at the next opening, once (`renumberMark` in `src/song/base/internal/Schema.h` says what
   that costs); the versions saved before then keep the IDs as they were, without the stamp, and Phazite restores no line
   from them and merges none of them. An ID written another way ("12.0", "012") is written as its whole number, as it is read (one that
   reads as no ID, such as "+12", which reads as 0, gets a new one, and what names it is dropped).
@@ -341,7 +341,7 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
     does (it plays neither); and a device's `SOUNDS` is written before its `VALUES`, so a file that held them the other
     way round has them in that order from its first save;
   - what the devices' store holds of it is written as Phazite writes what the song holds of it (one rule, the one the song
-    reads it by: `keepStoreAsHeld()` in `src/model/base/DeviceStoreValue.cpp`): a plug-in's `VALUE` children are written
+    reads it by: `keepStoreAsHeld()` in `src/song/base/DeviceStoreValue.cpp`): a plug-in's `VALUE` children are written
     after its other children, sorted by their `parameter` (numbers as numbers: `"2"` before `"10"`), one of each
     parameter; a `state` that isn't base 64 of some bytes goes, and is written in the base 64 Phazite writes (no other
     text of the same bytes); an empty `formatID` or `version` goes; a chain's `mute` or `solo` written off (`"0"`) goes; a
@@ -388,7 +388,7 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
 - **The song's own** (`PHAZITE`'s properties but `nextID`, and its `LASTKEY`, `PIANOROLL` and `MERGING`): written as
   Phazite writes what the song holds of them, once the ranges and words above have brought them within theirs and the
   first of two of one of those elements has stayed (one rule, the one the song reads them by: `keepSongOwnAsHeld()` in
-  `src/model/base/SongOwnValue.cpp`): `loop`, `metronome` and `patternsKeepTheirSpeed` written off (`"0"`) go; an empty
+  `src/song/base/SongOwnValue.cpp`): `loop`, `metronome` and `patternsKeepTheirSpeed` written off (`"0"`) go; an empty
   `notes`, `outline` or `lastInput` goes; `playStart` is held to 0 to a million beats and goes at 0 (a project opens
   at the song's start anyway); a `loopStart` or a `loopEnd` without the other, or a `loopEnd` not past its `loopStart`,
   goes with the other (the loop plays the song, as it did); the playlist's grid on `PHAZITE` and a `PIANOROLL` with some

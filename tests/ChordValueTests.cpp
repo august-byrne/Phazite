@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Chords as plain values (src/model/chords/ChordValues.h): numerals read and written, what they are in a key, the keys
+// Chords as plain values (src/song/chords/ChordValues.h): numerals read and written, what they are in a key, the keys
 // progressions play in, and the notes of the parts made from chords; and the progressions that ship with Phazite
-// (src/model/chords/Progressions.h).
+// (src/song/chords/Progressions.h).
 #include "TestHelpers.h"
-#include "model/chords/ChordValues.h"
-#include "model/chords/Progressions.h"
+#include "song/chords/ChordValues.h"
+#include "song/chords/Progressions.h"
 
 #include <algorithm>
 #include <set>

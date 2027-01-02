@@ -6,7 +6,7 @@
 #include "ui/theme/Materials.h"
 #include "ui/theme/WindowButton.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
@@ -173,8 +173,8 @@ TitleBar::TitleBar (CommandBridge& bridge)
       commands (bridge),
       logo (createLogo()),
       menuButton (words::titleBar::controls::menus, Icon::menu),
-      undoButton (::phazite::text::model::commands::commands::edit::undo::name, Icon::undo),
-      redoButton (::phazite::text::model::commands::commands::edit::redo::name, Icon::redo),
+      undoButton (::phazite::text::song::commands::commands::edit::undo::name, Icon::undo),
+      redoButton (::phazite::text::song::commands::commands::edit::redo::name, Icon::redo),
       layoutButton (words::titleBar::controls::layout, Icon::layout),
       searchBox (std::make_unique<SearchBox> (bridge)),
       leftSwitch (std::make_unique<PanelSwitch> (bridge, Panel::left)),

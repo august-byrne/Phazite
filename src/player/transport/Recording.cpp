@@ -3,26 +3,26 @@
 #include "internal/AudioRecorder.h"
 #include "internal/Playback.h"
 #include "internal/Take.h"
-#include "model/arrangement/internal/ClipTakes.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Toggles.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/transport/internal/LiveTrack.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/ClipTakes.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Toggles.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/transport/internal/LiveTrack.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
-#include <PhaziteText/model-commands.h>
 #include <PhaziteText/player-transport.h>
+#include <PhaziteText/song-commands.h>
 #include <vector>
 
 namespace phazite
 {
 namespace words = ::phazite::text::player::transport;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 bool canRecord (const Song& song)
 {
@@ -36,7 +36,7 @@ void startRecording (Song& song)
         return;
 
     // Recording is an edit: with a version open in the song's place, the branch it starts is made first, before the take takes
-    // its tracks, so that nothing pulls the song from under the take (model/versions/VersionsModel.h: openVersion()). Where it
+    // its tracks, so that nothing pulls the song from under the take (song/versions/VersionsModel.h: openVersion()). Where it
     // can't be made, nothing records, and the versions say why.
     if (! Trial::makeWayForEdit (song))
         return;

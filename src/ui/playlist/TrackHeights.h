@@ -3,7 +3,7 @@
 // track's height as saved (TrackRow::savedHeight), with whether it is collapsed.
 #pragma once
 
-#include "model/arrangement/PlaylistModel.h"
+#include "song/arrangement/PlaylistModel.h"
 
 #include <vector>
 

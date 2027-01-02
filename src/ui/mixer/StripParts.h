@@ -4,8 +4,8 @@
 // that tells a right-click from a click, knobs for a device's parameters, and a grip to drag a modulator by.
 #pragma once
 
-#include "model/base/IDs.h"
-#include "model/mixer/MixerModel.h"
+#include "song/base/IDs.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/KeptComponents.h"
 #include "ui/theme/ButtonRole.h"
@@ -63,7 +63,7 @@ namespace strip
     int getMinimumStripHeight();
     inline constexpr float relatedOutlineAlpha = 0.5f; // a channel the selected one feeds, or is fed by
 
-    // The devices or sends a channel's slots show (model/mixer/MixerModel.h), to tell when they change.
+    // The devices or sends a channel's slots show (song/mixer/MixerModel.h), to tell when they change.
     template <typename Item>
     std::vector<DeviceID> getIDs (const std::vector<Item>& items)
     {

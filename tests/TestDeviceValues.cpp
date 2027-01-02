@@ -3,23 +3,23 @@
 #include "TreeForm.h"
 
 #include "TestEngine.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/DevicesArea.h"
-#include "model/base/internal/SavedValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/DeviceType.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/DevicesArea.h"
+#include "song/base/internal/SavedValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/DeviceType.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 namespace phazite::test
 {
@@ -179,7 +179,7 @@ juce::String getDeviceTypeOf (const Song& song, DeviceID id)
 //==============================================================================
 void storePluginState (Song& song, DeviceID id, const juce::MemoryBlock& state)
 {
-    // As a plug-in's instance stores it, outside the history, by the device's ID (model/plugins/internal/DeviceStore.h).
+    // As a plug-in's instance stores it, outside the history, by the device's ID (song/plugins/internal/DeviceStore.h).
     REQUIRE (phazite::findDevice (song, id) != nullptr);
     StoredPlugin stored;
     stored.state = &state;

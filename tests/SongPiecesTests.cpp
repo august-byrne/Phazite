@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A song's pieces cut from its state (model/versions/internal/SongPieces.h: splitSong() of a SongState) against a second
+// A song's pieces cut from its state (song/versions/internal/SongPieces.h: splitSong() of a SongState) against a second
 // writer's pieces of its tree (ReferenceSplitter.h), joined again, and what the split before kept given again (SplitMemory).
 #include "GoldenFiles.h"
 #include "PiecesAlike.h"
@@ -9,21 +9,21 @@
 #include "TestSong.h"
 #include "TreeForm.h"
 #include "devices/delay/Delay.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/ClipsValue.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/NotesModel.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/VersionHistory.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/ClipsValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/NotesModel.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <limits>
 #include <memory>

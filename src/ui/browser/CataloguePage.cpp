@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CataloguePage.h"
-#include "model/base/RealPath.h"
+#include "song/base/RealPath.h"
 #include "text/Text.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"

@@ -20,16 +20,16 @@
 #include "devices/synth/Synth.h"
 #include "devices/time/Time.h"
 #include "devices/vocoder/Vocoder.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/base/internal/Schema.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/mixer/PlayedLevels.h"
 #include "player/project/Export.h"
 #include "player/project/internal/Export.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/base/internal/Schema.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <optional>

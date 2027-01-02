@@ -12,12 +12,6 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestRunner.h"
-#include "model/base/RealPath.h"
-#include "model/base/internal/SongValues.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/project/ProjectContents.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/SongPieces.h"
 #include "player/engine/EngineContext.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/plugins/internal/PluginHost.h"
@@ -25,6 +19,12 @@
 #include "services/Download.h"
 #include "services/JuceMainThread.h"
 #include "services/Library.h"
+#include "song/base/RealPath.h"
+#include "song/base/internal/SongValues.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/project/ProjectContents.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -37,7 +37,7 @@ namespace
 {
 phazite::EngineContext* testEngineContext = nullptr;
 
-// Has each ask of the order of their tracks the songs keep compared with one made afresh (model/base/internal/SongValues.h:
+// Has each ask of the order of their tracks the songs keep compared with one made afresh (song/base/internal/SongValues.h:
 // getTrackOrder()), which asserts where they differ, in every test case but those that time or count what they do (the
 // benchmarks, the benchmark gates, the long run and the performance gates).
 struct ComparisonListener final : public doctest::IReporter
@@ -197,7 +197,7 @@ int runWithEngineContext (const phazite::test::TestRun& run)
     // What runs on after what started it went, ended before the program does: the library's walks left stuck as their
     // library went (its going waits for the others), the listings a library gone left behind with a stuck read
     // (Library::endListingsLeftBehind()) and the missing files' checks, which nothing waits for (services/Library.h,
-    // model/project/ProjectContents.h). One still unwinding as static objects go trips JUCE's leak detector (a walk and a
+    // song/project/ProjectContents.h). One still unwinding as static objects go trips JUCE's leak detector (a walk and a
     // check each run on a thread of its own, runLeftBehind(); a listing's read on a juce::Thread of its jobs'), which
     // fails the run after main() has returned.
     if (! waitForThreadsLeftToEnd() && result == 0)
@@ -211,7 +211,7 @@ int runWithEngineContext (const phazite::test::TestRun& run)
 
 int main (int argc, char** argv)
 {
-    // The temporary folder spelled as the file system does (model/base/RealPath.h), as the app takes it: Windows may spell TEMP
+    // The temporary folder spelled as the file system does (song/base/RealPath.h), as the app takes it: Windows may spell TEMP
     // with short (8.3) names.
     return phazite::test::runTests (argc, argv, phazite::getTemporaryFolder(), runWithEngineContext);
 }

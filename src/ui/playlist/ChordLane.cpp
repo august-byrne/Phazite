@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ChordLane.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/project/ProjectContext.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/project/ProjectContext.h"
 #include "text/Text.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"

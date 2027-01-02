@@ -5,8 +5,8 @@
 // main window). A view handed none shows no waveforms (in most tests).
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -44,7 +44,7 @@ public:
     // it again when it next paints.
     virtual void forgetDrawing() {}
 
-    // Reads what it draws of the clip again, as the song holds it now (model/arrangement/AudioClipModel.h:
+    // Reads what it draws of the clip again, as the song holds it now (song/arrangement/AudioClipModel.h:
     // getClipWaveformInfo()), which it paints from: what shows it calls this as it shows the clip and as the song changes
     // what it draws of it (the clip itself, its file, its warp markers, its gain, the song's tempo where the clip plays its
     // seconds); it reads it as it is made too. Returns whether it would draw otherwise than it drew last (the stretches of its

@@ -26,38 +26,6 @@
 #include "devices/synth/Synth.h"
 #include "engine/audio/AudioFile.h"
 #include "engine/transport/Click.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/TempoValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/DeviceFiles.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/devices/internal/Wavetables.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TransportModel.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/engine/internal/LiveInput.h"
 #include "player/mixer/LevelSource.h"
@@ -68,6 +36,38 @@
 #include "player/plugins/internal/PluginInstances.h"
 #include "player/transport/PlaybackModel.h"
 #include "player/transport/internal/Playback.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/TempoValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/DeviceFiles.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/devices/internal/Wavetables.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TransportModel.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <atomic>
@@ -2726,7 +2726,7 @@ TEST_CASE ("A sound file written again in its place by another program plays as 
 {
     // A track plays a file; another program writes it again in its place, with other samples, then with another length too,
     // each time with a modification time of its own. A plan made for another reason (a note on another track) asks the disk
-    // about the file once a second has passed since it last did (trustFilesMilliseconds, model/engine/AudioFiles.h), and plays it as it is
+    // about the file once a second has passed since it last did (trustFilesMilliseconds, song/engine/AudioFiles.h), and plays it as it is
     // then; before, it asks nothing. Phazite's clock held, so that a second doesn't depend on how busy the machine is.
     // Before, the track's audio was kept as first read until its clips changed, and the plan's check asserted that the file
     // differed from the disk.
@@ -2814,7 +2814,7 @@ TEST_CASE ("A sound file written again in its place by another program plays as 
 namespace
 {
 // The path of the file a track's first audio region plays in the engine's plan (what its file was opened as: its identity on
-// the disk, model/engine/AudioFiles.h), or nothing while it plays none.
+// the disk, song/engine/AudioFiles.h), or nothing while it plays none.
 juce::String getPathPlayed (phazite::TrackID track)
 {
     const auto* plan = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine().getPlan();

@@ -2,15 +2,15 @@
 #include "Library.h"
 #include "LibraryParts.h"
 #include "devices/core/Clock.h"
-#include "model/base/Json.h"
-#include "model/base/RealPath.h"
-#include "model/base/SharedFile.h"
-#include "model/base/WholeFile.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/engine/AppInfo.h"
-#include "model/engine/AudioFiles.h"
 #include "player/engine/EngineContext.h"
 #include "services/SoundPack.h"
+#include "song/base/Json.h"
+#include "song/base/RealPath.h"
+#include "song/base/SharedFile.h"
+#include "song/base/WholeFile.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/engine/AppInfo.h"
+#include "song/engine/AudioFiles.h"
 
 #include <algorithm>
 #include <array>

@@ -2,15 +2,15 @@
 #include "TestSongOwn.h"
 #include "TreeForm.h"
 
-#include "model/arrangement/Outlines.h"
-#include "model/arrangement/internal/Outlines.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/NoteValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/internal/Notes.h"
-#include "model/versions/internal/VersionHistory.h"
+#include "song/arrangement/Outlines.h"
+#include "song/arrangement/internal/Outlines.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/NoteValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/internal/Notes.h"
+#include "song/versions/internal/VersionHistory.h"
 
 namespace phazite::test
 {

@@ -10,9 +10,9 @@
 #include "HttpTestClient.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/commands/CommandRegistry.h"
 #include "services/AiControl.h"
 #include "services/Settings.h"
+#include "song/commands/CommandRegistry.h"
 
 #include <atomic>
 #include <memory>

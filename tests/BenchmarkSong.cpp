@@ -14,11 +14,11 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/saturation/Saturator.h"
 #include "devices/synth/Synth.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/playback/internal/PlaybackHost.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <array>

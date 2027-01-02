@@ -7,12 +7,12 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/Song.h"
+#include "song/base/Song.h"
 
 namespace phazite::test
 {
 //==============================================================================
-// One counted change in the song's history: the step probe, the outline applied last (model/arrangement/internal/
+// One counted change in the song's history: the step probe, the outline applied last (song/arrangement/internal/
 // Outlines.h: applyOutline(), of an outline of no sections whose id is the text; getAppliedOutline()). It joins the step in
 // progress (the test's own, a gesture's, a trial's, a command's) and is one change of the song's own. As applying an outline
 // does, it takes the song's sections away: for a song without sections (REQUIRE'd), as a new song and a new project are.
@@ -31,7 +31,7 @@ void changeSongInStep (Song&, const juce::String& probe);
 
 //==============================================================================
 // Several counted values in the song's history, independent of each other and of the step probe, for a test that needs more
-// than one: the name of each of the song's tracks (model/arrangement/internal/Tracks.h: setTrackName()), by the track's
+// than one: the name of each of the song's tracks (song/arrangement/internal/Tracks.h: setTrackName()), by the track's
 // place among them (getTrackIDs()), which the test made first (ensureTracks()). Setting one joins the step in progress.
 void setTrackProbe (Song&, int place, int value);
 
@@ -45,7 +45,7 @@ int getTrackProbe (const Song&, int place);
 void changeOutsideHistory (Song&);
 
 // A counted change that no undo step makes, which a save writes and the project opened again reads back: the key set last
-// (model/notes/internal/Notes.h: setLastKey(), its root the value, 0 to 11, the scale major).
+// (song/notes/internal/Notes.h: setLastKey(), its root the value, 0 to 11, the scale major).
 void setKeptOutsideHistory (Song&, int value);
 
 // The value setKeptOutsideHistory() set, as the song holds it: -1 for none.
@@ -65,7 +65,7 @@ juce::ValueTree copyWaitingMerge (const Song&);
 bool hasWaitingMerge (const Song&);
 
 // The merge waiting in the song with one of its values set by hand, as a file from anyone may hold it, set in the song outside
-// its history (model/versions/internal/VersionHistory.h: setWaitingMerge()), which it lets go of first, as a song opened from
+// its history (song/versions/internal/VersionHistory.h: setWaitingMerge()), which it lets go of first, as a song opened from
 // such a file has none.
 void changeWaitingMerge (Song&, const juce::Identifier& property, const juce::var& value);
 } // namespace phazite::test

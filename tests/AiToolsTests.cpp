@@ -2,8 +2,8 @@
 // The tools AI Control offers, made from the commands (src/services/AiTools.h): their names (the rule, one each, at most 64
 // characters), their schemas for every kind of parameter, and the two sets in the registry's order.
 #include "TestHelpers.h"
-#include "model/commands/CommandRegistry.h"
 #include "services/AiTools.h"
+#include "song/commands/CommandRegistry.h"
 
 namespace
 {

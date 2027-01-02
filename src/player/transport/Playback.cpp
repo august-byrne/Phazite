@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Playback.h"
 #include "internal/Take.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/transport/internal/Playhead.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/transport/internal/Playhead.h"
 
-#include <PhaziteText/model-commands.h>
 #include <PhaziteText/player-transport.h>
+#include <PhaziteText/song-commands.h>
 #include <utility>
 
 namespace phazite
 {
 namespace words = ::phazite::text::player::transport;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 void stopPlaying (Song& song)
 {

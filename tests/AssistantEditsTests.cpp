@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An AI client's edits through AI Control (model/scripting/AssistantEdits.h; docs/design/ai.md): a fake MCP client over a
+// An AI client's edits through AI Control (song/scripting/AssistantEdits.h; docs/design/ai.md): a fake MCP client over a
 // real socket adds a track, which lands on a branch of the client's own while the user's branch keeps its song; each change
 // one undo step named for its command, mute none; Stop saving a version with who made it; the refusals (another session, the
 // user gone to another branch, a project never saved, a version open) and a change that waits for the user's drag to end;
@@ -17,28 +17,28 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Utf8.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/scripting/AssistantEdits.h"
-#include "model/scripting/internal/AssistantEdits.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
 #include "services/AiControl.h"
 #include "services/AiTools.h"
 #include "services/Settings.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Utf8.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/scripting/AssistantEdits.h"
+#include "song/scripting/internal/AssistantEdits.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 
-#include <PhaziteText/model-commands.h>
-#include <PhaziteText/model-scripting.h>
+#include <PhaziteText/song-commands.h>
+#include <PhaziteText/song-scripting.h>
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -54,7 +54,7 @@ namespace
 using namespace phazite::test;
 using phazite::CommandResult;
 using phazite::CommandValue;
-namespace words = ::phazite::text::model::scripting::assistant;
+namespace words = ::phazite::text::song::scripting::assistant;
 
 const phazite::AssistantClient lmStudio { "0123456789abcdef0123456789abcdef", "LM Studio", "0.3.31" };
 const phazite::AssistantClient otherClient { "fedcba9876543210fedcba9876543210", "Other Client", "2.0" };
@@ -1133,7 +1133,7 @@ TEST_CASE ("A change refused as busy for longer than the limit gets the last ref
     TestSong s;
     auto& song = *phazite::findSong (s.context);
     phazite::getAssistantEdits (s.context).setLimits (200, 90000);
-    const auto inEdit = juce::String (phazite::text::model::commands::invoke::inEdit);
+    const auto inEdit = juce::String (phazite::text::song::commands::invoke::inEdit);
 
     SUBCASE ("a change on its branch")
     {

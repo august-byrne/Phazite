@@ -2,8 +2,8 @@
 // Sounds' keys (docs/design.md, section 11), read from their names as sample packs write them and from their loop data: a
 // WAV file's acid chunk names a root note, an AIFF file's Apple loop data a root and minor or major.
 #include "TestHelpers.h"
-#include "model/engine/AudioFiles.h"
 #include "services/Library.h"
+#include "song/engine/AudioFiles.h"
 
 namespace
 {

@@ -4,8 +4,8 @@
 // this list.
 #pragma once
 
-#include "model/base/Song.h"
 #include "player/project/Export.h"
+#include "song/base/Song.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -214,7 +214,7 @@ public:
     static constexpr BoolSetting versionShowAutomatic { "phaziteVersionShowAutomatic", true, SaveTiming::now };
     static constexpr BoolSetting autoSave { "phaziteAutoSave", true, SaveTiming::now };
 
-    // How many steps each project's undo history keeps (model/base/Song.h: setUndoSteps(), within the same range), for the
+    // How many steps each project's undo history keeps (song/base/Song.h: setUndoSteps(), within the same range), for the
     // projects opened from then on (app/AppServices.h sets it as it changes; the Settings window's Editing group shows it).
     // The steps are kept whatever their size, as in the DAWs that count steps: a thousand large edits hold their memory until
     // they go. Saved soon: its field changes it at each step of a drag, and it takes effect at once without the file.
@@ -223,7 +223,7 @@ public:
                                                SaveTiming::soon,
                                                { Song::minimumUndoSteps, Song::maximumUndoSteps } };
 
-    // This computer, as projects' histories know it (model/versions/VersionsModel.h: setThisComputer()): an ID made the first
+    // This computer, as projects' histories know it (song/versions/VersionsModel.h: setThisComputer()): an ID made the first
     // time Phazite runs, never a name.
     static constexpr TextSetting computer { "phaziteComputer", "", SaveTiming::now };
 

@@ -34,7 +34,7 @@ public:
 
     // What runs a call of a tool on the message thread: by the client, the command's id and the arguments, calling done once
     // with its result (at once or later). The app's, which puts an AI's changes on a branch of their own
-    // (model/scripting/AssistantEdits.h); without one, every call is refused, so that no AI's change ever runs on the
+    // (song/scripting/AssistantEdits.h); without one, every call is refused, so that no AI's change ever runs on the
     // branch the user is on.
     using CallTool = std::function<void (const AiClient&, const juce::String& commandID, const CommandValue& arguments,
                                          std::function<void (CommandResult)> done)>;

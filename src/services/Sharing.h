@@ -8,9 +8,9 @@
 // is remembered in a file too until the server has taken it down. Message thread.
 #pragma once
 
-#include "model/base/BackgroundJobs.h"
 #include "player/project/SharedSong.h"
 #include "services/SharingServer.h"
+#include "song/base/BackgroundJobs.h"
 
 #include <juce_events/juce_events.h>
 

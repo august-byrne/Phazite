@@ -125,8 +125,8 @@ project's owner says that compatibility starts, there are no format versions and
 
 ## In the code
 
-- `src/model/base/Song.h`, `src/model/base/internal/Schema.h`: the song and every name saved in a project.
-- `src/model/commands/CommandRegistry.h`: every action as a command.
+- `src/song/base/Song.h`, `src/song/base/internal/Schema.h`: the song and every name saved in a project.
+- `src/song/commands/CommandRegistry.h`: every action as a command.
 - `src/ui/shell/AppShell.h`: the one window and its panels.
 - `src/engine/core/Engine.h`: the playback engine.
 - `docs/roadmap.md`: the build plan and what waits until after version 1.

@@ -4,7 +4,7 @@
 // goes.
 #pragma once
 
-#include "model/project/NewProject.h"
+#include "song/project/NewProject.h"
 #include "ui/components/Controls.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

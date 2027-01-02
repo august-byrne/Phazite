@@ -2,7 +2,7 @@
 
 *How Phazite keeps a project's history, for anyone writing a tool that reads or writes it: a project's `Versions` folder,
 its packs of pieces, its versions and branches, and how two songs are compared and merged. Written 2026-11-09, from the
-[format audit](archive/format-audit.md). The code is `src/model/versions/`; where this file and the code disagree, the code is
+[format audit](archive/format-audit.md). The code is `src/song/versions/`; where this file and the code disagree, the code is
 right and this file has a bug.*
 
 This text is under the AGPL, as all of Phazite is. Implementing the format it describes, in software of any license, open
@@ -99,7 +99,7 @@ the same name):
 - `/>` for an element with no children, else `>`, its children in their order, and `</type>`.
 
 **Values.** Every value is text, written by these rules
-([`src/model/base/internal/SongText.h`](../src/model/base/internal/SongText.h)):
+([`src/song/base/internal/SongText.h`](../src/song/base/internal/SongText.h)):
 - a whole number below 10^15 in its digits, without `.0`: `4`, `-12`;
 - a number that is a 32-bit float's value in the fewest digits that read back as that float: `0.3`, not
   `0.300000011920929`;
@@ -139,7 +139,7 @@ making the song like the version leaves as it is now. A lost run or `_bytes` mak
 ## 5. What a song means
 
 [`tests/golden/format/song-rules.json`](../tests/golden/format/song-rules.json), written by Phazite's tests from the
-tables its code reads (`src/model/base/Schema.cpp`), says:
+tables its code reads (`src/song/base/Schema.cpp`), says:
 - `items`: the elements with an ID of their own, the property that holds it (`id`), and `MASTER`, which holds one too;
 - `keys`: for the other elements, the properties their key is made of, joined with `/` (a curve by its device and its
   parameter, a tempo by its beat, written with 6 decimals); `unkeyed`: elements kept as a list in their parent (a curve's
@@ -164,7 +164,7 @@ Local History) matches nothing by ID that way and takes such a song with its sta
 
 [`tests/golden/format/devices.json`](../tests/golden/format/devices.json) lists Phazite's own devices' parameters, their
 ranges and defaults, and the name each choice is saved by. The song's elements and properties are described one by one
-in [`src/model/base/internal/Schema.h`](../src/model/base/internal/Schema.h); the project file's format is
+in [`src/song/base/internal/Schema.h`](../src/song/base/internal/Schema.h); the project file's format is
 [project-format.md](project-format.md).
 
 ## 6. Versions and branches

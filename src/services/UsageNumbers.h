@@ -9,9 +9,9 @@
 // another day begins, and the text that went last, as its window opens.
 #pragma once
 
-#include "model/base/BackgroundJobs.h"
-#include "model/engine/AppInfo.h"
 #include "services/Settings.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/engine/AppInfo.h"
 
 #include <juce_events/juce_events.h>
 

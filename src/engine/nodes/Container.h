@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A container as Phazite's engine plays it (model/mixer/ContainerModel.h): its chains, each a run of a strip's devices with
+// A container as Phazite's engine plays it (song/mixer/ContainerModel.h): its chains, each a run of a strip's devices with
 // a buffer of its own, which play side by side, each on its part of the sound that comes in (Split), through its own fader
 // (Channel.h: its volume, its pan and whether it is heard), lined up with the latest and added up; and what came in, kept
 // and delayed as much, to mix with them by the container's mix. An instrument container's chains play the strip's notes

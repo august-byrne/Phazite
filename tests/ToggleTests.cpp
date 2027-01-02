@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A switch for several things at once (src/model/base/Toggles.h).
+// A switch for several things at once (src/song/base/Toggles.h).
 #include "TestHelpers.h"
-#include "model/base/Toggles.h"
+#include "song/base/Toggles.h"
 
 #include <vector>
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the song stores of its devices in its undo history and outside it alike, as a keyed value
-// (model/base/internal/DeviceStoreValue.h), with the value outside the history (OutsideValue.h, DevicesOutside.h), and the
-// store's readers and writers by ID (model/plugins/internal/DeviceStore.h). The value's conversion: the golden project's plug-ins
+// (song/base/internal/DeviceStoreValue.h), with the value outside the history (OutsideValue.h, DevicesOutside.h), and the
+// store's readers and writers by ID (song/plugins/internal/DeviceStore.h). The value's conversion: the golden project's plug-ins
 // and chains, and damaged ones, read the same both ways once the song has opened, and written back as the file holds them; its
 // changes over every map; and the plug-in sequences the keyed area must give (design J.1: a value a plug-in's window set, a
 // plug-in's held value, a state stored after a preset, a chain soloed, an answer for a device gone), each on a ValueArea of the
@@ -16,22 +16,22 @@
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "devices/eq/Equalizer.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/DeviceStoreValue.h"
-#include "model/base/internal/DevicesOutside.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/OutsideValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/ValueArea.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/DeviceStoreValue.h"
+#include "song/base/internal/DevicesOutside.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/OutsideValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/ValueArea.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>

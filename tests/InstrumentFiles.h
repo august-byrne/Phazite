@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// SFZ instruments for tests (src/model/devices/SamplerInstrumentModel.h): WAV files of sines with their own notes and
+// SFZ instruments for tests (src/song/devices/SamplerInstrumentModel.h): WAV files of sines with their own notes and
 // loops, an instrument's text, the three-recording "Grand", instruments with what the load leaves out, one that can't be
 // read and one of thousands of regions; and loads held back before they read each file, as a slow drive holds them.
 #pragma once

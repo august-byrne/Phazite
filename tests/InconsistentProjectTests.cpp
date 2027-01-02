@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Projects and presets that parse but don't hold together, as a file from someone else could be: each opens into a song
 // that passes the consistency check (SongCheck.h), with what didn't hold left out or brought within its range
-// (model/project/internal/SongLoader.h: makeDocumentConsistent()), or is refused. And the limits on what a DAWproject unpacks.
+// (song/project/internal/SongLoader.h: makeDocumentConsistent()), or is refused. And the limits on what a DAWproject unpacks.
 #include "GoldenFiles.h"
 #include "SongCheck.h"
 #include "TestClips.h"
@@ -18,39 +18,39 @@
 #include "devices/eq/Equalizer.h"
 #include "devices/modulation/Modulators.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/ChordLaneValue.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/ElementSink.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SectionsValue.h"
-#include "model/base/internal/SendsValue.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TempoMapValue.h"
-#include "model/base/internal/WholeState.h"
-#include "model/base/internal/XmlReader.h"
-#include "model/chords/internal/Chords.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DeviceFiles.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/presets/PresetModel.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/DawProject.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/internal/SongPieces.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/ChordLaneValue.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/ElementSink.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SectionsValue.h"
+#include "song/base/internal/SendsValue.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TempoMapValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/base/internal/XmlReader.h"
+#include "song/chords/internal/Chords.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DeviceFiles.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/Sidechain.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/presets/PresetModel.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/DawProject.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <algorithm>
 #include <cmath>
@@ -186,7 +186,7 @@ TEST_CASE ("A track's volume beyond any fader's opens at the top of its range, a
 TEST_CASE ("A note's and a controller's MIDI channel open within 1 to 16, one in it as it was")
 {
     // Channel 0 opens on 1, 40 on 16, one that is no number on 1, and 9 as it is; the first channel written as none, as a
-    // clip's value writes it (model/base/internal/ClipNotesValue.h).
+    // clip's value writes it (song/base/internal/ClipNotesValue.h).
     Edited edited;
     const auto project = edited.open (
         [] (juce::XmlElement& song)
@@ -225,7 +225,7 @@ TEST_CASE ("A note's and a controller's MIDI channel open within 1 to 16, one in
 TEST_CASE ("A note that lacks a pitch, a start, a length or a velocity opens with the one its description gives")
 {
     // A file from others can hold a note without a property Phazite always writes. In the tree such a note stayed
-    // without it, and read as 0; a clip's notes are a value now (model/base/internal/ClipNotesValue.h), which always holds
+    // without it, and read as 0; a clip's notes are a value now (song/base/internal/ClipNotesValue.h), which always holds
     // each, so the note opens with what the description gives for a value that is no number: a velocity of 100, a
     // pitch of 60, a length of a beat, a start at its clip's own. CI's fuzzer found a velocity of 0 written back.
     for (const auto* missing : { "pitch", "start", "length", "velocity" })
@@ -259,7 +259,7 @@ TEST_CASE ("A clip that lacks a number its description gives a range, or holds o
            "description gives")
 {
     // A file from others can hold a clip without a property Phazite writes, or with one that is no number (which the loader
-    // takes away where its description gives no fallback). The song holds its clips as values (model/base/internal/
+    // takes away where its description gives no fallback). The song holds its clips as values (song/base/internal/
     // ClipsValue.h: ClipValue), which always hold each, so the clip opens with what its description gives (Schema.h): a
     // start at 0, a MIDI clip 4 beats long, its take the first; else none (an offset, a part of its file, a tempo, a pitch, a
     // gain, fades and their bends, takes of 0). Phazite writes a property only while it isn't its default (ClipsValue.h:
@@ -762,7 +762,7 @@ TEST_CASE ("Aliased clips whose notes' IDs are given anew as the song opens stil
 
 TEST_CASE ("A track given a new ID as the song opens isn't frozen, as another track's frozen file can have its new name")
 {
-    // Frozen files are named by their tracks' IDs (model/mixer/internal/Freeze.h): a track given a new ID would play the file
+    // Frozen files are named by their tracks' IDs (song/mixer/internal/Freeze.h): a track given a new ID would play the file
     // of the track that had that ID. Two frozen tracks with one ID, and two whose IDs reach schema::renumberMark, each with a
     // frozen file of every ID the song would give anew.
     for (const auto pastTheMark : { false, true })
@@ -3607,7 +3607,7 @@ std::vector<juce::XmlElement*> getEvents (juce::XmlElement& clip)
 }
 
 // An opened song's clip by its ID, its alias group (empty for none), and its notes as the model reads them.
-// A clip of the song, whole (model/base/internal/WholeState.h): its notes as a save writes them.
+// A clip of the song, whole (song/base/internal/WholeState.h): its notes as a save writes them.
 juce::ValueTree findClipByID (const phazite::Song& song, std::uint64_t id)
 {
     return phazite::copyWholeClip (song, phazite::ClipID::fromRaw (id));

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The alias rule for audio clips (src/model/base/internal/Schema.h: clipLink; src/model/arrangement/internal/AudioClips.h:
+// The alias rule for audio clips (src/song/base/internal/Schema.h: clipLink; src/song/arrangement/internal/AudioClips.h:
 // shareTheSound()): the audio clips of an alias group share their file, tempo, pitch, direction and warp markers, which every
 // edit of them made through a clip of the group that isn't its first (and Locate Audio File, by the file's path) writes into
 // each, after it, its Undo and its Redo, each through an UndoCheck; and every edit of what a clip keeps of its own (its gain,
@@ -12,17 +12,17 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/ClipTakes.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/PlaylistValues.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/ClipTakes.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/PlaylistValues.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>

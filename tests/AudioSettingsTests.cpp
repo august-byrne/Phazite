@@ -7,9 +7,9 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/project/ProjectContext.h"
 #include "player/mixer/PlayedLevels.h"
 #include "player/playback/internal/PlaybackHost.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/shell/SettingsPanel.h"
 

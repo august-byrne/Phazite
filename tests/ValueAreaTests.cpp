@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An area of the song held as an immutable value, in the song's one undo history (model/base/internal/ValueArea.h): a step,
-// a gesture and a trial (model/commands/internal/Undo.h) hold a tree's changes and a value's alike, and Undo and Redo take
+// An area of the song held as an immutable value, in the song's one undo history (song/base/internal/ValueArea.h): a step,
+// a gesture and a trial (song/commands/internal/Undo.h) hold a tree's changes and a value's alike, and Undo and Redo take
 // both back and forth, with nothing of theirs changed. However many times an area changes within a step, the step holds one
 // change for it (the value before, the value after), wherever the tree's changes fall between them.
 // Here the song is a real one (its tracks, clips, names and volumes in its tree, changed by the model's functions), and the
@@ -12,23 +12,23 @@
 #include "TestClips.h"
 #include "TestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/ChordLaneValue.h"
-#include "model/base/internal/ClipNotesValue.h"
-#include "model/base/internal/ClipsValue.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/Immer.h"
-#include "model/base/internal/MapChanges.h"
-#include "model/base/internal/MidiLinksValue.h"
-#include "model/base/internal/SectionsValue.h"
-#include "model/base/internal/TempoMapValue.h"
-#include "model/base/internal/ValueArea.h"
-#include "model/base/internal/ValueList.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/ChordLaneValue.h"
+#include "song/base/internal/ClipNotesValue.h"
+#include "song/base/internal/ClipsValue.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/Immer.h"
+#include "song/base/internal/MapChanges.h"
+#include "song/base/internal/MidiLinksValue.h"
+#include "song/base/internal/SectionsValue.h"
+#include "song/base/internal/TempoMapValue.h"
+#include "song/base/internal/ValueArea.h"
+#include "song/base/internal/ValueList.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
 
 #include <algorithm>
 #include <chrono>

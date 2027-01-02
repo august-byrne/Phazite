@@ -4,8 +4,8 @@
 // ParameterHandles, so the model owns every undo step and the editors reach the song by IDs alone.
 #pragma once
 
-#include "model/base/IDs.h"
-#include "model/devices/DeviceHandle.h"
+#include "song/base/IDs.h"
+#include "song/devices/DeviceHandle.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

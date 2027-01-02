@@ -179,7 +179,7 @@ The engine's design is in [engine.md](engine.md). The parts that matter for spee
 - `src/ui/shell/DeviceNotices.h`, `NoticeCard.h`: the notices; `src/ui/shell/SettingsPanel.h`: the audio settings.
 - `src/ui/components/DisplayTicker.h`: the displays' one timer and what tells them whether to repaint.
 - `src/ui/timeline/FrameLog.h`: the display's frames while the song plays.
-- `src/model/base/BackgroundJobs.h`: jobs in the background.
+- `src/song/base/BackgroundJobs.h`: jobs in the background.
 - Tests: `tests/RealtimeAuditTests.cpp`, `tests/Benchmarks.cpp`, `tests/SandboxBenchmarks.cpp`,
   `tests/PerformanceGateTests.cpp`, `tests/BenchmarkGates.cpp`, `tests/LongRun.cpp`, `tests/ScrollingFrameTests.cpp`,
   `tests/AudioDevicesTests.cpp`, `tests/DeviceNoticesTests.cpp`.

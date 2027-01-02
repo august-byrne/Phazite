@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song's tracks as values: a track's fields written in the undo history
-// alone (src/model/base/internal/TracksValue.h: TrackValue, SongTracks, TrackOrder), its switches written in the history and
+// alone (src/song/base/internal/TracksValue.h: TrackValue, SongTracks, TrackOrder), its switches written in the history and
 // outside it alike, keyed (TrackSwitchesValue.h), and its view, outside the history alone (TracksOutside.h); their
 // conversion from and to TRACK and MASTER elements; the loader's rules (keepTrackAsHeld(), keepSwitchesAsHeld(),
-// keepViewAsHeld()); and the readers by ID that read the song's tree through them (model/arrangement/internal/Tracks.h:
+// keepViewAsHeld()); and the readers by ID that read the song's tree through them (song/arrangement/internal/Tracks.h:
 // findTrack(), getTracksValue(), getTrackOrder(); the area's own getters). The golden project's tracks, damaged ones and the
 // benchmark song's 200, read the same both ways once the song has opened and written back as the file holds them; the
 // lenient reader against the getters it replaced, for what a file can hold; the helpers; the switches' changes and the
@@ -22,27 +22,27 @@
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "TestTracks.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/TrackNames.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/TrackSwitchesValue.h"
-#include "model/base/internal/TracksOutside.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/base/internal/ValueArea.h"
-#include "model/base/internal/Visits.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/TrackNames.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/TrackSwitchesValue.h"
+#include "song/base/internal/TracksOutside.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/base/internal/ValueArea.h"
+#include "song/base/internal/Visits.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
 
 #include <algorithm>
 #include <cstdint>

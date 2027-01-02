@@ -4,9 +4,9 @@
 #include "AppServices.h"
 #include "PluginWindow.h"
 #include "ProjectSession.h"
-#include "model/base/Progress.h"
 #include "services/AudioToMidi.h"
 #include "services/SharedVersions.h"
+#include "song/base/Progress.h"
 #include "ui/components/LinuxWindow.h"
 #include "ui/components/WindowServices.h"
 #include "ui/input/ComputerKeyboard.h"
@@ -268,7 +268,7 @@ private:
 
     // Phazite back in front from another program (ui::isAppInFront(), as the browser asks it): the open
     // song's sound files looked at again, so that one written again in its place meanwhile plays as it is now
-    // (model/project/internal/ProjectContext.h: lookAgainAtFiles()). Asked as this window becomes active, and at each tick,
+    // (song/project/internal/ProjectContext.h: lookAgainAtFiles()). Asked as this window becomes active, and at each tick,
     // which catches a return through another of Phazite's windows.
     bool wasInFront = true;
     void lookAgainIfBackInFront();

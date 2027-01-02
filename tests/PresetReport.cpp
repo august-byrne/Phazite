@@ -27,12 +27,12 @@
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
 #include "engine/nodes/LoudnessMeter.h"
-#include "model/base/Utf8.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/Schema.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/presets/PresetModel.h"
-#include "model/presets/internal/Presets.h"
+#include "song/base/Utf8.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/Schema.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/presets/PresetModel.h"
+#include "song/presets/internal/Presets.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_dsp/juce_dsp.h>

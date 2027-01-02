@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SongLinks.h"
 
-#include "model/base/WholeFile.h"
-#include "model/commands/CommandValue.h"
 #include "services/SecretStore.h"
 #include "services/Sharing.h"
+#include "song/base/WholeFile.h"
+#include "song/commands/CommandValue.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,7 +22,7 @@ namespace
     constexpr size_t maxLinks = 10, maxMixes = 200, maxWithStems = 50;
     constexpr juce::int64 maxFileBytes = 1024 * 1024;
 
-    // Whether a text is the ID of a song here, or of a version of one (model/base/internal/Schema.h: versionsBaseDigits), by how
+    // Whether a text is the ID of a song here, or of a version of one (song/base/internal/Schema.h: versionsBaseDigits), by how
     // many hexadecimal digits it has.
     constexpr int songDigits = 32, versionDigits = 64;
 
@@ -83,7 +83,7 @@ void SongLinks::setProjectFile (const juce::File& file)
             return;
 
         // The folder it began in keeps no ID, which would make that look like a project worth opening again after a crash
-        // (model/project/UnsavedProjects.h).
+        // (song/project/UnsavedProjects.h).
         giveID();
 
         if (const auto left = getIDFile (before); left != getIDFile (project))

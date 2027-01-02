@@ -8,9 +8,9 @@
 
 #include "engine/core/TempoMap.h"
 
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
-#include "model/base/internal/SongValues.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
+#include "song/base/internal/SongValues.h"
 
 #include <cstdint>
 #include <juce_events/juce_events.h>

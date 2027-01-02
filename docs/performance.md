@@ -1292,7 +1292,7 @@ The note's row moves by 2 ms from run to run of one build. Save, which took 103 
 The check for unsaved changes (the title's star and Auto Save ask it after every notification) took 22 ms in the run
 of 2026-11-16, 0.78 ms in section 7. Two causes, both older than the known-bugs round: since the versions came
 (2026-11-04), the comparison with the saved copy writes every value of both as text to compare them (`isSameValue()`,
-`src/model/base/SongText.cpp`), a `juce::String` each; and any notification on a track compared every track, as the
+`src/song/base/SongText.cpp`), a `juce::String` each; and any notification on a track compared every track, as the
 song's element it is in is the track list. Now the values are compared without making text (the same text is still
 what decides), and a property that notified is compared alone, an element whose elements changed whole, each at its
 place in the saved copy; past 64 notifications at once, the track each is in. Before and after, the two builds run in
@@ -1636,7 +1636,7 @@ a call that is slow on this test machine's desktop. Each icon is now read once a
 Known bug 122: the model found each track, clip and note by looking through the song at every call, several times for each
 note an edit touched, and the piano roll read every note of its clips, and the other tracks' notes, at each move of the
 mouse. From 2026-11-15 the song kept an index of where its tracks, clips and notes were by their IDs in its tree (since
-roadmap step S5.20 there is neither: the song's values hold them by their IDs, `src/model/base/internal/SongValues.h`),
+roadmap step S5.20 there is neither: the song's values hold them by their IDs, `src/song/base/internal/SongValues.h`),
 and the piano roll finds what is under the mouse among the notes it paints.
 
 The first table: the piano roll in a window (`PianoRollScreen`), a clip of 5,000 notes, four a beat over twelve rows,
@@ -1682,7 +1682,7 @@ each change to the song cost it a lookup in a hash table at most, and each answe
 place, a track made a folder) made it again at the next lookup.
 
 **The notes as a value (roadmap step S5.20, 2026-11-21).** A clip's notes and controllers' values became an
-immutable value, in the song's one undo history (`src/model/base/internal/SongValues.h`), and the edits
+immutable value, in the song's one undo history (`src/song/base/internal/SongValues.h`), and the edits
 of notes are functions from one value to the next. Measured on `main` (f70b396f) and on the branch in turns, the
 median of five runs of each, the `windows-profile` build on a quiet machine, the same benchmark as the tables above
 (the piano roll in a window, each through the mouse or the command, the views and the engine's new plan included):
@@ -1873,7 +1873,7 @@ Two lines of the model alone grew, each looked into:
   begun before the timed edit, the line reads 0.011 ms again (measured). Their memory is given back sooner.
 - **An edit for each of 100 notes of a clip of 5,000, 36 to 46 µs an edit:** it came with the file's change (the
   history's change alone, built by itself: 36 µs). Each set of a clip's notes walks all its notes to keep their beats
-  within their range (`keepBeatsDescribed()`, `src/model/notes/Notes.cpp`), and the one range rule the loader and the
+  within their range (`keepBeatsDescribed()`, `src/song/notes/Notes.cpp`), and the one range rule the loader and the
   readers now share (`keepRanged()`: whole numbers, powers of two, no -0) is about a nanosecond a value more than the
   plain limit it replaced: 10,000 values a set here. Read from the code, not profiled. A drag's step, which sets a
   clip's notes once, shows nothing of it.
@@ -2015,7 +2015,7 @@ the window takes no input meanwhile, and a job that takes longer than a second s
 Quantize Audio's change itself, on a ten-minute clip (`Quantize Audio's edit of 1,000 and 5,000 hits`): the edit, then
 what the message thread runs for a second after it (the plan, the render's recipe). Most of what came after was the name
 of the clip's render, a key of thousands of points built by appending to a string, which copied it whole at each point,
-several times for each plan; written into a stream now (`getRenderFile()`, `src/model/arrangement/AudioClips.cpp`).
+several times for each plan; written into a stream now (`getRenderFile()`, `src/song/arrangement/AudioClips.cpp`).
 
 | Hits | The edit (ms) | After it, before (ms) | After it, now (ms) |
 |---|---|---|---|
@@ -2027,7 +2027,7 @@ The edit and "now" are the run of 2026-11-16.
 A sound tried on a drum pad by Swap (`a sound tried on a drum pad by Swap`, 20 tries): median 0.07 ms before and after
 when it was first measured (a try copies nothing: the sound kept is copied in by its keep, in the background); on
 2026-11-16, median 0.41 ms, slowest 0.53 ms. A sampling of 2,000 tries (2026-11-16) found nearly all of a try in the
-pad's sound read on the message thread as the song's player takes the sound (`loadPadSound()`, `src/model/devices/DrumKit.cpp`,
+pad's sound read on the message thread as the song's player takes the sound (`loadPadSound()`, `src/song/devices/DrumKit.cpp`,
 as before the known-bugs round), most of that in the file system's calls (a file's size and attributes asked, its bytes
 read): the test's sounds are written just before they are tried, which the system's indexer and virus scanner look at
 first. So the change is the disk's, not Phazite's; a pad's sound read on the message thread is in the backlog.
@@ -2136,7 +2136,7 @@ which is the same on any machine (`tests/PerformanceCounts.h`):
   tracks compares, measured 2026-11-15 (`countElementsCompared()`; known bug 126).
 - a step of a drag of notes looks at as many elements as it moves notes, whatever the song and the clip: ten times the
   notes in a clip of ten times as many, under twenty times the elements; ten times the tracks, under twice
-  (`countElementsVisited()`, `src/model/base/internal/Visits.h`; known bug 122: 623, 6,203 and 623 measured 2026-11-15, the model's walks of a
+  (`countElementsVisited()`, `src/song/base/internal/Visits.h`; known bug 122: 623, 6,203 and 623 measured 2026-11-15, the model's walks of a
   track's and a clip's elements counted too (`countVisited()`); 14,988, 1,229,268 and 22,368 before, the walks by ID alone);
   and a step of a drag of 500 notes, or a paste of 500 past the clip's end, looks through its track's clips once, not
   once for each note: on a track of 200 clips under 1,000 elements more than on one of 20 (2,521 and 2,701 for the drag

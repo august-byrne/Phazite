@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/LiveInput.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/transport/internal/LiveTrack.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/transport/internal/LiveTrack.h"
 
 namespace phazite
 {

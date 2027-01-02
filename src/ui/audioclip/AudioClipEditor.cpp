@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AudioClipEditor.h"
-#include "model/mixer/MixerModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
 #include "ui/playlist/ClipComponent.h"
@@ -1308,7 +1308,7 @@ void AudioClipEditor::songChanged (const SongChanges& changes)
 
 void AudioClipEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    // A message with the selection as it was tells only that the lower panel's track moved (model/mixer/MixerModel.h:
+    // A message with the selection as it was tells only that the lower panel's track moved (song/mixer/MixerModel.h:
     // followClipEditor()): what the selection asks of this was done already, and doing it again would undo a clip opened.
     const auto& selection = context.getSongSelection();
     const auto changes = selection.getChangeCount();
@@ -1351,7 +1351,7 @@ TrackID AudioClipEditor::getShownTrack() const
 
 void AudioClipEditor::tellLowerPanel()
 {
-    // The clip it edits, while it is the one the clip editor shows (model/mixer/MixerModel.h: followClipEditor()).
+    // The clip it edits, while it is the one the clip editor shows (song/mixer/MixerModel.h: followClipEditor()).
     if (getShownTrack().isValid() && isVisible())
         followClipEditor (context, clip);
 

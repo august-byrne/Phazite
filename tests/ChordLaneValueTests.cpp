@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's chord lane as a value (model/base/internal/ChordLaneValue.h): the conversion between the value and the CHORDLANE
+// The song's chord lane as a value (song/base/internal/ChordLaneValue.h): the conversion between the value and the CHORDLANE
 // element (the one place that reads and writes CHORD and CHORDKEY by name), round trip through the lane of the golden project
-// and through damaged ones; and the lane's readers (model/chords/internal/Chords.h) on the value, the same as reading the
+// and through damaged ones; and the lane's readers (song/chords/internal/Chords.h) on the value, the same as reading the
 // elements the loader leaves.
 //   phazite_tests.exe --test-case="Chord lane value*"
 #include "GoldenFiles.h"
 #include "TestHelpers.h"
 #include "TestSongTrees.h"
-#include "model/base/NoteValues.h"
-#include "model/base/internal/ChordLaneValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/chords/ChordValues.h"
-#include "model/chords/Progressions.h"
-#include "model/chords/internal/Chords.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
+#include "song/base/NoteValues.h"
+#include "song/base/internal/ChordLaneValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/chords/ChordValues.h"
+#include "song/chords/Progressions.h"
+#include "song/chords/internal/Chords.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
 
 #include <algorithm>
 #include <cmath>

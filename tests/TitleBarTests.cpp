@@ -4,7 +4,7 @@
 // window's frame does where (the window itself, with its frame, is the app's: app/MainWindow.h).
 #include "AppScreen.h"
 #include "GoldenFiles.h"
-#include "model/arrangement/PlaylistModel.h"
+#include "song/arrangement/PlaylistModel.h"
 #include "ui/shell/TitleBar.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/WindowButton.h"

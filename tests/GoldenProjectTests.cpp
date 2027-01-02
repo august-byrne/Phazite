@@ -24,45 +24,6 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/synth/Synth.h"
 #include "engine/nodes/Channel.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/ClipTakes.h"
-#include "model/arrangement/Outlines.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Grid.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Outlines.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/chords/Progressions.h"
-#include "model/chords/internal/Chords.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/devices/internal/Wavetables.h"
-#include "model/midi/MidiLinkModel.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/DeviceType.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TempoModel.h"
-#include "model/transport/TransportModel.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/mixer/Freezing.h"
@@ -70,6 +31,45 @@
 #include "player/transport/RecordingModel.h"
 #include "player/transport/internal/CountIn.h"
 #include "player/transport/internal/Recording.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/ClipTakes.h"
+#include "song/arrangement/Outlines.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Grid.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Outlines.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/chords/Progressions.h"
+#include "song/chords/internal/Chords.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/devices/internal/Wavetables.h"
+#include "song/midi/MidiLinkModel.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/DeviceType.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TempoModel.h"
+#include "song/transport/TransportModel.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Metronome.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 #include "ui/pianoroll/DrumRows.h"
 
 #include <functional>
@@ -758,7 +758,7 @@ struct SchemaName
     bool isValue = false; // a value a property takes (trackIsFolder: "folder"), rather than a property or an element's type
 };
 
-// The names src/model/base/internal/Schema.h declares for a song, read from the header itself, so that a name added there
+// The names src/song/base/internal/Schema.h declares for a song, read from the header itself, so that a name added there
 // is found here without being listed anywhere: each `inline const Element NAME { "saved", ...` (an element's type) and
 // `inline const Property<T> name { "saved", ...` (a property), and each `inline constexpr const char* name = "saved"` (a
 // value). The names of the versions'
@@ -766,7 +766,7 @@ struct SchemaName
 std::vector<SchemaName> readSchemaNames()
 {
     const auto header =
-        phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile ("src/model/base/internal/Schema.h");
+        phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile ("src/song/base/internal/Schema.h");
     REQUIRE_MESSAGE (header.existsAsFile(), (header.getFullPathName() + " isn't there").toStdString());
 
     std::vector<SchemaName> names;

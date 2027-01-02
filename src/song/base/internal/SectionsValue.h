@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The song's sections as a value: each section, by its ID, in the song's order, in Phazite's own types, and the conversion
+// between the value and the SECTIONS element with its SECTION children (Schema.h), the one place that reads and writes those
+// by name. The song holds this value in an area of its values (SongValues.h, SectionsArea.h), which the sections' code
+// (song/arrangement/internal/Sections.h) computes each edit on; the song's file form writes the sections in a SECTIONS while
+// it has any (SongState.h: writeProjectText(), WholeState.h: writeSongInto()).
+//
+// Its own header, beside SongValues.h and the other areas' (one header for each area's values). The song's reader is here,
+// in the model's base, rather than with the sections' code (song/arrangement/internal/Sections.h), because the selection
+// (Selection.h), which the base holds, asks whether a section is there, and the base includes no other area. immer is the
+// model's alone (tools/check-architecture.sh: immer-outside-song).
+#pragma once
+
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/base/TrackColours.h"
+#include "song/base/internal/ElementSink.h"
+#include "song/base/internal/ElementView.h"
+#include "song/base/internal/ValueList.h"
+
+#include <juce_core/juce_core.h>
+
+#include <cstdint>
+#include <optional>
+
+namespace phazite
+{
+class Song;
+
+// A section as the song holds it (Schema.h: SECTION): its ID, where it starts and how long it lasts, in beats; its name, its
+// role ("intro", "verse"...: empty for none) and its tip (empty for none); its energy (0 to 1); and its colour, the palette's key
+// its word names (song/base/TrackColours.h), none where the element has none or a word that is none of the
+// palette's (it shows its role's then: song/arrangement/internal/Sections.h).
+struct SectionValue
+{
+    SectionID id;
+    BeatPosition start;
+    BeatDuration length = BeatDuration::fromBeats (4.0);
+    juce::String name, role, tip;
+    float energy = 0.5f;
+    std::optional<TrackColourKey> colour;
+
+    // Written out, not defaulted: a defaulted one would compare the energy with a floating-point ==, which GCC's -Wfloat-equal
+    // refuses.
+    bool operator== (const SectionValue&) const noexcept;
+};
+
+// The song's sections, in the element's order (the readers sort them by their starts, two at one start in that order).
+// Copies are cheap and share what they hold.
+struct SectionsValue
+{
+    ValueList<SectionValue> sections;
+
+    // A section by its ID: the first with it, or none. A pointer into this value, valid while it lives: keep the value in a
+    // local of its own, never a temporary's.
+    const SectionValue* find (SectionID) const;
+
+    // The same value without a look inside: its sections shared (ValueArea.h). And the same sections, compared.
+    bool isSameAs (const SectionsValue& other) const noexcept { return sections.identity() == other.sections.identity(); }
+    bool operator== (const SectionsValue& other) const { return sections == other.sections; }
+};
+
+// The song's sections: the area's value, cheap to copy. None for a song without.
+SectionsValue getSectionsValue (const Song&);
+
+// Whether the song holds a section with this ID (an invalid one: no), without a value made of its sections: what a path that
+// asks it of each section, as a paint does (Selection.h: isSelected()), asks. A look in the area's value, which copies
+// nothing.
+bool holdsSection (const Song&, SectionID);
+
+// The song's sections read from a SECTIONS as the song holds them (a song made of a file's state, SongState.h: readSongElements();
+// a version's sections and a merge's choice, SectionsArea.h; an invalid tree reads as none): each SECTION child in the
+// element's order (readHeldSection()), kept as the sections' writers keep them (keepSectionsHeld()). A child of another type,
+// and a property Phazite doesn't know, are no part of it.
+template <ElementView View>
+SectionsValue readHeldSections (const View& sectionsElement);
+extern template SectionsValue readHeldSections (const NodeView&);
+extern template SectionsValue readHeldSections (const ElementTree&);
+
+// One section read so from its SECTION element: its ID as readID() reads one, text or a number; its start and its length
+// each by its description (SongText.h: readDescribed(): within its range, and its fallback where it has none or what it has
+// is no finite number, so that a length is more than 0); its energy within 0 to 1, its description's default (0.5) where it
+// has none or no finite number; its name, role and tip as text; its colour by its word (none where it has none, or a word that
+// is none of the palette's). None for an element that is no SECTION, and for one without an ID the song can count on from (0, or at or past
+// schema::maxID), which no section holds.
+template <ElementView View>
+std::optional<SectionValue> readHeldSection (const View& sectionElement);
+extern template std::optional<SectionValue> readHeldSection (const NodeView&);
+extern template std::optional<SectionValue> readHeldSection (const ElementTree&);
+
+// The sections as the song holds them: one of each ID (of two, the first in the value's order stays), none without an ID the song
+// can count on from, and each one's start and length within their descriptions' ranges (SongText.h: keepDescribed(), as
+// readHeldSection() keeps them). The one rule for what enters the song's sections (readHeldSections()) and for the sections'
+// writers (song/arrangement/Sections.cpp), which give each section an ID of its own already. The same value where it keeps them
+// all. Sections may overlap, as the loader leaves them (the sections' code places a new one between the others, but a file, an
+// outline or an import may hold two that overlap).
+SectionsValue keepSectionsHeld (const SectionsValue&);
+
+// Whether the sections are held as keepSectionsHeld() keeps them (it would change nothing): what the song's consistency check
+// asks of its value.
+bool holdsSectionsHeld (const SectionsValue&);
+
+// How many sections were read into values from elements (readHeldSections()) since Phazite started, on any thread: for the
+// test that asking whether each section is selected, as a paint does, reads none (tests/PerformanceGateTests.cpp).
+std::uint64_t countSectionsRead() noexcept;
+
+// A section with a property given a value as the section would read it from an element that held it, or taken away (a void
+// value: as if the element hadn't it): an ID, a start or a length absent reads as 0; a name, a role or a tip as empty; an
+// energy as 0.5, and any kept within 0 to 1; a colour by its word, absent or a word that is none of the palette's as
+// none. What a merge's clash on a section's property chosen sets (song/arrangement/Sections.cpp:
+// chooseSectionClash()). Nothing else is kept within a range here, which the loader does
+// (song/project/internal/SongLoader.h, makeDocumentConsistent()). Whether the property is one of a section's (else nothing changes).
+bool setSectionProperty (SectionValue&, const juce::Identifier& property, const juce::var& value);
+
+// A section as a SECTION element, as the sections' code writes one: its ID, start, length, name and energy always, its role
+// and tip only where it has one, and its colour where it has one, as its word, as the model's own tree (ElementTree.h). And
+// the song's sections, each so, in their order, into any sink (ElementSink.h), in the SECTIONS begun last.
+ElementTree writeSectionElementTree (const SectionValue&);
+template <ElementSink Sink>
+void writeSectionEntries (Sink&, const SectionsValue&);
+extern template void writeSectionEntries (TextSink&, const SectionsValue&);
+extern template void writeSectionEntries (VirtualSink&, const SectionsValue&);
+extern template void writeSectionEntries (ElementListSink&, const SectionsValue&);
+} // namespace phazite

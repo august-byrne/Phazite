@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SoundPack.h"
-#include "model/base/Json.h"
-#include "model/base/SharedFile.h"
-#include "model/base/Utf8.h"
-#include "model/base/WholeFile.h"
-#include "model/engine/AppInfo.h"
 #include "services/CatalogueInstalls.h"
 #include "services/Download.h"
+#include "song/base/Json.h"
+#include "song/base/SharedFile.h"
+#include "song/base/Utf8.h"
+#include "song/base/WholeFile.h"
+#include "song/engine/AppInfo.h"
 
 #include <PhaziteText/services.h>
 

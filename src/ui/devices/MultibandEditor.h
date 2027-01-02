@@ -31,8 +31,8 @@
 
 #include "DeviceEditorBase.h"
 #include "DynamicsCurve.h"
-#include "model/base/IDs.h"
-#include "model/mixer/SidechainChoice.h"
+#include "song/base/IDs.h"
+#include "song/mixer/SidechainChoice.h"
 
 #include <array>
 #include <optional>

@@ -4,7 +4,7 @@
 // scrolling up and down when the window is shorter than they are.
 #pragma once
 
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 #include "ui/input/DropScroll.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

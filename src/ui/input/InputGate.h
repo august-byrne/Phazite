@@ -18,7 +18,7 @@
 // to what asks the gate.
 #pragma once
 
-#include "model/commands/CommandRegistry.h"
+#include "song/commands/CommandRegistry.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

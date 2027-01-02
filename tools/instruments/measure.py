@@ -5,7 +5,7 @@
 A note that is struck or plucked is taken apart into its partials, each at a pitch that stays and at a level that falls in a
 way of its own, and what is left beside them. Kept are each partial's pitch and its level at a few times, close together as
 the note starts and far apart as it rings, with where in its turn it starts, and the level of what is left in bands of
-frequency. That is all a file holds (src/model/devices/MeasuredInstrumentFile.h); the sampler makes the notes of it again
+frequency. That is all a file holds (src/song/devices/MeasuredInstrumentFile.h); the sampler makes the notes of it again
 (src/devices/sampler/MeasuredInstrument.h). A note that is bowed or blown is measured by held.py.
 """
 import argparse, html, io, json, os, re, sys, tarfile, time, urllib.error, urllib.parse, urllib.request, zipfile

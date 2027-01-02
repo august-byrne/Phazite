@@ -16,7 +16,7 @@
 #pragma once
 
 #include "DisplayTicker.h"
-#include "model/base/IDs.h"
+#include "song/base/IDs.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

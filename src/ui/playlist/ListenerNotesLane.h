@@ -96,7 +96,7 @@ public:
     void takeKeys();
 
     // Opens the version of the song that the chosen one's writer heard (services/SharedVersions.h) in the song's place, and
-    // goes to the note's bar there; or, while that one is open, the song as it is now again (model/versions/VersionsModel.h).
+    // goes to the note's bar there; or, while that one is open, the song as it is now again (song/versions/VersionsModel.h).
     // Whether it is open; and why it can't be opened, or left, or nothing where it can. And told where it was asked for, and
     // read, and couldn't be opened after all: why (not where the user cancelled it).
     void toggleHeardVersion();

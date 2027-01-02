@@ -2,7 +2,7 @@
 // What an editor shows of the time line: which part of the song is on screen, and how wide a beat is.
 #pragma once
 
-#include "model/base/Beats.h"
+#include "song/base/Beats.h"
 
 #include <vector>
 

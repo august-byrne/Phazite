@@ -6,8 +6,8 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/Song.h"
-#include "model/base/internal/Schema.h"
+#include "song/base/Song.h"
+#include "song/base/internal/Schema.h"
 
 #include <functional>
 #include <set>
