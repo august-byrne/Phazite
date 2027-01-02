@@ -2808,45 +2808,6 @@ TEST_CASE ("The synth's Drift source wanders at the same pace at 96 kHz as at 48
 
 namespace
 {
-// A preset that comes with Phazite (resources/presets/Synth): each parameter it names, a choice by its name, the others at
-// their defaults.
-std::vector<float> readSynthPreset (const char* path)
-{
-    auto values = getDefaults();
-    const auto file = phazite::test::getFactoryPresetsFolder().getChildFile ("Synth").getChildFile (path);
-    const auto json = juce::JSON::parse (file);
-    const auto* set = json["device"]["parameters"].getDynamicObject();
-    REQUIRE (set != nullptr);
-
-    for (const auto& property : set->getProperties())
-    {
-        const auto id = property.name.toString().toStdString();
-
-        for (size_t index = 0; index < Synth::info.parameters.size(); ++index)
-        {
-            const auto& parameter = Synth::info.parameters[index];
-
-            if (parameter.id != id)
-                continue;
-
-            if (property.value.isString())
-            {
-                const auto name = property.value.toString().toStdString();
-
-                for (size_t choice = 0; choice < parameter.choices.size(); ++choice)
-                    if (parameter.choices[choice] == name)
-                        values[index] = (float) choice;
-            }
-            else
-            {
-                values[index] = (float) (double) property.value;
-            }
-        }
-    }
-
-    return values;
-}
-
 // The samples' bits, both sides, as one number (FNV-1a).
 std::uint64_t hashOf (const Played& played)
 {
@@ -3030,13 +2991,13 @@ double measureZipper (Moved moved, Synth::Quality quality = Synth::Quality::once
 
 TEST_CASE ("A synth note with nothing moving plays bit for bit what it played before its modulation glided")
 {
-    // Two presets, the defaults, a sine alone, a warped patch and two other filters, each held still, played as a chord held for
-    // half a second and let go: the same samples as the synth played before what its modulation moves, its filter and its sub's
-    // pitch went in straight lines across each control step, as hashes of them taken then. A line from a value to itself
-    // adds nothing, bit for bit. The sine's hash was taken before the oscillators' lines; the others' (their filters held
-    // still: in the defaults, Hypersaw Lead and Chord Stab, Envelope 2 opens the cutoff) before the filter's and the sub's,
-    // from code that played anything still as the code before the oscillators' lines did. Taken with MSVC: another
-    // compiler's maths library rounds its sines and powers its own way, so the hashes are this one's.
+    // The defaults, a sine alone, sixteen saws, a stab, a warped patch and two other filters, each held still, played as a
+    // chord held for half a second and let go: the same samples as the synth played before what its modulation moves, its
+    // filter and its sub's pitch went in straight lines across each control step, as hashes of them taken then. A line from a
+    // value to itself adds nothing, bit for bit. The sine's hash was taken before the oscillators' lines; the others' (their
+    // filters held still: in the defaults Envelope 2 opens the cutoff) before the filter's and the sub's, from code that
+    // played anything still as the code before the oscillators' lines did. Taken with MSVC: another compiler's maths library
+    // rounds its sines and powers its own way, so the hashes are this one's.
     auto warped = getDefaults();
     warped[Synth::osc1Warp] = (float) Synth::Warp::sync;
     warped[Synth::osc1WarpAmount] = 0.4f;
@@ -3047,6 +3008,48 @@ TEST_CASE ("A synth note with nothing moving plays bit for bit what it played be
     warped[Synth::subLevel] = 0.4f;
     warped[Synth::noiseLevel] = 0.1f;
 
+    // Eight saws on each note and eight an octave up; and a saw, a wave between a sine and a triangle and a square sub that
+    // fade within half a second, with the velocity on the cutoff. Both are the test's own: no preset is held to what it once
+    // played.
+    auto saws = getDefaults();
+    saws[Synth::osc1Level] = 0.6f;
+    saws[Synth::osc2On] = 1.0f;
+    saws[Synth::osc2Pitch] = 12.0f;
+    saws[Synth::osc2Level] = 0.3f;
+    saws[Synth::unisonVoices] = 7.0f; // eight
+    saws[Synth::unisonDetune] = 35.0f;
+    saws[Synth::unisonSpread] = 1.0f;
+    saws[Synth::unisonPosition] = 0.12f;
+    saws[Synth::cutoff] = 7500.0f;
+    saws[Synth::resonance] = 0.168324634f;
+    saws[Synth::filterSlope] = 0.0f; // 12 dB
+    saws[Synth::env1Attack] = 5.0f;
+    saws[Synth::env1Decay] = 500.0f;
+    saws[Synth::env1Sustain] = 0.85f;
+    saws[Synth::env1Release] = 400.0f;
+    saws[Synth::level] = -7.5f;
+
+    auto stab = getDefaults();
+    stab[Synth::osc1Level] = 0.824602067f;
+    stab[Synth::osc2On] = 1.0f;
+    stab[Synth::osc2Position] = 0.208333328f;
+    stab[Synth::osc2Level] = 0.640552402f;
+    stab[Synth::subLevel] = 0.3f;
+    stab[Synth::subShape] = 3.0f;     // a square
+    stab[Synth::unisonVoices] = 1.0f; // two
+    stab[Synth::unisonDetune] = 8.0f;
+    stab[Synth::cutoff] = 195.873871f;
+    stab[Synth::resonance] = 0.25f;
+    stab[Synth::env1Attack] = 1.0f;
+    stab[Synth::env1Decay] = 450.0f;
+    stab[Synth::env1Sustain] = 0.0f;
+    stab[Synth::env1Release] = 250.0f;
+    stab[Synth::mod2Source] = (float) Synth::ModSource::velocity;
+    stab[Synth::mod2Target] = (float) Synth::ModTarget::cutoff;
+    stab[Synth::mod2Amount] = 0.15f;
+    stab[Synth::velocity] = 0.5f;
+    stab[Synth::level] = -14.5f;
+
     struct Patch
     {
         const char* name;
@@ -3054,8 +3057,8 @@ TEST_CASE ("A synth note with nothing moving plays bit for bit what it played be
         std::uint64_t hash; // of what it played before
     };
 
-    // Their filters held still: the first slot, Envelope 2 on the cutoff in each, off (Chord Stab's Velocity slot on the
-    // cutoff stays: a note's velocity doesn't move). And two other types of filter, held still.
+    // Their filters held still: the first slot, Envelope 2 on the cutoff in each, off (the stab's Velocity slot on the cutoff
+    // stays: a note's velocity doesn't move). And two other types of filter, held still.
     const auto still = [] (std::vector<float> values)
     {
         values[Synth::mod1Source] = (float) Synth::ModSource::none;
@@ -3088,8 +3091,8 @@ TEST_CASE ("A synth note with nothing moving plays bit for bit what it played be
     const Patch patches[] = {
         { "defaults", still (getDefaults()), 16800395846176970661ull },
         { "sine", sine, 9052229557940170989ull },
-        { "Hypersaw Lead", still (readSynthPreset ("Lead/Hypersaw Lead.phazitepreset")), 10207463208611763461ull },
-        { "Chord Stab", still (readSynthPreset ("Pluck/Chord Stab.phazitepreset")), 856507992685815535ull },
+        { "sixteen saws", still (saws), 10207463208611763461ull },
+        { "stab", still (stab), 856507992685815535ull },
         { "warped", still (warped), 6477364409459061684ull },
         { "high-pass", highPass, 16963838326320298349ull },
         { "band-pass", bandPass, 2936370508618044397ull },

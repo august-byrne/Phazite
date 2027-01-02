@@ -411,7 +411,7 @@ What a synth is asked for, whatever the genre; what single genres are made with 
 
 | Preset | Where it is played | What it is |
 |---|---|---|
-| Chord Stab | house, synth-pop | a saw and a pulse over a square sub that close within a third of a second |
+| Chord Stab | house, synth-pop | five saws on every note and five thin pulses an octave up, over a square sub, closing within a third of a second |
 | Comb Pluck | ambient, trance | a burst of noise through a comb filter tuned to the note: a string, plucked |
 | Future Chord | future bass | eight voices on every note that swell with each quarter note |
 | Future Pluck | future house, festival house | the harmonics fall away from the top down, with the filter left open |
@@ -650,7 +650,7 @@ A preset's level is set so that switching presets doesn't jump in loudness, and 
 - **The example songs keep their mix:** where a preset they use was re-leveled, the song's track is turned the other way.
 - **At 48 kHz:** presets are leveled, and their tests play them, at 48 kHz. What plays differently at other rates is kept as it is there, and moves at the others: the synths' noise (`src/devices/dsp/Noise.h`) is the random numbers themselves at 48 kHz, as it was when Noise Riser, Noise Downlifter and the other presets with noise were leveled, and is as loud for each hertz at every other rate (0.37 dB down at 44.1 kHz, where the same noise spreads over a narrower band).
 
-`tests/FactoryPresetTests.cpp` checks the peaks, and that each preset's loudness is within 12 LU of its instrument's median (13 for Chord Stab: [What is left](#what-is-left)).
+`tests/FactoryPresetTests.cpp` checks the peaks, and that each preset's loudness is within 12 LU of its instrument's median.
 
 ## Checking them
 
@@ -670,5 +670,4 @@ build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe -
 - **An arpeggiator,** for the arps and sequences other libraries have.
 - **More ways of playing the strings:** plucked (pizzicato), short (spiccato) and trembling (tremolo). Plucked by a whole section, they don't come out as one string's partials do: heard as nothing it knew, at 0.84 of the recording (2026-12-25).
 - **A drum synth** with knobs for each voice (an 808's Decay and Tone, a 909's Tune and Attack), planned after v1 ([design section 15](design.md#15-sound-generator)): the kits here are each voice at one setting.
-- **Two presets a test holds:** `tests/SynthTests.cpp` checks Hypersaw Lead's and Chord Stab's renders bit for bit, so neither's sound changed, though Chord Stab sits 4.4 LU under the plucks' quietest aim (-29.4 LUFS, its chord at -5.1 dBFS): raising it takes that test's hash with it.
 - **Listening:** every number above was measured, not heard; the owner's ears are the last check.

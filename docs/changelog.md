@@ -38,6 +38,13 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
 - **Its fuzzer allows for an assertion of JUCE's JSON reader** in the case that damages a recording's journal too. Debug
   builds raise it for a value without a name, and it harms nothing.
 
+## Tests that failed by chance, 2027-01-02
+
+- **Known bug 290, a folder's read a test holds:** three of the browser's tests could begin to hold the reads of a folder
+  while one that a click had started was still under way. The next listing joined that read, which nothing held, and the
+  row the test waits for, "Reading this folder...", never showed. Every browser test that holds a folder's reads now
+  waits for those under way first (`tests/HeldReads.h`).
+
 ## The song's folder, 2027-01-01
 
 - **The song's layer is `src/song/`,** no longer `src/model/`, with its library, `phazite_song`, its texts
@@ -152,6 +159,7 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   harder key.
 - **The Sampler's older presets, gone through** (2027-01-02): Reverse Crash is a real cymbal now, 2 s long. Ride Chops and
   Rising Toms are gone: one was silent on most keys, and the other was a single tom.
+- **Chord Stab, made anew** (2027-01-02): bright at the hit, and as loud as the other plucks. It was dull, and 7 dB quieter.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 
