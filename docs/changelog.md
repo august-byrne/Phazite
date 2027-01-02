@@ -47,6 +47,8 @@ Worked on away from the owner's PC, and asked for by the owner.
   ended late (312); two of a recording that a crash cuts off found in what the crash left the autosave that a slow
   machine has the time to write; and two of plug-ins in their helpers left out that a helper may be done late, and that
   the version made of a project as it opens asks the plug-ins for their settings too.
+- **The nightly clang-tidy runs in two jobs,** with half of the files each: one alone came to its limit of two and a half
+  hours on 2027-01-02.
 
 ## Features with AI, from 2027-01-01
 

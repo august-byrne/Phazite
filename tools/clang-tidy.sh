@@ -15,8 +15,8 @@
 # processors, is the nightly workflow's, and CI's two clang-tidy jobs run --since main (.github/workflows). CLANG_TIDY
 # names the clang-tidy to run (default: clang-tidy on the PATH); JOBS how many at once (default: the processors);
 # PART=<i>/<n> takes every nth of the files picked, beginning with the ith, so that n runs with PART=1/n to n/n cover
-# them between them (CI's two jobs). On Windows, an MSVC build's database works with the clang-tidy of VS Code's C++
-# extension (CLANG_TIDY=~/.vscode/extensions/ms-vscode.cpptools-*/LLVM/bin/clang-tidy.exe).
+# them between them (CI's two jobs, and the nightly's). On Windows, an MSVC build's database works with the clang-tidy
+# of VS Code's C++ extension (CLANG_TIDY=~/.vscode/extensions/ms-vscode.cpptools-*/LLVM/bin/clang-tidy.exe).
 set -u
 
 build=${1:-}
