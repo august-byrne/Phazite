@@ -180,7 +180,7 @@ beat.
 
 ## Phazite Sounds
 
-Phazite Sounds are 85 free drums, loops, effects and foley sounds to start with. You can use them in anything you
+Phazite Sounds are 122 free drums, loops, effects and foley sounds to start with. You can use them in anything you
 release. They are a separate download, only when you ask: from the download's row under
 Sounds in the browser, the Welcome window, or **Help > Phazite Sounds**. Once installed, Sounds lists their folders. On a computer without a connection, download the zip from
 the [phazite-sounds releases](https://github.com/august-byrne/phazite-sounds/releases) elsewhere and use **Install

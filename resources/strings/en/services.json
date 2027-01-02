@@ -1,7 +1,7 @@
 {
   "soundPacks_note": "The sound packs Phazite offers to download (src/services/SoundPack.cpp): what each is, as the window that offers them says it, and why a download, an install or a removal failed.",
   "soundPacks": {
-    "phaziteSoundsAbout": "85 free sounds to start with: acoustic and electronic drums, 808s, loops from 90 to 174 BPM, risers, impacts and foley. They are public domain (CC0), so you can use them in any song without credit.",
+    "phaziteSoundsAbout": "122 free sounds to start with: acoustic and electronic drums, 808s, loops from 78 to 174 BPM, risers, impacts and foley. They are public domain (CC0), so you can use them in any song without credit.",
     "grandPianoAbout": "A concert grand piano for the Sampler, which the Grand Piano preset plays: 226 recordings across the keys at four strengths, with the strings' resonance while the sustain pedal is down. Public domain, so you can use it in any song.",
     "answered_note": "A server answered with an error: {{domain}} is its name (github.com), {{status}} the number it answered (404), {{pack}} the pack's name.",
     "answered": "{{domain}} answered {{status}} instead of sending {{pack}}. Try again later, or download it in a browser.",
@@ -123,7 +123,7 @@
     "stoppedRemoving": "Phazite stopped before it removed {{plugin}}.",
     "removedKept": "{{plugin}} is removed, but its files couldn't go to the recycle bin: they are in {{folder}}."
   },
-  "packFiles_note": "A sound pack's zip chosen by hand that isn't the release Phazite installs: {{file}} is the chosen file's name, {{pack}} the pack's, {{zip}} the release's zip's name (Phazite-Sounds-1.zip).",
+  "packFiles_note": "A sound pack's zip chosen by hand that isn't the release Phazite installs: {{file}} is the chosen file's name, {{pack}} the pack's, {{zip}} the release's zip's name (Phazite-Sounds-2.zip).",
   "packFiles": {
     "notThePack": "{{file}} isn't {{pack}}. Download {{zip}} from its page, and install that file."
   },

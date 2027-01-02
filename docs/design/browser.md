@@ -411,7 +411,7 @@ what is heard is what stays. Auto Save and the history's automatic saves wait wh
 
 ## Phazite Sounds
 
-Phazite Sounds are 85 free sounds for a new user to start with: acoustic and electronic drums, 808s, loops from 90
+Phazite Sounds are 122 free sounds for a new user to start with: acoustic and electronic drums, 808s, loops from 78
 to 174 BPM, risers, impacts and other effects, and foley.
 
 - **An optional download, not part of Phazite.** They live in their own public repository,

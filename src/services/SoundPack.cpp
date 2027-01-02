@@ -420,18 +420,18 @@ bool SoundPack::writeRecord (const juce::File& packFolder, const Record& record)
 
 SoundPack::Release SoundPack::getPinnedRelease()
 {
-    // Phazite-Sounds-1.zip, which phazite_soundkit --zip makes from the phazite-sounds repository at its tag v1.
+    // Phazite-Sounds-2.zip, which phazite_soundkit --zip makes from the phazite-sounds repository at its tag v2.
     return { .name = phazitePackNames[0],
-             .version = "1",
-             .zip = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/download/v1/Phazite-Sounds-1.zip"),
-             .page = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/tag/v1"),
-             .size = 9801851,
-             .sha256 = "f0a13ffc5b98b07e45a22b34ccfb7270922903813cec77f9620e1c29401217a3",
+             .version = "2",
+             .zip = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/download/v2/Phazite-Sounds-2.zip"),
+             .page = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/tag/v2"),
+             .size = 32256080,
+             .sha256 = "53e553fcccfb1cd8e3a6e0c92e046c8b9870857c1812bbce79351b8f8ce7775f",
              .about = words::soundPacks::phaziteSoundsAbout,
              .id = "phazite-sounds",
              .maker = appName,
              .licence = "CC0-1.0",
-             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE"),
+             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt"),
              .topFolder = "Phazite Sounds",               // not user text: the folder in its zip
              .licenceFile = "Phazite Sounds/LICENSE.txt", // not user text: a path in its zip
              .programs = {},
@@ -453,7 +453,7 @@ SoundPack::Release SoundPack::getGrandPianoRelease()
              .id = "phazite-grand-piano",
              .maker = appName,
              .licence = "CC0-1.0",
-             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE"),
+             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt"),
              .topFolder = "Phazite Grand Piano", // not user text: the folder in its zip
              .licenceFile = {},
              .programs = { "Phazite Grand Piano/Grand Piano.sfz" },  // not user text: a path in its zip
