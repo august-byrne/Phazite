@@ -371,19 +371,20 @@ jobs:
 
   # clang-tidy, with the checks .clang-tidy lists, over every file of Phazite's own: what CI's jobs leave out, which
   # runs it over the files a push changed (ci.yml). A file that only includes a header that changed is checked here, a
-  # night later. In two jobs, each over every second file (PART), as CI's: one alone came to its limit as Phazite grew
-  # (2027-01-02). Of the linux-clang preset only the headers the build makes are built first, as CI's clang-tidy jobs do:
+  # night later. Of the linux-clang preset only the headers the build makes are built first, as CI's clang-tidy jobs do:
   # built whole, which CI's Clang job does already, it took most of an hour where the compiler cache had little of it, and
   # clang-tidy then ran past this job's limit (three runs of December 2026).
   clang-tidy:
     name: clang-tidy (every file, ${{ matrix.part }})
     if: ${{ !github.event.inputs.only || github.event.inputs.only == 'clang-tidy' }}
+    runs-on: ubuntu-24.04
+    # Two jobs, each with every second file: all of them in one took 78 to 140 minutes, by the runner, and more than its
+    # limit of 150 on 2027-01-02.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        part: ["1/2", "2/2"]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150 # over every file in one job: 80 to more than 150 minutes, by the runner
+        part: [1/2, 2/2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

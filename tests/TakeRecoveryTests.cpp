@@ -2316,12 +2316,18 @@ struct AppSession
         open (file);
     }
 
-    // Half a second recorded on the first track, from a beat on; the track's name.
+    // Half a second recorded on the first track, from a beat on; the track's name. A song with a file of its own is saved
+    // just before: what is unsaved as a recording begins is autosaved at the timer's next tick, a quarter of a second away at
+    // most, and whether that comes before or after the crash that a test makes then would be chance.
     juce::String record (EnginePlayback& playback, double beat = 0.0)
     {
         const auto track = phazite::getAllPlaylistTracks (getContext()).front();
         phazite::setTrackInput (getContext(), track, "1");
         phazite::setArmed (getContext(), track, true);
+
+        if (! session.isUntitled())
+            REQUIRE (getProject().save().wasOk());
+
         phazite::movePlayhead (getContext(), at (beat));
         playback.play (0.01);
         phazite::startRecording (getProject().getSong());
@@ -2355,15 +2361,7 @@ struct AppSession
     // Its folder, where a crash would leave it, copied into another.
     juce::File crash (const juce::File& to) { return ::crash (getContext(), getProject(), to); }
 
-    // The same without the autosave that a recording's beginning writes, which only a slow machine has the time for before the copy is
-    // made: opened in place of the project's file, it is an unsaved change itself, whatever comes of the take.
-    juce::File crashBeforeAutosave (const juce::File& to)
-    {
-        const auto crashed = crash (to);
-        REQUIRE (phazite::Project::getAutosaveFile (crashed).deleteFile());
-        return crashed;
-    }
-
+    const phazite::test::HeldClock clock; // so that nothing is autosaved for having waited, however slow the machine is
     phazite::Settings settings;
     phazite::RecentProjects recent { settings };
     phazite::ProjectSession session;
@@ -2390,7 +2388,7 @@ TEST_CASE ("The app puts back what a crash cut off as it opens a project, says s
         AppSession app (temp.folder.getChildFile ("Before"));
         app.openNew (temp.folder.getChildFile ("Before"), "Song");
         track = app.record (playback);
-        crashed = app.crashBeforeAutosave (temp.folder.getChildFile ("Song"));
+        crashed = app.crash (temp.folder.getChildFile ("Song"));
         CHECK (app.notices.isEmpty());
     }
 
@@ -2831,7 +2829,7 @@ TEST_CASE ("A take that has to wait comes along into the copy that Save As makes
         AppSession app (temp.folder.getChildFile ("Before"));
         app.openNew (temp.folder.getChildFile ("Before"), "Song");
         track = app.record (playback);
-        crashed = app.crashBeforeAutosave (temp.folder.getChildFile ("Song"));
+        crashed = app.crash (temp.folder.getChildFile ("Song"));
     }
 
     AppSession app (temp.folder.getChildFile ("After"));
