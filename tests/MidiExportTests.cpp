@@ -40,7 +40,6 @@
 #include "ui/shell/ExportPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <algorithm>
 #include <atomic>
 #include <functional>
 #include <initializer_list>
@@ -287,16 +286,20 @@ TEST_CASE ("A MIDI file that can't be written, or whose export is canceled, leav
     SUBCASE ("Cancel, as the new file is whole beside it and waits to take its place")
     {
         const auto expected = makeFile (s.get(), "Song", 0.0, 48.0);
-        const auto isWritten = [&]
-        {
-            const auto files = s.folder.folder.findChildFiles (juce::File::findFiles, false);
-            return std::any_of (files.begin(), files.end(),
-                                [&expected] (const juce::File& each)
-                                {
-                                    juce::MemoryBlock bytes;
-                                    return each.loadFileAsData (bytes) && bytes == expected;
-                                });
-        };
+        juce::File beside; // there once it is whole (writeWholeFile()), and until the export ends
+        std::atomic<bool> isNamed { false };
+        const phazite::WholeFileHook naming (
+            [&] (const juce::File& written)
+            {
+                if (! isNoMidiFile (written))
+                {
+                    beside = written;
+                    isNamed = true;
+                }
+
+                return true;
+            });
+        const auto isWritten = [&] { return isNamed && beside.existsAsFile(); };
 
         auto told = false;
         auto exporting = phazite::startExport (s.get(), file, midi(), [&told] (const ExportReport&) { told = true; });
@@ -307,6 +310,8 @@ TEST_CASE ("A MIDI file that can't be written, or whose export is canceled, leav
             juce::Thread::sleep (1);
 
         REQUIRE (isWritten());
+        CHECK (beside != file);
+        CHECK (readBytes (beside) == expected);
         exporting = nullptr;
         phazite::test::dispatchPendingMessages();
         CHECK_FALSE (told);
@@ -940,4 +945,5 @@ TEST_CASE ("A MIDI clip's right-click menu offers to export it as a MIDI file")
     }
 
     juce::PopupMenu::dismissAllActiveMenus();
+    phazite::test::dispatchPendingMessages(); // the menu's window goes, which JUCE asserts on Windows if the program ends first
 }
