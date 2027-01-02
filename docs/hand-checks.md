@@ -172,6 +172,13 @@ piano or a guitar.
 | SG3 | Drag a sound onto one of the drum sampler's pads, and onto a track | It lands where you dropped it | | |
 | SG4 | **Star** a sound and look in the browser's **Favorites**; close Phazite and start it again | It is there both times, and plays | | |
 
+## With Check Mix
+
+| # | Do | Right when | From | Checked on |
+|---|---|---|---|---|
+| MX1 | **File > Check Mix** on a song of your own that you call finished | You agree with what it lists, or can hear why it says so; nothing you can hear wrong is missing | | |
+| MX2 | **Show Me** on each problem, and play from there | The tracks and the bars it names are selected, and the problem is where it says | | |
+
 ## With an AI (AI Control and the AI Assistant)
 
 An AI's changes go on a branch of their own ([AI Control](guide/ai-control.md), [AI Assistant](guide/ai-assistant.md)).

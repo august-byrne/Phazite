@@ -42,6 +42,7 @@
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
+#include "ui/mixer/MixCheckView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/Playlist.h"
@@ -1189,6 +1190,7 @@ TEST_CASE ("Every control in the window has a name and a role for screen readers
         walk (screen.showView<phazite::ui::ProjectView> ("view.project"), "project");
         walk (screen.showView<phazite::ui::VersionsView> ("view.versions"), "source control");
         walk (screen.showView<phazite::ui::AssistantView> ("view.assistant"), "the AI Assistant");
+        walk (screen.showView<phazite::ui::MixCheckView> ("view.mixCheck"), "mix check");
 
         for (const auto device : devices)
             walk (screen.showInDevicesView (device), "Devices view, " + phazite::getDeviceName (*phazite::findSong (context), device));

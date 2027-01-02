@@ -19,8 +19,9 @@ namespace phazite::engine
 class LoudnessMeter
 {
 public:
-    // Before it measures, off the audio thread (it allocates).
-    void prepare (double sampleRate, int maximumBlockSize);
+    // Before it measures, off the audio thread (it allocates). The true peak, which takes longer to find than the loudness, can
+    // be left out, and then reads none.
+    void prepare (double sampleRate, int maximumBlockSize, bool withTruePeak = true);
 
     // Audio thread: measures a block of two channels (or one).
     void process (const float* const* channels, int numChannels, int numSamples) noexcept;
@@ -60,7 +61,7 @@ private:
     int blockLength = 4800; // 100 ms
     std::array<std::array<Biquad, 2>, 2> filters;
     std::array<devices::TruePeak, 2> truePeaks;
-    bool prepared = false;
+    bool prepared = false, findsTruePeak = true;
 
     // The audio thread's: the K-weighted power of the 100 ms block being measured, and of the last thirty; the gating
     // blocks' histogram (each bin's count and power); the held peak.

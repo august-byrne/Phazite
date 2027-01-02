@@ -154,13 +154,14 @@ program on the computer, and any page in its browser, can reach a port on 127.0.
 
 The same for the AI Assistant's model and for an app through AI Control.
 
-**Two tool sets.** Local models choose worse from long lists of tools, so the small set has 37 and the full one 55. The
+**Two tool sets.** Local models choose worse from long lists of tools, so the small set has 37 and the full one 57. The
 small set reads the song (its tracks, devices, parameters, presets, clips, notes, a drum sampler's pads, sections,
 chords and what the user has selected), makes the everyday changes (tracks, devices, presets, clips, notes, sections,
 the tempo and the key), plays and stops, makes drum sounds ([sound-generator.md](sound-generator.md)), and undoes the
 AI's own steps. The full set adds what a larger model can plan with: solo, moving, copying and grouping tracks,
-containers, splitting, trimming and renaming clips, how an audio clip plays, sections moved, copied and laid out, and the
-loop. AI Control's setting chooses; changing it ends every session, so clients list the tools again.
+containers, splitting, trimming and renaming clips, how an audio clip plays, sections moved, copied and laid out, the
+loop, and the two that check the mix (below). AI Control's setting chooses; changing it ends every session, so clients
+list the tools again.
 
 **By ID, never by selection.** Every tool names what it acts on, as whole numbers, and none reads or moves the user's
 selection but the one that reports it. The commands people run act on what is selected; an AI using those would have to
@@ -170,6 +171,14 @@ select first, two calls for one, and would take the selection from under the use
 pans from -1 to 1. Each tool's parameters are a JSON Schema with their ranges, and a call outside them is refused with
 the argument's path (`notes[3].pitch`) and why, which a model can act on. A command's refusal is the tool's error, never
 the protocol's.
+
+**Checking the mix.** `mix_start_check` starts [Check Mix](mixer.md#check-mix) and answers at once, and `mix_get_check`
+reads its progress and then its results: each problem's kind, its words, tracks by ID, bars, why it might matter and
+whether the user dismissed it. Two tools rather than one, as the check of a long song takes longer than a call waits for
+its answer. Neither changes the song, so neither needs a branch, and both are in the full set alone. An app is told that
+`mix_get_check` only reads, but not that `mix_start_check` does, as a check shows its progress over the window and holds
+it. A check is refused after the user's **Stop**, while the song plays, as it would stop it under the user, while it
+records or renders, and while the user is in the middle of an edit.
 
 **One undo step each.** Every change the AI makes is one undo step named for its command, which Undo takes back as it
 takes back the user's; muting and solo are none, as they never are in Phazite. The AI takes back its own latest steps

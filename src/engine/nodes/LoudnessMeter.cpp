@@ -19,9 +19,10 @@ namespace
     }
 } // namespace
 
-void LoudnessMeter::prepare (double rate, int)
+void LoudnessMeter::prepare (double rate, int, bool withTruePeak)
 {
     sampleRate = rate;
+    findsTruePeak = withTruePeak;
     blockLength = std::max (1, (int) std::lround (rate * 0.1));
 
     // The K-weighting at this rate, as BS.1770's analogue filters through the bilinear transform: a shelf of about +4 dB
@@ -91,6 +92,9 @@ void LoudnessMeter::process (const float* const* channels, int numChannels, int 
         if (++blockDone == blockLength)
             finishBlock();
     }
+
+    if (! findsTruePeak)
+        return;
 
     // Its true peak: the points between the samples, as BS.1770 finds them, and the samples themselves (the points lie an
     // eighth of a sample or more from them).

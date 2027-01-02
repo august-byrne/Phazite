@@ -21,6 +21,8 @@ sidebar:
 
 Phazite remembers your choices for the next export, but the window always starts with the whole song, and never with **MIDI** or **Share link**.
 
+**File > Check Mix** finds the likely problems of the mix before you export it ([Checking the mix](mixer.md#checking-the-mix)).
+
 The export runs from the song's start to the end of its last bar. Echoes and reverb tails then ring out for up to 10 seconds. Muted tracks stay silent.
 
 The file goes into the project's `Renders` folder. If the project isn't saved yet, it goes into `Documents\Phazite\Exports`. **Change...** chooses another place. Phazite asks before it replaces a file.

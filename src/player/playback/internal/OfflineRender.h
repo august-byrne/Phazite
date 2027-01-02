@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song, or a part of it, played offline by Phazite's engine on a thread of its own: an export's
-// (player/project/Export.h), a freeze's, a bounce's or a consolidation's (player/mixer/Freezing.h). Each job plays from the
+// (player/project/Export.h), a freeze's, a bounce's or a consolidation's (player/mixer/Freezing.h), or a mix check's, which
+// hears the song and its tracks and writes no file (Job::hear; player/mixer/MixCheckModel.h). Each job plays from the
 // song's start (or a time in it) to an end, and on until its tails are over (under -70 dB for as long as the longest tail
 // its devices report, a block at least: a delay is silent between its echoes; so many seconds at most, the silence at the
 // end left out), into a WAV file of 32-bit floats, measured as it goes (EBU R128). What each plays is compiled on the
@@ -36,9 +37,12 @@
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/base/Progress.h"
 
+#include <juce_audio_basics/juce_audio_basics.h>
+
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -67,12 +71,18 @@ public:
 
     struct Job
     {
-        juce::File file {};                        // where its floats go
+        juce::File file {};                        // where its floats go; none where only hear takes them
         double endSeconds = 0.0;                   // the song's time it plays to, before its tails
         double tailSeconds = 0.0;                  // and on, for as long as its tails sound, at most
         std::optional<SongPlayer::RenderOf> of {}; // the song through the master, or what one of its channels plays
         double startSeconds = 0.0;                 // the song's time it plays from
         std::optional<Part> part {};               // in the place of the song from startSeconds to endSeconds
+        std::function<void (const juce::AudioBuffer<float>&, int numSamples)> hear {}; // on the render thread: each part as it plays
+
+        // And what hears channels of the song by themselves as the job plays, by their IDs (a track's, a bus's): its two sides as
+        // they leave its fader, from the job's start on and in order, at their place in the song (what a device's latency makes
+        // late comes in time). Each on the thread that plays its channel, several channels at once.
+        std::map<std::int64_t, std::function<void (const float* const* channels, int numSamples)>> hearChannels {};
     };
 
     // On the render thread: what comes of a job's file once it is written, with what was measured of it (an export writes
@@ -132,6 +142,8 @@ private:
         juce::Array<juce::File> made {};         // those of them this thread made, to be told on the message thread
         std::unique_ptr<SongPlayer> player {};   // what its plan points at, kept to be let go of on the message thread
         std::unique_ptr<engine::Plan> plan {};
+        // What its plan's strips tell (Job::hearChannels).
+        std::vector<std::unique_ptr<engine::StripListener>> listeners {};
         std::vector<SandboxedProcessor*> plugins {};     // the plug-ins its plan plays, which its player keeps
         std::vector<const SandboxedProcessor*> heard {}; // those of them switched on as it was compiled
         double pluginTailSeconds = 0.0;                  // the longest tail its plug-ins report, asked as it was compiled

@@ -1907,7 +1907,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             menu.addSeparator();
             add (menu, { "project.save", "project.saveAs", "project.autoSave", "version.save" });
             menu.addSeparator();
-            add (menu, { "project.export", "version.exportDawProject" });
+            add (menu, { "mix.check", "project.export", "version.exportDawProject" });
 
             // The songs shared by links, and what listeners wrote about the one that is open.
             if (services.sharing.hasServer())
@@ -1996,7 +1996,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             // The panels, each shown or hidden, and the two views used most; the rest in a submenu each, every command as
             // it was (and in the command palette, on its keys and in the right-click menus).
             add (menu, { "view.toggleLeftPanel", "view.toggleSong", "view.toggleEditor", "view.toggleInspector" });
-            add (menu, { "view.browser", "view.project", "view.versions", "view.assistant" });
+            add (menu, { "view.browser", "view.project", "view.versions", "view.assistant", "view.mixCheck" });
 
             // How the panels sit: one filling the window until the others are restored, one in a window of its own, or
             // a layout of them all.

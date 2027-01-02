@@ -140,6 +140,8 @@ namespace
                 return "library.svg";
             case Icon::project:
                 return "clipboard-list.svg";
+            case Icon::mixCheck:
+                return "list-checks.svg";
             case Icon::reload:
                 return "rotate-cw.svg";
             case Icon::history:

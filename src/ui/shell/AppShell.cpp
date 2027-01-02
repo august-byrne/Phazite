@@ -76,6 +76,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
       versionsView (bridge, context, s),
       assistantChat (chatSetup, bridge.getRegistry(), context),
       assistantView (bridge, assistantChat, chatSetup, context),
+      mixCheckView (bridge, context, s),
       playlist (bridge, context, maker),
       inspector (bridge, context),
       pianoRoll (bridge, context),
@@ -107,6 +108,14 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
                 });
     };
     browser.onUsed = [this] (const LibraryItem&) { guide.markDone (Guide::Step::addSound); };
+
+    // A check of the mix, whoever started it (the File menu, a key, an AI), shows where its results will be.
+    mixCheckView.onCheckStarted = [this] { layout.revealLeftView (LeftView::mixCheck); };
+    mixCheckView.onShown = [this]
+    {
+        layout.revealView (View::playlist);
+        playlist.centreOnPlayhead(); // which Show Me put at the problem's start
+    };
 
     // A preset whose sound pack isn't here, picked any way, offers the pack in a card (ui/input/PresetPick.h).
     setPackOffer ([this] (const juce::String& pack, const juce::String& forName, std::function<void()> whenInstalled)
@@ -1124,6 +1133,7 @@ void AppShell::refreshShortcutTexts()
     projectView.refreshTooltips();
     versionsView.refreshTooltips();
     assistantView.refreshTooltips();
+    mixCheckView.refreshTooltips();
 
     for (auto* area : layout.getAreas())
         area->refreshTooltips (commands);

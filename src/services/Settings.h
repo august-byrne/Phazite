@@ -163,7 +163,11 @@ public:
                                                            -1.0,
                                                            SaveTiming::now,
                                                            { minTruePeakCeiling, maxTruePeakCeiling } };
-    static constexpr BoolSetting exportStems { "phaziteExportStems", false, SaveTiming::now };              // the song, or its stems
+    static constexpr BoolSetting exportStems { "phaziteExportStems", false, SaveTiming::now }; // the song, or its stems
+    // The loudness Check Mix holds a mix against (player/mixer/MixCheckModel.h: MixTarget), apart from Export's: a mix is
+    // checked for one place while its export is made for another.
+    static constexpr const char* mixCheckTargetWords[] { "streaming", "broadcast", "loud", "none" };
+    static constexpr ChoiceSetting mixCheckTarget { "phaziteMixCheckTarget", "streaming", SaveTiming::now, mixCheckTargetWords };
     static constexpr ListSetting pluginsGettingAllKeys { "phazitePluginsGettingAllKeys", SaveTiming::now }; // plug-ins, by identity
     static constexpr ListSetting pluginsCrashedLoading { "phazitePluginsCrashedLoading", SaveTiming::now }; // kept off, by identity
     static constexpr TextSetting knownPlugins { "phaziteKnownPlugins", "", SaveTiming::soon };              // the scan's list, JUCE's XML

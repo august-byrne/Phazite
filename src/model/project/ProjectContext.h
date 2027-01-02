@@ -139,6 +139,10 @@ public:
         // An AI client began editing the song on its branch, made a change there, or stopped
         // (model/scripting/AssistantEdits.h: getAssistantEditing()): at once.
         virtual void assistantChanged() {}
+
+        // A check of the mix began, ended or was cancelled, or its target or what is dismissed of it changed
+        // (player/mixer/MixCheckModel.h: getMixCheckStatus()): at once.
+        virtual void mixCheckChanged() {}
     };
 
     // What plays the song it holds is made by the maker given, which outlives it: the app's engine context

@@ -28,6 +28,8 @@ juce::String getLeftViewKey (LeftView view)
             return "versions";
         case LeftView::assistant:
             return "assistant";
+        case LeftView::mixCheck:
+            return "mixCheck";
         case LeftView::browser:
         default:
             return "browser";

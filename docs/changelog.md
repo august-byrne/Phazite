@@ -60,6 +60,9 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
 - **The Sound Generator** (2027-01-01), **Add > Sound Generator**: drum sounds made a set at a time, from words such as
   "punchy dark kick". You hear each by itself or in your beat, keep the ones you like, and ask for more like one of them.
   An AI you let into Phazite can make them too.
+- **Check Mix** (2027-01-01), **File > Check Mix**: Phazite listens through the song and lists the likely problems of its
+  mix in the left panel, each with its tracks and its bars: clipping, loudness against where the song is headed, what
+  goes in mono, a kick and a bass that cancel each other, parts that crowd each other. **Show Me** goes to the place.
 
 ## Stems on a share link, 2027-01-01
 
@@ -144,6 +147,11 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   bass, trap, hip-hop, R&B, synthwave, Latin and African styles, bands and film music are made with and Phazite lacked: 23
   basses, 16 leads, chords on one key, keys, winds, plucks, bells and effects, 57 for the Synth, 18 for the FM and one for
   the Sampler ([presets.md](presets.md#the-genres-sounds)). None of the earlier presets changed.
+- **The synths' classic sounds, gone through** (2027-01-01): 31 of the Synth's and the FM synth's older presets made anew
+  where they were weak, the Reese, Growl, Riddim and Neuro basses, the Hoover, the brass and the gated pad among them;
+  three added (Slap House Bass, Sweep Pad, and a Distorted 808 in place of the Sampler's); and 37 gone, which were doubles,
+  first drafts, or drums that a kit plays better. The mod wheel now opens the filter on most of the Synth's older basses,
+  plucks and chords ([presets.md](presets.md#the-classic-sounds)). None of the genres' 76 changed.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 

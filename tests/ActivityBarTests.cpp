@@ -583,6 +583,7 @@ TEST_CASE ("The Versions icon is the history's, a clock turning back, and the st
     CHECK (bar.getIcon (LeftView::browser) == phazite::ui::Icon::library);
     CHECK (bar.getIcon (LeftView::project) == phazite::ui::Icon::project);
     CHECK (bar.getIcon (LeftView::assistant) == phazite::ui::Icon::assistant);
+    CHECK (bar.getIcon (LeftView::mixCheck) == phazite::ui::Icon::mixCheck);
 
     // With versions, on a branch of its own: the status bar says nothing of either.
     REQUIRE (screen.registry.invoke ("track.add"));
@@ -619,10 +620,11 @@ TEST_CASE ("The settings sit alone at the foot of the activity bar, their menu h
     CHECK (settings.getTitle() == "Settings");
     CHECK (settings.getTooltip().isNotEmpty());
 
-    // The bar holds the four views' icons and the settings', in that order for screen readers and for the keys, and nothing
+    // The bar holds the five views' icons and the settings', in that order for screen readers and for the keys, and nothing
     // else: no account's icon until an account does something.
-    const std::vector<juce::Component*> icons { &bar.getButton (LeftView::browser), &bar.getButton (LeftView::project),
-                                                &bar.getButton (LeftView::versions), &bar.getButton (LeftView::assistant), &settings };
+    const std::vector<juce::Component*> icons { &bar.getButton (LeftView::browser),  &bar.getButton (LeftView::project),
+                                                &bar.getButton (LeftView::versions), &bar.getButton (LeftView::assistant),
+                                                &bar.getButton (LeftView::mixCheck), &settings };
     CHECK (juce::FocusTraverser().getAllComponents (&bar) == icons);
     CHECK (juce::KeyboardFocusTraverser().getAllComponents (&bar) == icons);
 

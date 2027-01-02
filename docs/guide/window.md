@@ -81,6 +81,7 @@ that shows hides the panel.
 - **Versions:** the song's versions ([Versions](versions.md)).
 - **AI Assistant:** a conversation with a model of your choice, which changes the song as you ask
   ([AI Assistant](ai-assistant.md)).
+- **Mix Check:** the likely problems of the mix ([Checking the mix](mixer.md#checking-the-mix)).
 
 **The gear** at the bottom of the activity bar opens a menu with **Search Commands**, **Settings**, **Audio Settings**,
 **MIDI Settings**, **Keyboard Shortcuts**, **Scan for Plug-ins**, **Look**, **Mode**, **Keymap**, **Startup Sound** and **Check

@@ -103,6 +103,7 @@ TEST_CASE ("The Project view's icon sits between the browser's and source contro
     auto& bar = screen.getBar();
     CHECK (bar.getButton (LeftView::browser).getY() < bar.getButton (LeftView::project).getY());
     CHECK (bar.getButton (LeftView::project).getY() < bar.getButton (LeftView::versions).getY());
+    CHECK (bar.getButton (LeftView::versions).getY() < bar.getButton (LeftView::mixCheck).getY());
     CHECK (bar.getButton (LeftView::project).getTitle() == juce::String ("Project"));
 
     // Its icon shows it, marked, with its title along the top; again, it hides the panel.

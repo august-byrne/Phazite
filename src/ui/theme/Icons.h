@@ -72,6 +72,7 @@ enum class Icon
     project,   // what the project holds: a clipboard's list
     history,   // the Versions view: the song's history, versions and automatic saves alike: a clock with an arrow turning back
     assistant, // the AI Assistant: a speech bubble, as VS Code marks its chat
+    mixCheck,  // the check of the mix: a list with ticks
     settings,
     reload, // a crashed plug-in loaded again (ui/project/ProjectView.h): an arrow going round
     // The Versions view (ui/versions/VersionsView.h)

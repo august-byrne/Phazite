@@ -8,12 +8,14 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
+#include "devices/stereo/Stereo.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
 #include "model/chords/ChordModel.h"
+#include "model/devices/ParameterHandle.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
@@ -27,12 +29,16 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TempoModel.h"
 #include "player/devices/InstrumentLoads.h"
+#include "player/mixer/MixCheckModel.h"
 #include "player/project/Export.h"
 #include "player/project/internal/Export.h"
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -583,5 +589,92 @@ TEST_CASE ("Song export: each example song's mix and stems as WAV files" * docte
             CHECK_MESSAGE (solo.result.wasOk(), solo.result.getErrorMessage().toStdString());
             MESSAGE ("  solo " << name << ": " << solo.integratedLufs << " LUFS");
         }
+    }
+}
+
+// The songs' mixes were approved by ear, so Check Mix's thresholds are tuned on them (mixLimits in
+// player/mixer/internal/MixCheck.h). Minutes long, in an optimized build: ctest skips it, and the nightly run has it.
+TEST_CASE ("Check Mix finds nothing in the example songs as they come, and what each of them is spoiled with"
+           * doctest::test_suite ("mix-check-songs") * doctest::skip())
+{
+    using Kind = phazite::MixProblemKind;
+    using Problems = std::vector<std::pair<Kind, juce::String>>; // each with its tracks' names
+
+    struct Spoiled
+    {
+        const char* song;
+        std::function<void (Example&)> spoil;
+        Problems problems;
+    };
+
+    const auto turn = [] (Example& example, const char* track, float decibels)
+    {
+        auto volume = phazite::getVolume (example.context, example.track (track));
+        REQUIRE (volume.exists());
+        volume.setValue (phazite::decibelsToFaderPosition (phazite::faderPositionToDecibels (volume.getValue()) + decibels));
+    };
+
+    const auto turnRightUpsideDown = [] (Example& example, const char* track)
+    {
+        const auto types = phazite::getDeviceTypes (example.context);
+        const auto stereo = std::find_if (types.begin(), types.end(), [] (const phazite::DeviceType& type)
+                                          { return type.identity.identifier == juce::String (phazite::devices::Stereo::typeID); });
+        REQUIRE (stereo != types.end());
+        phazite::addEffect (example.context, example.track (track), *stereo);
+        auto inverted = phazite::getParameter (example.context,
+                                               { phazite::getEffects (example.context, example.track (track)).back().id, "invertRight" });
+        REQUIRE (inverted.exists());
+        inverted.setValue (1.0f);
+    };
+
+    const auto check = [] (Example& example)
+    {
+        phazite::test::TestProgressHost host;
+        phazite::checkMix (example.context, host);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, 1200000));
+        const auto status = phazite::getMixCheckStatus (example.context);
+        REQUIRE (status.stage == phazite::MixCheckStatus::Stage::checked);
+        Problems problems;
+
+        for (const auto& finding : status.findings)
+        {
+            problems.emplace_back (finding.kind, finding.trackNames);
+            MESSAGE (finding.problem << ", " << finding.trackNames << ": " << finding.barNames);
+        }
+
+        return problems;
+    };
+
+    const std::vector<Spoiled> songs {
+        // The sub as loud as the kick's hits, and the two layers of its chords as loud as each other.
+        { "exodus",
+          [turn] (Example& example)
+          {
+              turn (example, "Sub", 5.0f);
+              turn (example, "Square", 4.0f);
+          },
+          { { Kind::crowdedLows, "Kick and Sub" }, { Kind::crowdedMids, "Square and Wide Saw" } } },
+        // The record's crackle, which is far under the mix as it comes too, and heard all the same.
+        { "loFiBeat", [turn] (Example& example) { turn (example, "Vinyl", -15.0f); }, { { Kind::farQuieter, "Vinyl" } } },
+        // A bass whose sides cancel, and a lead nobody hears.
+        { "houseGroove",
+          [turn, turnRightUpsideDown] (Example& example)
+          {
+              turnRightUpsideDown (example, "Bass");
+              turn (example, "Lead", -40.0f);
+          },
+          { { Kind::mono, "Bass" }, { Kind::wideBass, "Bass" }, { Kind::farQuieter, "Lead" } } },
+    };
+
+    for (const auto& song : songs)
+    {
+        const juce::String name (song.song);
+        CAPTURE (name);
+        Example example (song.song);
+        phazite::setMixTarget (example.context, phazite::MixTarget::streaming); // the one a user begins with
+        CHECK (check (example).empty());
+        song.spoil (example);
+        phazite::setMixTarget (example.context, phazite::MixTarget::none); // how loud each is then is not what is looked for
+        CHECK (check (example) == song.problems);
     }
 }

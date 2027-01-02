@@ -1033,6 +1033,11 @@ void tellAssistantChanged (const ProjectContext& context)
     context.getImpl().listeners.call ([] (ProjectContext::Listener& l) { l.assistantChanged(); });
 }
 
+void tellMixCheckChanged (const ProjectContext& context)
+{
+    context.getImpl().listeners.call ([] (ProjectContext::Listener& l) { l.mixCheckChanged(); });
+}
+
 void setDeviceWindows (ProjectContext& context, DeviceWindowHost* windows)
 {
     context.getImpl().windows = windows;

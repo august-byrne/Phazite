@@ -1,6 +1,6 @@
 ---
 title: The mixer and devices
-description: Channels, sends, buses and sidechains, the Devices view, containers, freezing and bouncing.
+description: Channels, sends, buses and sidechains, checking the mix, the Devices view, containers, freezing and bouncing.
 sidebar:
   order: 6
 ---
@@ -89,6 +89,23 @@ A muted track still feeds the sidechain. That lets a kick you never hear duck a 
 ## The master
 
 The master's strip shows how loud the song is. The large number is the whole song's loudness in LUFS. Below it are the last three seconds, this moment and the true peak. Click them to start again.
+
+## Checking the mix
+
+**File > Check Mix** listens through the song and lists its likely problems in the left panel, each with its tracks, its bars and a line on why it might matter. It changes nothing in the song.
+
+It looks for:
+
+- clipping, true peaks and a loudness away from your target
+- a loudness range that is very wide or almost none
+- what goes in mono, a kick and a bass that cancel each other, wide bass
+- two tracks that crowd the same lows or mids
+- harshness
+- a track nobody hears
+
+**Show Me** selects the tracks and the bars and puts the playhead at their start. **Dismiss** hides a problem until you close the project and **Bring Back** shows it again.
+
+The list at the top sets the target: **Streaming** (-14 LUFS), **Broadcast** (-23 LUFS), **Loud release or club** (-9 LUFS) or **No loudness target**.
 
 ## The Devices view
 

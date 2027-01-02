@@ -4,8 +4,10 @@
 #include "TestHelpers.h"
 #include "devices/delay/Delay.h"
 #include "devices/dsp/AlignedShaper.h"
+#include "devices/dsp/BandPowers.h"
 #include "devices/dsp/ClearedSamples.h"
 #include "devices/dsp/CombFilter.h"
+#include "devices/dsp/Crossover.h"
 #include "devices/dsp/DcBlocker.h"
 #include "devices/dsp/DelayLine.h"
 #include "devices/dsp/Envelopes.h"
@@ -22,6 +24,7 @@
 #include <juce_dsp/juce_dsp.h>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -284,6 +287,94 @@ TEST_CASE ("Butterworth sections in a row give a flat slope, -3 dB at the cutoff
         // An analog Butterworth filter is down 10 log10 (1 + 2^(2n)) an octave up; the digital one a little more.
         CHECK (octaveUp == doctest::Approx (-10.0 * std::log10 (1.0 + std::pow (2.0, 2.0 * order))).epsilon (0.03));
     }
+}
+
+TEST_CASE ("A stereo sound's powers in bands are those of the crossovers the devices use")
+{
+    constexpr std::array<double, dsp::BandPowers::numSplits> splits { 60.0, 120.0, 250.0, 500.0, 1000.0, 2000.0, 5000.0 };
+    std::array<std::array<dsp::Crossover, splits.size()>, 2> crossovers;
+
+    for (auto& channel : crossovers)
+        for (std::size_t i = 0; i < splits.size(); ++i)
+            channel[i].setFrequency (splits[i], testRate);
+
+    // One channel's bands, one filter after another, and its sound below the second split.
+    const auto splitUp = [&crossovers] (std::size_t channel, float sample)
+    {
+        auto& own = crossovers[channel];
+        const auto whole = own[1].process (sample);
+        const auto below = own[0].process (whole.low);
+        std::array<double, dsp::BandPowers::numBands> bands { below.low, below.high };
+        auto rest = whole.high;
+
+        for (std::size_t i = 2; i < own.size(); ++i)
+        {
+            const auto parts = own[i].process (rest);
+            bands[i] = parts.low;
+            rest = parts.high;
+        }
+
+        bands.back() = rest;
+        return std::pair (bands, (double) whole.low);
+    };
+
+    struct Sums
+    {
+        double left = 0.0, right = 0.0, product = 0.0;
+    };
+
+    dsp::BandPowers powers;
+    powers.prepare (splits, testRate);
+    std::array<Sums, dsp::BandPowers::numBands> expected, heard;
+    auto expectedLows = 0.0, heardLows = 0.0;
+    auto expectedPeak = 0.0f, heardPeak = 0.0f;
+    juce::Random random (1);
+
+    // Noise the two channels share in part, the right one quieter: a second of it, so many samples at a time.
+    for (const auto length : std::vector<int> (480, 100))
+    {
+        std::vector<float> left, right;
+
+        for (int i = 0; i < length; ++i)
+        {
+            const auto shared = random.nextFloat() - 0.5f;
+            left.push_back (shared + 0.5f * (random.nextFloat() - 0.5f));
+            right.push_back (0.4f * shared - 0.2f * (random.nextFloat() - 0.5f));
+            const auto [ofLeft, lowLeft] = splitUp (0, left.back());
+            const auto [ofRight, lowRight] = splitUp (1, right.back());
+            expectedLows += (lowLeft + lowRight) / 2.0;
+            expectedPeak = std::max ({ expectedPeak, std::abs (left.back()), std::abs (right.back()) });
+
+            for (std::size_t band = 0; band < expected.size(); ++band)
+            {
+                expected[band].left += ofLeft[band] * ofLeft[band];
+                expected[band].right += ofRight[band] * ofRight[band];
+                expected[band].product += ofLeft[band] * ofRight[band];
+            }
+        }
+
+        const auto sums = powers.process (left.data(), right.data(), length);
+        heardLows += sums.lows;
+        heardPeak = std::max (heardPeak, sums.peak);
+
+        for (std::size_t band = 0; band < heard.size(); ++band)
+        {
+            heard[band].left += sums.bands[band].left;
+            heard[band].right += sums.bands[band].right;
+            heard[band].product += sums.bands[band].product;
+        }
+    }
+
+    for (std::size_t band = 0; band < heard.size(); ++band)
+    {
+        CAPTURE (band);
+        CHECK (heard[band].left == doctest::Approx (expected[band].left).epsilon (1.0e-4));
+        CHECK (heard[band].right == doctest::Approx (expected[band].right).epsilon (1.0e-4));
+        CHECK (heard[band].product == doctest::Approx (expected[band].product).epsilon (1.0e-4));
+    }
+
+    CHECK (heardLows == doctest::Approx (expectedLows).epsilon (1.0e-3));
+    CHECK (juce::exactlyEqual (heardPeak, expectedPeak));
 }
 
 TEST_CASE ("Random numbers repeat from the same seed and stay in range")
