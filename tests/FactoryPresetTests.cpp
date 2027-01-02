@@ -532,12 +532,9 @@ TEST_CASE ("Phazite's instrument presets are leveled alike, and none clips a not
 
         for (const auto& [name, each] : presets)
         {
-            // Chord Stab, whose render tests/SynthTests.cpp holds bit for bit, sits 4.4 LU under the plucks' quietest aim
-            // (docs/presets.md, "What is left"): each new bass or lead, which moves the median up, leaves it a little further behind.
-            const auto furthest = name.endsWith ("Chord Stab.phazitepreset") ? 13.0f : 12.0f;
             CAPTURE (name.toStdString());
             CAPTURE (median);
-            CHECK (std::abs (each - median) <= furthest);
+            CHECK (std::abs (each - median) <= 12.0f);
         }
     }
 }

@@ -150,6 +150,7 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   harder key.
 - **The Sampler's older presets, gone through** (2027-01-02): Reverse Crash is a real cymbal now, 2 s long. Ride Chops and
   Rising Toms are gone: one was silent on most keys, and the other was a single tom.
+- **Chord Stab, made anew** (2027-01-02): bright at the hit, and as loud as the other plucks. It was dull, and 7 dB quieter.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 
