@@ -1340,7 +1340,7 @@
       "dragSidewaysToMove": "Drag sideways to move the carrier's bands up or down (Formant): a smaller or larger voice; with Shift in fine steps; double-click for its default; right-click for its menu",
       "buzz": "Buzz: a bright saw at a pitch of its own, which Pitch sets",
       "noise": "Noise: a whisper",
-      "voice": "Voice: the voice itself, smeared",
+      "voice": "Voice: the voice itself, which Formant makes larger or smaller",
       "track": "Track: the sound of another track, picked in the header"
     },
     "texts": {

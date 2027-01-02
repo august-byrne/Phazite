@@ -157,7 +157,7 @@ Each Mix is what the effect wants as an insert, from 20 to 50 %. Dub Swell's Fee
 | Dynamic | Tame Harshness | voices, leads, cymbals | turns 3 kHz down, only while it is harsh |
 | Linear Phase | Layer Low Cut | one of several layers | a low cut at 90 Hz that stays in phase with the other layers |
 | Linear Phase | Master Air | a master | 2 dB more from 10 kHz, and nothing under 25 Hz |
-| Mastering | Bright Tilt | a dull master | tips it 1.5 dB from the lows to the highs |
+| Mastering | Bright Tilt | a dull master | takes 1.5 dB from the lows and adds 1.5 dB to the highs |
 | Mastering | Warm Dark Master | a master that is too bright | fuller at 215 Hz, darker from 680 Hz up |
 | Mid-Side | Centre Presence | a mix | brings the voice in its middle forward |
 | Mid-Side | Mono Bass Cleanup | a mix, a wide bass | everything under 120 Hz in the middle |
@@ -217,8 +217,8 @@ The Driven ones play the filter with a curve in its loop (the [Filter](design/de
 | Chorus | Chorus II | 80s pads, keys, basses | the Juno-60's quicker chorus |
 | Chorus | Doubler | a voice, a guitar | played twice, 20 ms apart |
 | Chorus | Metallic Chorus | guitars, keys | a short chorus that feeds back until it rings |
-| Chorus | Rotary Fast | an organ | the same speaker at its fast speed |
-| Chorus | Rotary Slow | an organ | a rotating speaker turning slowly |
+| Chorus | Rotary Fast | an organ | a rotating speaker at its fast speed |
+| Chorus | Rotary Slow | an organ | the same speaker turning slowly |
 | Chorus | Steady Widener | leads, arpeggios | widens without being heard to move, the lows under 200 Hz left alone |
 | Chorus | Subtle Width | anything | a shallow chorus for width |
 | Chorus | Tape Wobble | keys, guitars | the pitch alone wavers, slowly, as an old tape's does |
@@ -228,9 +228,9 @@ The Driven ones play the filter with a curve in its loop (the [Filter](design/de
 | Ensemble | Solid Bass Chorus | a bass | wide over 150 Hz, still and in the middle under it |
 | Ensemble | String Ensemble | strings, saws | a string machine's three delays |
 | Ensemble | Wide Ensemble | pads, strings | six voices a side |
-| Flanger | Jet Sweep | guitars, drums, a build-up | a jet passing over every two bars |
+| Flanger | Jet Sweep | guitars, drums, a build-up | a jet passing over every two bars, the lows left whole |
 | Flanger | Metallic Ring | pads, drums | a slow sweep that rings like metal |
-| Flanger | Negative Flange | guitars, drums | a hollow sweep, its lows left whole |
+| Flanger | Negative Flange | guitars, drums | a hollow sweep, the lows left whole |
 | Phaser | Classic Phase | electric pianos, guitars | a pedal's phaser, twice a bar |
 | Phaser | Deep Phase | pads, guitars | four notches, once a bar |
 | Phaser | Resonant Jet | leads, noise | six notches that ring, every two bars |
@@ -247,37 +247,37 @@ Chorus I and Chorus II play the Juno-60's two modes (one voice a side, its delay
 | Creative | Upward Squash | synths, drum loops | brings the quiet parts up and the loud ones down, in every band |
 | Mastering | Bass Heavy | a master | the lows 6 dB up, and held there |
 | Mastering | Gentle Master | a master | 2:1 on what is loud, then a limiter |
-| Mastering | Loud Master | a master | 8 dB into three compressors and a soft clip |
+| Mastering | Loud Master | a master | 2 dB into three compressors, then 6 dB into a fourth and a soft clip |
 | Mixing | Bass Control | a bass | holds its lowest notes level and leaves the rest alone |
 | Mixing | De-esser Split Band | a voice | turns everything over 5 kHz down on an "s" |
 | Mixing | Drum Punch | a kit | lets each hit's start through in every band, then holds it down |
 | Mixing | Vocal Polish | a voice | evens out its chest, its words and its breath apart, and lifts the breath |
 | Sidechain | Low Duck | a bass under a kick | ducks only the lows, so that the bass keeps its growl |
 
-Low Duck waits for a track: choose the kick's under Sidechain. Its low band alone listens, 11 dB down under 150 Hz at each kick.
+Low Duck waits for a track: choose the kick's under Sidechain. At each hit, what is under 150 Hz plays 11 dB down, and is back after 0.2 to 0.3 s. It hears only 60 to 100 Hz of that track, where a kick is loud and a snare hardly is. A Multiband still as it came ducks what is under its own 120 Hz the same way once you choose a track for it.
 
 ### Reverb
 
 | Kind | Preset | What it is for | What it does |
 |---|---|---|---|
 | Halls | Ambient Wash | pads, guitars | 9 s of a dark, smeared wash behind the sound |
-| Halls | Cathedral | choirs, organs | a stone nave's dark 7 s, with nothing above 6 kHz |
+| Halls | Cathedral | choirs, organs | a stone nave's 7 s, dark, its top cut at 6 kHz |
 | Halls | Chamber | voices, strings | an echo chamber's small, bright 1.2 s |
 | Halls | Concert Hall | an orchestra, a piano | 2.4 s, 20 ms after the sound, its treble fading first |
 | Halls | Endless | drones | 20 s, which the hall holds without ringing |
 | Halls | Large Hall | strings, brass, leads | 3.2 s, 28 ms after the sound |
-| Plates | Airy Plate | plucks, bells | 1.9 s, open, with nothing added above 4 kHz |
+| Plates | Airy Plate | plucks, bells | 1.9 s, open, its top falling gently from 4 kHz |
 | Plates | Bright Plate | voices, guitars | 1.8 s, bright and quick to come in |
-| Plates | Dark Plate | basses, saws | 2 s from which the top is gone at 1.7 kHz |
+| Plates | Dark Plate | basses, saws | 2 s, its top falling gently from 1.7 kHz |
 | Plates | Long Dark Plate | sparse plucks | the same plate for 5.4 s, which fills the gaps between notes |
-| Plates | Snare Plate | snares, claps | 1.2 s, bright, with nothing under 300 Hz |
+| Plates | Snare Plate | snares, claps | 1.2 s, bright, its lows cut at 300 Hz |
 | Plates | Vocal Plate | a voice | 1.5 s, 40 ms after the voice, so that the words stay clear |
 | Rooms | Drum Ambience | drums | 0.4 s of a small, bright room that is felt more than heard |
 | Rooms | Live Room | drums, guitars | a studio's recording room |
 | Rooms | Small Room | anything dry | 0.6 s that put a sound in a room |
 | Rooms | Tiled Room | voices, claps | a bathroom: small, hard and bright |
 | Shapes | Gated Drums | snares, toms | the 1980s' gated reverb: held for 350 ms, then cut |
-| Shapes | Reverse Swell | voices, snares | swells into the sound for 1.5 s and stops |
+| Shapes | Reverse Swell | voices, snares | swells for 1.5 s after the sound and stops |
 | Shapes | Short Gate | claps, toms | a tighter gate, 200 ms long |
 
 **Plates** (Jon Dattorro's plate, JAES 1997): Dark Plate, Long Dark Plate and Airy Plate are the CAPS Plate2x2 settings of Exodus's project: bandwidth 0.502, tail 0.3745 and damping 0.25; the tail at its longest, 0.749; and bandwidth 0.733, tail 0.363 and damping 0.21. CAPS's input bandwidth becomes the High Cut at 6 dB an octave (1.65 and 4 kHz), its damping the Damping at four times its corner, and its decay the Decay measured below 1.5 kHz; each Mix is the original's balance as an insert. Against LMMS 1.2.2's renders their early and late decay are within 15 % in every octave from 125 Hz to 8 kHz, and their colour within 0.5 dB.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The sidechain presets as they duck (resources/presets/Compressor/Sidechain; docs/presets.md): Duck Under's own setting
-// under every factory kit's kick, and Sidechain Full Pump under Exodus's kick against the original song's two buses. Apart
-// from FactoryPresetTests, which checks every preset, so that each file keeps within CTest's time limit in CI's slowest
-// builds (linux-asan ran the two together past 600 s).
+// The sidechain presets as they duck (resources/presets/Compressor/Sidechain, Multiband/Sidechain; docs/presets.md): Duck
+// Under's own setting and Low Duck under every factory kit's kick, and Sidechain Full Pump under Exodus's kick against the
+// original song's two buses. Apart from FactoryPresetTests, which checks every preset, so that each file keeps within CTest's
+// time limit in CI's slowest builds (linux-asan ran the two together past 600 s).
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
@@ -141,26 +141,26 @@ juce::AudioBuffer<float> playOnBeats (const devices::DeviceInfo& info, const std
     return played;
 }
 
-// A steady tone through Phazite's compressor at its values, under a key on every beat at 120 bpm: after each beat but the
-// first, how far it went down at the deepest and how long after the beat it was back within 3 dB (a beat, 500 ms, if it
-// wasn't), in steps of 10 ms; the average depth and the longest time.
+// A steady tone through a device at its values, under a key on every beat at 120 bpm: after each beat but the first, how far it
+// went down at the deepest and how long after the beat it was back within 3 dB (a beat, 500 ms, if it wasn't), in steps of some
+// milliseconds, as long as a low tone's cycle at least; the average depth and the longest time.
 struct Ducked
 {
     float depth = 0.0f, backWithin3 = 0.0f;
 };
 
-Ducked duckUnderKey (const std::vector<float>& values, const juce::AudioBuffer<float>& key)
+Ducked duckUnderKey (devices::Processor& device, const std::vector<float>& values, const juce::AudioBuffer<float>& key, double hertz,
+                     int stepMilliseconds)
 {
     const auto numSamples = key.getNumSamples();
     juce::AudioBuffer<float> tone (2, numSamples), out (2, numSamples);
 
     for (int i = 0; i < numSamples; ++i)
         for (int channel = 0; channel < 2; ++channel)
-            tone.setSample (channel, i, 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * i / testRate));
+            tone.setSample (channel, i, 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * hertz * i / testRate));
 
     out.makeCopyOf (tone);
-    devices::Compressor compressor;
-    compressor.prepare (testRate, testBlockSize);
+    device.prepare (testRate, testBlockSize);
 
     for (int done = 0; done < numSamples; done += testBlockSize)
     {
@@ -174,10 +174,10 @@ Ducked duckUnderKey (const std::vector<float>& values, const juce::AudioBuffer<f
         block.numSidechainChannels = 2;
         block.parameters = values;
         block.isPlaying = true;
-        compressor.process (block);
+        device.process (block);
     }
 
-    constexpr int hop = 480, hopsPerBeat = 50;
+    const auto hop = stepMilliseconds * (int) testRate / 1000, hopsPerBeat = 500 / stepMilliseconds;
     const auto reductionAt = [&] (int index)
     {
         const auto in = tone.getRMSLevel (0, index * hop, hop), heard = out.getRMSLevel (0, index * hop, hop);
@@ -207,7 +207,7 @@ Ducked duckUnderKey (const std::vector<float>& values, const juce::AudioBuffer<f
         {
             if (reductionAt (beat * hopsPerBeat + step) <= 3.0f)
             {
-                back = (float) step * 10.0f;
+                back = (float) (step * stepMilliseconds);
                 break;
             }
         }
@@ -217,6 +217,41 @@ Ducked duckUnderKey (const std::vector<float>& values, const juce::AudioBuffer<f
     }
 
     return ducked;
+}
+
+Ducked duckUnderKey (const std::vector<float>& values, const juce::AudioBuffer<float>& key)
+{
+    devices::Compressor compressor;
+    return duckUnderKey (compressor, values, key, 440.0, 10);
+}
+
+// The pads of a whole kit's snares, clap, hats and cymbals.
+constexpr int restOfKit[] { 38, 39, 40, 42, 44, 46, 49, 51 };
+
+// Each kit: the default kit, as a new drum sampler plays it, then every kit that comes with Phazite.
+struct Kit
+{
+    juce::String name;
+    const devices::DeviceInfo* info;
+    std::vector<float> values;
+    juce::var sounds;
+};
+
+std::vector<Kit> getKits()
+{
+    std::vector<Kit> kits { { "Default Kit", &devices::DrumSampler::info, readValues (devices::DrumSampler::info, {}), {} } };
+    auto files = getFactoryPresets().getChildFile ("Drum Sampler/Kits").findChildFiles (juce::File::findFiles, false, "*.phazitepreset");
+    files.sort();
+
+    for (const auto& file : files)
+    {
+        const auto device = phazite::readPreset (file)[keys::device];
+        kits.push_back ({ file.getFileNameWithoutExtension(), &devices::DrumSampler::info, readValues (devices::DrumSampler::info, device),
+                          device[keys::sounds] });
+    }
+
+    REQUIRE (kits.size() == 11);
+    return kits;
 }
 } // namespace
 
@@ -235,30 +270,9 @@ TEST_CASE ("Duck Under pumps under every factory kit's kick at 120 BPM, and no k
 
     REQUIRE (devices::Compressor::getMode (duck[devices::Compressor::mode]) == devices::Compressor::Mode::duck);
 
-    // Each kit: the default kit, as a new drum sampler plays it, then every kit that comes with Phazite.
-    struct Kit
-    {
-        juce::String name;
-        const devices::DeviceInfo* info;
-        std::vector<float> values;
-        juce::var sounds;
-    };
-
-    std::vector<Kit> kits { { "Default Kit", &devices::DrumSampler::info, readValues (devices::DrumSampler::info, {}), {} } };
-    auto files = getFactoryPresets().getChildFile ("Drum Sampler/Kits").findChildFiles (juce::File::findFiles, false, "*.phazitepreset");
-    files.sort();
-
-    for (const auto& file : files)
-    {
-        const auto device = phazite::readPreset (file)[keys::device];
-        kits.push_back ({ file.getFileNameWithoutExtension(), &devices::DrumSampler::info, readValues (devices::DrumSampler::info, device),
-                          device[keys::sounds] });
-    }
-
-    REQUIRE (kits.size() == 11);
     constexpr int beats = 5;
 
-    for (const auto& kit : kits)
+    for (const auto& kit : getKits())
     {
         CAPTURE (kit.name.toStdString());
         const auto pumped = duckUnderKey (duck, playOnBeats (*kit.info, kit.values, kit.sounds, devices::DrumSampler::kitFirstNote, beats));
@@ -280,12 +294,75 @@ TEST_CASE ("Duck Under pumps under every factory kit's kick at 120 BPM, and no k
             CHECK (pumped.depth >= 10.0f);
 
         // The rest of a whole kit on the same track doesn't move it: its snares, clap, hats and cymbals.
-        for (const auto pad : { 38, 39, 40, 42, 44, 46, 49, 51 })
+        for (const auto pad : restOfKit)
         {
             CAPTURE (pad);
             CHECK (duckUnderKey (duck, playOnBeats (*kit.info, kit.values, kit.sounds, pad, beats)).depth < 0.5f);
         }
     }
+}
+
+TEST_CASE ("Low Duck takes a bass's lows 11 dB down at any factory kit's kick and no other drum, and has them back long before "
+           "the next beat")
+{
+    const auto file = getFactoryPresets().getChildFile ("Multiband/Sidechain/Low Duck.phazitepreset");
+    REQUIRE (file.existsAsFile());
+    const auto duck = readValues (devices::Multiband::info, phazite::readPreset (file)[keys::device]);
+
+    for (const auto& kit : getKits())
+    {
+        // The percussion kit has no kick.
+        if (kit.name == "Percussion Kit")
+            continue;
+
+        CAPTURE (kit.name.toStdString());
+        const auto kicks = playOnBeats (*kit.info, kit.values, kit.sounds, devices::DrumSampler::kitFirstNote, 4);
+        devices::Multiband lows, mids;
+        const auto low = duckUnderKey (lows, duck, kicks, 50.0, 20), mid = duckUnderKey (mids, duck, kicks, 1000.0, 20);
+        MESSAGE (kit.name << ": " << low.depth << " dB down, back within 3 dB in " << low.backWithin3 << " ms");
+        CHECK (low.depth == doctest::Approx (11.0).epsilon (0.05));
+        CHECK (low.backWithin3 >= 100.0f);
+        CHECK (low.backWithin3 <= 300.0f);
+        CHECK (mid.depth < 0.1f); // what is over the lows plays on
+
+        // The rest of the kit on the same track doesn't move them: its snares, clap, hats and cymbals.
+        for (const auto pad : restOfKit)
+        {
+            CAPTURE (pad);
+            devices::Multiband multiband;
+            CHECK (duckUnderKey (multiband, duck, playOnBeats (*kit.info, kit.values, kit.sounds, pad, 4), 50.0, 20).depth < 0.5f);
+        }
+    }
+}
+
+TEST_CASE ("A multiband still as it was made ducks as Low Duck does once a kit's track is chosen for it")
+{
+    phazite::test::TestSong song;
+    const auto bass = song.firstTrack, kick = song.addTrack ("Kick");
+    song.setInstrument (kick, devices::DrumSampler::typeID);
+    const auto made = song.addEffect (bass, devices::Multiband::typeID), loaded = song.addEffect (bass, devices::Multiband::typeID);
+    auto& model = *phazite::findSong (song.context);
+    phazite::setSidechainSource (model, made, kick);
+    REQUIRE (
+        phazite::loadPresetInto (song.context, loaded, getFactoryPresets().getChildFile ("Multiband/Sidechain/Low Duck.phazitepreset")));
+
+    // Its low band and the key's cuts; where the low band ends, and that the others don't compress, are the preset's own.
+    auto compared = 0;
+
+    for (const auto& parameter : devices::Multiband::info.parameters)
+    {
+        const std::string id (parameter.id);
+
+        if (id == "lowFrequency" || ! (id.starts_with ("low") || id.starts_with ("key")))
+            continue;
+
+        CAPTURE (id);
+        CHECK (phazite::getValueSetByHand (model, phazite::ParameterRef { made, id })
+               == doctest::Approx (phazite::getValueSetByHand (model, phazite::ParameterRef { loaded, id })));
+        ++compared;
+    }
+
+    CHECK (compared > 40); // its curve's 33 parameters among them
 }
 
 TEST_CASE ("Sidechain Full Pump ducks a sound under Exodus's kick as the original song's two buses do, one of them less deep")

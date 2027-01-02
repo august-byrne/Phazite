@@ -86,7 +86,7 @@ Any band can listen to another track.
 1. Click **More** and choose the track under **Sidechain**.
 2. Select a band and turn on its **Sidechain** button.
 
-If every control is still where it started, Phazite does the second step for you. It sets the low band to duck.
+If every control is still where it started, Phazite does the second step for you. It sets the low band to duck, as the preset **Low Duck** does.
 
 | Control | Does | Range |
 |---|---|---|

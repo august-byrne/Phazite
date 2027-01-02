@@ -344,6 +344,8 @@ constexpr Variant variants[] = {
     { "phaziteReverb", "Reverb (Impulse)", "mode", 3.0f, &giveImpulseSound },
     { "phaziteEq", "EQ", "phase", 0.0f },
     { "phaziteEq", "EQ (Linear)", "phase", 1.0f },
+    { "phaziteVocoder", "Vocoder", "carrier", 0.0f },
+    { "phaziteVocoder", "Vocoder (Voice)", "carrier", 2.0f },
     { "phaziteSynth", "Synth", "quality", 0.0f },
     { "phaziteSynth", "Synth (2x)", "quality", 1.0f },
     { "phaziteSynth", "Synth (Driven)", "filterCharacter", 1.0f },

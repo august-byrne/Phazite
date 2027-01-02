@@ -22,7 +22,7 @@
       "spread": 0.0,
       "shimmer": 0.0,
       "stereo": 0.25,
-      "safeBass": 20.0,
+      "safeBass": 150.0,
       "mix": 0.5
     }
   }

@@ -182,8 +182,8 @@ std::unique_ptr<devices::Processor> makeLoaded (const devices::DeviceInfo& info,
 
 // Plays a device with a preset's values for a second and a half: an instrument a chord and a bass note for half a second
 // (a drum sampler each of its kit's pads in turn, a 32nd note at 120 bpm apart, as a busy beat plays them), an effect a beat of
-// noise bursts over a low tone (one for a voice its consonants, 12 dB under a beat's hits), with what went in mixed back as its
-// mix says, as late as the effect is, as Phazite's engine plays it (engine/nodes/DeviceRunner.h).
+// noise bursts over a low tone, with what went in mixed back as its mix says, as late as the effect is, as Phazite's engine
+// plays it (engine/nodes/DeviceRunner.h).
 Played play (const devices::DeviceInfo& info, const std::vector<float>& values, const juce::var& sounds)
 {
     auto processor = makeLoaded (info, values, sounds);
@@ -193,7 +193,6 @@ Played play (const devices::DeviceInfo& info, const std::vector<float>& values, 
     const auto padSpacing = (int) (testRate / 16.0);
     const auto mixIndex = devices::findParameter (info, devices::mixParameterID);
     const auto mix = mixIndex >= 0 ? values[(size_t) mixIndex] : 1.0f;
-    const auto hits = info.family == devices::DeviceFamily::voice ? 0.125f : 0.5f;
     const auto dryLate = info.traits.delaysDry ? 0 : processor->getLatencySamples();
     juce::AudioBuffer<float> buffer (2, testBlockSize), dry (2, testBlockSize);
     std::array<devices::dsp::DelayLine, 2> dryDelays;
@@ -227,7 +226,7 @@ Played play (const devices::DeviceInfo& info, const std::vector<float>& values, 
         for (int i = 0; i < testBlockSize; ++i)
         {
             const auto t = done + i;
-            const auto burst = (t % 6000) < 600 ? hits * random.nextBipolar() : 0.0f;
+            const auto burst = (t % 6000) < 600 ? 0.5f * random.nextBipolar() : 0.0f;
             const auto tone = 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * t / testRate);
 
             for (int channel = 0; channel < 2; ++channel)

@@ -84,9 +84,9 @@ namespace
     // milliseconds and the feedback's sign as given (it glides): positive, the comb rings at multiples of 1 / the delay
     // (metallic); negative, it hollows out there. Its notches are as deep at any feedback. Its output is its own: of white
     // noise's power the comb lets through 2 output^2 loss, which an output of loss^-1/2 / 2 keeps at a half, as without
-    // feedback, so that a sound it sweeps through is as loud at any feedback, the peaks rising by up to 17 dB. (The comb
-    // filter's, loss^-1/4 / 2, makes its peaks rise by as much as noise falls, for a note tuned to them; no note stays on
-    // a flanger's, and a sound would only fall, by 6 dB at 70 %.)
+    // feedback, the peaks rising by up to 17 dB. Music falls a little as the feedback rises, by 4 to 5 dB at full, and another
+    // make-up would only raise the peaks. (The comb filter's, loss^-1/4 / 2, makes its peaks rise by as much as noise falls,
+    // for a note tuned to them, which a sweep has none of: music fell by 12 to 13 dB with it.)
     dsp::CombCoefficients makeComb (std::span<const float> values, double milliseconds, float sign, double sampleRate)
     {
         const auto loss = std::pow (leastLoss, std::clamp (std::abs ((double) values[Flanger::feedback]), 0.0, 1.0));

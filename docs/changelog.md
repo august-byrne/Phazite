@@ -132,11 +132,17 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   plucks and chords ([presets.md](presets.md#the-classic-sounds)). None of the genres' 76 changed.
 - **The effects' presets, gone through** (2027-01-01): each played on the sounds it is for and measured against what went
   in. 29 added, among them a rotary speaker, a distorted 808, a fuzz, presets for a guitar, a piano, a kick and a snare,
-  a voice at the front of a mix, and a synth that sings the words; 28 mended, most of them because they came out far
+  a voice at the front of a mix, and a synth that sings the words; 29 mended, most of them because they came out far
   louder or quieter than the sound went in; and 8 gone, which were doubles ([presets.md](presets.md#the-effects)).
-- **The Vocoder's Formant makes a voice larger or smaller,** with the Voice as its carrier. Before, it hardly moved the
-  voice's formants, and its highs came out 4 to 6 dB too loud.
-- **Motion's flanger is as loud at any Feedback.** It got quieter the further the knob was turned, by up to 8.5 dB.
+- **The Vocoder's Formant makes a voice larger or smaller,** with the Voice as its carrier, and each note stays as loud
+  as it was sung. Before, it hardly moved the voice's formants, and its highs came out 4 to 6 dB too loud.
+- **A synth's chord comes in through the Vocoder without a crack.** After a rest, its first 2 ms played up to 24 dB too
+  loud if someone sang, and a voice's first consonant up to 11 dB, if the song began with it.
+- **Motion's flanger keeps more of its level as Feedback is turned up.** Music falls by 4 to 5 dB at full, where it fell
+  by 12 to 13.
+- **A bass's lows are back before the next kick.** Choosing a kick's track under a new Multiband's Sidechain ducks them
+  by 11 dB for 0.2 to 0.3 s, as the preset Low Duck does, and a snare on that track leaves them alone. Before, they went
+  18 to 21 dB down, and under an 808 they stayed 12 dB down.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 

@@ -371,7 +371,7 @@ TEST_CASE ("The flanger's comb: notches at the odd multiples of half the delay's
     CHECK (Flanger::getMagnitude (values, 2.0, 250.0, rate) < 0.01);
 }
 
-TEST_CASE ("The flanger is as loud at any feedback: a sound its comb sweeps through")
+TEST_CASE ("The flanger lets half of a noise's power through at any feedback")
 {
     // Noise, swept twice a second, in decibels of the noise that goes in: 3 dB under it without feedback, as half its power
     // falls in the notches, and as far under it with. The noise is under 3 kHz for the most part, as a sound's power is

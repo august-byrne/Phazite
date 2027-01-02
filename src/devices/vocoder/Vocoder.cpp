@@ -118,6 +118,7 @@ namespace
     constexpr double sectionShare = 0.6435942529;   // each band's two sections' Q, of the band's: sqrt (sqrt (2) - 1)
     constexpr float closed = 3.16e-4f;              // -70 dB: a band of the voice quieter than this plays nothing
     constexpr float leastCarrier = 1.0e-3f;         // -60 dB: the quietest a carrier is evened out from
+    constexpr float leastItself = 1.0e-5f;          // -100 dB, for a voice that carries itself: a quiet room stays as it is
     constexpr double consonantHertz = 4000.0;       // above it, a voice's consonants
     constexpr double pinkOctaves = 6.907755;        // ln (1000): pink noise's power over 20 Hz to 20 kHz, in octaves of e
     constexpr double mostRaised = 0.25;             // 12 dB: the most a band is raised over its share of pink noise
@@ -126,9 +127,17 @@ namespace
     constexpr float followedToRms = 1.05f;          // a voice's band's level as followed (at the first attack and release)
                                                     // to its RMS, about: measured with pink noise
     constexpr float carrierSeconds = 0.02f;         // over how long a carrier's level in a band is averaged
-    constexpr double harmonicReach = 110.0;         // hertz: half the space between the harmonics of a high voice
-    constexpr double fadeSeconds = 0.01;            // out and in, when the number of bands changes
-    constexpr std::uint32_t noiseSeed = 1939;       // the noise, the same at every render (Dudley's vocoder, 1939)
+    constexpr float comesIn = 8.0f;                 // 18 dB over its average: a carrier coming in, not its wave's peak
+
+    // How a voice that carries itself is read (followShape()).
+    constexpr float highestPitch = 1500.0f;                    // hertz: over a high soprano's highest note
+    constexpr float strongShare = 0.05f;                       // -26 dB: how near the loudest low band its first harmonic is
+    constexpr float leastReach = 50.0f, mostReach = 600.0f;    // hertz
+    constexpr float firstReach = 110.0f, reachSeconds = 0.02f; // until it has heard one, and over how long it follows it
+    constexpr float mostHeld = 4.0f;                           // 12 dB: the most it is turned up or down to keep its level
+
+    constexpr double fadeSeconds = 0.01;      // out and in, when the number of bands changes
+    constexpr std::uint32_t noiseSeed = 1939; // the noise, the same at every render (Dudley's vocoder, 1939)
 
     double getSectionQ (std::span<const float> values)
     {
@@ -205,10 +214,16 @@ void Vocoder::prepare (double newSampleRate, int)
     carrierLevel.prepare (sampleRate);
     carrierLevel.setTimes (0.01f, 1.0f);
 
+    for (auto* follower : { &carrierMean, &carrierHeard })
+    {
+        follower->prepare (sampleRate);
+        follower->setTimes (carrierSeconds, carrierSeconds);
+    }
+
     for (auto& band : bandsInUse)
     {
-        band.follower.prepare (sampleRate);
-        band.carrierFollower.prepare (sampleRate);
+        for (auto* follower : { &band.follower, &band.carrierFollower, &band.pitchFollower })
+            follower->prepare (sampleRate);
     }
 
     made = false; // the bands are made at the first block
@@ -226,33 +241,24 @@ void Vocoder::reset()
         for (auto& filter : band.carrierFilters)
             filter.reset();
 
-        band.follower.reset();
-        band.carrierFollower.reset();
+        for (auto* follower : { &band.follower, &band.carrierFollower, &band.pitchFollower })
+            follower->reset();
+
+        band.turned = band.turnedStep = 0.0f;
     }
 
+    grid.reset();
+    reach = firstReach;
     consonantHighPass.reset();
     highLevel.reset();
     wholeLevel.reset();
     carrierLevel.reset();
+    carrierMean.reset();
+    carrierHeard.reset();
     buzz.setPhase (0.0f);
     noise.setSeed (noiseSeed);
     fade = 1.0f;
     pendingBands = 0;
-}
-
-// The bands whose centres lie within a harmonic's reach of one's.
-Vocoder::Near Vocoder::getNear (const std::array<double, maxBands>& centres, int count, int band)
-{
-    const auto isNear = [&] (int other) { return std::abs (centres[(size_t) other] - centres[(size_t) band]) <= harmonicReach; };
-    Near near { band, band };
-
-    while (near.first > 0 && isNear (near.first - 1))
-        --near.first;
-
-    while (near.last < count - 1 && isNear (near.last + 1))
-        ++near.last;
-
-    return near;
 }
 
 void Vocoder::makeBands (std::span<const float> values, int count)
@@ -261,37 +267,34 @@ void Vocoder::makeBands (std::span<const float> values, int count)
     numBands = count;
     const auto sectionQ = getSectionQ (values);
     const auto carriesItself = getCarrier (values) == Carrier::voice;
-    std::array<double, maxBands> heardAt {}, playedAt {}; // the bands' centres
-
-    for (int k = 0; k < numBands; ++k)
-    {
-        heardAt[(size_t) k] = getBandFrequency (values, k);
-        playedAt[(size_t) k] = getCarrierBandFrequency (values, k, sampleRate);
-    }
 
     for (int k = 0; k < numBands; ++k)
     {
         auto& band = bandsInUse[(size_t) k];
-        const auto hertz = heardAt[(size_t) k];
-        const auto carrierHertz = playedAt[(size_t) k];
+        const auto hertz = getBandFrequency (values, k);
+        const auto carrierHertz = getCarrierBandFrequency (values, k, sampleRate);
+        band.heardAt = (float) hertz;
+        band.playedAt = (float) carrierHertz;
         band.analysis = dsp::makeFilter (dsp::FilterShape::bandPass, hertz, sampleRate, sectionQ);
         band.synthesis = dsp::makeFilter (dsp::FilterShape::bandPass, carrierHertz, sampleRate, sectionQ);
 
         // Each band's level followed no faster than two cycles of its centre: its level, not its wave.
         const auto shortest = (float) (2.0 / hertz);
-        const auto rise = std::max (values[attack] * 0.001f, shortest);
-        band.follower.setTimes (rise, std::max (values[release] * 0.001f, shortest));
+        const auto rise = std::max (values[attack] * 0.001f, shortest), fall = std::max (values[release] * 0.001f, shortest);
+        band.follower.setTimes (rise, fall);
 
-        // The carrier's, an average, as quick to rise as to fall. But a voice that carries itself rises there as fast as the
-        // voice does: a voice is a train of pulses, whose peaks a quick follower reads and whose average a slow one does, and
-        // evened out by the average it would play louder than it was spoken.
-        band.carrierFollower.setTimes (carriesItself ? rise : carrierSeconds, carrierSeconds);
+        // The carrier's, an average, as quick to rise as to fall. But a voice that carries itself is followed there as it is
+        // where the band listens: a voice is a train of pulses, whose peaks a quick follower reads and whose average a slow one
+        // does, and two that fell at different times would raise the room after every word.
+        band.carrierFollower.setTimes (carriesItself ? rise : carrierSeconds, carriesItself ? fall : carrierSeconds);
 
-        // Which bands' levels it takes the loudest of: of the voice's its own, and of the carrier's its neighbours' too, so
-        // that a lone harmonic isn't raised in the bands around it. Of a voice that carries itself, all within a harmonic's
-        // reach, where it listens and where it plays: its shape, in which the space between two harmonics is no quiet place.
-        band.heard = carriesItself ? getNear (heardAt, numBands, k) : Near { k, k };
-        band.carriedBy = carriesItself ? getNear (playedAt, numBands, k) : Near { std::max (0, k - 1), std::min (numBands - 1, k + 1) };
+        // And its pitch is read from levels that fall at once, or after a leap up it would be the last note's for as long as a
+        // long Release holds that.
+        band.pitchFollower.setTimes (rise, std::clamp (reachSeconds, shortest, fall));
+
+        // It comes in anew where it takes over from another carrier: the gains it had are those of when it last played.
+        if (! carriesItself)
+            band.turned = band.turnedStep = 0.0f;
 
         // Brightness tilts the bands by up to 3 dB an octave around 1 kHz.
         band.gain = (float) std::pow (carrierHertz / 1000.0, 0.5 * (double) values[brightness]);
@@ -309,9 +312,13 @@ void Vocoder::makeBands (std::span<const float> values, int count)
                 filter.reset();
 
             band.follower.reset();
-            band.carrierFollower.reset();
+            band.pitchFollower.reset();
+            band.turned = band.turnedStep = 0.0f;
         }
     }
+
+    if (fresh)
+        startCarrierAverages();
 
     // A band's share of pink noise (its RMS, of the whole's): its noise-equivalent width, pi f / (4 Q) for its two sections,
     // of the octaves of e that pink noise spreads its power over.
@@ -321,6 +328,87 @@ void Vocoder::makeBands (std::span<const float> values, int count)
     // How long it sounds on: its slowest band's release, falling by 60 dB.
     const auto slowest = std::max ((double) values[release] * 0.001, 2.0 / getBandFrequency (values, 0));
     tailSeconds.store (6.9 * slowest + 0.02, std::memory_order_relaxed);
+}
+
+// Where a carrier comes in, as it starts or after a rest, its averages begin anew, of what it plays from there. With the rest
+// in them they would say, for their first 20 ms, that it is quiet, and a chord would come in with a crack.
+void Vocoder::startCarrierAverages()
+{
+    for (int k = 0; k < numBands; ++k)
+        bandsInUse[(size_t) k].carrierFollower.reset();
+
+    carrierMean.reset();
+    carrierHeard.reset();
+}
+
+// A voice's shape around a band, where it listens or where it plays: the loudest level of the bands within half the space
+// between two of the voice's harmonics, fading to nothing at the whole of it. So the space between two isn't taken for a quiet
+// place in the voice, nor a harmonic for a formant.
+float Vocoder::getShape (int band, float Band::* centre, float Band::* level) const
+{
+    const auto at = bandsInUse[(size_t) band].*centre, perReach = 1.0f / reach;
+    auto shape = bandsInUse[(size_t) band].*level;
+
+    for (const auto step : { -1, 1 })
+    {
+        for (int k = band + step; k >= 0 && k < numBands; k += step)
+        {
+            const auto away = std::abs (bandsInUse[(size_t) k].*centre - at) * perReach;
+
+            if (away >= 2.0f)
+                break;
+
+            shape = std::max (shape, bandsInUse[(size_t) k].*level * std::min (1.0f, 2.0f - away));
+        }
+    }
+
+    return shape;
+}
+
+// For a voice that carries itself: each band's gain over the next samples, which glides to the voice's shape where the band
+// listens over its shape where it plays. What the bands play is held as loud as what they hear: where a voice's few harmonics
+// fall on its formants, or beside them, is not how loud it is sung.
+void Vocoder::followShape (float floor, int samples)
+{
+    // The space between its harmonics is its pitch, and its first harmonic its lowest strong band.
+    auto loudest = 0.0f;
+    auto numLow = 0;
+
+    for (; numLow < numBands && bandsInUse[(size_t) numLow].heardAt < highestPitch; ++numLow)
+        loudest = std::max (loudest, bandsInUse[(size_t) numLow].sung);
+
+    if (loudest > closed)
+    {
+        size_t first = 0;
+
+        while (bandsInUse[first].sung < loudest * strongShare)
+            ++first;
+
+        while ((int) first + 1 < numLow && bandsInUse[first + 1].sung > bandsInUse[first].sung)
+            ++first;
+
+        const auto wanted = std::clamp (0.5f * bandsInUse[first].heardAt, leastReach, mostReach);
+        reach += (wanted - reach) * std::min (1.0f, (float) samples / (reachSeconds * (float) sampleRate));
+    }
+
+    std::array<float, maxBands> wanted {};
+    auto heard = 0.0f, played = 0.0f; // the power of what the bands hear, and of what they would play
+
+    for (int k = 0; k < numBands; ++k)
+    {
+        const auto& band = bandsInUse[(size_t) k];
+        wanted[(size_t) k] = getShape (k, &Band::heardAt, &Band::level) / std::max (floor, getShape (k, &Band::playedAt, &Band::carried));
+        heard += band.level * band.level;
+        played += juce::square (wanted[(size_t) k] * band.carried);
+    }
+
+    const auto held = played > 0.0f ? std::clamp (std::sqrt (heard / played), 1.0f / mostHeld, mostHeld) : 1.0f;
+
+    for (int k = 0; k < numBands; ++k)
+    {
+        auto& band = bandsInUse[(size_t) k];
+        band.turnedStep = (wanted[(size_t) k] * held - band.turned) / (float) samples;
+    }
 }
 
 float Vocoder::getCarrierSample (Carrier kind, float voice, const ProcessContext& block, int sample)
@@ -378,8 +466,9 @@ Played Vocoder::process (const ProcessContext& block)
     const auto unvoicedAmount = values[unvoiced];
     const auto widthAmount = values[stereo];
     const auto outputGain = dsp::decibelsToGain (values[output]);
-    const auto carriedToRms = kind == Carrier::voice ? followedToRms : meanToRms; // as its level in a band is followed
+    const auto carriesItself = kind == Carrier::voice;
     buzz.setFrequency (getBuzzHertz (values), sampleRate);
+    grid.startBlock (block.isPlaying, block.songSample);
 
     auto* left = block.channels[0];
     auto* right = numChannels > 1 ? block.channels[1] : nullptr;
@@ -413,11 +502,25 @@ Played Vocoder::process (const ProcessContext& block)
         loudestConsonant = std::max (loudestConsonant, consonant);
 
         auto carrierSample = getCarrierSample (kind, voice, block, i);
+        const auto carrierNow = std::abs (carrierSample);
 
-        // The consonants' noise, as loud as the carrier has been lately, so that a silent carrier stays silent.
-        const auto lately = carrierLevel.process (std::abs (carrierSample)) * meanToRms;
-        carrierSample += unvoicedAmount * consonant * lately * noise.nextBipolar();
-        const auto floor = std::max (lately * bandFloor, leastCarrier);
+        if (! carriesItself && carrierNow * carrierHeard.getValue() > comesIn * carrierMean.getValue())
+            startCarrierAverages();
+
+        // An average that has had some of its time only is of that much. (All but a ten-thousandth of it is all.)
+        if (carrierHeard.process (1.0f) > 0.9999f)
+            carrierHeard.reset (1.0f);
+
+        const auto heard = carrierHeard.getValue();
+        const auto carriedToRms = carriesItself ? followedToRms : meanToRms / heard; // as its level in a band is followed
+
+        // How loud what the bands play is: the consonants' noise is as loud, and a share of it is the least a band is evened out
+        // from. A carrier's is of the last second, so that its tail isn't brought up. That of a voice that carries itself is of
+        // now: else its last word would hiss on in the room, and a soft word after a loud one lose its highs.
+        const auto lately = std::max (carrierLevel.process (carrierNow), carrierMean.process (carrierNow) / heard) * meanToRms;
+        const auto loud = carriesItself ? whole * meanToRms : lately;
+        carrierSample += unvoicedAmount * consonant * loud * noise.nextBipolar();
+        const auto floor = std::max (loud * bandFloor, carriesItself ? leastItself : leastCarrier);
 
         for (int k = 0; k < numBands; ++k)
         {
@@ -426,28 +529,48 @@ Played Vocoder::process (const ProcessContext& block)
             band.carried = band.carrierFollower.process (std::abs (band.played)) * carriedToRms;
             const auto voiced = band.voiceFilters[1].process (band.voiceFilters[0].process (voice, band.analysis), band.analysis);
             band.level = band.follower.process (std::abs (voiced)) * followedToRms;
+
+            if (carriesItself)
+                band.sung = band.pitchFollower.process (std::abs (voiced)) * followedToRms;
+        }
+
+        if (carriesItself)
+        {
+            if (grid.startsStep())
+                followShape (floor, grid.startStep());
+
+            grid.advance (1);
         }
 
         auto sumLeft = 0.0f, sumRight = 0.0f;
 
         for (int k = 0; k < numBands; ++k)
         {
-            const auto& band = bandsInUse[(size_t) k];
-            auto level = 0.0f;
+            auto& band = bandsInUse[(size_t) k];
+            auto y = band.polarity * band.played;
 
-            for (int near = band.heard.first; near <= band.heard.last; ++near)
-                level = std::max (level, bandsInUse[(size_t) near].level);
+            if (carriesItself)
+            {
+                band.turned += band.turnedStep;
+                y *= band.turned * band.gain;
+            }
+            else
+            {
+                if (band.level < closed)
+                    continue;
 
-            if (level < closed)
-                continue;
+                // The carrier evened out by the louder of the band and its neighbours, above the floor.
+                auto carried = std::max (band.carried, floor);
 
-            // The carrier evened out by the loudest of the bands near it, above the floor.
-            auto carried = floor;
+                if (k > 0)
+                    carried = std::max (carried, bandsInUse[(size_t) k - 1].carried);
 
-            for (int near = band.carriedBy.first; near <= band.carriedBy.last; ++near)
-                carried = std::max (carried, bandsInUse[(size_t) near].carried);
+                if (k + 1 < numBands)
+                    carried = std::max (carried, bandsInUse[(size_t) k + 1].carried);
 
-            const auto y = band.polarity * band.played * level * band.gain / carried;
+                y = y * band.level * band.gain / carried;
+            }
+
             const auto pan = band.pan * widthAmount;
             sumLeft += (1.0f - pan) * y;
             sumRight += (1.0f + pan) * y;

@@ -4,9 +4,9 @@
 // copy lags (3 ms at first), and the LFO shortens it by up to five octaves as Depth says, in time with the song (two bars at
 // first) or in hertz, as a triangle or a sine, the right side a part of a cycle ahead (Stereo). Feedback rings the comb
 // (metallic), or with its sign turned hollows it, with its notches as deep at any feedback; its sign glides through nothing,
-// so that a turn across it doesn't click. A sound it sweeps through is as loud at any feedback. Safe Bass leaves what is
-// below a frequency as it was, the comb hearing only what is above it, 24 dB an octave down below it (SafeBass.h). No
-// latency; no through-zero flanging, which would need it.
+// so that a turn across it doesn't click. Half of a noise's power passes at any feedback, and music keeps its level within
+// some 5 dB. Safe Bass leaves what is below a frequency as it was, the comb hearing only what is above it, 24 dB an octave
+// down below it (SafeBass.h). No latency; no through-zero flanging, which would need it.
 #pragma once
 
 #include "SafeBass.h"

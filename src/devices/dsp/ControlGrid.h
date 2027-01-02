@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The grid of control steps an effect works out its coefficients and glides on (the phaser's, the flanger's and the chorus's 8
-// samples, the EQ's 32): while the song plays, counted from where the song is, so that a loop going round, playback started
-// anywhere and a device woken from sleep on silence step where a render of the song does, which starts at its beginning and
-// never sleeps; while it is stopped, on from where it was. Steps go on across blocks: one that a block's end cuts short goes on
-// in the next, so what an effect plays doesn't depend on how the samples are cut into blocks. Where the song jumps, the step
-// under way ends there, and the next runs to the grid's next line from what the one cut short reached (getReached()).
+// samples, the vocoder's 16, the EQ's 32): while the song plays, counted from where the song is, so that a loop going round,
+// playback started anywhere and a device woken from sleep on silence step where a render of the song does, which starts at its
+// beginning and never sleeps; while it is stopped, on from where it was. Steps go on across blocks: one that a block's end cuts
+// short goes on in the next, so what an effect plays doesn't depend on how the samples are cut into blocks. Where the song
+// jumps, the step under way ends there, and the next runs to the grid's next line from what the one cut short reached
+// (getReached()).
 // Real-time safe.
 #pragma once
 

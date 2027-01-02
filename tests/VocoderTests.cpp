@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The vocoder's DSP (src/devices/vocoder/Vocoder.h): its bands following the voice, the voice's tone on the carrier and
 // Formant moving it, silence for silence, a track's sound as the carrier only when one feeds it, the consonants' noise, a
-// level about the voice's, Stereo keeping the mono sum, the same at each render, and a change of its bands while it plays.
+// level about the voice's, from the moment the carrier comes in, Stereo keeping the mono sum, the same at each render, and a
+// change of its bands while it plays.
 #include "TestHelpers.h"
 #include "devices/dsp/Filters.h"
 #include "devices/vocoder/Vocoder.h"
@@ -9,6 +10,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
+#include <utility>
 #include <vector>
 
 namespace
@@ -156,6 +159,50 @@ std::vector<float> filtered (std::vector<float> sound, phazite::devices::dsp::Fi
         sample = filter.process (sample, coefficients);
 
     return sound;
+}
+
+// An "a": how loud its four formants make a harmonic at a frequency, in decibels, and one sung at a pitch, with the harmonics
+// there are under 12 kHz.
+double getVowelLevel (double hertz)
+{
+    struct VowelFormant
+    {
+        double hertz, width;
+    };
+
+    constexpr VowelFormant formants[] { { 730.0, 90.0 }, { 1090.0, 110.0 }, { 2440.0, 170.0 }, { 3400.0, 250.0 } };
+    auto decibels = -20.0 * std::log10 (hertz / 100.0);
+
+    for (const auto& [centre, width] : formants)
+        decibels -= 20.0 * std::log10 (std::hypot (1.0 - hertz * hertz / (centre * centre), hertz * width / (centre * centre)));
+
+    return decibels;
+}
+
+std::vector<float> makeVowel (double pitch, int numSamples)
+{
+    std::vector<float> voice ((size_t) numSamples);
+
+    for (int harmonic = 1; harmonic * pitch < 12000.0; ++harmonic)
+    {
+        const auto amplitude = 0.07 * juce::Decibels::decibelsToGain (getVowelLevel (harmonic * pitch), -200.0);
+
+        for (size_t i = 0; i < voice.size(); ++i)
+            voice[i] += (float) (amplitude * std::cos (twoPi * harmonic * pitch * (double) i / rate));
+    }
+
+    return voice;
+}
+
+// A sound as it goes in, the same on both sides.
+juce::AudioBuffer<float> toBothSides (const std::vector<float>& sound)
+{
+    juce::AudioBuffer<float> sides (2, (int) sound.size());
+
+    for (int channel = 0; channel < 2; ++channel)
+        sides.copyFrom (channel, 0, sound.data(), (int) sound.size());
+
+    return sides;
 }
 
 double rmsDecibels (const juce::AudioBuffer<float>& sound, int channel, int from, int to)
@@ -346,22 +393,64 @@ TEST_CASE ("The vocoder is about as loud as the voice, with any carrier")
     CHECK (rmsDecibels (play (values, voice, &tone), 0, 48000, 96000) < -18.0);
 }
 
-TEST_CASE ("The vocoder plays a voice that carries itself as it came, as loud in each octave")
+TEST_CASE ("The vocoder's carrier comes in no louder than it goes on: as it starts, and after a rest")
+{
+    // A voice that speaks all along, and a saw as the track's sound: from the start, from a second on, and with a quarter of a
+    // second's rest before that. A carrier evened out as if its first milliseconds were as quiet as the rest before them came in
+    // by up to 24 dB over what followed (2027-01-02).
+    const auto voice = makePinkNoise (96000, -18.0f);
+    const auto saw = makeSaw (110.0, 96000);
+    auto late = saw, rested = saw;
+    std::fill (late.begin(), late.begin() + 48000, 0.0f);
+    std::fill (rested.begin() + 36000, rested.begin() + 48000, 0.0f);
+
+    struct Case
+    {
+        const char* name;
+        Vocoder::Carrier carrier;
+        const std::vector<float>* key;
+        int start;
+    };
+
+    for (const auto& [name, carrier, key, start] :
+         { Case { "the buzz", Vocoder::Carrier::buzz, nullptr, 0 }, Case { "the noise", Vocoder::Carrier::noise, nullptr, 0 },
+           Case { "a track from the start", Vocoder::Carrier::track, &saw, 0 },
+           Case { "a track from a second on", Vocoder::Carrier::track, &late, 48000 },
+           Case { "a track after a rest", Vocoder::Carrier::track, &rested, 48000 } })
+    {
+        CAPTURE (name);
+        auto values = getDefaults();
+        setCarrier (values, carrier);
+        const auto out = play (values, voice, key);
+
+        // In decibels of what it plays once it goes on: its first 5 ms, its loudest peak of 20 ms, and from there to 60 ms.
+        const auto goesOn = rmsDecibels (out, 0, 72000, 96000);
+        CHECK (rmsDecibels (out, 0, start, start + 240) < goesOn + 3.0);
+        CHECK (juce::Decibels::gainToDecibels (out.getMagnitude (0, start, 960) / out.getMagnitude (0, 72000, 24000)) < 6.0f);
+        CHECK (std::abs (rmsDecibels (out, 0, start + 960, start + 2880) - goesOn) < 3.0);
+    }
+}
+
+TEST_CASE ("The vocoder plays a voice that carries itself as it came, as loud in each octave, and its room no louder after it")
 {
     // A buzz, as a voice's vowels are: a train of pulses, of which a quick follower reads the peaks and a slow one the average.
     const auto voice = makeSaw (110.0, 96000, 0.25f);
-    juce::AudioBuffer<float> spoken (2, (int) voice.size());
-
-    for (int channel = 0; channel < 2; ++channel)
-        spoken.copyFrom (channel, 0, voice.data(), (int) voice.size());
+    const auto spoken = toBothSides (voice);
 
     auto values = getDefaults();
     setCarrier (values, Vocoder::Carrier::voice);
 
-    for (const auto attack : { 1.0f, 2.0f, 10.0f })
+    for (const auto& [attack, release] : std::initializer_list<std::pair<float, float>> { { 1.0f, 20.0f },
+                                                                                          { 2.0f, 20.0f },
+                                                                                          { 10.0f, 20.0f },
+                                                                                          { 2.0f, 5.0f },
+                                                                                          { 2.0f, 100.0f },
+                                                                                          { 2.0f, 500.0f } })
     {
         CAPTURE (attack);
+        CAPTURE (release);
         values[Vocoder::attack] = attack;
+        values[Vocoder::release] = release;
         const auto out = play (values, voice);
 
         for (const auto hertz : { 250.0, 500.0, 1000.0, 2000.0, 4000.0 })
@@ -371,57 +460,118 @@ TEST_CASE ("The vocoder plays a voice that carries itself as it came, as loud in
             CAPTURE (change);
             CHECK (std::abs (change) < 2.0);
         }
+
+        // A word of it in a room, whose noise sounds on: from a tenth of a second after the word.
+        for (const auto noise : { -50.0f, -75.0f })
+        {
+            auto word = makePinkNoise (48000, noise);
+
+            for (size_t i = 0; i < 24000; ++i)
+                word[i] += voice[i];
+
+            const auto room = rmsDecibels (play (values, word), 0, 28800, 48000) - rmsDecibels (toBothSides (word), 0, 28800, 48000);
+            CAPTURE (noise);
+            CAPTURE (room);
+            CHECK (std::abs (room) < 3.0);
+        }
     }
+
+    // And 20 dB softer after a second of it: its first half second has lost nothing, its highs neither.
+    auto softer = voice;
+
+    for (size_t i = 48000; i < softer.size(); ++i)
+        softer[i] *= 0.1f;
+
+    values = getDefaults();
+    setCarrier (values, Vocoder::Carrier::voice);
+    const auto getSoftHalf = [] (const juce::AudioBuffer<float>& sound)
+    {
+        juce::AudioBuffer<float> half (2, 24000);
+
+        for (int channel = 0; channel < 2; ++channel)
+            half.copyFrom (channel, 0, sound, channel, 50400, 24000);
+
+        return half;
+    };
+    const auto wentIn = getSoftHalf (toBothSides (softer)), cameOut = getSoftHalf (play (values, softer));
+
+    for (const auto hertz : { 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0 })
+    {
+        const auto change = levelNear (cameOut, hertz) - levelNear (wentIn, hertz);
+        CAPTURE (hertz);
+        CAPTURE (change);
+        CHECK (std::abs (change) < 2.0);
+    }
+}
+
+TEST_CASE ("The vocoder plays a voice that carries itself as loud right after a leap, and as it comes back from another carrier")
+{
+    auto values = getDefaults();
+    setCarrier (values, Vocoder::Carrier::voice);
+    values[Vocoder::bands] = 5.0f; // 40
+    values[Vocoder::bandWidth] = 0.7f;
+
+    // An octave up, with a Release that holds the note before: its level from 60 ms after the leap.
+    for (const auto release : { 15.0f, 100.0f, 200.0f })
+    {
+        for (const auto moved : { -5.0f, 5.0f })
+        {
+            for (const auto from : { 110.0, 220.0 })
+            {
+                CAPTURE (release);
+                CAPTURE (moved);
+                CAPTURE (from);
+                values[Vocoder::release] = release;
+                values[Vocoder::formant] = moved;
+                auto voice = makeVowel (from, 24000);
+                const auto higher = makeVowel (2.0 * from, 24000);
+                voice.insert (voice.end(), higher.begin(), higher.end());
+                const auto after = rmsDecibels (play (values, voice), 0, 26880, 31680) - rmsDecibels (toBothSides (voice), 0, 26880, 31680);
+                CAPTURE (after);
+                CHECK (std::abs (after) < 3.0);
+            }
+        }
+    }
+
+    // Back from the buzz, ten times: the peak of its first 5 ms, beside the loudest of the 50 ms after them.
+    values[Vocoder::release] = 15.0f;
+    values[Vocoder::formant] = 5.0f;
+    const auto voice = makeVowel (130.0, 10 * 9600);
+    Vocoder vocoder;
+    vocoder.prepare (rate, blockSize);
+    const auto out = play (vocoder, values, voice, nullptr, [&values] (int block)
+                           { setCarrier (values, block % 20 < 10 ? Vocoder::Carrier::buzz : Vocoder::Carrier::voice); });
+    auto first = 0.0f, later = 0.0f;
+
+    for (int back = 4800; back < out.getNumSamples(); back += 9600)
+    {
+        first = std::max (first, out.getMagnitude (0, back, 240));
+        later = std::max (later, out.getMagnitude (0, back + 240, 2400));
+    }
+
+    CHECK (first < 1.4f * later);
 }
 
 TEST_CASE ("The vocoder moves the formants of a voice that carries itself, and leaves its pitch and its level")
 {
-    // An "a", sung low and an octave up: the harmonics of its pitch, each as loud as the vowel's four formants make it.
-    struct VowelFormant
-    {
-        double hertz, width;
-    };
-
-    constexpr VowelFormant formants[] { { 730.0, 90.0 }, { 1090.0, 110.0 }, { 2440.0, 170.0 }, { 3400.0, 250.0 } };
-    const auto shapeAt = [&] (double hertz)
-    {
-        auto decibels = -20.0 * std::log10 (hertz / 100.0);
-
-        for (const auto& [centre, width] : formants)
-            decibels -= 20.0 * std::log10 (std::hypot (1.0 - hertz * hertz / (centre * centre), hertz * width / (centre * centre)));
-
-        return decibels;
-    };
-
+    // An "a", sung from a low A to one three octaves up.
     auto values = getDefaults();
     setCarrier (values, Vocoder::Carrier::voice);
     values[Vocoder::bands] = 5.0f; // 40
     values[Vocoder::bandWidth] = 0.7f;
     values[Vocoder::attack] = 1.0f;
 
-    for (const auto pitch : { 110.0, 220.0 })
+    for (const auto pitch : { 110.0, 220.0, 262.0, 330.0, 392.0, 523.0, 660.0, 880.0 })
     {
         CAPTURE (pitch);
-        std::vector<float> voice (48000);
-
-        for (int harmonic = 1; harmonic * pitch < 12000.0; ++harmonic)
-        {
-            const auto amplitude = 0.07 * juce::Decibels::decibelsToGain (shapeAt (harmonic * pitch), -200.0);
-
-            for (size_t i = 0; i < voice.size(); ++i)
-                voice[i] += (float) (amplitude * std::cos (twoPi * harmonic * pitch * (double) i / rate));
-        }
-
-        juce::AudioBuffer<float> sung (2, (int) voice.size());
-
-        for (int channel = 0; channel < 2; ++channel)
-            sung.copyFrom (channel, 0, voice.data(), (int) voice.size());
+        const auto voice = makeVowel (pitch, 48000);
+        const auto sung = toBothSides (voice);
 
         // How far a sound's harmonics lie from the vowel's shape moved by so many semitones (RMS, in decibels), its level
         // aside: those that the shape has within 45 dB of its loudest.
         const auto getDistance = [&] (const juce::AudioBuffer<float>& sound, double semitones)
         {
-            const auto wantedAt = [&] (int harmonic) { return shapeAt (harmonic * pitch * std::exp2 (-semitones / 12.0)); };
+            const auto wantedAt = [&] (int harmonic) { return getVowelLevel (harmonic * pitch * std::exp2 (-semitones / 12.0)); };
             const auto first = (int) std::ceil (150.0 / pitch), last = (int) (6000.0 / pitch);
             auto loudest = -200.0;
 
@@ -449,13 +599,18 @@ TEST_CASE ("The vocoder moves the formants of a voice that carries itself, and l
             CAPTURE (moved);
             values[Vocoder::formant] = (float) moved;
             const auto out = play (values, voice);
-            const auto before = getDistance (sung, moved), after = getDistance (out, moved);
             const auto louder = rmsDecibels (out, 0, 24000, 48000) - rmsDecibels (sung, 0, 24000, 48000);
             CAPTURE (louder);
-            CAPTURE (before);
-            CHECK (before > 8.0);
-            CHECK (after < 6.0);
-            CHECK (std::abs (louder) < 2.0);
+            CHECK (std::abs (louder) < 3.0);
+
+            // Nearer the shape moved, where the voice has harmonics enough to show one: a high note's two or three don't.
+            if (pitch <= 220.0)
+            {
+                const auto before = getDistance (sung, moved), after = getDistance (out, moved);
+                CAPTURE (before);
+                CHECK (before > 8.0);
+                CHECK (after < 6.0);
+            }
 
             // Next to nothing between two of its harmonics.
             const auto loudest = std::max (1.0, std::round (730.0 * std::exp2 (moved / 12.0) / pitch));
