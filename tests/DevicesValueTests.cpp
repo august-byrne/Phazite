@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's devices as values (model/base/internal/DevicesValue.h): a device,
+// The song's devices as values (song/base/internal/DevicesValue.h): a device,
 // a container and a chain as a DeviceValue and the song's as SongDevices, their helpers, and the conversion between the
 // elements and the values: the golden project's devices, damaged ones, a drum sampler with every field and sound set and
 // every factory preset's device, each read the same by the lenient reader and as the song holds it once the song has
@@ -18,20 +18,20 @@
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Utf8.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/SavedValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/devices/internal/DeviceFiles.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/presets/PresetModel.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/Project.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Utf8.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/SavedValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/devices/internal/DeviceFiles.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/presets/PresetModel.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/Project.h"
 
 #include <algorithm>
 #include <cstdint>

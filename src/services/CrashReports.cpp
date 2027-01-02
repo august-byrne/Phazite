@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CrashReports.h"
 
-#include "model/base/Utf8.h"
-#include "model/base/WholeFile.h"
 #include "services/SecretStore.h"
 #include "services/Settings.h"
+#include "song/base/Utf8.h"
+#include "song/base/WholeFile.h"
 
 #include <juce_events/juce_events.h>
 

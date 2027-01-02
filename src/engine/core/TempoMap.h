@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song's tempo map as the engine plays it: where each of the song's beats falls in samples, at a sample rate. The
-// song keeps it in beats (model/transport/internal/Tempo.h): each tempo and time signature from a beat on, the first at
+// song keeps it in beats (song/transport/internal/Tempo.h): each tempo and time signature from a beat on, the first at
 // the song's start, and how each tempo goes on to the next: held and then jumping, or ramping to it, straight or bent, as
 // an automation lane's line goes (automation/Curve.h). A beat is a quarter note whatever the time signature, as MIDI,
 // DAWproject and every major DAW count them, and a tempo counts quarter notes in a minute. A time signature sets two
@@ -61,7 +61,7 @@ public:
 
     // The first beat of the bar a beat is in, each change of the time signature starting a bar; and how far into the song a
     // beat is in bars, from 0 at its start, with the part of its bar it is through (2.5 half way through bar 2), as the
-    // song's bars count them (model/base/TempoValues.h: Bars).
+    // song's bars count them (song/base/TempoValues.h: Bars).
     double getBarStart (double beat) const noexcept;
     double getBarsAt (double beat) const noexcept;
 

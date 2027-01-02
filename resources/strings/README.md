@@ -9,7 +9,7 @@ steps' names, the devices' and their parameters' names. The code shows it from h
 | Files | Whose text |
 |---|---|
 | `devices-<device>.json` | A device of Phazite's own (`src/devices/`): its name, its parameters' names, its choices. `devices-dsp` holds what several devices share (filter modes, note values), `devices-modulators` the modulators', `devices-drums`, `devices-samples` and `devices-wavetables` the factory's drums, sounds and wavetables. |
-| `model-<folder>.json` | A folder of `src/model/`: its commands (`commands`, by their IDs), its undo steps' names (`steps`) and the sentences it builds. `model-commands` holds the commands' categories (`categories`). |
+| `song-<folder>.json` | A folder of `src/song/`: its commands (`commands`, by their IDs), its undo steps' names (`steps`) and the sentences it builds. `song-commands` holds the commands' categories (`categories`). |
 | `player-<folder>.json` | A folder of `src/player/`: its commands, its undo steps' names and the sentences it builds. |
 | `ui-<folder>.json` | A folder of `src/ui/`: its commands and its texts. |
 | `app.json` | `src/app/`: the main window's commands and texts. |
@@ -49,12 +49,12 @@ Not here: names saved in files (a choice a device saves by name, a factory drum'
 device's presets are kept in, `DeviceInfo::presetFolder`: the code keeps those as literals beside the text shown, and
 `tests/SavedNamesTests.cpp` pins them), IDs, settings' keys, file names, logs, and the text that already lives in other
 resource files (outlines, progressions, keymaps, notices, presets' names). A preset file's own `name` (written by
-`src/model/presets/Presets.cpp` as the device's name when it is saved) is only shown and grouped by (the browser's tags,
+`src/song/presets/Presets.cpp` as the device's name when it is saved) is only shown and grouped by (the browser's tags,
 the library's groups): nothing finds a preset or its folder by it, so it may stay the English name it was saved with.
 
 The units (`units.json`: "dB", "kHz", "ms", "%", the pan's sides, "On" and "Off", beats and bars) are one area that every
 layer's values use: `{{value}}` is the number as the formatter writes it. A unit typed back into a field is read from the
-same texts (`src/model/base/UnitText.h`): its shown unit, in any case, and the endings of its `...Typed` list (lower case,
+same texts (`src/song/base/UnitText.h`): its shown unit, in any case, and the endings of its `...Typed` list (lower case,
 a comma after each), which are read and never shown.
 
 ## Changing a text
@@ -89,14 +89,14 @@ One thing has one word, spelled one way, everywhere the window says it.
   Follower's).
 - **Counts and lists:** a count is a plural (`_one`, `_other`), never "1 tracks"; a list of names is `text::joinList()`
   ("A, B and C"), never a separator of the area's own. Pieces whose number is fixed are one text with its parts, a text
-  for each mix of them where some may be missing (`model-versions` `changes.message`, the piano roll's Quantize name).
+  for each mix of them where some may be missing (`song-versions` `changes.message`, the piano roll's Quantize name).
   Only whole pieces of any number are joined otherwise: sentences with a space, and clauses that hold commas themselves
   with "; " (what a DAWproject left out, the recordings a take lost, the versions or files a check found unreadable, the
   knobs a version moved in each device). Whole texts shown as paragraphs (a dialog's reason, then its question) are
   joined by `text::joinParagraphs()` alone, which puts the blank line between them: neither text says the other, and
   neither has to end in a full stop for the other to read right.
 - **Units** live only in `units.json` (a unit, a sign, a ratio, a range, sizes in bytes, the dash of no value), read
-  through `units::` and `src/model/base/UnitText.h`; an area keeps none of its own.
+  through `units::` and `src/song/base/UnitText.h`; an area keeps none of its own.
 - **One entry for a text said twice:** it lives in the area of the lowest folder that says it (the model's below the
   player's, and both below the window's; in `src/ui/`: theme, components, input, devices, timeline, playlist, pianoroll,
   audioclip, mixer, browser, project, versions, shell), and the folders above read it from there; texts a folder's own
@@ -107,17 +107,17 @@ One thing has one word, spelled one way, everywhere the window says it.
   from this table. It asks the model or the device's description for the fact (an automatic save, a mixer's own
   control, a kit's name, a line's automation), or shows a whole text of its own for each case (a sentence's first word a
   capital: its own text). Two uses stay on purpose: what a user types is read against the words the table shows them
-  (a unit typed into a field, `src/model/base/UnitText.h` and `src/ui/components/ValueText.cpp`; a choice typed by its
-  name, `src/model/devices/ParameterHandle.cpp`), and the changes list marks a device added or taken away with "+ " or
+  (a unit typed into a field, `src/song/base/UnitText.h` and `src/ui/components/ValueText.cpp`; a choice typed by its
+  name, `src/song/devices/ParameterHandle.cpp`), and the changes list marks a device added or taken away with "+ " or
   "- " before its name. Still open: `src/ui/input/CommandUI.cpp` capitalizes the names JUCE gives keys, and
-  `describeKey()` in `src/model/base/NoteValues.cpp` writes a scale's name in lower case after its root.
+  `describeKey()` in `src/song/base/NoteValues.cpp` writes a scale's name in lower case after its root.
 - **A command or a menu named in a sentence** is a part, filled from where the name lives: a command's name from the
   registry (`getCommandName()`, `src/ui/input/CommandUI.h`), a menu's place from `ui-input` `menuPath` with the `menus`
   and `submenus` names ("Help > Lessons"); never its words written into the sentence, which a renamed command or a
   translation would leave behind. Still open: the device menus' `ui-devices` `deviceMenus.noInstrumentPlugins` and
   `noEffectPlugins` (Scan for Plug-ins: the menus are made without the commands at hand), and the model's texts that
-  name Back to Now or Export Song (`model-commands` `edit.undo` and `edit.redo` `backToNowFirst`; `model-project`
-  `cleanUp.notWhileVersionOpen`, `dawProject.tooLarge` and `tooManyFiles`; `model-versions` `editBranch.busyRecording`,
+  name Back to Now or Export Song (`song-commands` `edit.undo` and `edit.redo` `backToNowFirst`; `song-project`
+  `cleanUp.notWhileVersionOpen`, `dawProject.tooLarge` and `tooManyFiles`; `song-versions` `editBranch.busyRecording`,
   `history.versionOpen`, `refusals.openedWhileRead` and `renderHasVersion`, and the descriptions of `version.open` and
   `version.bounce`): the model has no command's name at hand below the window.
 - **Files' names are not texts:** the name a new project's file and folder have until its first save ("Untitled") and

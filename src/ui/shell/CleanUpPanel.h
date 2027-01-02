@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The window of Clean Up Unused Audio... (model/project/UnusedAudio.h): the audio files in the project's folder that no song
+// The window of Clean Up Unused Audio... (song/project/UnusedAudio.h): the audio files in the project's folder that no song
 // of it plays, each ticked, with its size, and what the ticked ones take, looked for in the background (UnusedAudioFinder),
 // the window saying so meanwhile, or why it can't tell. Delete moves them to the recycle bin, in the background with the
 // window held (UnusedAudioFinder::deleteUnused()), and says how many went; Cancel (then Close) closes the window.
 #pragma once
 
-#include "model/project/ProjectContext.h"
-#include "model/project/UnusedAudio.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/UnusedAudio.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

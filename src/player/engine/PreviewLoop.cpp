@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/PreviewLoop.h"
-#include "model/engine/AudioFiles.h"
+#include "song/engine/AudioFiles.h"
 
 #include <algorithm>
 

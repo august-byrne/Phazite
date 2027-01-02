@@ -5,9 +5,9 @@
 #include "SidechainMenus.h"
 #include "devices/core/Values.h"
 #include "devices/vocoder/Vocoder.h"
-#include "model/base/Numbers.h"
-#include "model/project/ProjectContext.h"
 #include "player/devices/PlayedDevice.h"
+#include "song/base/Numbers.h"
+#include "song/project/ProjectContext.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -486,7 +486,7 @@ private:
 //==============================================================================
 // The track that carries (the vocoder's sidechain), in the header after the carrier's buttons, given the project: faint while
 // the carrier isn't Track, as a control is that does nothing as the device is set now, but its menu still opens and its
-// tooltip still shows, as picking a track makes Track the carrier in the same undo step (model/mixer/MixerModel.h:
+// tooltip still shows, as picking a track makes Track the carrier in the same undo step (song/mixer/MixerModel.h:
 // setSidechainSource()). It shows the track again as the song changes (an undo, a track renamed).
 class VocoderEditor::TrackPicker : public SidechainButton,
                                    private DisplayTicker::Display

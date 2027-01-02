@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Writes the notes of an LMMS project (.mmp or .mmpz) as a standard MIDI file, for an example song that
-    Phazite's own instruments play (src/model/project/ExampleSongs.cpp, resources/songs/).
+    Phazite's own instruments play (src/song/project/ExampleSongs.cpp, resources/songs/).
 
 .DESCRIPTION
     Takes the notes only: no sounds, samples, presets or effects. Each instrument track named in -Parts

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The chord lane as the UI reaches it (src/model/chords/ChordModel.h): its chords and keys, progressions laid over the
+// The chord lane as the UI reaches it (src/song/chords/ChordModel.h): its chords and keys, progressions laid over the
 // song, each edit one undo step, chords that go with the song's time, Delete All Chords, where a progression goes, the
 // lane saved and read back, and a progression written out for the previewer.
 #include "SongCheck.h"
@@ -8,20 +8,20 @@
 #include "TestHelpers.h"
 #include "TestSongTrees.h"
 #include "UndoCheck.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Arrangement.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/chords/ChordModel.h"
-#include "model/chords/Progressions.h"
-#include "model/chords/internal/Chords.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Arrangement.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/chords/ChordModel.h"
+#include "song/chords/Progressions.h"
+#include "song/chords/internal/Chords.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <functional>
 
@@ -422,7 +422,7 @@ TEST_CASE ("A progression written out for the previewer: held chords with their 
 
 TEST_CASE ("Every edit of the chord lane is one exact undo step, and the walk back through them all and forth gives each song again")
 {
-    // The lane's insides (model/chords/internal/Chords.h), each in a step as a command holds it, then the edits as the UI
+    // The lane's insides (song/chords/internal/Chords.h), each in a step as a command holds it, then the edits as the UI
     // reaches them (ChordModel.h), each a step of its own; on a song with a clip of notes, which none of them moves.
     Song song;
     auto& model = song.getSong();

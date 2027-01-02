@@ -11,9 +11,9 @@
 #include "DeviceSlots.h"
 #include "StripParts.h"
 #include "StripRows.h"
-#include "model/base/ParameterRef.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/ProjectContext.h"
+#include "song/base/ParameterRef.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
@@ -43,7 +43,7 @@ public:
     ChannelStrip (CommandBridge&, ProjectContext&, TrackID = {});
     ~ChannelStrip() override;
 
-    // The channel to show (model/mixer/MixerModel.h): a track or a folder (a bus or a plain one); an empty ID
+    // The channel to show (song/mixer/MixerModel.h): a track or a folder (a bus or a plain one); an empty ID
     // for none. The strip then shows what changes in it, and nothing once it is deleted. Set it again for a channel of
     // another project, even one with the same ID.
     void setTrack (TrackID);

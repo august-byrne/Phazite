@@ -365,7 +365,7 @@ Ten minutes, on a vocal, a drum loop, a snare, a pad and a kick on another track
   `src/devices/dynamics/DynamicsCurve.h`; the drive's oversampling and anti-aliasing in
   `src/devices/dsp/Oversampling.h` and `src/devices/dsp/Saturation.h`; the gain's follower in
   `src/devices/dsp/Envelopes.h`.
-- What choosing a sidechain sets: `src/model/mixer/Sidechain.cpp`.
+- What choosing a sidechain sets: `src/song/mixer/Sidechain.cpp`.
 - Editor: `src/ui/devices/CompressorEditor.h`, `src/ui/devices/CompressorEditor.cpp`; the curve in
   `src/ui/devices/DynamicsCurve.h`; the history in `src/ui/devices/LevelHistoryView.h`; the sidechain's picker in
   `src/ui/devices/SidechainMenus.h`.

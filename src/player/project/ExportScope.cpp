@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/ExportScope.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/SongValues.h"
-#include "model/mixer/internal/SoundLoops.h"
-#include "model/project/internal/MidiFileWriter.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/SongValues.h"
+#include "song/mixer/internal/SoundLoops.h"
+#include "song/project/internal/MidiFileWriter.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <PhaziteText/player-project.h>
 

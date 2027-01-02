@@ -27,37 +27,37 @@
 #include "app/AppCommands.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TempoModel.h"
-#include "model/transport/internal/LiveTrack.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/LiveInput.h"
 #include "player/transport/RecordingModel.h"
 #include "player/transport/internal/CountIn.h"
 #include "player/transport/internal/Recording.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TempoModel.h"
+#include "song/transport/internal/LiveTrack.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/Playlist.h"
 
@@ -185,7 +185,7 @@ const std::vector<std::pair<juce::String, juce::String>>& getCommandsNotRun()
                                       "AssistantEditsTests.cpp runs it (\"ai.undo takes back the AI's own latest steps, never the "
                                       "user's nor what lies before one of theirs\")");
 
-        // The script's commands, which run only with arguments (model/scripting/ScriptCommands.h).
+        // The script's commands, which run only with arguments (song/scripting/ScriptCommands.h).
         for (const auto* id : { "song.describe",      "track.list",      "device.list",          "device.getParameters",
                                 "device.listTypes",   "device.listPads", "preset.list",          "clip.list",
                                 "note.list",          "section.list",    "chord.list",           "selection.get",
@@ -528,7 +528,7 @@ struct Script
                 });
     }
 
-    // Runs a command whose work reads audio in the background (model/arrangement/internal/AudioWork.h), and waits for its
+    // Runs a command whose work reads audio in the background (song/arrangement/internal/AudioWork.h), and waits for its
     // change, which it makes once what it read is in.
     void runReading (const juce::String& id)
     {
@@ -901,7 +901,7 @@ TEST_SUITE ("golden")
                  });
 
         // Two, frozen by its bounce, plays live again as its clip goes, at the next turn of the message loop (the clips are
-        // heard from the song's values: model/mixer/internal/Freeze.h).
+        // heard from the song's values: song/mixer/internal/Freeze.h).
         REQUIRE (phazite::isFrozen (s.context, two));
         s.record ("edit.deleteAndCloseGap", [&s, two]
                   { REQUIRE (phazite::test::dispatchMessagesUntil ([&s, two] { return ! phazite::isFrozen (s.context, two); })); });

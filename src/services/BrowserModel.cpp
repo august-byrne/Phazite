@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "BrowserModel.h"
-#include "model/base/Numbers.h"
-#include "model/devices/MeasuredInstrumentFile.h"
-#include "model/presets/PresetModel.h"
+#include "song/base/Numbers.h"
+#include "song/devices/MeasuredInstrumentFile.h"
+#include "song/presets/PresetModel.h"
 
 #include <PhaziteText/services.h>
 #include <PhaziteText/units.h>
@@ -23,7 +23,7 @@ juce::String getStillLookingText()
 
 namespace
 {
-    // Where the containers' presets are kept, as model/presets/Presets.cpp names it.
+    // Where the containers' presets are kept, as song/presets/Presets.cpp names it.
     constexpr const char* containersFolder = "Containers"; // not user text: a folder's name on the disk
 
     // The places that aren't the user's own (a folder, a collection): the ID their key holds, which the tree's openness

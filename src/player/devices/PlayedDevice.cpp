@@ -2,8 +2,8 @@
 #include "PlayedDevice.h"
 #include "devices/synth/Synth.h"
 #include "engine/nodes/DeviceNode.h"
-#include "model/devices/internal/DeviceHandle.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/devices/internal/DeviceHandle.h"
 
 #include <cstdint>
 

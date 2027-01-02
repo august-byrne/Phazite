@@ -9,9 +9,9 @@
 #include "UiTestHelpers.h"
 #include "app/ProjectSession.h"
 #include "app/SessionState.h"
-#include "model/project/internal/Project.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
+#include "song/project/internal/Project.h"
 
 #include <memory>
 #include <optional>

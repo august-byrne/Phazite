@@ -34,8 +34,8 @@
 
 #include "SongPlayer.h"
 #include "engine/nodes/LoudnessMeter.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/base/Progress.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/base/Progress.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -95,7 +95,7 @@ public:
     // makes a player of the song (a SongPlayer of the project's song), one for each job; the song whose clips' renders each
     // job has made first, where they aren't there yet (the song the players play; none for none); and on so many threads,
     // at a rate, in blocks of so many samples, the engine's share of each job's progress (the rest is Rendered's); in the
-    // background, its thread at a low priority, beside the song that plays (an old version's bounce: model/versions/).
+    // background, its thread at a low priority, beside the song that plays (an old version's bounce: song/versions/).
     struct Setup
     {
         PlaybackSession* session = nullptr;

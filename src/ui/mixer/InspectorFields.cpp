@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "InspectorFields.h"
-#include "model/base/Json.h"
+#include "song/base/Json.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/units.h>

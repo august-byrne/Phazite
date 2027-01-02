@@ -4,7 +4,7 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 
 #include <functional>
 #include <memory>

@@ -12,7 +12,7 @@
 #pragma once
 
 #include "ParameterControls.h"
-#include "model/devices/ParameterHandle.h"
+#include "song/devices/ParameterHandle.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/PictureList.h"

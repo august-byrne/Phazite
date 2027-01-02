@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestHelpers.h"
-#include "model/base/SharedFile.h"
+#include "song/base/SharedFile.h"
 
 TEST_CASE ("Asking the disk through a copy leaves the memory of the File that threads share as it is")
 {

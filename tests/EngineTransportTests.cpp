@@ -21,14 +21,14 @@
 #include "engine/core/Workers.h"
 #include "engine/nodes/DeviceNode.h"
 #include "engine/transport/TransportRequests.h"
-#include "model/base/internal/Devices.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/Project.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/project/Export.h"
 #include "player/project/internal/Export.h"
+#include "song/base/internal/Devices.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/Project.h"
 
 #include <algorithm>
 #include <array>

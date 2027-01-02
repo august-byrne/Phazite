@@ -2,16 +2,16 @@
 #include "Library.h"
 #include "LibraryParts.h"
 #include "devices/core/Clock.h"
-#include "model/base/Json.h"
-#include "model/base/RealPath.h"
-#include "model/base/SharedFile.h"
-#include "model/base/WholeFile.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/engine/AppInfo.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/DeviceParts.h"
 #include "player/engine/EngineContext.h"
 #include "services/SoundPack.h"
+#include "song/base/Json.h"
+#include "song/base/RealPath.h"
+#include "song/base/SharedFile.h"
+#include "song/base/WholeFile.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/engine/AppInfo.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/DeviceParts.h"
 
 #include <algorithm>
 #include <array>
@@ -3276,7 +3276,7 @@ std::vector<LibraryItem> Library::searchDevices (const juce::String& query) cons
         return devices;
 
     // Each of Phazite's own by other words for it too, and what it does under a name of its own beside it, as rows of their
-    // own, which start it so (model/mixer/DeviceParts.h). A search for the device's name finds them as well.
+    // own, which start it so (song/mixer/DeviceParts.h). A search for the device's name finds them as well.
     std::vector<LibraryItem> parts;
 
     for (auto& device : devices)

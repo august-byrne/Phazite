@@ -10,7 +10,7 @@
 #include "DeviceGraph.h"
 #include "GraphDot.h"
 #include "devices/core/DeviceParameter.h"
-#include "model/devices/ParameterHandle.h"
+#include "song/devices/ParameterHandle.h"
 #include "ui/components/DisplayTicker.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

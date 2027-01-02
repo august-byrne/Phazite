@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ModelStore.h"
-#include "model/base/SharedFile.h"
-#include "model/base/Utf8.h"
-#include "model/base/WholeFile.h"
+#include "song/base/SharedFile.h"
+#include "song/base/Utf8.h"
+#include "song/base/WholeFile.h"
 
 #include <PhaziteData.h>
 #include <PhaziteText/services.h>

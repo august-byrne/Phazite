@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The list the song's values hold their items in (model/base/internal/ValueList.h): through any edits it holds what a
+// The list the song's values hold their items in (song/base/internal/ValueList.h): through any edits it holds what a
 // std::vector through the same edits holds, a list edited stays as it was, and two lists are alike exactly where their items
 // are, whatever edits made each. immer's own comparison of the list underneath gets some of these wrong, which is why the
 // list has one of its own. Two lists that share most of their items are compared by those they don't. And immer's maps, which
 // hold the song's values by their IDs: alike exactly where their entries are, and what differs between two found whole.
 #include "TestHelpers.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/Immer.h"
-#include "model/base/internal/MapChanges.h"
-#include "model/base/internal/SectionsValue.h"
-#include "model/base/internal/ValueList.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/Immer.h"
+#include "song/base/internal/MapChanges.h"
+#include "song/base/internal/SectionsValue.h"
+#include "song/base/internal/ValueList.h"
 
 #include <algorithm>
 #include <cstdint>

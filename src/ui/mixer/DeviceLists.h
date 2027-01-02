@@ -5,7 +5,7 @@
 // shows where meanwhile.
 #pragma once
 
-#include "model/mixer/MixerModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/components/KeptComponents.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

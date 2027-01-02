@@ -265,9 +265,9 @@ Ten minutes, on a drum track, with a snare sample of your own for the layers. St
   `src/devices/drums/FactoryDrums.h`, made by `src/devices/drums/MeasuredHits.h` (of `resources/drums/`),
   `src/devices/drums/DrumMachines.h` and `src/devices/drums/DrumSynthesis.h`. Shared: `src/devices/dsp/SincReader.h`.
 - Engine: `src/engine/nodes/PartOutput.h` (a pad's sound on a mixer channel of its own).
-- Model: `src/model/devices/internal/DrumKit.h` (what each pad's layers play, sounds put on pads, a pad on a track of
-  its own), `src/model/devices/internal/DeviceFiles.h` (the project's copy of a sound file),
-  `src/model/devices/SwapModel.h` (Swap).
+- Model: `src/song/devices/internal/DrumKit.h` (what each pad's layers play, sounds put on pads, a pad on a track of
+  its own), `src/song/devices/internal/DeviceFiles.h` (the project's copy of a sound file),
+  `src/song/devices/SwapModel.h` (Swap).
 - Editor: `src/ui/devices/DrumSamplerEditor.h`, `src/ui/devices/DrumSamplerEditor.cpp`; the piano roll's drum rows,
   `src/ui/pianoroll/DrumRows.h`.
 - Presets: `resources/presets/Drum Sampler/Kits/`, described in [presets.md](../../presets.md).

@@ -4,21 +4,21 @@
 // disk at most once for a plan. And the inputs that a track hears.
 #include "engine/nodes/NoteSequence.h"
 #include "internal/SongPlayerParts.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Numbers.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/devices/internal/DeviceFiles.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "player/plugins/internal/PluginInstances.h"
 #include "player/transport/internal/AudioRecorder.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Numbers.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/devices/internal/DeviceFiles.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <atomic>
@@ -55,9 +55,9 @@ namespace
 
         // JUCE's WAV, AIFF and FLAC readers give a place read again exactly as before (without loss, sought to the sample),
         // and so do its Ogg Vorbis reader, whose decoder seeks to the sample and gives the same to the bit however the
-        // place is reached (tests/ExportTests.cpp), and Phazite's of M4A files (model/engine/M4aFile.h); JUCE's MP3 reader starts
+        // place is reached (tests/ExportTests.cpp), and Phazite's of M4A files (song/engine/M4aFile.h); JUCE's MP3 reader starts
         // decoding again from a frame before the place, and Windows Media's seeks by time: not those. (Phazite's own reader of an
-        // MP3, model/engine/Mp3File.h, gives the same again, but goes by the same name, and a file whose frames it can't make out
+        // MP3, song/engine/Mp3File.h, gives the same again, but goes by the same name, and a file whose frames it can't make out
         // keeps JUCE's.)
         bool readsAgainTheSame() const override
         {
@@ -89,7 +89,7 @@ void SongPlayer::readLive (engine::FileReader& fileReader, const std::atomic<std
 
 juce::String SongPlayer::getFileKey (Compiling& compiling, const juce::File& file, bool askAgain)
 {
-    // Its identity on the disk (model/engine/AudioFiles.h), the disk asked once for a plan at most, however many clips play
+    // Its identity on the disk (song/engine/AudioFiles.h), the disk asked once for a plan at most, however many clips play
     // the file; for a file this player knows already, only if asked again, or once what was known of it is too old to trust
     // (known bug 124: every plan asked about each clip's file; known bug 198: one written again in its place played as it
     // was first read). A key that changed is a file this plan found written again (compile()).
@@ -437,7 +437,7 @@ bool SongPlayer::canPlayLive (Compiling& compiling, const TrackValue& trackState
 
 bool SongPlayer::addFrozenFile (Compiling& compiling, engine::Plan::Strip& strip, const TrackValue& trackState)
 {
-    // Its frozen file (model/mixer/internal/Freeze.h) from the song's start, if it is there (its frozen switch by a look in the
+    // Its frozen file (song/mixer/internal/Freeze.h) from the song's start, if it is there (its frozen switch by a look in the
     // switches: Tracks.h).
     if (! isTrackFrozen (song, trackState.id) || (playsFrozenLive && canPlayLive (compiling, trackState)))
         return false;

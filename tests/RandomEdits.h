@@ -20,10 +20,10 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/base/NoteValues.h"
-#include "model/base/Song.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/base/NoteValues.h"
+#include "song/base/Song.h"
 
 #include <vector>
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "GraphChoice.h"
 #include "devices/core/Values.h"
-#include "model/base/Utf8.h"
+#include "song/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>

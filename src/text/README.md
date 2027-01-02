@@ -83,9 +83,9 @@ reads the same UTF-8 whatever its code page).
   out. A dialog's reason and its question are two texts joined so, never one text with the reason as a part, since the
   system's reason may end without a full stop.
 - **A unit** comes from the `units` area (`units::decibels (value)`, `units::beats::whole (count)`), and typed text is
-  read back with the same texts: `dropUnit()` and `isTypedWord()` (`src/model/base/UnitText.h`).
+  read back with the same texts: `dropUnit()` and `isTypedWord()` (`src/song/base/UnitText.h`).
 - **A `std::string_view` of UTF-8 that isn't a `Text`** (a description's name read through a `ParameterInfo`, a factory
-  list's entry) becomes a `juce::String` through `phazite::toString()` (`src/model/base/Utf8.h`), never
+  list's entry) becomes a `juce::String` through `phazite::toString()` (`src/song/base/Utf8.h`), never
   `juce::String (view.data(), view.size())`, which reads the bytes as ASCII (`tools/check-architecture.sh`:
   `utf8-views`).
 - **A text's place**: each `Text` holds its area (`getArea()`, with the area's name and its count of texts) and its
@@ -97,20 +97,20 @@ A `.cpp` file includes the headers of the areas it shows and names each with a n
 namespace, so that a call site reads like the literal it replaces:
 
 ```cpp
-#include <PhaziteText/model-arrangement.h>
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-arrangement.h>
+#include <PhaziteText/song-commands.h>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::arrangement;          // the file's own area
-namespace categories = ::phazite::text::model::commands::categories; // the commands' categories
+namespace words = ::phazite::text::song::arrangement;          // the file's own area
+namespace categories = ::phazite::text::song::commands::categories; // the commands' categories
 
     command.name = words::commands::edit::cut::name;
     const UndoStep step (song, words::selection::cut::notes (count));
 ```
 
-The rule: **`words` is the file's own area**, the one named after its folder (`model-arrangement` in
-`src/model/arrangement/`, `devices-delay` in `src/devices/delay/`); another area a file shows gets an alias named for
+The rule: **`words` is the file's own area**, the one named after its folder (`song-arrangement` in
+`src/song/arrangement/`, `devices-delay` in `src/devices/delay/`); another area a file shows gets an alias named for
 what it holds (`categories`, `lists`), or its full name where it is used once. No `using namespace`: two areas' groups
 have the same names (`commands`, `steps`). A header doesn't alias (an alias there would leak into every includer): it
 writes `::phazite::text::<area>::...` in full, or the alias inside a function.

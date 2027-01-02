@@ -7,7 +7,7 @@
 // or on the bar numbers offers the song outlines. The hint bar shows each section's tip.
 #pragma once
 
-#include "model/arrangement/PlaylistModel.h"
+#include "song/arrangement/PlaylistModel.h"
 #include "ui/timeline/TimelineEditor.h"
 #include "ui/timeline/TimelineGesture.h"
 

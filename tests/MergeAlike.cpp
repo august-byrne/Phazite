@@ -8,10 +8,10 @@
 #include "TestHelpers.h"
 #include "TreeForm.h"
 #include "UndoCheck.h"
-#include "model/base/internal/ElementTree.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/versions/internal/SongPieces.h"
+#include "song/base/internal/ElementTree.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <algorithm>
 #include <atomic>

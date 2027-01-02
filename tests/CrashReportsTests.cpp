@@ -5,8 +5,8 @@
 #include "ChatServer.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/base/WholeFile.h"
 #include "services/CrashReports.h"
+#include "song/base/WholeFile.h"
 
 #include <atomic>
 #include <filesystem>

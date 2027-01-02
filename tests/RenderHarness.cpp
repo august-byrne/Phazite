@@ -3,12 +3,12 @@
 #include "EnginePlayback.h"
 #include "TestEngine.h"
 #include "TestSongTrees.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/base/internal/Schema.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/base/internal/Schema.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A project's history on two computers sharing a synced folder (docs/design/versions.md: The store), for when the sweep lets
-// go (off in the product: model/versions/internal/StoreSweep.h, sweepLetsGo; the tests turn it on with SweepLetsGo): each
+// go (off in the product: song/versions/internal/StoreSweep.h, sweepLetsGo; the tests turn it on with SweepLetsGo): each
 // computer keeps its own copy of every version and song its history names (adoptVersions()), so that the other's sweep of
 // its own packs never takes what this one merged, saved on top of, branched from, undid back onto or recovered. And what
 // the history says when it can't be sure: a version whose earlier one can't be read, a sweep that kept everything, a clock
@@ -14,18 +14,18 @@
 #include "TestSong.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/StoreSweep.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/StoreSweep.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 
 namespace
 {

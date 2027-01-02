@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What takes a track out of the song erases what it holds in the song's areas first, in its own step
-// (model/arrangement/internal/Tracks.h: eraseTrackHoldings()): its clips with their notes, its channel's modulators and macros
+// (song/arrangement/internal/Tracks.h: eraseTrackHoldings()): its clips with their notes, its channel's modulators and macros
 // and its containers' macros, its sends; and each area's own undo action brings its things back with the track's. Each remover:
 // Delete (a track with one it sends to, a folder with its tracks), Ungroup (the folder alone), a version's line of a track
 // added since, a version applied whole (a track gone, a track moved), and a merge's choice of a whole track or the master,
@@ -16,19 +16,19 @@
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
 
 #include <algorithm>
 #include <functional>

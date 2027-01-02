@@ -13,13 +13,13 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/mixer/MixerModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/devices/internal/SamplerInstruments.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/mixer/MixerModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>

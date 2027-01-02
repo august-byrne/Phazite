@@ -407,23 +407,23 @@ A knob or fader of a MIDI controller can turn any control that turns a parameter
 
 ## In the code
 
-- `src/model/automation/AutomationModel.h`, `AutomationValues.h`: lanes, points, shapes, write modes and the
+- `src/song/automation/AutomationModel.h`, `AutomationValues.h`: lanes, points, shapes, write modes and the
   automation commands, by IDs, and a point's position turned into the parameter's units and back
   (`toControlPosition()`, `fromControlPosition()`); `internal/Automation.h`: the song's curves, the lanes a track
   keeps, and automation that goes with clips.
 - `src/player/playback/internal/AutomationWriter.h`: what Touch, Latch and Write record while the engine plays;
-  `src/model/base/internal/AutomationPasses.h`: what a control's change tells it and asks of it, through the song.
+  `src/song/base/internal/AutomationPasses.h`: what a control's change tells it and asks of it, through the song.
 - `src/engine/automation/Curve.h`: a curve as the engine plays it, in positions turned into the parameter's units by its
-  control's range (`getControlTravel()`, `src/model/devices/internal/Parameters.h`), and the control points' spacing.
+  control's range (`getControlTravel()`, `src/song/devices/internal/Parameters.h`), and the control points' spacing.
 - `src/ui/playlist/PlaylistAutomation.cpp`: the lanes, their headers, tools and menus.
 - `src/ui/components/Controls.h`: `ui::ParameterAttachment`, whose menu has Automate and Modulate, and the knob's
   ring; `ModulatorDrag.h`: what a dragged modulator carries.
-- `src/model/modulation/ModulationModel.h`, `ModulationValues.h`: modulators, macros and what they modulate, by IDs;
+- `src/song/modulation/ModulationModel.h`, `ModulationValues.h`: modulators, macros and what they modulate, by IDs;
   `internal/Modulation.h`: the song's side; `src/player/modulation/PlayedModulators.h`: what they put out as they play.
 - `src/engine/modulation/ModulatorNode.h`, `src/devices/modulation/Modulators.h`, `Modulation.h`: modulators as the
   engine plays them, and how modulation moves a parameter.
 - `src/ui/mixer/ModulatorSlots.h`, `src/ui/devices/ModulatorEditor.h`: the chips and the editors.
-- `src/model/midi/MidiLinkModel.h`: MIDI learn and the links, by handles; `internal/MidiLinks.h`: the song's links and
+- `src/song/midi/MidiLinkModel.h`: MIDI learn and the links, by handles; `internal/MidiLinks.h`: the song's links and
   what learns and turns them (`MidiLinker`, which the project context holds); `src/player/engine/internal/MidiTap.h`:
   what the MIDI inputs send that MIDI learn takes, before it is played live.
 - Tests: `tests/AutomationModelTests.cpp`, `AutomationLaneTests.cpp`, `AutomationFollowsClipsTests.cpp`,

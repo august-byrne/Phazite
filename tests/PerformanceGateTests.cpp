@@ -38,74 +38,6 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/nodes/NoteSequence.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Grid.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/GridSettings.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/DeviceStoreValue.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/DevicesArea.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/ElementSink.h"
-#include "model/base/internal/ElementTree.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/SavedValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SectionsValue.h"
-#include "model/base/internal/Selection.h"
-#include "model/base/internal/SendsValue.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TracksArea.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/base/internal/Visits.h"
-#include "model/base/internal/WholeState.h"
-#include "model/base/internal/XmlReader.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/devices/internal/ParameterHandle.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/engine/AudioFiles.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/modulation/ModulationValues.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TransportModel.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/ChangesWorker.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/devices/internal/SamplerInstruments.h"
@@ -117,6 +49,74 @@
 #include "player/plugins/internal/PluginInstances.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Grid.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/GridSettings.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/DeviceStoreValue.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/DevicesArea.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/ElementSink.h"
+#include "song/base/internal/ElementTree.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/SavedValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SectionsValue.h"
+#include "song/base/internal/Selection.h"
+#include "song/base/internal/SendsValue.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TracksArea.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/base/internal/Visits.h"
+#include "song/base/internal/WholeState.h"
+#include "song/base/internal/XmlReader.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/devices/internal/ParameterHandle.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/engine/AudioFiles.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/modulation/ModulationValues.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TransportModel.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Metronome.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/ChangesWorker.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceGraph.h"
@@ -1094,7 +1094,7 @@ TEST_CASE ("Performance gate: a tick of a device's knob, a chain's volume or a d
 TEST_CASE ("Performance gate: a tick of a plug-in's control and a drag event look its device up as often however many tracks the "
            "song has")
 {
-    // The devices' store (model/plugins/internal/DeviceStore.h) reads and writes a plug-in's values set by hand by its
+    // The devices' store (song/plugins/internal/DeviceStore.h) reads and writes a plug-in's values set by hand by its
     // device's ID, a look in the store's area since its switch, and the device in the devices' area since theirs (Mixer.h:
     // findDevice(), counted: countDeviceLooks()), so that neither a tick nor a drag looks more often on a song of 40 tracks
     // than on one of 4. On songs of 4 tracks and of 40, the
@@ -1183,11 +1183,11 @@ TEST_CASE ("Performance gate: a tick of a plug-in's control and a drag event loo
 
     CHECK (big == small);
 
-    // Before the devices' store (by the committed code): model/devices/Parameters.cpp's plug-in cases read and wrote the
+    // Before the devices' store (by the committed code): song/devices/Parameters.cpp's plug-in cases read and wrote the
     // VALUE of the element the found parameter holds, ParameterHandle's find() walks nothing while that element is still
     // the song's (isStillThere()), and PluginInstances::takeValueFromSong() read the element its tree callback names: no
     // walk at a tick. At each event of the drag one walk, the automation's watcher's, which finds the parameter set by hand
-    // by its reference (model/automation/internal/Automation.h: AutomationWatcher, locateParameter()), the store's
+    // by its reference (song/automation/internal/Automation.h: AutomationWatcher, locateParameter()), the store's
     // functions none. Measured 2026-11-23 after the devices' switch (looks in the area counted instead of walks): a tick 8
     // looks before a value set by hand and after it, each event of the drag 2, on 4 tracks and on 40.
     CHECK (small.tickBefore <= 8);
@@ -1200,7 +1200,7 @@ TEST_CASE ("Performance gate: a tick of a plug-in's control and a drag event loo
 TEST_CASE ("Performance gate: a plug-in's report from its window and a drag event of its control compare as many of the devices' "
            "store's entries on a song of 40 plug-ins as on one of 4")
 {
-    // The store's setters (model/base/internal/SongValues.h: storeOutsideHistory(), setDeviceStore()) decide whether a write
+    // The store's setters (song/base/internal/SongValues.h: storeOutsideHistory(), setDeviceStore()) decide whether a write
     // changes the song's entries (a held value alone is no change), which every report from a plug-in's window and every
     // event of a drag of a plug-in's control asks. Counted: the entries the store's comparisons looked at
     // (DeviceStoreValue.h: countStoreEntriesCompared()). Songs of 4 and of 40 stand-in plug-ins (TestPlugin.h), each holding
@@ -1282,7 +1282,7 @@ TEST_CASE ("Performance gate: a plug-in's report from its window and a drag even
 
 TEST_CASE ("Performance gate: a container editor's refresh looks as often for each chain, however many chains it has")
 {
-    // The editor's chains (model/mixer/ContainerModel.h: getChains(), one ChainInfo for each) read each chain by its ID, a
+    // The editor's chains (song/mixer/ContainerModel.h: getChains(), one ChainInfo for each) read each chain by its ID, a
     // look in the devices' area each time (countDeviceLooks(); a walk of the song's tree before the devices' switch), a fixed
     // number of them for each chain: whether it is heard (isChainHeard()) reads its container's other chains' solos in the
     // store by their IDs, never each chain by its ID again (which made the refresh look as the square of its chains).
@@ -1328,7 +1328,7 @@ TEST_CASE ("Performance gate: a container editor's refresh looks as often for ea
     // store walked 12 times for each chain (makeChainInfo(): its name, its container, its part (whether its container plays
     // an instrument, its chains, its split), its mute, its solo, whether it is heard, its keys, its velocities, its
     // instrument and its devices, each by its ID once) and once for the container's chains: 97 for 8 chains. Since the
-    // store's switch its mute and its solo are looks in the store (model/plugins/internal/DeviceStore.h), no walk: 10 for
+    // store's switch its mute and its solo are looks in the store (song/plugins/internal/DeviceStore.h), no walk: 10 for
     // each chain, 81 for 8. Measured 2026-11-23 after the devices' switch, its walks looks in the devices' area: the same
     // counts, 10 for each chain, 81 for 8.
     CHECK (eight - four == 4 * perChain);
@@ -1341,7 +1341,7 @@ TEST_CASE ("Performance gate: a store of a song's plug-ins, and opening it, look
            "walked before the devices' store")
 {
     // What the plug-ins' instances write into the song (player/plugins/internal/PluginInstances.h: store(), its answers) and
-    // read as they open (open(), setUp()), through the devices' store (model/plugins/internal/DeviceStore.h) on the element
+    // read as they open (open(), setUp()), through the devices' store (song/plugins/internal/DeviceStore.h) on the element
     // they hold, which they found once: a look in the devices' area for each plug-in a store writes (countDeviceLooks(); a
     // walk of the song before the devices' switch), none for its answer, and none as one begins opening, as before the
     // store. The looks of a song with 3 stand-in plug-ins (TestPlugin.h) and of one with 1: a store of all of them, as a save
@@ -1496,7 +1496,7 @@ TEST_CASE ("Performance gate: the plan after a track's rename, colour, mute, hei
 {
     // The plan's compile reads each channel's fields (its kind, fader, volume, pan, pad, input, mute and solo) from the tracks'
     // value in the song's order (getTrackOrder(), made once), through the tracks' readers of one field
-    // (model/base/internal/TracksValue.h), never a track whole (countTracksReadAsValues()). A track's own property marks no
+    // (song/base/internal/TracksValue.h), never a track whole (countTracksReadAsValues()). A track's own property marks no
     // channel (player/playback/SongPlayer.cpp: findTracksChanged()), so the plan after a rename, a colour, a mute or a height
     // reads no device's values again, and one after a volume set reads none either: what the compile reads of the channels
     // stays what it read before the tracks' readers outside their area moved onto the tracks' readers.
@@ -1578,7 +1578,7 @@ TEST_CASE ("Performance gate: the plan after a track's rename, colour, mute, hei
 TEST_CASE ("Performance gate: a version that differs from a song of 40 tracks by one knob, applied, writes nothing into the song's "
            "tree and reads none of the version's devices nor of the song's")
 {
-    // The versions' devices pass (model/versions/ApplySong.cpp: makeDevicesLike()) takes the song's devices from the devices'
+    // The versions' devices pass (song/versions/ApplySong.cpp: makeDevicesLike()) takes the song's devices from the devices'
     // area (Mixer.h: getDevicesValue()), reading none, and reads the version's once each, as the song holds them
     // (DevicesValue.h: readHeldDevice()), compares them as values and writes through the devices' setters only what differs:
     // here one value set by hand, one entry of one device's values in the area (the
@@ -1630,7 +1630,7 @@ TEST_CASE ("Performance gate: a version that differs from a song of 40 tracks by
 TEST_CASE ("Performance gate: one track's line of a version a knob apart, restored on a song of 40 tracks and two full drum "
            "samplers, reads whole only that track's devices of the version's and none of the song's")
 {
-    // A line's devices pass (model/versions/ApplySong.cpp: makeDevicesLike() for one track) takes the song's devices from the
+    // A line's devices pass (song/versions/ApplySong.cpp: makeDevicesLike() for one track) takes the song's devices from the
     // devices' area (Mixer.h: getDevicesValue()), reading none, and reads whole only the version's devices of the
     // line's channel; of the other channels, by their own fields alone, only what names an item the line's channel holds. On
     // a song of 40 tracks with an instrument and an effect each, and two drum samplers of every field and sound set (3,457
@@ -1750,7 +1750,7 @@ TEST_CASE ("Performance gate: a version a track's name apart from a song of 40 t
            "into the tree, and reads none of the version's tracks nor of the song's, nor what a track holds, nor does a line's "
            "restore")
 {
-    // The versions' tracks pass (model/versions/ApplySong.cpp: makeTracksLike()) takes the song's tracks from the tracks' area
+    // The versions' tracks pass (song/versions/ApplySong.cpp: makeTracksLike()) takes the song's tracks from the tracks' area
     // (Tracks.h: getHeldTracks(), findHeldTrack(): none read), reads the version's once each, as the song holds one
     // (TracksValue.h: readHeldTrack()), and writes through the tracks' setters only what differs: here one track's name, one
     // track set in the tracks' value. It reads nothing a track holds (no device read whole for it: the devices pass reads the
@@ -1841,7 +1841,7 @@ TEST_CASE ("Performance gate: the loader's rule for the devices allocates nothin
            "thousands of values among its devices")
 {
     // The loader makes each device, container and chain hold what the song holds of it, as Phazite writes it
-    // (model/base/internal/DevicesValue.h: keepDeviceAsHeld()): it looks through an element's properties, its VALUES and
+    // (song/base/internal/DevicesValue.h: keepDeviceAsHeld()): it looks through an element's properties, its VALUES and
     // its SOUNDS as they are, and reads it whole and writes it again only where one isn't as the writer writes it. A song
     // Phazite wrote, with a drum sampler of every field and sound set (3,457 values, 1,024 sounds), 40 tracks with an
     // instrument and an effect each, and a container: the rule over every element of it as it is read from its text.
@@ -1953,7 +1953,7 @@ TEST_CASE ("Performance gate: the loader's rule for the devices' store allocates
            "chains, a file Phazite wrote")
 {
     // The loader makes each DEVICE and CHAIN hold what the song holds of the devices' store and a window's place, as Phazite
-    // writes it (model/base/internal/DeviceStoreValue.h: keepStoreAsHeld()): it looks through the element as it is
+    // writes it (song/base/internal/DeviceStoreValue.h: keepStoreAsHeld()): it looks through the element as it is
     // (isStoreWrittenAsHeld()) and reads it and writes it again only where it isn't so. The representative golden project
     // (a plug-in with a state, a program, a version and a value set by hand, another with a state, chains muted and
     // soloed), every DEVICE and CHAIN of it as it is read from its text.
@@ -2005,7 +2005,7 @@ TEST_CASE ("Performance gate: a step of a knob's drag on a full drum sampler, am
 {
     // The devices' setter of one value (Mixer.h: setDeviceValue(), on the area since the devices' switch) sets one entry of
     // the device's values in the area, the device read no more whole (countDevicesReadAsValues()) and looked up by its ID
-    // a few times (countDeviceLooks()), what hears the devices told by immer's diff (model/base/internal/DevicesArea.h), the
+    // a few times (countDeviceLooks()), what hears the devices told by immer's diff (song/base/internal/DevicesArea.h), the
     // setter's "no change?" comparing the entries where the device's values differ alone, a few however many it holds
     // (countDeviceEntriesCompared()); and as the song is made (makeSong()), each device, container and chain read whole once
     // at most, by the adoption: the loader's checks of the curves and the MIDI links read the devices' fields alone, once
@@ -2190,7 +2190,7 @@ TEST_CASE ("Performance gate: an effect added into a chain, moved within it and 
            "more, on 40 tracks than on 4")
 {
     // The devices' setters (Mixer.h: setNewDevices(), moveInDeviceList(), eraseDevice()) find what they change by a look in the
-    // devices' area and set its next value once, what hears the devices told by immer's diff (model/base/internal/DevicesArea.h),
+    // devices' area and set its next value once, what hears the devices told by immer's diff (song/base/internal/DevicesArea.h),
     // never a walk of the song: a drag of a device within its chain makes one at each step. On songs of 4 tracks and of 40, each
     // with an instrument and an effect, the first with a container whose chain holds two delays: an equalizer added into the
     // chain, moved to its start and removed, each one step on a song alone (no project: what else listens costs the same on
@@ -2295,7 +2295,7 @@ TEST_CASE ("Performance gate: an effect added into a chain, moved within it and 
 TEST_CASE ("Performance gate: a chain duplicated reads its own items whole and none of its channel's others, and allocates as "
            "much beside a full drum sampler as beside a synth")
 {
-    // duplicateChain() (model/mixer/internal/Containers.h) reads the chain and the devices in it whole, to copy them, and none
+    // duplicateChain() (song/mixer/internal/Containers.h) reads the chain and the devices in it whole, to copy them, and none
     // of its channel's other items: a full drum sampler (3,457 values, 1,024 sounds) on the same channel, read whole, would
     // cost thousands of allocations for nothing. On a song alone (no project): a track with an instrument (a synth, or a full
     // drum sampler) and a container whose chain holds a delay and an equalizer, the chain duplicated as one step. Counted:
@@ -2395,8 +2395,8 @@ TEST_CASE ("Performance gate: a chain duplicated reads its own items whole and n
 TEST_CASE ("Performance gate: the unsaved check after devices' knobs turned and turned back compares the devices turned alone, "
            "each once, on 4 tracks and on 40")
 {
-    // The devices that changed are noted by their IDs (model/project/internal/Project.h: devicesToCompare) and compared with
-    // the saved copy's when the check is asked, by value since the devices' switch (model/base/internal/WholeState.h:
+    // The devices that changed are noted by their IDs (song/project/internal/Project.h: devicesToCompare) and compared with
+    // the saved copy's when the check is asked, by value since the devices' switch (song/base/internal/WholeState.h:
     // holdSameDevice(), a look in each side's devices by the ID), never a walk of either. On songs of 4 tracks and of 40, each
     // with an instrument and an effect, saved: one effect's knob turned and turned back, then 30 (or each of the 4), the check
     // asked after each. Counted: what the comparisons with the saved copy compared (Project::countElementsCompared(), one
@@ -2470,7 +2470,7 @@ TEST_CASE ("Performance gate: the unsaved check after devices' knobs turned and 
 TEST_CASE ("Performance gate: a notes edit and a loop toggle allocate, and the unsaved check after them compares, no more than "
            "before the song's own told its listeners")
 {
-    // The song's own (model/base/internal/SongOwnValue.h): each writer sets its next value once through its setter, into its
+    // The song's own (song/base/internal/SongOwnValue.h): each writer sets its next value once through its setter, into its
     // area, whose teller tells the values' listeners once for the set (SongOwnArea.h): what the project, the version
     // history, the playback session and the views' watcher follow of it. On a project with everything that listens to it
     // (its version history read): the project's notes set (a step of its own) and the loop switched on, each counted alone;
@@ -2666,7 +2666,7 @@ TEST_CASE ("Performance gate: a tick of a send's level control reads no send fro
 {
     // A send's knob shows its level at each of the display ticker's ticks. Its handle, having found the send's level once,
     // checks that the send is still there and reads its level, each a look in the sends' area by the send's ID
-    // (model/devices/internal/Parameters.h: FoundParameter), never a walk of the song's tracks. Counted as sends read into
+    // (song/devices/internal/Parameters.h: FoundParameter), never a walk of the song's tracks. Counted as sends read into
     // values from an element (SendsValue.h: countSendsRead()), none, as the looks in the sends' area (countSendLooks()),
     // and as the allocations of the tick, on songs of 4 tracks and of 40, each sending to 4 others, for the last track's
     // send to the third of them.
@@ -2746,7 +2746,7 @@ TEST_CASE ("Performance gate: a tick of a send's level control reads no send fro
     CHECK (*big.allocations == *small.allocations);
 
     // Measured 2026-11-22: one, not the sends' code's: the empty std::vector of modulations that the knob's ring asks for
-    // (model/modulation/internal/Modulation.h: findModulationsOf(), from ModulationModel.h's getModulationRange()), whose
+    // (song/modulation/internal/Modulation.h: findModulationsOf(), from ModulationModel.h's getModulationRange()), whose
     // iterator-debugging proxy the Debug build of MSVC's standard library allocates (where a build doesn't, none).
     CHECK (*small.allocations <= 1);
 }
@@ -3637,7 +3637,7 @@ TEST_CASE ("Performance gate: a step of a drag in a controller lane reads no not
 {
     // As the piano roll's lane draws a step (PianoRollControlLane.cpp: putCells()): the lane's values in a beat replaced by
     // two. It takes the lane's values there out of the clip's value and puts the new ones in, one change of the value
-    // (model/base/internal/SongValues.h), walking no element of the clip's and reading none of its notes.
+    // (song/base/internal/SongValues.h), walking no element of the clip's and reading none of its notes.
     struct Counts
     {
         std::uint64_t notesRead = 0, visited = 0;
@@ -4725,7 +4725,7 @@ TEST_CASE ("Performance gate: the check for unsaved changes compares no element 
 TEST_CASE ("Performance gate: the check for unsaved changes after a clip's property was set compares that clip alone, as much "
            "for a clip of a track of 256 clips as of 2")
 {
-    // The clips are heard from the song's values (model/base/internal/SongValues.h: Listener::clipsChanged()), each compared
+    // The clips are heard from the song's values (song/base/internal/SongValues.h: Listener::clipsChanged()), each compared
     // with the saved copy's values (WholeState.h: holdSameClip()), the clip found by its ID in each: no element of either
     // tree, and nothing of its track's other clips. Before the clips were values, finding the saved clip scanned the saved
     // track's children (2026-11-21: 257 elements looked at for a clip of the track of 256 clips here, at every edit).
@@ -5474,7 +5474,7 @@ TEST_CASE ("Performance gate: a device removed on a song of 200 curves of other 
 TEST_CASE ("Performance gate: the tracks' setters read no track whole and walk no element for a volume's drag event, a mute's "
            "click, a row's height drag, a track added or moved, a folder moved into another, on 20 tracks as on 200")
 {
-    // The tracks are values (model/base/internal/TracksArea.h): each setter works the next value out of the area's and sets it,
+    // The tracks are values (song/base/internal/TracksArea.h): each setter works the next value out of the area's and sets it,
     // reading no track whole (countTracksReadAsValues()) and walking no element (countTrackElementsWalked()), and a volume's drag
     // event tells one track changed. Counted on songs of 20 and 200 tracks, the same.
     struct Counts
@@ -5718,7 +5718,7 @@ TEST_CASE ("Performance gate: a song of 200 tracks opened reads each track and t
 
 TEST_CASE ("Performance gate: the song whole taken as a value allocates nothing and reads no area, on a song of 4 tracks as of 200")
 {
-    // model/base/internal/SongState.h: getSongState() copies each area's value, a count of what shares it raised for each, and
+    // song/base/internal/SongState.h: getSongState() copies each area's value, a count of what shares it raised for each, and
     // reads its root's few places: no area read or walked (each reader's count the same), nothing allocated, whatever the song.
     phazite::test::TemporaryFolder sounds;
 
@@ -5778,7 +5778,7 @@ TEST_CASE ("Performance gate: the song whole written from its state allocates no
 
 TEST_CASE ("Performance gate: an autosave's work on the message thread allocates as much on a song of 40 tracks as on one of 4")
 {
-    // model/project/internal/Project.h: autosaveInBackground() takes the song's state on the message thread (SongState.h:
+    // song/project/internal/Project.h: autosaveInBackground() takes the song's state on the message thread (SongState.h:
     // getSongState(), a copy of each area's value that shares what it holds) and hands it to the writer, whose thread writes
     // the song's tree from it and its text. Counted: what one autosave allocates on the message thread, an edit before it,
     // on songs of 4 and of 40 tracks: nothing that grows with the song.
@@ -5845,8 +5845,8 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
            "started and the changes' rounds write no whole song as a tree on the message thread")
 {
     // What takes the song whole takes its state on the message thread (SongState.h: getSongState()) and writes its tree where
-    // the work is done (the writer's thread of a save in the background and of an autosave: model/project/internal/
-    // Project.h; the history's thread of a version, a branch's song left and a merge: model/versions/), or compares it there
+    // the work is done (the writer's thread of a save in the background and of an autosave: song/project/internal/
+    // Project.h; the history's thread of a version, a branch's song left and a merge: song/versions/), or compares it there
     // (the changes' rounds, which write no tree). Counted: whole songs written on the message thread into any sink, a
     // tree or a version's pieces (WholeState.h: countSongsWritten()), around each, and what the changes' round compared there (SongDiff.h:
     // countElementsComparedOnMessageThread()), none. What is left there: a save on the message thread (Project::save(), the
@@ -5965,7 +5965,7 @@ TEST_CASE ("Performance gate: the tracks' keeper compares no entry of the tracks
            "tracks as on 200")
 {
     // What the keeper tells works out a track's place in its list only for one added, taken out or come to another folder
-    // (TrackChange::made, place), and a list's order before and after in one pass of each (model/base/TracksArea.cpp:
+    // (TrackChange::made, place), and a list's order before and after in one pass of each (song/base/TracksArea.cpp:
     // keepOrder()): its count of list entries compared (countTrackListEntriesCompared()). Found 2026-11-23: a volume's drag
     // event and a rename searched their track's list twice (202 entries on 200 tracks), and a track added or deleted compared
     // the list with itself entry by entry (40,601 on 200 tracks, its square); now none, and 503 and 602. And one drag event's
@@ -6572,10 +6572,10 @@ TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in
 TEST_CASE ("Performance gate: Select All on a song of 200 tracks of 10 clips looks at each clip as often as on one of 20, and works "
            "the lower panel's track out once")
 {
-    // What the selection names is the lower panel's track (model/mixer/MixerModel.h: getShownChannel()), which the project
+    // What the selection names is the lower panel's track (song/mixer/MixerModel.h: getShownChannel()), which the project
     // remembers as the selection tells of its changes, a message a turn of the message loop, and just before what it names
-    // goes (model/base/internal/Selection.h: setBeforeItemsGo()); not at each item added, which made Select All
-    // (model/arrangement/internal/Selection.h: selectAllClipsOrTracks()), adding its clips one at a time, a walk of those
+    // goes (song/base/internal/Selection.h: setBeforeItemsGo()); not at each item added, which made Select All
+    // (song/arrangement/internal/Selection.h: selectAllClipsOrTracks()), adding its clips one at a time, a walk of those
     // selected for each clip it added. Counted (Visits.h: countElementsVisited(), a look at a clip each): Select All with one
     // clip selected, the selection's message that follows, and the lower panel's track read three times after (as each
     // view of it reads it), on songs of 20 and of 200 tracks of 10 MIDI clips each.
@@ -6608,8 +6608,8 @@ TEST_CASE ("Performance gate: Select All on a song of 200 tracks of 10 clips loo
 
         // What timers look at the clips for after they were made, done now: on a slow build (CI's Clang Debug, 2026-12-17 and
         // 2026-12-24) it came due during Select All and was counted with the selection's message. The versions' look at each
-        // clip whose notes changed, within 250 ms (model/versions/VersionHistory.cpp: markHeard()), and the clip renders' at
-        // every clip 300 ms after they last changed (model/arrangement/internal/ClipRenders.h: checkFailedAgain(), which stops
+        // clip whose notes changed, within 250 ms (song/versions/VersionHistory.cpp: markHeard()), and the clip renders' at
+        // every clip 300 ms after they last changed (song/arrangement/internal/ClipRenders.h: checkFailedAgain(), which stops
         // its timer).
         phazite::test::withChangesIn (s.context);
         auto* renders = phazite::getClipRenders (s.context);
@@ -6617,7 +6617,7 @@ TEST_CASE ("Performance gate: Select All on a song of 200 tracks of 10 clips loo
         renders->checkFailedAgain();
 
         // And the versions' look at the track of each clip whose notes changed, which their tick makes as it asks what changed
-        // (model/versions/internal/VersionHistory.h: markHeard()), made now by the same ask: on CI's Clang Debug build
+        // (song/versions/internal/VersionHistory.h: markHeard()), made now by the same ask: on CI's Clang Debug build
         // (2026-12-19) the tick came due during the selection's message and was counted with it (4000 for 2000 clips).
         auto* versions = phazite::getVersionHistory (s.context);
         REQUIRE (versions != nullptr);
@@ -6678,7 +6678,7 @@ TEST_CASE ("Performance gate: a container's Mix, a knob or a fader dragged in th
     // not at each value a container's or a plug-in's Mix knob sets as it is dragged, a change of the devices. Before, every
     // change of the tracks or the devices brought the tabs up to date and read the track named again: once at each event of
     // such a drag. (A parameter's value, a knob's, a fader's or the Mix of one of Phazite's own effects, is no change any
-    // view is told of: model/project/ProjectContext.cpp, devicesChanged() and tracksChanged().) Counted
+    // view is told of: song/project/ProjectContext.cpp, devicesChanged() and tracksChanged().) Counted
     // (AppShell::getTabUpdates()): ten events of a drag of a container's Mix, of a reverb's first knob and of the fader, on a
     // track the lower panel doesn't show and on the one it shows, each told in a turn of its own. The container's Mix is what
     // this guards now; the knob's and the fader's rows passed before too, as no view hears of them, and guard that they stay

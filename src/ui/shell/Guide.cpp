@@ -2,7 +2,7 @@
 #include "Guide.h"
 #include "ui/input/CommandUI.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
 
@@ -10,7 +10,7 @@ namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
 namespace menuWords = ::phazite::text::ui::input;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {

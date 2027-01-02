@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A song exported as a DAWproject, with its progress (internal/DawProjectExport.h): its bounces rendered by Phazite's engine,
-// then its archive written (model/project/internal/DawProject.h: writeDawProject()).
+// then its archive written (song/project/internal/DawProject.h: writeDawProject()).
 #include "internal/DawProjectExport.h"
 #include "Export.h"
-#include "model/base/Progress.h"
-#include "model/base/RealPath.h"
-#include "model/project/internal/DawProject.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "player/playback/internal/OfflineRender.h"
 #include "player/playback/internal/PlaybackHost.h"
@@ -15,8 +10,13 @@
 #include "player/playback/internal/SongPlayer.h"
 #include "player/plugins/internal/PluginInstances.h"
 #include "player/transport/internal/Playback.h"
+#include "song/base/Progress.h"
+#include "song/base/RealPath.h"
+#include "song/project/internal/DawProject.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
-#include <PhaziteText/model-project.h>
+#include <PhaziteText/song-project.h>
 #include <juce_events/juce_events.h>
 
 #include <atomic>
@@ -162,7 +162,7 @@ namespace
         }
 
         float getProgress() const override { return render != nullptr ? render->getProgress() : 0.0f; }
-        juce::String getTitle() const override { return ::phazite::text::model::project::dawProject::exporting (title); }
+        juce::String getTitle() const override { return ::phazite::text::song::project::dawProject::exporting (title); }
         std::optional<RenderWait> getWait() const override { return render != nullptr ? render->findWait() : std::nullopt; }
 
     private:

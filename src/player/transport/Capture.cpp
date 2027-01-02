@@ -2,20 +2,20 @@
 #include "internal/Capture.h"
 #include "internal/Recording.h"
 #include "internal/Take.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Numbers.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/internal/Notes.h"
-#include "model/transport/internal/LiveTrack.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Numbers.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/internal/Notes.h"
+#include "song/transport/internal/LiveTrack.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
-#include <PhaziteText/model-commands.h>
 #include <PhaziteText/player-transport.h>
+#include <PhaziteText/song-commands.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -26,7 +26,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::player::transport;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {

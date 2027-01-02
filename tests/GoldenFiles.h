@@ -22,7 +22,7 @@
 
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/base/Song.h"
+#include "song/base/Song.h"
 
 #include <cstddef>
 #include <functional>

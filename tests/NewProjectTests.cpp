@@ -3,7 +3,7 @@
 // and starting tracks it shows are what it asks the app to make the project with. Its name comes with its first save.
 #include "ButtonIntentWalk.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/Outlines.h"
+#include "song/arrangement/Outlines.h"
 #include "ui/shell/NewProjectPanel.h"
 
 namespace

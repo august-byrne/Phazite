@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What an audio clip plays, read whole on another thread (src/model/arrangement/ClipAudio.h): the part of its file it plays, at
+// What an audio clip plays, read whole on another thread (src/song/arrangement/ClipAudio.h): the part of its file it plays, at
 // its file's rate or in one channel at another, and the render of a clip that is pitched, made first where it isn't there.
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/ClipAudio.h"
-#include "model/arrangement/PlaylistModel.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/ClipAudio.h"
+#include "song/arrangement/PlaylistModel.h"
 
 #include <algorithm>
 #include <atomic>

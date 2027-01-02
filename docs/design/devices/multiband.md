@@ -252,7 +252,7 @@ go further.
 - DSP: `src/devices/dynamics/Multiband.h`, `src/devices/dynamics/Multiband.cpp`; the curve in
   `src/devices/dynamics/DynamicsCurve.h`; the saturation's oversampling and anti-aliasing in
   `src/devices/dsp/Oversampling.h` and `src/devices/dsp/Saturation.h`.
-- What choosing a sidechain sets: `src/model/mixer/Sidechain.cpp`.
+- What choosing a sidechain sets: `src/song/mixer/Sidechain.cpp`.
 - Editor: `src/ui/devices/MultibandEditor.h`, `src/ui/devices/MultibandEditor.cpp`; the curve in
   `src/ui/devices/DynamicsCurve.h`; the sidechain's picker in `src/ui/devices/SidechainMenus.h`.
 - Tests: `tests/MultibandTests.cpp`, `tests/MultibandEditorTests.cpp`, `tests/AntialiasingTests.cpp` (the

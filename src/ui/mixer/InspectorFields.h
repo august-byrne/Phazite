@@ -3,7 +3,7 @@
 // and a note's name as it is shown and typed.
 #pragma once
 
-#include "model/commands/SongGesture.h"
+#include "song/commands/SongGesture.h"
 #include "ui/components/Controls.h"
 #include "ui/components/WheelBurst.h"
 

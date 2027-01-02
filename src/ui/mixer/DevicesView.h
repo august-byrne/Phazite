@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Devices view (docs/design.md, section 9; roadmap steps 2.5 and 2.17), the lower panel's Devices tab: one channel's
-// devices, of the lower panel's one track, the clip editor's too (model/mixer/MixerModel.h: getShownChannel()), which the
+// devices, of the lower panel's one track, the clip editor's too (song/mixer/MixerModel.h: getShownChannel()), which the
 // playlist's headers and the mixer's strips light and its area's tab row names (ui/shell/Panels.h), so the view itself
 // doesn't name it (the owner, 2026-12-04: its name and kind atop the column, and a tab each for the instrument and the
 // effects, said what the tracks already show). Down its left side, a
@@ -22,7 +22,7 @@
 #include "DeviceSlots.h"
 #include "ModulatorSlots.h"
 #include "StripParts.h"
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/SightWatcher.h"
 #include "ui/input/DropScroll.h"

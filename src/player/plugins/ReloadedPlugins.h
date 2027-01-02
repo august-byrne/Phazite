@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A plug-in loaded again, by its device's ID, for the UI: one that crashed, or one that didn't load, as its slot says
-// (model/mixer/MixerModel.h: DeviceSlot). Each function takes the open project's context.
+// (song/mixer/MixerModel.h: DeviceSlot). Each function takes the open project's context.
 #pragma once
 
-#include "model/base/IDs.h"
+#include "song/base/IDs.h"
 
 #include <juce_core/juce_core.h>
 

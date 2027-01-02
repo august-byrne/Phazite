@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A first save's copy of the Versions folder (model/versions/internal/VersionHistory.h: copyFolder()), as the history sees it:
+// A first save's copy of the Versions folder (song/versions/internal/VersionHistory.h: copyFolder()), as the history sees it:
 // nothing writes into the folder while it is copied (a merge taken is refused, saying why, and every write into a held
-// folder asserts: model/base/WholeFile.h, holdFolder()); what waited for the copy starts after it, unless the project closes
+// folder asserts: song/base/WholeFile.h, holdFolder()); what waited for the copy starts after it, unless the project closes
 // first; and a copy that never began, as the history goes, is told so.
 #include "TestSong.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/WholeFile.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/WholeFile.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <atomic>
 #include <memory>

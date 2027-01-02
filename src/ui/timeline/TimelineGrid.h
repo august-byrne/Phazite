@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A time line editor's grid (TimelineEditor.h): its settings (model/base/GridSettings.h), its lines at the view's
+// A time line editor's grid (TimelineEditor.h): its settings (song/base/GridSettings.h), its lines at the view's
 // zoom over the bars of the tempo map the editor keeps, and positions snapped to them. It counts from the view's time origin,
 // as the ruler does.
 #pragma once
 
 #include "EditorView.h"
-#include "model/base/GridSettings.h"
-#include "model/transport/SongTempoMap.h"
+#include "song/base/GridSettings.h"
+#include "song/transport/SongTempoMap.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

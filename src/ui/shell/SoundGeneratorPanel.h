@@ -6,9 +6,9 @@
 // them too.
 #pragma once
 
-#include "model/generator/SoundSets.h"
-#include "model/generator/SoundTarget.h"
 #include "services/SoundGenerator.h"
+#include "song/generator/SoundSets.h"
+#include "song/generator/SoundTarget.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/SightWatcher.h"

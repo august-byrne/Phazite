@@ -4,10 +4,10 @@
 // (a Document copied from the tree, ElementSink.h: DocumentSink; the passes, SongLoader.h: makeDocumentConsistent()).
 #pragma once
 
-#include "model/base/Song.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/project/internal/SongLoader.h"
+#include "song/base/Song.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/project/internal/SongLoader.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

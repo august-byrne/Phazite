@@ -4,12 +4,12 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 #include "ui/timeline/TimelineGesture.h"
 
 #include <memory>

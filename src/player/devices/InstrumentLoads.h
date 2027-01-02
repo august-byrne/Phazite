@@ -6,7 +6,7 @@
 #pragma once
 
 #include "devices/sampler/SamplerInstrument.h"
-#include "model/devices/Sfz.h"
+#include "song/devices/Sfz.h"
 
 #include <juce_core/juce_core.h>
 

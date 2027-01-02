@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The piano roll's controller lanes, as the model has them (src/model/notes/NotesModel.h, src/model/base/NoteValues.h:
+// The piano roll's controller lanes, as the model has them (src/song/notes/NotesModel.h, src/song/base/NoteValues.h:
 // ControlLane): what a lane is called, which lanes the clips hold, a lane's values that play, and a draw, a ramp and a
 // delete of them, in clips, their aliases and on their channels, each undone exactly.
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <utility>

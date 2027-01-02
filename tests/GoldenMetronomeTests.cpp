@@ -7,12 +7,12 @@
 #include "TestEngine.h"
 #include "TestSong.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playhead.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/LiveInput.h"
 #include "player/transport/internal/CountIn.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Playhead.h"
 
 #include <cmath>
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The versions write the song's tracks through the tracks' setters (roadmap step S5.20, the tracks' versions pass;
-// model/versions/ApplySong.cpp: makeTracksLike(), a line's makeTrackLikeIn(), the song's own line's makeTrackOrderLike(); and a
-// merge's choice: model/arrangement/Tracks.cpp, chooseTrackClash()): a version applied to the whole song in the history (one
+// song/versions/ApplySong.cpp: makeTracksLike(), a line's makeTrackLikeIn(), the song's own line's makeTrackOrderLike(); and a
+// merge's choice: song/arrangement/Tracks.cpp, chooseTrackClash()): a version applied to the whole song in the history (one
 // step, its Undo and its Redo) and outside it, the song as copied, and each line restored, after a song changed since in
 // every way a track can (one added, one deleted, renamed, recoloured, its volume and pan moved, moved within its list, moved
 // into a folder and out, tracks grouped into a folder, a folder ungrouped, a bus made plain and a plain folder a bus, a
@@ -30,27 +30,27 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/IDsHeld.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TracksArea.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongMerge.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/IDsHeld.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TracksArea.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <algorithm>
 #include <cstdint>

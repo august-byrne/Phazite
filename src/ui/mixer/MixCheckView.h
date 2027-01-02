@@ -9,9 +9,9 @@
 // sight, the timer asks twice a second whether the song still sounds as it was checked, as a fader turned tells no one.
 #pragma once
 
-#include "model/project/ProjectContext.h"
 #include "player/mixer/MixCheckModel.h"
 #include "services/Settings.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/SightWatcher.h"
 #include "ui/components/ViewTitle.h"
 #include "ui/input/CommandBridge.h"

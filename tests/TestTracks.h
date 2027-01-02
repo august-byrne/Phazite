@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Tracks and the master read by the tests by the song and IDs, as TestDeviceValues.h does for devices: the song holds its tracks
 // as values, and what a test reads as a file holds them it reads from a whole copy (copyTrack()). What a test sets (a name, a
-// volume, a height, a mute, a lane shown) it sets through the model's functions by ID (model/arrangement/internal/Tracks.h,
-// model/mixer/internal/Mixer.h, model/automation/internal/Automation.h), and a state no model function makes it opens from a
+// volume, a height, a mute, a lane shown) it sets through the model's functions by ID (song/arrangement/internal/Tracks.h,
+// song/mixer/internal/Mixer.h, song/automation/internal/Automation.h), and a state no model function makes it opens from a
 // whole copy edited by hand (findTrackIn(), then makeSong()).
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
 
 namespace phazite::test
 {
@@ -31,7 +31,7 @@ juce::var getTrackProperty (const Song&, TrackID, const juce::Identifier&);
 
 // A track's element (or the master's) in a whole copy of a song, or in a song's text read, by its ID: invalid for none. What
 // a test changes by hand in it (a property out of its range) for a song opened from that copy
-// (model/project/internal/Project.h: makeSong(), or TestSong::openSong()), as a song opens any file; a live song's own
+// (song/project/internal/Project.h: makeSong(), or TestSong::openSong()), as a song opens any file; a live song's own
 // elements are never written so.
 juce::ValueTree findTrackIn (const juce::ValueTree& wholeSong, TrackID);
 

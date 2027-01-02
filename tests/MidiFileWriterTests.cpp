@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's notes as a MIDI file (model/project/internal/MidiFileWriter.h): what Phazite's own import reads back of it, and
+// The song's notes as a MIDI file (song/project/internal/MidiFileWriter.h): what Phazite's own import reads back of it, and
 // the file itself, read byte by byte as the standard lays it out, with nothing of JUCE's reader nor Phazite's, so that what is
 // checked is what any program finds in it.
 #include "TestClips.h"
 #include "TestHelpers.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/ClipNotesValue.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/MidiFileWriter.h"
-#include "model/project/internal/Project.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/ClipNotesValue.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/MidiFileWriter.h"
+#include "song/project/internal/Project.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <cmath>

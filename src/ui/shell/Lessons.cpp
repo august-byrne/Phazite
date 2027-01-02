@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Lessons.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/chords/ChordModel.h"
 #include "player/transport/RecordingModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/chords/ChordModel.h"
 #include "ui/input/CommandUI.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
 #include <algorithm>
@@ -14,7 +14,7 @@ namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
 namespace menuWords = ::phazite::text::ui::input;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What hears the song's automation change hears it from one place (model/base/internal/SongValues.h:
+// What hears the song's automation change hears it from one place (song/base/internal/SongValues.h:
 // Listener::curvesChanged()), by the parameters of the curves that changed. For each edit of the curves
 // made through the model, its Undo and its Redo, the listener is told exactly the parameters whose curves differ before and
 // after, compared as values (independent of what tells it), and nothing of another area; another area's change tells it
 // nothing; and what counts the song's changes hears each change once: the project's count of changes and the versions'
 // count of the song's changes go up by what the listener was told, and by nothing else, where no other area told anything.
 // And the versions give the song another song's curves by their parameters, through automation's functions
-// (model/versions/ApplySong.cpp: makeCurvesLike(), in one set of the curves' area; Automation.h: setCurveValue(),
+// (song/versions/ApplySong.cpp: makeCurvesLike(), in one set of the curves' area; Automation.h: setCurveValue(),
 // eraseCurve()): the whole song's, each one exact undo step, in the version's order, and a line's, its devices' alone;
 // a song made as it was copied writes nothing of its curves; and a merge's clash on a curve is chosen either way.
 //   phazite_tests.exe --test-case="Song values' curves*"
@@ -23,29 +23,29 @@
 #include "TreeForm.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
-#include "model/arrangement/internal/Arrangement.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TracksArea.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Arrangement.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TracksArea.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <array>

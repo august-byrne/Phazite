@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// JUCE's message thread as the song's main thread (model/base/MainThread.h), for a program that runs the song's code in
+// JUCE's message thread as the song's main thread (song/base/MainThread.h), for a program that runs the song's code in
 // JUCE's message loop.
 #pragma once
 

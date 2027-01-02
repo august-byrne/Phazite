@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SectionsStrip.h"
 #include "ChordLane.h"
-#include "model/arrangement/Outlines.h"
-#include "model/transport/TempoModel.h"
+#include "song/arrangement/Outlines.h"
+#include "song/transport/TempoModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackHue.h"

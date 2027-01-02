@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What Project::create() adds to a new project's song for an example song (song/project/ExampleSongs.h), for the app and
+// tests. Not for the UI.
+#pragma once
+
+#include "song/base/Song.h"
+
+#include <functional>
+
+namespace phazite
+{
+// Project::create()'s content function for an example song (ExampleSongs.h: addExampleSong()), as the app opens one: it
+// takes away the track a new song has and makes the song through a project context of its own, without a player, before the
+// first save.
+std::function<void (Song&)> getExampleSongContent (const juce::String& id, const juce::File& factoryPresets);
+} // namespace phazite

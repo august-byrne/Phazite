@@ -360,8 +360,8 @@ What other programs ship as a small effect of its own is often a part of one of 
 its own with the device it is in beside it ("Flanger", "in Motion"), and adds that device with a few of its values
 set: a mode, or what one of its presets would set. The De-Esser, for one, is a dynamic band of the EQ at 7 kHz. The
 devices go by other words besides (echo for the Delay, equalizer for the EQ). Before anything is typed the list has
-the devices alone. The parts are in `src/model/mixer/DeviceParts.cpp`, and their names and words in the strings
-table (`model-mixer.json`). A new device gets its words there too, which a test asks for.
+the devices alone. The parts are in `src/song/mixer/DeviceParts.cpp`, and their names and words in the strings
+table (`song-mixer.json`). A new device gets its words there too, which a test asks for.
 
 F8 is the picker in every keymap. Showing and hiding the left panel is Ctrl+Alt+B in Phazite's and Ableton Live's
 keymaps and Alt+F8 in FL Studio's.
@@ -519,10 +519,10 @@ and is removed the same way ([catalogue.md](catalogue.md#a-sound-packs-install))
 - `src/services/BrowserModel.h`: the places, what each holds, search results, the filters (`BrowserFilters`,
   `FilterOptions`) and the rows' texts, without the window.
 - `src/services/SoundPack.h`: the Phazite Sounds download and its pinned release.
-- `src/model/engine/AudioFiles.h`: what Phazite reads of an audio file, and a sound's key (`SoundKey`,
+- `src/song/engine/AudioFiles.h`: what Phazite reads of an audio file, and a sound's key (`SoundKey`,
   `getKeyFromName()`).
 - `src/player/engine/Preview.h`, `internal/PreviewLoop.h`: previews.
-- `src/model/devices/SwapModel.h`: Swap; the undo convention's `Trial` in `src/model/commands/internal/Undo.h`.
+- `src/song/devices/SwapModel.h`: Swap; the undo convention's `Trial` in `src/song/commands/internal/Undo.h`.
 - `src/ui/browser/Browser.h`, `FilterBar.h`, `SoundView.h`, `PluginPicker.h`: the view, the filter chips, the selected
   sound and the plug-in picker; `src/ui/input/LibraryDrag.h`: what a dragged item carries.
 - `src/ui/playlist/PlaylistDrops.cpp`: what is dropped on the playlist.

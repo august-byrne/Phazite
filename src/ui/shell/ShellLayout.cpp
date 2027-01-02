@@ -5,14 +5,14 @@
 #include "ui/input/WindowKeys.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-shell.h>
 #include <utility>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {

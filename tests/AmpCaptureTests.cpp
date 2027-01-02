@@ -13,8 +13,8 @@
 #include "devices/core/Processor.h"
 #include "devices/dsp/DcBlocker.h"
 #include "engine/nodes/DeviceRunner.h"
-#include "model/base/Json.h"
-#include "model/devices/internal/AmpSound.h"
+#include "song/base/Json.h"
+#include "song/devices/internal/AmpSound.h"
 
 #include <algorithm>
 #include <cmath>

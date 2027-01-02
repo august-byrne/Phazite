@@ -14,7 +14,7 @@
 // a drag along it is the volume's.
 #pragma once
 
-#include "model/arrangement/PlaylistModel.h"
+#include "song/arrangement/PlaylistModel.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
@@ -84,9 +84,9 @@ public:
 
     TrackID getTrack() const noexcept { return row.id; }
 
-    // Shows the track as it is now (getPlaylistRows() in model/arrangement/PlaylistModel.h): its name, color, mute and
+    // Shows the track as it is now (getPlaylistRows() in song/arrangement/PlaylistModel.h): its name, color, mute and
     // solo, whether it is collapsed and the folders it is in (it is indented as far, beside their rails), whether it is
-    // selected (a wash of its colour), and whether the lower panel shows its devices (model/mixer/MixerModel.h:
+    // selected (a wash of its colour), and whether the lower panel shows its devices (song/mixer/MixerModel.h:
     // getShownChannel()), which washes one that isn't selected, half as much.
     void update (const TrackRow&, bool isSelected, bool showsInLowerPanel = false);
     bool isLitAsShown() const noexcept { return shownBelow && ! selected; }

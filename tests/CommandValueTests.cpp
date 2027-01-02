@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The values commands take and give back (src/model/commands/CommandValue.h): their kinds and conversions, and JSON read
+// The values commands take and give back (src/song/commands/CommandValue.h): their kinds and conversions, and JSON read
 // from anyone and written.
 #include "TestHelpers.h"
-#include "model/commands/CommandValue.h"
+#include "song/commands/CommandValue.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 
 #include <bit>
 #include <cmath>
@@ -16,7 +16,7 @@
 
 namespace
 {
-namespace words = ::phazite::text::model::commands;
+namespace words = ::phazite::text::song::commands;
 using phazite::CommandValue;
 using Kind = CommandValue::Kind;
 

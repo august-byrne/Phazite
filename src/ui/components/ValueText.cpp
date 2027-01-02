@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ValueText.h"
 #include "devices/core/Values.h"
-#include "model/base/Json.h"
-#include "model/base/Numbers.h"
-#include "model/base/UnitText.h"
-#include "model/base/Utf8.h"
+#include "song/base/Json.h"
+#include "song/base/Numbers.h"
+#include "song/base/UnitText.h"
+#include "song/base/Utf8.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 

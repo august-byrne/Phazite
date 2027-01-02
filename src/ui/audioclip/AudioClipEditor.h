@@ -25,9 +25,9 @@
 // those handles are its one way. It works by IDs, through the model's AudioClipModel.h and PlaylistModel.h.
 #pragma once
 
-#include "model/arrangement/AudioClipModel.h"
-#include "model/commands/SongGesture.h"
-#include "model/project/ProjectContext.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/commands/SongGesture.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/TypedField.h"
@@ -57,11 +57,11 @@ public:
     void showClip (ClipID);
     ClipID getClip() const; // the clip shown, while it is still an audio clip in the song
 
-    // Tells the lower panel the clip it edits, while it shows (model/mixer/MixerModel.h: followClipEditor()): as the clip editor
+    // Tells the lower panel the clip it edits, while it shows (song/mixer/MixerModel.h: followClipEditor()): as the clip editor
     // shows it in the piano roll's place too (ui/shell/Panels.h: ClipEditorView), which it heard of the selection before, hidden.
     void tellLowerPanel();
 
-    // The lower panel shows one track (model/mixer/MixerModel.h: getShownChannel()), which is this one's clip's: it shows the
+    // The lower panel shows one track (song/mixer/MixerModel.h: getShownChannel()), which is this one's clip's: it shows the
     // panel's track's clip where that is another track, or its clip went, and tells the panel the clip it moved to on its own
     // (a clip opened, its clip moved to another track), while it is the clip editor's editor that shows (visible: the clip
     // editor shows it or the piano roll, one at a time). Also as the clip editor shows it in the piano roll's place for

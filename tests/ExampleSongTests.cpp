@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The example songs (src/model/project/ExampleSongs.h; the owner, 2026-11-01 and 2026-11-04): each opens as a new project
+// The example songs (src/song/project/ExampleSongs.h; the owner, 2026-11-01 and 2026-11-04): each opens as a new project
 // without undo steps or unsaved changes, plays without clipping and saves the same once it is opened again, and each shows
 // what its description says. Exodus has a golden render (GoldenRenderTests.cpp). And the songs written out as WAV files,
 // to listen to and to measure (the song-export suite, at the end).
@@ -9,29 +9,29 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/stereo/Stereo.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/internal/Schema.h"
-#include "model/chords/ChordModel.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/notes/NotesModel.h"
-#include "model/project/ExampleSongs.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/ExampleSongs.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/TempoModel.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/mixer/MixCheckModel.h"
 #include "player/project/Export.h"
 #include "player/project/internal/Export.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/internal/Schema.h"
+#include "song/chords/ChordModel.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/notes/NotesModel.h"
+#include "song/project/ExampleSongs.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/ExampleSongs.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/TempoModel.h"
 
 #include <algorithm>
 #include <cmath>

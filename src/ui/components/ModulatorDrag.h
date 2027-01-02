@@ -3,7 +3,7 @@
 // (Controls.h: Knob), which then modulate their parameters with it.
 #pragma once
 
-#include "model/base/IDs.h"
+#include "song/base/IDs.h"
 
 #include <juce_core/juce_core.h>
 

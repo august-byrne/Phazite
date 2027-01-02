@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What reads the song's tracks outside the tracks' own code: the selection,
 // the project's contents, the DAWproject export, the stems an export writes, the frozen tracks, the drum pads' own tracks,
-// the armed tracks, a track's preset, and the readers by ID they read through (model/arrangement/internal/Tracks.h). Each
+// the armed tracks, a track's preset, and the readers by ID they read through (song/arrangement/internal/Tracks.h). Each
 // of these would go silently empty if it read tracks where the song no longer keeps them (it compiles, then finds nothing),
 // so each is held here through the model alone, built by IDs (TestSong.h, TestDeviceValues.h), which holds wherever the
 // song keeps its tracks; and the readers by ID for the odd tracks: the master, a track others send to, a folder, a bus, a
@@ -13,24 +13,24 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Selection.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/DawProject.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/project/internal/Export.h"
 #include "player/transport/RecordingModel.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Selection.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/DawProject.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>
@@ -98,7 +98,7 @@ juce::String getChannelParameter (const juce::XmlElement& track, const char* typ
 //==============================================================================
 TEST_CASE ("A selected track stays selected while the song holds it, the master too, and leaves the selection as it goes")
 {
-    // The selection's check that what it names is still there (model/base/Selection.cpp, Selection::isThere()): a track, a
+    // The selection's check that what it names is still there (song/base/Selection.cpp, Selection::isThere()): a track, a
     // folder, a track others send to, the master and a track in a nested folder; one deleted leaves it, and its Undo brings
     // it back.
     auto song = phazite::createSong();
@@ -139,7 +139,7 @@ TEST_CASE ("A selected track stays selected while the song holds it, the master 
 TEST_CASE ("A selected automation point of a fader counts as selected while the song holds its channel")
 {
     // The selection counts the points still in their curve whose owner the song holds (Selection::getNumObjectsSelected()): a
-    // track's fader, a plain folder's VCA and the master's fader (model/base/internal/IDsHeld.h: holdsNameableID()); none once the
+    // track's fader, a plain folder's VCA and the master's fader (song/base/internal/IDsHeld.h: holdsNameableID()); none once the
     // track is gone, its curve with it, and again once its Undo brings both back.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);

@@ -11,19 +11,19 @@
 #include "devices/sampler/SamplerInstrument.h"
 #include "engine/audio/FileReader.h"
 #include "engine/core/Plan.h"
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/base/ParameterRef.h"
-#include "model/base/Song.h"
-#include "model/base/internal/ClipNotesValue.h"
-#include "model/base/internal/ClipsValue.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/SendsValue.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TempoMapValue.h"
-#include "model/base/internal/TracksValue.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/base/ParameterRef.h"
+#include "song/base/Song.h"
+#include "song/base/internal/ClipNotesValue.h"
+#include "song/base/internal/ClipsValue.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/SendsValue.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TempoMapValue.h"
+#include "song/base/internal/TracksValue.h"
 
 #include <atomic>
 #include <cstdint>
@@ -183,7 +183,7 @@ public:
     // window or its process set the session counts only within the window's gesture (PlaybackSession.h).
     void countMoveByHand (std::int64_t item);
 
-    // A sound file found written again in its place (model/engine/AudioFiles.h: FileIdentityListener), as its playback session
+    // A sound file found written again in its place (song/engine/AudioFiles.h: FileIdentityListener), as its playback session
     // hears it: the next plan loads again the sounds of each of Phazite's own devices whose sounds name the file (a sampler's
     // sound, a drum sampler's pads', a synth's oscillators' tables), which read it as it is now, the device playing its sound
     // as it was until then; the song names the same file, and doesn't change. Whether any of its devices names it. And
@@ -538,7 +538,7 @@ private:
     std::map<std::int64_t, TrackAudio> audio;
     juce::String audioFolders; // the song's folders the kept tracks' files were found in
     // What this player knows of each file a plan played or named a render for (its key: its identity on the disk, from its
-    // path, size and when it was written: model/engine/AudioFiles.h), by its path. The disk asked at most once for a plan
+    // path, size and when it was written: song/engine/AudioFiles.h), by its path. The disk asked at most once for a plan
     // however many ask: for a file it doesn't know yet, the clips of a track that changed (the file a clip plays may have been
     // written again in its place), a frozen track's file and a version's bounce; for any other, only once what is known of
     // it is too old to trust (getFileIdentity(): trustFilesMilliseconds, or Phazite wrote a sound file meanwhile).
@@ -639,7 +639,7 @@ private:
     std::shared_ptr<engine::ChainState> getChain (Compiling&, const DeviceValue& chain, const SongDevices& all);
     void updateChainAudibility (std::int64_t container);
     static engine::Plan::Container::Chain* findPlannedChain (engine::Plan::Strip&, std::int64_t id);
-    // A modulator or a macro as the song holds it (model/base/internal/ModulationValue.h), its node kept by its ID; and a
+    // A modulator or a macro as the song holds it (song/base/internal/ModulationValue.h), its node kept by its ID; and a
     // channel's own and its containers' from the song's modulation, which the compile reads once.
     std::shared_ptr<engine::ModulatorNode> getModulator (Compiling&, const ModulatorValue&);
     void setModulatorValues (engine::ModulatorNode&, const ModulatorValue&);

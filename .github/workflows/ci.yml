@@ -221,7 +221,7 @@ jobs:
         run: python tools\name-places.py build\${{ matrix.preset }} build\${{ matrix.preset }}\Testing\Temporary\LastTest.log
 
       # What this compiler makes of std::min and std::max of a small class, which MSVC 19.52 gets wrong now and then in an
-      # optimized build (src/model/base/Beats.h): ctest shows nothing of a test that passes.
+      # optimized build (src/song/base/Beats.h): ctest shows nothing of a test that passes.
       - name: What the compiler makes of std::min and std::max
         if: matrix.preset != 'windows-debug'
         run: |

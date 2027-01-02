@@ -3,20 +3,20 @@
 #include "TestClips.h"
 #include "TestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/Outlines.h"
-#include "model/arrangement/internal/Arrangement.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Outlines.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/TrackColours.h"
-#include "model/base/internal/Schema.h"
-#include "model/chords/Progressions.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/Outlines.h"
+#include "song/arrangement/internal/Arrangement.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Outlines.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/TrackColours.h"
+#include "song/base/internal/Schema.h"
+#include "song/chords/Progressions.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <functional>
 #include <set>
@@ -747,7 +747,7 @@ TEST_CASE ("Every edit of the sections is one exact undo step, and the walk back
 TEST_CASE ("Moving and copying time leave a tempo change in the range where it is and copy none, while the clips go with the time")
 {
     // What moveTime() and copyTime() do today with a tempo change inside the range, pinned: it stays on its beat, and a copy
-    // makes none. This is the documented behaviour: model/arrangement/internal/Arrangement.h (its opening comment) says tempo
+    // makes none. This is the documented behaviour: song/arrangement/internal/Arrangement.h (its opening comment) says tempo
     // changes "stay where they are when a range is moved or copied", and that inserted and removed time carry them (the room
     // copyTime() makes is inserted time, which carries those after it). The owner has not decided whether a move or a copy
     // should carry them too, as a tempo change in a section moved or copied might go with it. Electronic outline: the Drop is

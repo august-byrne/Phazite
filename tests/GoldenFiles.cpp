@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/SongState.h"
-#include "model/mixer/internal/Mixer.h"
 #include "player/engine/internal/EngineContext.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/SongState.h"
+#include "song/mixer/internal/Mixer.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 

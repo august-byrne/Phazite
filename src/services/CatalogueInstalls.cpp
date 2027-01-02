@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CatalogueInstalls.h"
-#include "model/base/Json.h"
-#include "model/base/SharedFile.h"
-#include "model/base/Utf8.h"
-#include "model/base/WholeFile.h"
-#include "model/engine/AppInfo.h"
 #include "player/plugins/PluginFiles.h"
+#include "song/base/Json.h"
+#include "song/base/SharedFile.h"
+#include "song/base/Utf8.h"
+#include "song/base/WholeFile.h"
+#include "song/engine/AppInfo.h"
 
 #include <atomic>
 #include <set>

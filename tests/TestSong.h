@@ -6,11 +6,11 @@
 
 #include "TestEngine.h"
 #include "TestHelpers.h"
-#include "model/automation/AutomationValues.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/modulation/ModulationValues.h"
-#include "model/project/ProjectContext.h"
+#include "song/automation/AutomationValues.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/modulation/ModulationValues.h"
+#include "song/project/ProjectContext.h"
 
 #include <functional>
 #include <initializer_list>
@@ -29,7 +29,7 @@ class TestSong
 {
 public:
     // How the project starts: empty but for the track every new song has (firstTrack), or as the Exodus example song
-    // (model/project/ExampleSongs.h), with the presets in resources/presets.
+    // (song/project/ExampleSongs.h), with the presets in resources/presets.
     enum class Start
     {
         empty,
@@ -74,7 +74,7 @@ public:
     bool reopenAs (Reopening);
 
     // The project saved as the app's save saves one that has its file, calling back with whether it saved: what Save Version
-    // and a switch to another branch take (model/versions/VersionsModel.h: SaveProjectThen).
+    // and a switch to another branch take (song/versions/VersionsModel.h: SaveProjectThen).
     std::function<void (std::function<void (bool saved)>)> save;
 
     // Runs a command on what is selected, as a menu or a key does; it must be there and enabled. And a switch's command
@@ -133,7 +133,7 @@ public:
     ClipID copyClip (ClipID, double startBeat, bool asAlias);
 
     // Waits for the renders of clips that follow the tempo, or are pitched or reversed, which Phazite makes in the
-    // background (model/arrangement/AudioClipModel.h); a clip is silent until its own is ready.
+    // background (song/arrangement/AudioClipModel.h); a clip is silent until its own is ready.
     void waitForClipRenders();
 
     //==============================================================================
@@ -193,19 +193,19 @@ bool waitForVersionHistory (ProjectContext&);
 juce::String copyProjectFolder (ProjectContext&, const Project&, const juce::File& from, const juce::File& to);
 
 // Waits until the changes of the song against the version it grew from (and against a version compared with it, if one is)
-// are worked out on the history's thread for the song as it is now (model/versions/VersionsModel.h: areChangesWorkedOut()),
+// are worked out on the history's thread for the song as it is now (song/versions/VersionsModel.h: areChangesWorkedOut()),
 // asking for them as the views do, and returns the context: for a test that reads them after an edit,
 // getChangesSinceLastVersion (withChangesIn (context)).
 ProjectContext& withChangesIn (ProjectContext&);
 const ProjectContext& withChangesIn (const ProjectContext&);
 
 // Runs a command of the versions that may read whole songs on the history's thread before it changes the song (a branch
-// switch, a merge's list, a restore: model/versions/internal/VersionHistory.h, startReading()), and waits until
+// switch, a merge's list, a restore: song/versions/internal/VersionHistory.h, startReading()), and waits until
 // what it read is taken in, and the history has done what came of it (a save after a switch): whether the command did what
 // it does (false if it couldn't start). One that read nothing is done as it returns.
 bool finished (ProjectContext&, const std::function<bool()>& command);
 
-// The time the versions keep by (model/versions/internal/PieceStore.h: getVersionsTime()), set while one lives, so that a
+// The time the versions keep by (song/versions/internal/PieceStore.h: getVersionsTime()), set while one lives, so that a
 // test lets days pass without waiting; the computer's clock again as it goes. Days later, by addDays(). Meanwhile the
 // store's sweep leaves out whatever it may, however few bytes that frees (StoreSweep.h: setSweepFloorForTests()).
 class VersionsTime

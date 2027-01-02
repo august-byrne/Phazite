@@ -25,8 +25,8 @@ between them, which compiles the song into what plays. The layers and where the 
 | Phazite's own devices, engine-neutral | Built | [devices.md](devices.md) |
 | Audio clips stretched, pitched and reversed | Built | Offline, with one stretcher |
 | Browser previews on an engine of their own | Built | |
-| Every element of the song described once in code: its type, range, default and kind | Built | `src/model/base/internal/Schema.h`, `SchemaDescription.h`; `tests/SchemaTests.cpp` |
-| The song as immutable values, an area for each part, in one undo history | Built | Roadmap step S5.20: `src/model/base/internal/SongValues.h`; the song holds no `juce::ValueTree`, and a file's tree is its form alone |
+| Every element of the song described once in code: its type, range, default and kind | Built | `src/song/base/internal/Schema.h`, `SchemaDescription.h`; `tests/SchemaTests.cpp` |
+| The song as immutable values, an area for each part, in one undo history | Built | Roadmap step S5.20: `src/song/base/internal/SongValues.h`; the song holds no `juce::ValueTree`, and a file's tree is its form alone |
 | Other stretch modes (slices at the hits, re-pitch) | Planned | No roadmap step |
 | Tracks pre-rendered in the background | Planned | After v1; no roadmap step |
 | Render-ahead: tracks nobody plays or touches played a little ahead on the worker threads | Built, on | Roadmap step S7.11 ([Render-ahead](#render-ahead)): the engine side, the tracks that play live by themselves and the setting, on by default |
@@ -52,7 +52,7 @@ sends, automation, modulators and macros, sections and the chord lane.
 - **Aliases.** The clips of an alias group hold ONE value of notes, the same under each clip's ID, so an edit through
   any of them changes every clip of the group in the same undo step.
 - **The song is values.** The song holds immutable values in Phazite's own types, kept with the immer library, which
-  share what a change leaves alone (`src/model/base/internal/SongValues.h`): an area for each part of it (the tracks,
+  share what a change leaves alone (`src/song/base/internal/SongValues.h`): an area for each part of it (the tracks,
   their switches and their rows' view; the clips; a MIDI clip's notes; the tempo map; the chord lane; the MIDI links;
   automation's curves; the sections; modulation; the sends; the devices, what they store and their windows' places; the
   song's own). It holds no `juce::ValueTree`. Only an area's own code changes it: every edit is a function from one value
@@ -63,11 +63,11 @@ sends, automation, modulators and macros, sections and the chord lane.
   devices' store, the tracks' switches, the song's standing). A plug-in's state and all its values set by hand are undone
   as one. A value outside the history (`OutsideValue.h`) is never in a step: view state and how the song plays (the rows'
   view, the windows' places, the loop, the grids).
-- **The history.** The song's undo history is Phazite's own (`SongHistory`, `src/model/base/internal/SongHistory.h`):
+- **The history.** The song's undo history is Phazite's own (`SongHistory`, `src/song/base/internal/SongHistory.h`):
   named steps, each the changes it made, one for each area the step changed with the area's value before and after, and
   the range selected where a command moved it; Undo puts each back by its area's rule. A step begins at its first change
   and stays open until another begins, an undo or a redo. A whole song can't simply be put back, because three areas are
-  written outside steps too. Gestures and trials (`src/model/commands/internal/Undo.h`) are steps kept open.
+  written outside steps too. Gestures and trials (`src/song/commands/internal/Undo.h`) are steps kept open.
 - **One listener.** What hears the song change (what plays it, the open project's views, the unsaved mark, the versions,
   frozen tracks) implements `SongValues::Listener`: a function for each area, told once for each change of its value, with
   what changed by ID. A listener only marks; it reads the song at a later moment, as during an Undo the step's other areas
@@ -77,7 +77,7 @@ sends, automation, modulators and macros, sections and the chord lane.
   of element, as a project file's text where a save needs it (`writeProjectText()`, with no tree between) and into any
   other sink (`writeSongInto()`): a version's pieces, or the model's own tree where a merge needs one
   (`ElementTree.h`: `writeElementTree()`); and read into a state as the song is made, the file's text by Phazite's own
-  reader of XML, the elements made consistent by the loader and each area read by its reader (`readSongText()`, `loadSong()`: `src/model/project/internal/SongLoader.h`). A save in the
+  reader of XML, the elements made consistent by the loader and each area read by its reader (`readSongText()`, `loadSong()`: `src/song/project/internal/SongLoader.h`). A save in the
   background, an autosave, a version and the changes' worker take a state on the message thread and write on their own
   threads.
 - **Time edits** make a section longer or shorter rather than cutting it in two.
@@ -120,7 +120,7 @@ and fader, its sends, and the buses, the tracks and the master they reach.
   values compare by identity first, so a part nothing touched answers at once. So a part can't be kept across a
   change of something it reads, whoever made the change. What joins the channels (routing, delay compensation, sends,
   audibility) is worked out whole each time, being cheap. What the player keeps of a sound file is its identity on the
-  disk as it was read (its path, size and modification time: `getFileIdentity()`, `src/model/engine/AudioFiles.h`).
+  disk as it was read (its path, size and modification time: `getFileIdentity()`, `src/song/engine/AudioFiles.h`).
   The disk is asked about a file again for a track whose clips changed, and for every file a plan plays once a second
   has passed since anything last asked (`trustFilesMilliseconds`), each once a plan however many clips play it, and the
   tempo map made once: a file another program writes again in its place plays as it is now from the first plan after
@@ -132,7 +132,7 @@ and fader, its sends, and the buses, the tracks and the master they reach.
   stretched clips' renders anew too. A clip's waveform follows its file the same way: a paint never asks the disk, and
   the waveform shows the file again once a plan (or anything else that asks) finds it changed. With nothing edited, the
   files the song plays are looked at again as Phazite comes back to the front (`lookAgainAtFiles()`,
-  `src/model/project/internal/ProjectContext.h`): their identities read on a thread of its own, and one found changed
+  `src/song/project/internal/ProjectContext.h`): their identities read on a thread of its own, and one found changed
   makes a plan, which plays its clips' file as it is now and loads again the sounds of Phazite's own devices that name
   it (a sampler's, a drum pad's, an oscillator's table), each read as it first was, at the plan, the old sound playing
   until then. What a device's loader read a file by (its size and time) is what is known of it, so a file only a device
@@ -548,15 +548,15 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 
 ## In the code
 
-- `src/model/base/Song.h`: the song, its undo history, `Song::makeID()`, `Song::storeDeviceStates()`.
-- `src/model/base/internal/Schema.h`: every name the song holds.
-- `src/model/base/internal/SongValues.h`: the song's values, an area for each part, with the recipe for a new one;
+- `src/song/base/Song.h`: the song, its undo history, `Song::makeID()`, `Song::storeDeviceStates()`.
+- `src/song/base/internal/Schema.h`: every name the song holds.
+- `src/song/base/internal/SongValues.h`: the song's values, an area for each part, with the recipe for a new one;
   `SongState.h`: the song whole as a state, and its file's form (`writeProjectText()`, `WholeState.h`: `writeSongInto()`,
-  `readSongElements()`; the model's own tree of it, `ElementTree.h`); `model/project/internal/SongLoader.h`: the loader.
-- `src/model/commands/internal/Undo.h`: undo steps, `phazite::undo()` and `redo()`.
-- `src/model/base/internal/Playing.h`, `AutomationPasses.h`, `src/model/project/internal/ProjectPlayer.h`: what the song
+  `readSongElements()`; the model's own tree of it, `ElementTree.h`); `song/project/internal/SongLoader.h`: the loader.
+- `src/song/commands/internal/Undo.h`: undo steps, `phazite::undo()` and `redo()`.
+- `src/song/base/internal/Playing.h`, `AutomationPasses.h`, `src/song/project/internal/ProjectPlayer.h`: what the song
   and its project ask of what plays them.
-- `src/model/base/TempoValues.h` (`TimeSignature`, `Bars`), `src/engine/core/TempoMap.h`,
+- `src/song/base/TempoValues.h` (`TimeSignature`, `Bars`), `src/engine/core/TempoMap.h`,
   `src/devices/dsp/NoteValues.h`: time.
 - `src/player/playback/internal/SongPlayer.h`: the song compiled into plans.
 - `src/player/playback/internal/PlaybackSession.h`: an open song's session.
@@ -573,7 +573,7 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
   (`controlPointSpacing`), `src/engine/modulation/ModulatorNode.h`, `src/engine/transport/` (`Click.h`, `Metronome.h`,
   `TransportRequests.h`).
 - `src/devices/`: the devices' DSP; `src/devices/stretch/Stretch.h`: stretching.
-- `src/model/arrangement/internal/ClipRenders.h`, `AudioClips.h`: clips' renders;
+- `src/song/arrangement/internal/ClipRenders.h`, `AudioClips.h`: clips' renders;
   `src/player/engine/internal/PreviewLoop.h`: previews.
 - `src/sandbox/`, `src/host/`, `src/player/plugins/internal/`: plug-ins in helpers.
 - Tests: `tests/EngineTests.cpp`, `tests/EnginePlaybackTests.cpp`, `tests/PlanSwitchTests.cpp`, `tests/PlaybackTests.cpp`,

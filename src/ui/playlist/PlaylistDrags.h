@@ -4,7 +4,7 @@
 #pragma once
 
 #include "PlaylistParts.h"
-#include "model/arrangement/PlaylistModel.h"
+#include "song/arrangement/PlaylistModel.h"
 #include "ui/timeline/TimelineGesture.h"
 
 #include <optional>

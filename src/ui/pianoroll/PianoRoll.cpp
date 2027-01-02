@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DrumRows.h"
 #include "PianoRollParts.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/mixer/MixerModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
@@ -477,7 +477,7 @@ void PianoRoll::followLowerPanel()
 
 void PianoRoll::tellLowerPanel()
 {
-    // The clip it edits, while it is the one the clip editor shows (model/mixer/MixerModel.h: followClipEditor()).
+    // The clip it edits, while it is the one the clip editor shows (song/mixer/MixerModel.h: followClipEditor()).
     if (targetClip.isValid() && isVisible() && getNoteClip (context, targetClip).has_value())
         followClipEditor (context, targetClip);
 
@@ -1105,7 +1105,7 @@ void PianoRoll::changeListenerCallback (juce::ChangeBroadcaster*)
     for (const auto& clip : getNoteClips (context, selection.getClips()))
         selectedClips.push_back (clip.id);
 
-    // A message with the selection as it was tells only that the lower panel's track moved (model/mixer/MixerModel.h:
+    // A message with the selection as it was tells only that the lower panel's track moved (song/mixer/MixerModel.h:
     // followClipEditor()): what the selection asks of this was done already, and doing it again would undo a clip opened.
     const auto changes = selection.getChangeCount();
     const auto selectionChanged = std::exchange (selectionFollowed, changes) != changes;

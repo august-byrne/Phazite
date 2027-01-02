@@ -8,8 +8,8 @@
 // (packaging/windows/Phazite.iss). On Linux, Phazite leads to the release's page.
 #pragma once
 
-#include "model/engine/AppInfo.h"
 #include "services/Settings.h"
+#include "song/engine/AppInfo.h"
 
 #include <juce_events/juce_events.h>
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A file written whole or not at all (src/model/base/WholeFile.h): what the project file and the versions' files are
+// A file written whole or not at all (src/song/base/WholeFile.h): what the project file and the versions' files are
 // written with; and a file copied so.
 #include "TestHelpers.h"
-#include "model/base/WholeFile.h"
+#include "song/base/WholeFile.h"
 
 #include <atomic>
 #include <functional>

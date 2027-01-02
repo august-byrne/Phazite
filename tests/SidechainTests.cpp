@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Sidechains (model/mixer/internal/Sidechain.h): which tracks a device can listen to, and why not the others, picking one as an
+// Sidechains (song/mixer/internal/Sidechain.h): which tracks a device can listen to, and why not the others, picking one as an
 // undo step (a compressor as it was made starting to duck in it, a vocoder playing it as its carrier), Duck Under,
 // forgetting a deleted source, the source's sound reaching the device as the song plays, a multiband's band ducking under
 // it, and a device's sound waiting for a key that comes later than it.
@@ -21,23 +21,23 @@
 #include "devices/eq/Equalizer.h"
 #include "devices/vocoder/Vocoder.h"
 #include "engine/core/Engine.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/Sidechain.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1231,7 +1231,7 @@ TEST_CASE ("Soloing a track in a bus that is a key plays it alone; a muted bus s
 TEST_CASE ("A drum pad on a track of its own in a bus that is a key feeds the key unless its sampler's track or a folder of it is muted")
 {
     // A pad's track goes with its sampler's track, whose mute covers it as a folder's covers its tracks
-    // (model/devices/internal/DrumKit.h): muted so, it is muted before the bus, and feeds the bus's key no more than a track
+    // (song/devices/internal/DrumKit.h): muted so, it is muted before the bus, and feeds the bus's key no more than a track
     // muted in the bus does, while the bass is soloed or the bus muted.
     Song song;
     auto& model = *song.song;

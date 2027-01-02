@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A merge of three songs (model/versions/internal/SongMerge.h) given as trees, as many tests hold them (a song's copy:
+// A merge of three songs (song/versions/internal/SongMerge.h) given as trees, as many tests hold them (a song's copy:
 // copyWholeSong(), changed by hand where a test makes what no model function makes). The model's merge of them as states
 // (each tree read into one, the parting none for the empty song), which the comparison with the tree form checks
 // (MergeAlike.h, with those states written as trees); and the same merge of the trees as they are (SongMerge.h: mergeElementTrees(), given the IDs
@@ -13,10 +13,10 @@
 #include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
-#include "model/base/internal/ElementTree.h"
-#include "model/base/internal/SongState.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongMerge.h"
+#include "song/base/internal/ElementTree.h"
+#include "song/base/internal/SongState.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

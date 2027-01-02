@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The model's own tree (model/base/internal/ElementTree.h), what its callers need of it beyond a whole song's.
+// The model's own tree (song/base/internal/ElementTree.h), what its callers need of it beyond a whole song's.
 #include "TestHelpers.h"
 #include "TreeForm.h"
-#include "model/base/internal/ElementSink.h"
-#include "model/base/internal/ElementTree.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/project/internal/Project.h"
+#include "song/base/internal/ElementSink.h"
+#include "song/base/internal/ElementTree.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/project/internal/Project.h"
 
 #include <juce_core/juce_core.h>
 

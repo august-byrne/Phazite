@@ -2,7 +2,7 @@
 // XML from outside Phazite read by JUCE's reader (juce::parseXML()), which every such read goes through: a VST3's state
 // as JUCE's block (sandbox/core/Vst3State.h), a keymap, what the settings file holds, a helper's description of a plug-in, a dragged plug-in's text. Here, in
 // the layer every other may include, so that the sandbox and the helper read it the same. Phazite's own files (projects,
-// versions, DAWprojects) are read by its own reader (model/base/internal/XmlReader.h).
+// versions, DAWprojects) are read by its own reader (song/base/internal/XmlReader.h).
 #pragma once
 
 #include <juce_core/juce_core.h>

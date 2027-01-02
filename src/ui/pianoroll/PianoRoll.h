@@ -10,9 +10,9 @@
 // the model's NotesModel.h, and selects notes through the song's selection.
 #pragma once
 
-#include "model/chords/ChordModel.h"
-#include "model/notes/NotesModel.h"
-#include "model/project/ProjectContext.h"
+#include "song/chords/ChordModel.h"
+#include "song/notes/NotesModel.h"
+#include "song/project/ProjectContext.h"
 #include "ui/timeline/TimelineEditor.h"
 
 #include <cstdint>
@@ -43,17 +43,17 @@ public:
     // the track from the bar the playhead is in, and the first note drawn makes a clip there.
     void showTrack (TrackID);
 
-    // The track it edits, the lower panel's (model/mixer/MixerModel.h: getShownChannel()), whose key shades the rows and whose
+    // The track it edits, the lower panel's (song/mixer/MixerModel.h: getShownChannel()), whose key shades the rows and whose
     // instrument its button offers: the track of the clip new notes go into (the first clip's, until a press or a note drawn
     // in another's), or the one showTrack() was given.
     TrackID getTrack() const;
 
-    // Tells the lower panel the clip it edits, while it shows (model/mixer/MixerModel.h: followClipEditor()): as the clip editor
+    // Tells the lower panel the clip it edits, while it shows (song/mixer/MixerModel.h: followClipEditor()): as the clip editor
     // shows it in the audio clip editor's place too (ui/shell/Panels.h: ClipEditorView), which it heard of the selection
     // before, hidden.
     void tellLowerPanel();
 
-    // The lower panel shows one track (model/mixer/MixerModel.h: getShownChannel()), which is this one's: it shows the panel's
+    // The lower panel shows one track (song/mixer/MixerModel.h: getShownChannel()), which is this one's: it shows the panel's
     // where that is another track that can hold notes, or its clips went, and tells the panel the track it moved to on its own,
     // while it is the clip editor's editor that shows (visible: the clip editor shows it or the audio clip editor, one at a
     // time), and while notes are selected, which are its. Also as the clip editor shows it in the audio clip editor's place for

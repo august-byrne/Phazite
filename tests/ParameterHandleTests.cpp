@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A parameter as controls use it (src/model/devices/ParameterHandle.h): its value, range and default, and its changes
+// A parameter as controls use it (src/song/devices/ParameterHandle.h): its value, range and default, and its changes
 // as named undo steps that the model, not the control, begins.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
@@ -10,16 +10,16 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/reverb/Reverb.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/devices/internal/ParameterHandle.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/devices/internal/ParameterHandle.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <utility>
 

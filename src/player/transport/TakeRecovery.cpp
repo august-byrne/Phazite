@@ -3,15 +3,15 @@
 #include "internal/AudioRecorder.h"
 #include "internal/Take.h"
 #include "internal/TakeJournal.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/Song.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/SongLoader.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/Song.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/SongLoader.h"
 
 #include <PhaziteText/player-playback.h>
 #include <algorithm>

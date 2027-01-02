@@ -2,7 +2,7 @@
 #pragma once
 
 #include "Keymap.h"
-#include "model/commands/CommandRegistry.h"
+#include "song/commands/CommandRegistry.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "JuceMainThread.h"
 
-#include "model/base/MainThread.h"
+#include "song/base/MainThread.h"
 
 #include <functional>
 #include <juce_events/juce_events.h>

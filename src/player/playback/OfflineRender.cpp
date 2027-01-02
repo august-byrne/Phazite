@@ -5,8 +5,8 @@
 #include "engine/core/Engine.h"
 #include "engine/core/PlanEnd.h"
 #include "internal/PlaybackSession.h"
-#include "model/base/Numbers.h"
 #include "player/plugins/internal/SandboxedProcessor.h"
+#include "song/base/Numbers.h"
 
 #include <algorithm>
 #include <array>
@@ -18,8 +18,8 @@
 #include <utility>
 #include <vector>
 
-#include <PhaziteText/model-project.h>
 #include <PhaziteText/player-playback.h>
+#include <PhaziteText/song-project.h>
 
 namespace phazite
 {
@@ -436,7 +436,7 @@ OfflineRender::Stretch OfflineRender::findStretch (const Job& job, const engine:
 juce::Result OfflineRender::play (Compiled& compiled, int index)
 {
     const auto& job = compiled.job;
-    const auto failed = juce::Result::fail (::phazite::text::model::project::writing::couldntWrite (job.file.getFileName()));
+    const auto failed = juce::Result::fail (::phazite::text::song::project::writing::couldntWrite (job.file.getFileName()));
 
     // A plug-in that had crashed before (and wasn't reloaded) would play nothing: nothing is rendered without it. One
     // switched off isn't heard, crashed or not.

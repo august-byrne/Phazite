@@ -12,14 +12,6 @@
 #include "UiTestHelpers.h"
 #include "devices/delay/Delay.h"
 #include "devices/dynamics/Limiter.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/playback/internal/OfflineRender.h"
 #include "player/playback/internal/PlaybackHost.h"
@@ -28,6 +20,14 @@
 #include "player/project/Export.h"
 #include "player/project/internal/Export.h"
 #include "services/Settings.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 #include "ui/shell/ExportPanel.h"
 
 #include <algorithm>
@@ -56,7 +56,7 @@ struct SineSong
 {
     SineSong()
     {
-        // The sound's identity asked as it is now (model/engine/AudioFiles.h): its path is the one the test before wrote its
+        // The sound's identity asked as it is now (song/engine/AudioFiles.h): its path is the one the test before wrote its
         // own at (each test's folder takes the first free name), and what was asked of that within the second is trusted, so
         // the renders the project makes in the background would be named for that file, and an export's, which asks the disk,
         // for this one.
@@ -814,7 +814,7 @@ TEST_CASE ("An export of stems compiles each stem as its turn comes, not every o
 
 TEST_CASE ("An export plays a reversed clip's source as it is now, written again in its place within the second (known bug 198)")
 {
-    // The second review of known bug 198: a source's identity on the disk is trusted for a second (model/engine/AudioFiles.h),
+    // The second review of known bug 198: a source's identity on the disk is trusted for a second (song/engine/AudioFiles.h),
     // but the export's fresh player asks about every file it plays, and names the render for the source as it is now. The
     // renders made first ask about their sources too (renderMissingClipAudio()): trusting the old identity, they found the
     // old render there and made none, and the player named a render nobody made: silence. Phazite's clock held.

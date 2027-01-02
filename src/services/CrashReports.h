@@ -5,8 +5,8 @@
 // Without a server nobody is asked. Message thread; what is sent, on a thread of its own.
 #pragma once
 
-#include "model/base/BackgroundJobs.h"
 #include "services/SharingServer.h"
+#include "song/base/BackgroundJobs.h"
 
 #include <juce_core/juce_core.h>
 

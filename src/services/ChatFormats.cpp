@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ChatFormats.h"
-#include "model/base/Utf8.h"
+#include "song/base/Utf8.h"
 
 #include <PhaziteText/services.h>
 #include <algorithm>

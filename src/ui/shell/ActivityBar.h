@@ -11,7 +11,7 @@
 #pragma once
 
 #include "PanelLayout.h"
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/Icons.h"
 

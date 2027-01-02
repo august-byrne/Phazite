@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The sampler in a project (src/model/devices/internal/SamplerSound.h): a sound file put on it as one undo step, copied
+// The sampler in a project (src/song/devices/internal/SamplerSound.h): a sound file put on it as one undo step, copied
 // into the project, its root key found from the file's own note, a note in its name in the octave of its pitch, or its
 // pitch, its fine taking back how far off the note it is, its loop from its smpl chunk; one of its factory sounds; the
 // engine playing what the song names; slices moved, added and taken away by hand, which stay whatever slices the sound;
@@ -12,23 +12,23 @@
 #include "TestSong.h"
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/Sampler.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/DeviceFiles.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/devices/internal/Wavetables.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/DeviceFiles.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/devices/internal/Wavetables.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <cmath>

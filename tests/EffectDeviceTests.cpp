@@ -13,7 +13,7 @@
 #include "devices/stereo/Stereo.h"
 #include "devices/synth/Synth.h"
 #include "devices/tuner/Tuner.h"
-#include "model/base/internal/Devices.h"
+#include "song/base/internal/Devices.h"
 
 #include <cmath>
 #include <limits>

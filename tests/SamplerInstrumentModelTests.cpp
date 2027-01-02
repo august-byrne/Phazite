@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An SFZ instrument on a song's sampler (src/model/devices/internal/InstrumentPaths.h), and loaded
+// An SFZ instrument on a song's sampler (src/song/devices/internal/InstrumentPaths.h), and loaded
 // (src/player/devices/internal/SamplerInstruments.h): the reader's regions made the device's, field by field; the
 // instrument named where it is, as one undo step that plays it in Instrument mode; its load in the background, which the
 // message thread never waits for, shared by every sampler that names it, stopped once let go of; the sound files it names
@@ -21,24 +21,6 @@
 #include "UndoCheck.h"
 #include "devices/sampler/Sampler.h"
 #include "engine/audio/RecordingFile.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/devices/internal/SamplerInstruments.h"
@@ -48,6 +30,24 @@
 #include "player/project/Export.h"
 #include "player/project/internal/Export.h"
 #include "player/transport/internal/Playback.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <atomic>

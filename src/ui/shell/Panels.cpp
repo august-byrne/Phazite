@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Panels.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/notes/NotesModel.h"
-#include "model/project/ProjectContext.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/notes/NotesModel.h"
+#include "song/project/ProjectContext.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/components/ToolRow.h"
 #include "ui/input/CommandUI.h"
@@ -309,7 +309,7 @@ void ClipEditorView::openClip (ClipID clip)
             pianoRoll.showClip (clip);
 
         show (info->kind);
-        followClipEditor (context, clip); // the lower panel shows its track (model/mixer/MixerModel.h)
+        followClipEditor (context, clip); // the lower panel shows its track (song/mixer/MixerModel.h)
     }
 }
 
@@ -367,7 +367,7 @@ void ClipEditorView::show (ClipType type)
         showingAudio = audio;
 
         // The editor that shows now heard of the selection before this did, hidden, and told the lower panel nothing of the clip
-        // it took: where the selection asks for it by its clips (or notes), it tells it now (model/mixer/MixerModel.h:
+        // it took: where the selection asks for it by its clips (or notes), it tells it now (song/mixer/MixerModel.h:
         // followClipEditor()); where it shows for anything else (a song's change, a track or a device selected), what it held
         // while hidden may be another track's, so it shows the panel's track instead and tells the panel nothing new.
         const auto asked = isClipEditorAskedFor (context, type);

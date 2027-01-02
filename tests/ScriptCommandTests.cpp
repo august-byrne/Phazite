@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The commands that take arguments and give back results (src/model/commands/CommandRegistry.h: invoke() with arguments)
-// and the script's reads and changes (src/model/scripting/): what each read gives, field by field; what each change does,
+// The commands that take arguments and give back results (src/song/commands/CommandRegistry.h: invoke() with arguments)
+// and the script's reads and changes (src/song/scripting/): what each read gives, field by field; what each change does,
 // in one undo step named after it, which Undo takes back exactly; and what each refuses, leaving the song and its history
 // as they were.
 #include "ScriptTestHelpers.h"
@@ -10,26 +10,26 @@
 #include "UndoCheck.h"
 #include "devices/delay/Delay.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/NoteValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/Selection.h"
-#include "model/chords/ChordValues.h"
-#include "model/chords/internal/Chords.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/CommandValue.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/scripting/internal/ScriptValues.h"
-#include "model/transport/TempoModel.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/NoteValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/Selection.h"
+#include "song/chords/ChordValues.h"
+#include "song/chords/internal/Chords.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/CommandValue.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/scripting/internal/ScriptValues.h"
+#include "song/transport/TempoModel.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
-#include <PhaziteText/model-commands.h>
-#include <PhaziteText/model-scripting.h>
+#include <PhaziteText/song-commands.h>
+#include <PhaziteText/song-scripting.h>
 
 #include <cstdint>
 #include <initializer_list>
@@ -39,8 +39,8 @@
 
 namespace
 {
-namespace commandWords = ::phazite::text::model::commands;
-namespace scriptWords = ::phazite::text::model::scripting;
+namespace commandWords = ::phazite::text::song::commands;
+namespace scriptWords = ::phazite::text::song::scripting;
 using namespace phazite::test::script;
 using phazite::CommandResult;
 using phazite::CommandValue;

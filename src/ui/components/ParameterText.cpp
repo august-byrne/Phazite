@@ -2,7 +2,7 @@
 #include "ParameterText.h"
 #include "ValueText.h"
 #include "WindowServices.h"
-#include "model/mixer/MixerModel.h"
+#include "song/mixer/MixerModel.h"
 
 #include <PhaziteText/ui-components.h>
 

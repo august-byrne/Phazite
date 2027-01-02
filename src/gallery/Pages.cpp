@@ -4,9 +4,9 @@
 #include "Gallery.h"
 #include "StandIns.h"
 
-#include "model/engine/AudioFiles.h"
-#include "model/modulation/ModulationValues.h"
 #include "services/BrowserModel.h"
+#include "song/engine/AudioFiles.h"
+#include "song/modulation/ModulationValues.h"
 #include "ui/browser/FilterBar.h"
 #include "ui/components/Controls.h"
 #include "ui/components/PowerSwitch.h"
@@ -31,8 +31,8 @@
 #include <utility>
 
 #include <PhaziteText/devices-delay.h>
-#include <PhaziteText/model-transport.h>
 #include <PhaziteText/player-transport.h>
+#include <PhaziteText/song-transport.h>
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/ui-playlist.h>
 #include <PhaziteText/ui-shell.h>
@@ -743,7 +743,7 @@ namespace
                             .make = makeIconButton (transportWords::capture::name, ui::Icon::capture, ui::ButtonIntent::act),
                             .canBeOn = false });
             addButtonRow ({ .name = "Icon button: toggle", // the top bar's Loop
-                            .make = makeIconButton (::phazite::text::model::transport::commands::transport::loop::name, ui::Icon::loop,
+                            .make = makeIconButton (::phazite::text::song::transport::commands::transport::loop::name, ui::Icon::loop,
                                                     ui::ButtonIntent::toggle) });
             addButtonRow (
                 { .name = "Icon button: open", // a device's Open in a window, on while its window shows

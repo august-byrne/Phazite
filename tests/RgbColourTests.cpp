@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The model's colour (src/model/base/RgbColour.h) and its text as a DAWproject has it: how Phazite writes one, and what it reads
+// The model's colour (src/song/base/RgbColour.h) and its text as a DAWproject has it: how Phazite writes one, and what it reads
 // of any text another program wrote there.
 #include "TestHelpers.h"
-#include "model/base/RgbColour.h"
+#include "song/base/RgbColour.h"
 
 #include <cstdint>
 

@@ -671,7 +671,7 @@ device cannot break a saved preset. Presets carry no format version.
 
 - The user's presets are in the `Phazite/Presets` folder of the user's documents: a folder for each of Phazite's devices
   ("EQ"), one for each plug-in in `Plug-ins` ("Plug-ins/Reverb": a plug-in named as one of Phazite's devices keeps its
-  own), `Containers` and `Tracks` (`getPresetFolderName()`, `src/model/presets/PresetModel.h`).
+  own), `Containers` and `Tracks` (`getPresetFolderName()`, `src/song/presets/PresetModel.h`).
 - The presets that come with Phazite are in a `presets` folder next to the app, by device and kind of sound. Nothing
   writes to them.
 - The browser shows the two as one, under what each is for: a device's under its row in Instruments or Effects, a
@@ -814,14 +814,14 @@ a crash, and their windows with the keys that work over them, are in [plugin-hos
   described), `core/Processor.h` (what a device does with a block), `core/DeviceScope.h` (what its editor sees).
 - `src/engine/nodes/DeviceRunner.h`, `DeviceNode.h`: a device as the engine plays and keeps it; `Container.h`: a
   container's chains, split and mix.
-- `src/model/base/internal/Devices.h`: the list of Phazite's devices. `src/model/devices/DeviceHandle.h`,
+- `src/song/base/internal/Devices.h`: the list of Phazite's devices. `src/song/devices/DeviceHandle.h`,
   `ParameterHandle.h`: a device and a parameter as editors reach them; `src/player/devices/PlayedDevice.h`: a device as it
-  plays, for what editors draw. `src/model/devices/SwapModel.h`: Swap.
-- `src/model/mixer/MixerModel.h`: devices in slots, adding, moving, replacing and removing them, Mix (`MixHandle.h`),
-  sidechains. `src/model/mixer/internal/Mixer.h`, `Sidechain.h`: the song's side.
-- `src/model/mixer/ContainerModel.h`, `internal/Containers.h`, `src/model/base/ContainerValues.h`: containers, chains,
+  plays, for what editors draw. `src/song/devices/SwapModel.h`: Swap.
+- `src/song/mixer/MixerModel.h`: devices in slots, adding, moving, replacing and removing them, Mix (`MixHandle.h`),
+  sidechains. `src/song/mixer/internal/Mixer.h`, `Sidechain.h`: the song's side.
+- `src/song/mixer/ContainerModel.h`, `internal/Containers.h`, `src/song/base/ContainerValues.h`: containers, chains,
   splits and macros.
-- `src/model/presets/PresetModel.h`: saving and loading presets. `resources/presets/`: the presets that come with
+- `src/song/presets/PresetModel.h`: saving and loading presets. `resources/presets/`: the presets that come with
   Phazite.
 - `src/ui/mixer/DevicesView.h`: the Devices view; `ContainerEditor.h`: a container's macros and chains;
   `DeviceSlots.h`: a strip's slots and a device's menu; `ModulatorSlots.h`: the chips.

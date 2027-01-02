@@ -6,10 +6,10 @@
 
 #include "DisplayTicker.h"
 #include "WheelBurst.h"
-#include "model/base/IDs.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/modulation/ModulationModel.h"
 #include "player/mixer/LevelSource.h"
+#include "song/base/IDs.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/modulation/ModulationModel.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 
@@ -157,7 +157,7 @@ private:
 };
 
 // A rotary control, dragged up and down or left and right. A ring around it shows what modulation does to its value
-// (model/modulation/ModulationValues.h): the range it moves it over, and where it is now. Dragging the ring changes the
+// (song/modulation/ModulationValues.h): the range it moves it over, and where it is now. Dragging the ring changes the
 // modulation's amount, and a modulator dropped on it modulates it (ParameterAttachment does both).
 class Knob : public ValueSlider,
              public juce::DragAndDropTarget
@@ -322,7 +322,7 @@ public:
     Fader (Direction, const juce::String& title, double defaultValue);
 };
 
-// Left of a vertical volume fader (a fader's position from 0 to 1, model/mixer/MixerModel.h), the decibels along its travel,
+// Left of a vertical volume fader (a fader's position from 0 to 1, song/mixer/MixerModel.h), the decibels along its travel,
 // where the fader puts them (FaderScaleTint). Only for the eye: it takes no clicks, and screen readers read the fader's value.
 class FaderScale : public juce::Component
 {
@@ -384,7 +384,7 @@ private:
     double wheelNotches = 0.0; // a trackpad's movements, added up until they make a step
 };
 
-// Shows and reads a slider's value, a volume fader's position from 0 to 1 (model/mixer/MixerModel.h), in decibels, and gives
+// Shows and reads a slider's value, a volume fader's position from 0 to 1 (song/mixer/MixerModel.h), in decibels, and gives
 // the slider that range.
 void showAsDecibels (juce::Slider&);
 

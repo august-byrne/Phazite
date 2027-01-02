@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TopBar.h"
 #include "devices/core/Clock.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/scripting/AssistantEdits.h"
-#include "model/transport/TempoModel.h"
 #include "player/mixer/PlayedLevels.h"
 #include "player/transport/PlaybackModel.h"
 #include "player/transport/RecordingModel.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/scripting/AssistantEdits.h"
+#include "song/transport/TempoModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
@@ -21,8 +21,8 @@
 #include <span>
 #include <utility>
 
-#include <PhaziteText/model-transport.h>
 #include <PhaziteText/player-transport.h>
+#include <PhaziteText/song-transport.h>
 #include <PhaziteText/ui-shell.h>
 #include <PhaziteText/units.h>
 
@@ -78,7 +78,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
       projectContext (context),
       playButton (words::topBar::play::play, Icon::play),
       captureButton (transportCommands::capture::name, Icon::capture),
-      loopButton (::phazite::text::model::transport::commands::transport::loop::name, Icon::loop),
+      loopButton (::phazite::text::song::transport::commands::transport::loop::name, Icon::loop),
       keyboardButton (words::topBar::controls::keyboard, Icon::keyboard),
       recordButton (transportCommands::record::name, Icon::record),
       metronomeButton (transportCommands::metronome::name, Icon::metronome),

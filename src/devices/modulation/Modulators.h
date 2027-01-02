@@ -3,7 +3,7 @@
 // random source, a breakpoint envelope and a note follower. Each gives its value on the song's control points (one every
 // 32 samples from the song's start: engine/automation/Curve.h): one free-running moves on by its own time from where it
 // was, stopped too; one synced to the transport is where the song is; one synced to notes starts again at each note. Its
-// parameters are kept by their IDs ("rate") and in their units, as the song keeps them (model/base/internal/Schema.h:
+// parameters are kept by their IDs ("rate") and in their units, as the song keeps them (song/base/internal/Schema.h:
 // MODULATOR), each described as a device's are, with a default for one never set.
 #pragma once
 

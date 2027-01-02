@@ -175,13 +175,13 @@ major third, lower case for a minor third), its kind ("7", "maj7", "m7b5", "sus4
 
 ## In the code
 
-- `src/model/chords/ChordValues.h`: numerals, chord names, the key a progression plays in, and chords written as
+- `src/song/chords/ChordValues.h`: numerals, chord names, the key a progression plays in, and chords written as
   notes (`makePartNotes()`).
-- `src/model/chords/Progressions.h`, `resources/progressions/progressions.json`: the progressions, and those common in a
+- `src/song/chords/Progressions.h`, `resources/progressions/progressions.json`: the progressions, and those common in a
   genre (`findCommonProgressions()`).
-- `src/model/chords/ChordModel.h`: the lane as the window reaches it: its chords, keys, edits and the progressions
+- `src/song/chords/ChordModel.h`: the lane as the window reaches it: its chords, keys, edits and the progressions
   laid on it; `internal/Chords.h`: the song's side, with the time edits that move chords.
 - `src/ui/playlist/ChordLane.h`: the lane and its header; `src/ui/shell/ProgressionsPanel.h`: the Chord Progressions
   window.
-- `src/model/base/internal/Schema.h`: `CHORDLANE` and its children.
+- `src/song/base/internal/Schema.h`: `CHORDLANE` and its children.
 - Tests: `tests/ChordValueTests.cpp`, `ChordModelTests.cpp`, `ChordLaneTests.cpp`.

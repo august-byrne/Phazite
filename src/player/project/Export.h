@@ -17,12 +17,12 @@
 // Or a part of the song or of its stems (ExportPart.h: the loop or a section; roadmap step S5.8), written the same way: as the
 // song has it there, to the sample, or as a loop that repeats without a gap.
 //
-// Or the notes of the song's tracks, or of a part of them, as a MIDI file for other programs (model/project/internal/
+// Or the notes of the song's tracks, or of a part of them, as a MIDI file for other programs (song/project/internal/
 // MidiFileWriter.h; roadmap step S5.8): made of the song as it is, with nothing played, so the song plays on meanwhile.
 #pragma once
 
 #include "ExportPart.h"
-#include "model/base/Progress.h"
+#include "song/base/Progress.h"
 
 #include <juce_core/juce_core.h>
 
@@ -118,7 +118,7 @@ public:
     ~SongExport();
 
     float getProgress() const;                 // from 0 to 1
-    std::optional<RenderWait> getWait() const; // a plug-in it waits for (model/base/Progress.h)
+    std::optional<RenderWait> getWait() const; // a plug-in it waits for (song/base/Progress.h)
 
     struct Impl; // the render, and what its thread shares with this (Export.cpp)
     explicit SongExport (std::unique_ptr<Impl>);

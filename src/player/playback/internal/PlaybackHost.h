@@ -7,7 +7,7 @@
 
 #include "engine/audio/FileReader.h"
 #include "engine/core/Engine.h"
-#include "model/base/BackgroundJobs.h"
+#include "song/base/BackgroundJobs.h"
 #include <juce_audio_devices/juce_audio_devices.h>
 
 #include <array>

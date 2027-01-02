@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "RoutingMenus.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/ProjectContext.h"
 #include "player/transport/RecordingModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/ArmButton.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/devices/SidechainMenus.h"

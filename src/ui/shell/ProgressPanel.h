@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The progress window, of what is in progress (model/base/Progress.h: ProgressItem, a render such as a freeze or a
+// The progress window, of what is in progress (song/base/Progress.h: ProgressItem, a render such as a freeze or a
 // bounce, roadmap step 2.11, or a wait): what it does, how far it is, and Cancel, which stops it and leaves the project as
 // it was. It owns what it shows.
 #pragma once
 
-#include "model/base/Progress.h"
+#include "song/base/Progress.h"
 #include "ui/components/DisplayTicker.h"
 
 #include <functional>

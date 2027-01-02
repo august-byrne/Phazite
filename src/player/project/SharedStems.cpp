@@ -3,10 +3,10 @@
 #include "Export.h"
 #include "internal/OpusFile.h"
 #include "internal/StemMastering.h"
-#include "model/engine/AudioFiles.h"
+#include "song/engine/AudioFiles.h"
 
-#include <PhaziteText/model-project.h>
 #include <PhaziteText/player-project.h>
+#include <PhaziteText/song-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
@@ -18,7 +18,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::player::project;
-namespace writing = ::phazite::text::model::project::writing; // what the song's own files say too
+namespace writing = ::phazite::text::song::project::writing; // what the song's own files say too
 
 namespace
 {

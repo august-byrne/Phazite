@@ -2,12 +2,12 @@
 // The sound generator as the app owns it (docs/design/sound-generator.md): the set of sounds shown now and those before it,
 // which of them are locked, the traits held, and what a sound is kept as. Its window (ui/shell/SoundGeneratorPanel.h) and
 // the command an assistant runs (sound.generate, below) make their sets with the same generate(), so that both give the same
-// sounds. The sounds themselves are the model's (model/generator/SoundSets.h). Message thread only.
+// sounds. The sounds themselves are the model's (song/generator/SoundSets.h). Message thread only.
 #pragma once
 
-#include "model/generator/SoundRecipes.h"
-#include "model/generator/SoundSets.h"
-#include "model/generator/SoundWords.h"
+#include "song/generator/SoundRecipes.h"
+#include "song/generator/SoundSets.h"
+#include "song/generator/SoundWords.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>

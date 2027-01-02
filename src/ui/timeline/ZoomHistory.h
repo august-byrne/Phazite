@@ -3,7 +3,7 @@
 // Live's Z and X go back (TimelineEditor.h): the most recent few, forgotten when another project opens.
 #pragma once
 
-#include "model/base/Beats.h"
+#include "song/base/Beats.h"
 
 #include <optional>
 #include <vector>

@@ -7,8 +7,8 @@
 // bytes are, within limits.
 #pragma once
 
-#include "model/commands/CommandValue.h"
 #include "services/AiTools.h"
+#include "song/commands/CommandValue.h"
 
 #include <juce_core/juce_core.h>
 

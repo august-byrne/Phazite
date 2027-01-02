@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// M4A files (src/model/engine/M4aFile.h), made for the tests packet by packet (M4aFiles.h): their sound is what the standard
+// M4A files (src/song/engine/M4aFile.h), made for the tests packet by packet (M4aFiles.h): their sound is what the standard
 // makes of AAC's packets and to the last bit what went into Apple Lossless ones, from the first sample that is heard to the
 // last, the same however a place is reached, in each form that programs write the file in; a file that can't be read says why;
 // and one plays in Phazite as the same sound in a WAV file does. What an import says of files with nothing to play is in
@@ -13,27 +13,27 @@
 #include "devices/amp/Amp.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Transients.h"
-#include "model/devices/internal/AmpSound.h"
-#include "model/devices/internal/ReverbSound.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/engine/AudioFiles.h"
-#include "model/engine/M4aFile.h"
-#include "model/engine/internal/AacTables.h"
-#include "model/engine/internal/BitReader.h"
-#include "model/engine/internal/Mp4File.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/engine/Preview.h"
 #include "player/engine/internal/Preview.h"
 #include "services/Library.h"
 #include "services/Settings.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Transients.h"
+#include "song/devices/internal/AmpSound.h"
+#include "song/devices/internal/ReverbSound.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/engine/AudioFiles.h"
+#include "song/engine/M4aFile.h"
+#include "song/engine/internal/AacTables.h"
+#include "song/engine/internal/BitReader.h"
+#include "song/engine/internal/Mp4File.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 

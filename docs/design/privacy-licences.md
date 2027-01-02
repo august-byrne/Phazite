@@ -316,7 +316,7 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 ## In the code
 
 - `resources/licenses/notices.json`, `cmake/PhaziteNotices.cmake`: the notices and what puts them next to the app.
-- `src/ui/shell/AboutPanel.h`, `src/model/engine/AppInfo.h`: the About box, the version and the copyright.
+- `src/ui/shell/AboutPanel.h`, `src/song/engine/AppInfo.h`: the About box, the version and the copyright.
 - `src/services/Updates.h`, `src/ui/shell/UpdatePanel.h`, `tools/release.sh`: the update check, and what writes its file.
 - `src/services/SoundPack.h`: the Phazite Sounds download and its pin (`SoundPack::getPinnedRelease()`).
 - `src/services/Download.h`: the one download both use: HTTPS and its redirects, the size cap, the SHA-256 and a cancel.

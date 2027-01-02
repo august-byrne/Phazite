@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "McpServer.h"
-#include "model/engine/AppInfo.h"
+#include "song/engine/AppInfo.h"
 
 #include <random>
 

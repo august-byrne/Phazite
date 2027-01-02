@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What a take writes down as it records, so that a crash or a power cut doesn't lose it (roadmap step S5.5): its journal, a
-// small file beside the project's autosave (model/project/internal/Project.h: findTakeJournals()) with where the take
+// small file beside the project's autosave (song/project/internal/Project.h: findTakeJournals()) with where the take
 // started, the tracks and sound files it records into, the tempo map it plays by, the notes and controllers played live, and
 // how long it has got. The sound itself is in the take's own files (Take.cpp), whose headers say how much of it they hold
 // about once a second, and are put right from the files' lengths before a take is put back (mendWavFile()). TakeRecovery.h
@@ -18,10 +18,10 @@
 
 #include "engine/core/Engine.h"
 #include "engine/core/TempoMap.h"
-#include "model/base/BackgroundJobs.h"
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/notes/internal/Notes.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/notes/internal/Notes.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>

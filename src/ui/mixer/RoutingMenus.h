@@ -5,7 +5,7 @@
 // channel has its colour's dot there, as in a sidechain's menu (ui/devices/SidechainMenus.h: makeTrackItem()).
 #pragma once
 
-#include "model/base/IDs.h"
+#include "song/base/IDs.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

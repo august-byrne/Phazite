@@ -22,40 +22,6 @@
 #include "app/SandboxedEditor.h"
 #include "app/SessionEnd.h"
 #include "engine/nodes/DeviceRunner.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/Json.h"
-#include "model/base/Progress.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/DeviceType.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/MixHandle.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/plugins/PluginState.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/presets/PresetModel.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/NewProject.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/VersionHistory.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/LiveInput.h"
@@ -73,6 +39,40 @@
 #include "player/transport/internal/Recording.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/Json.h"
+#include "song/base/Progress.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/DeviceType.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/MixHandle.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/plugins/PluginState.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/presets/PresetModel.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/NewProject.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/VersionHistory.h"
 #include "ui/components/ParameterText.h"
 #include "ui/components/WindowServices.h"
 #include "ui/input/CommandBridge.h"
@@ -3018,7 +3018,7 @@ TEST_CASE ("A value typed into a plug-in's control doesn't land after a drag tha
            "while the plug-in read it")
 {
     // The review of known bug 166 kept: what an answer that comes later watches for is a move of the song's history
-    // (model/devices/ParameterHandle.cpp: HistoryWatch), which it heard from the song's tree's callbacks while the history
+    // (song/devices/ParameterHandle.cpp: HistoryWatch), which it heard from the song's tree's callbacks while the history
     // undid; a step that changes only the song's values (here automation points, a value beside the tree) taken back alone,
     // as Escape takes a drag back (Gesture::rollBack()), told the tree nothing. The history tells its listeners of every move.
     SandboxedPlugins sandboxed;
@@ -3947,7 +3947,7 @@ TEST_CASE ("A store that isn't a save waits for no plug-in: what it gave last is
     session->getPlugins().storeTrack (track); // returned while the plug-in can't answer: it waited for none of it (below)
 
     // What the song's store holds of the device by its ID, whether the song holds the device or a step took it away (the
-    // store keeps its entries for the step's Undo: model/base/internal/DeviceStoreValue.h).
+    // store keeps its entries for the step's Undo: song/base/internal/DeviceStoreValue.h).
     const auto storedLevel = [&song, slow]
     {
         const auto* state = getSong (song).getValues()->deviceStore.get().states.find (slow.getRaw());

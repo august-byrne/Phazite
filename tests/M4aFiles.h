@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// M4A files (src/model/engine/M4aFile.h) made for a test packet by packet, as the repository holds no sound files: an MP4 file
+// M4A files (src/song/engine/M4aFile.h) made for a test packet by packet, as the repository holds no sound files: an MP4 file
 // around any packets, in the forms that programs write; packets of AAC with all that AAC-LC has, and their sound worked out
 // straight from what the standard says of each number in them, slowly and in double precision; and packets of Apple Lossless of
 // any samples.

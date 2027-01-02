@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Phazite's notices (resources/licenses/notices.json, model/engine/AppInfo.h), as the build writes them next to the app
+// Phazite's notices (resources/licenses/notices.json, song/engine/AppInfo.h), as the build writes them next to the app
 // (cmake/PhaziteNotices.cmake: PHAZITE_NOTICES_DIR is that folder, the tests' build of it), and the About window that shows
 // them (ui/shell/AboutPanel.h).
 #include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/engine/AppInfo.h"
+#include "song/engine/AppInfo.h"
 #include "ui/shell/AboutPanel.h"
 
 namespace

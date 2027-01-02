@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AssistantChat.h"
-#include "model/base/Utf8.h"
-#include "model/scripting/AssistantEdits.h"
 #include "services/ChatExchange.h"
+#include "song/base/Utf8.h"
+#include "song/scripting/AssistantEdits.h"
 
 #include <PhaziteText/services.h>
 #include <algorithm>

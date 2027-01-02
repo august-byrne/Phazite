@@ -3,7 +3,7 @@
 // tokens (getFamilyColour(): ui/theme/DesignTokens.h). An editor's knobs and graphs take it from the editor (applyDeviceTint()).
 #pragma once
 
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TempoStretchPanel.h"
-#include "model/transport/TransportModel.h"
+#include "song/transport/TransportModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 

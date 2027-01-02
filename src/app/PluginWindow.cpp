@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PluginWindow.h"
 #include "SandboxedEditor.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/presets/PresetModel.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/PluginInstances.h"
 #include "services/Library.h"
 #include "services/Settings.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/presets/PresetModel.h"
 #include "ui/browser/Browser.h"
 #include "ui/components/WindowFrame.h"
 #include "ui/devices/DeviceWindowContent.h"
@@ -21,7 +21,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/app.h>
-#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/song-arrangement.h>
 #include <PhaziteText/ui-browser.h>
 #include <PhaziteText/ui-components.h>
 #include <map>
@@ -35,7 +35,7 @@ namespace phazite
 namespace words = ::phazite::text::app;
 namespace buttons = ::phazite::text::ui::components::buttons;
 namespace browserWords = ::phazite::text::ui::browser::browser;
-namespace arrangementWords = ::phazite::text::model::arrangement;
+namespace arrangementWords = ::phazite::text::song::arrangement;
 
 namespace
 {
@@ -379,7 +379,7 @@ namespace
 
     //==============================================================================
     // What a device's window does, a plug-in's or one of Phazite's own devices': it opens where it was last (kept as view
-    // state in the song: model/mixer/internal/Mixer.h), on a screen that is there; it floats over the main window; and it
+    // state in the song: song/mixer/internal/Mixer.h), on a screen that is there; it floats over the main window; and it
     // closes through its owner, as its close button is pressed and as what it shows goes.
     class DeviceWindowFrame : public ui::FramedWindow<juce::DocumentWindow>,
                               private juce::Timer
@@ -427,7 +427,7 @@ namespace
 
         void moved() override
         {
-            // As view state, for the next time it opens (model/plugins/internal/DeviceStore.h).
+            // As view state, for the next time it opens (song/plugins/internal/DeviceStore.h).
             if (auto* shown = song.get(); keepMoves && shown != nullptr)
                 setWindowPlace (*shown, id, { .x = getX(), .y = getY() });
         }

@@ -103,7 +103,7 @@ void CleanUpPanel::refreshSummary()
     }
 
     // While it looks, or why it can't; what it found; and that what a version or an automatic save still plays is kept, which a
-    // file once saved in a version always is (model/project/UnusedAudio.h).
+    // file once saved in a version always is (song/project/UnusedAudio.h).
     const auto& found = finder.getFound();
     const auto why = getWhyNotCleanUpAudio (context);
     namespace status = words::cleanUpPanel::status;
@@ -134,7 +134,7 @@ void CleanUpPanel::deleteTicked()
         if (ticked[i])
             toDelete.add (files[i].file);
 
-    // On the finder's thread, the window held meanwhile (model/project/UnusedAudio.h); said here once done.
+    // On the finder's thread, the window held meanwhile (song/project/UnusedAudio.h); said here once done.
     finder.deleteUnused (context, toDelete, removal, [this] (UnusedAudioFinder::Deleted deleted) { showDeleted (deleted); });
     refreshSummary();
 }

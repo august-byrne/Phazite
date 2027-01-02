@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ReloadedPlugins.h"
 #include "internal/PluginInstances.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <PhaziteText/player-plugins.h>
 #include <functional>

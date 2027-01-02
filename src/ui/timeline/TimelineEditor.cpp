@@ -2,10 +2,10 @@
 #include "TimelineEditor.h"
 #include "SongPlaceText.h"
 #include "TimelineGesture.h"
-#include "model/transport/TempoModel.h"
-#include "model/transport/TransportModel.h"
 #include "player/transport/PlaybackModel.h"
 #include "player/transport/RecordingModel.h"
+#include "song/transport/TempoModel.h"
+#include "song/transport/TransportModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
@@ -13,13 +13,13 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-timeline.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::timeline;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {

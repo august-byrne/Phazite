@@ -17,31 +17,31 @@
 #include "devices/eq/Equalizer.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationValues.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/Utf8.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/Selection.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/midi/MidiLinkModel.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/ProjectContents.h"
-#include "model/project/internal/DawProject.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationValues.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/Utf8.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/Selection.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/midi/MidiLinkModel.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/Sidechain.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/ProjectContents.h"
+#include "song/project/internal/DawProject.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <vector>
@@ -106,7 +106,7 @@ juce::StringArray getChainNames (const juce::var& container)
 //==============================================================================
 TEST_CASE ("A selected device stays selected while the song holds it, wherever it is, and leaves the selection as it goes")
 {
-    // The selection's check that what it names is still there (model/base/Selection.cpp): a device on a track, on the
+    // The selection's check that what it names is still there (song/base/Selection.cpp): a device on a track, on the
     // master, on a track others send to, on a folder made a bus and in a container's chain, and the container.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);

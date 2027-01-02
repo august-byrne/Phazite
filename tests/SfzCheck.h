@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An instrument the SFZ reader made (model/devices/Sfz.h), checked as anything it reads must be, whoever wrote the text:
+// An instrument the SFZ reader made (song/devices/Sfz.h), checked as anything it reads must be, whoever wrote the text:
 // every region's index of a sound file in range; every number finite and within its field's range (Sfz.h's), every range
 // of keys, velocities and random numbers with its low end at or below its high; every sound file's path once, and one
 // that isAllowedPath() takes as it is; the lists sorted by name, each name once, each count above 0, within the limits;
@@ -8,7 +8,7 @@
 // written for them (no one's instrument copied).
 #pragma once
 
-#include "model/devices/Sfz.h"
+#include "song/devices/Sfz.h"
 
 #include <map>
 #include <string>

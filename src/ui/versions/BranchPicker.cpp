@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "BranchPicker.h"
 #include "VersionsView.h"
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-#include <PhaziteText/model-versions.h>
+#include <PhaziteText/song-versions.h>
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-versions.h>
 
@@ -233,7 +233,7 @@ juce::String BranchPicker::describeOn (juce::Time when, juce::Time now)
     const auto elapsed = now - when;
 
     if (elapsed.inMinutes() < 1.0)
-        return ::phazite::text::model::versions::ago::justNow; // as the versions say it
+        return ::phazite::text::song::versions::ago::justNow; // as the versions say it
 
     return elapsed.inHours() < 24.0 ? words::times::ago (said) : words::times::on (said);
 }

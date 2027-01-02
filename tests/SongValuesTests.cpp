@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's clips and a MIDI clip's notes and controllers' values as values (model/base/internal/ClipsValue.h: ClipValue,
+// The song's clips and a MIDI clip's notes and controllers' values as values (song/base/internal/ClipsValue.h: ClipValue,
 // SongClips; ClipNotesValue.h: ClipNotes), which the song holds: the conversion between the values and a clip's element (the one
 // place that reads and writes CLIP, WARP, NOTE and CONTROL by name), and the clips' code: a track taken out takes its clips,
 // which its Undo brings back; a clip that joins an alias group takes the group's one value of notes. Each rule through the
@@ -17,23 +17,23 @@
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/sampler/Sampler.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
 #include "player/transport/internal/AudioRecorder.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -320,7 +320,7 @@ TEST_CASE ("Song values: the same value, and an equal one")
 TEST_CASE ("Song values: a property a note's element hasn't reads as what its description gives for a value that is no number")
 {
     // A value always holds each: a pitch of 60, a start at the clip's own, a length of a beat, a velocity of 100
-    // (model/base/internal/Schema.h), where the element read as 0 while the tree held the notes.
+    // (song/base/internal/Schema.h), where the element read as 0 while the tree held the notes.
     juce::ValueTree note (schema::NOTE);
     note.setProperty (schema::noteID, 7, nullptr);
     const auto values = phazite::readNoteValues (note);

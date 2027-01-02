@@ -11,12 +11,12 @@
 #include "devices/dsp/Filters.h"
 #include "devices/dsp/Math.h"
 #include "devices/eq/Equalizer.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Devices.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/presets/internal/Presets.h"
-#include "model/project/internal/Project.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Devices.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/presets/internal/Presets.h"
+#include "song/project/internal/Project.h"
 
 #include <algorithm>
 #include <array>

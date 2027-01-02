@@ -29,10 +29,10 @@
 #include "devices/core/Processor.h"
 #include "engine/core/Engine.h"
 #include "engine/core/TempoMap.h"
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/notes/internal/Notes.h"
-#include "model/transport/RecordingValues.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/notes/internal/Notes.h"
+#include "song/transport/RecordingValues.h"
 
 #include <array>
 #include <atomic>

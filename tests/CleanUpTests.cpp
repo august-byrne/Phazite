@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Clean Up Unused Audio... (model/project/UnusedAudio.h and its window, ui/shell/CleanUpPanel.h): the audio files in a
+// Clean Up Unused Audio... (song/project/UnusedAudio.h and its window, ui/shell/CleanUpPanel.h): the audio files in a
 // project's Audio and Generated folders that neither its song, nor a version, nor a branch's song as it was left plays, and
 // those ticked deleted.
 #include "ButtonIntentWalk.h"
@@ -11,24 +11,24 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/base/RealPath.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/devices/internal/Wavetables.h"
-#include "model/project/UnusedAudio.h"
-#include "model/project/internal/DawProject.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/VersionHistory.h"
-#include "model/versions/internal/VersionStore.h"
 #include "player/transport/internal/AudioRecorder.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/base/RealPath.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/devices/internal/Wavetables.h"
+#include "song/project/UnusedAudio.h"
+#include "song/project/internal/DawProject.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/VersionHistory.h"
+#include "song/versions/internal/VersionStore.h"
 #include "ui/shell/CleanUpPanel.h"
 
 #include <algorithm>
@@ -353,7 +353,7 @@ TEST_CASE ("Clean Up and an import keep every file the song plays: each clip's b
     REQUIRE_MESSAGE (phazite::canCleanUpAudio (s.context), phazite::getWhyNotCleanUpAudio (s.context).toStdString());
     CHECK (lookInAudioFolder() == juce::StringArray ("Audio/Unused.wav"));
 
-    // An import's unpacked audio that no clip plays goes; what a clip plays stays (model/project/internal/DawProject.h).
+    // An import's unpacked audio that no clip plays goes; what a clip plays stays (song/project/internal/DawProject.h).
     const auto& reopened = *phazite::findSong (s.context);
     const auto unpackedUnused = writeSound (s.getProject().getAudioFolder().getChildFile ("Unpacked.wav"), 0.5);
     phazite::UnpackedAudio unpacked;
@@ -979,7 +979,7 @@ TEST_CASE ("Clean Up neither looks nor deletes while an audio file's work is und
 TEST_CASE ("Clean Up never offers an instrument's recordings, which its SFZ file names")
 {
     // An instrument put in the Audio folder by hand: its recordings are named by its SFZ file, which no clip or device
-    // names as audio (model/devices/internal/InstrumentPaths.h), in its tree up to two folders above it.
+    // names as audio (song/devices/internal/InstrumentPaths.h), in its tree up to two folders above it.
     TestSong s;
     s.saveWithPluginStates(); // a folder of its own
     REQUIRE (waitForVersionHistory (s.context));
@@ -1012,7 +1012,7 @@ TEST_CASE ("An SFZ file put straight into the Audio folder shields the recording
 namespace
 {
 // A project opened again from its file as another path spells it (through a link, by its short name; as a symbolic link to
-// the home folder would): it opens where the file system spells it (model/base/RealPath.h), as an instrument's recordings
+// the home folder would): it opens where the file system spells it (song/base/RealPath.h), as an instrument's recordings
 // are found by its load's rule (where its links lead, by long names), so that Clean Up compares them in one spelling. Its
 // SFZ files straight in Audio, and in a folder of Audio's, naming one recording.
 void checkSpeltOtherwise (TestSong& s, const juce::File& sameFile)

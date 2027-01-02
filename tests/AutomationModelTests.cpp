@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Automation by IDs and plain values (src/model/automation/AutomationModel.h): the parameters a track offers, the lanes it
+// Automation by IDs and plain values (src/song/automation/AutomationModel.h): the parameters a track offers, the lanes it
 // shows as view state, points and their edits as named undo steps, shapes, automation that keeps its beats when the
 // tempo changes, the write modes (what they write, on Phazite's engine: EnginePlaybackTests.cpp), the selected points'
 // commands, and the parameter touched last.
@@ -11,28 +11,28 @@
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/playback/internal/SongPlayer.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
 
-#include <PhaziteText/model-automation.h>
+#include <PhaziteText/song-automation.h>
 
 #include <algorithm>
 #include <cmath>
@@ -489,7 +489,7 @@ TEST_CASE ("Automation keeps its beats when the tempo or the time signature chan
 
 TEST_CASE ("Each write mode has its one name, which the playlist and the mixer both show")
 {
-    namespace modes = ::phazite::text::model::automation::modes;
+    namespace modes = ::phazite::text::song::automation::modes;
     CHECK (phazite::getAutomationModeName (AutomationMode::read) == juce::String (modes::read));
     CHECK (phazite::getAutomationModeName (AutomationMode::touch) == juce::String (modes::touch));
     CHECK (phazite::getAutomationModeName (AutomationMode::latch) == juce::String (modes::latch));

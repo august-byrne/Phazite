@@ -2,7 +2,7 @@
 // The playlist: the song's tracks and clips on a time line, with a header for each track (roadmap step 1.1).
 // Its tools edit the clips (ui/timeline/SmartTool.h): by default the Smart Tool, where the spot a drag starts on
 // a clip decides what it does. The time line, the grid and the tools come from TimelineEditor. It works on the
-// model's playlist by IDs (model/arrangement/PlaylistModel.h).
+// model's playlist by IDs (song/arrangement/PlaylistModel.h).
 #pragma once
 
 #include "ChordLane.h"
@@ -12,8 +12,8 @@
 #include "SectionsStrip.h"
 #include "TempoLane.h"
 #include "TrackHeader.h"
-#include "model/automation/AutomationModel.h"
-#include "model/project/ProjectContext.h"
+#include "song/automation/AutomationModel.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/EdgeHold.h"
 #include "ui/components/KeptComponents.h"
@@ -76,7 +76,7 @@ public:
 
     // Adds an audio or MIDI file at the play start (where Space plays from), as the browser's Enter does: onto the
     // selected track if it suits the file, or a new track after it. Returns false if nothing could be added. Its import reads
-    // in the background (model/arrangement/internal/AudioWork.h): onBrowserSoundPlaced hears of each file from the browser,
+    // in the background (song/arrangement/internal/AudioWork.h): onBrowserSoundPlaced hears of each file from the browser,
     // placed so or dragged in, once its clip is in the song, for the browser's recent items.
     bool placeFile (const juce::File&);
     std::function<void (const juce::File&)> onBrowserSoundPlaced;
@@ -139,7 +139,7 @@ private:
     struct AutomationLaneView;   // a lane's curve, under its track's clips
     struct AutomationLaneHeader; // the lane's header, under its track's header
 
-    // An automation lane, under its track's row (model/automation/AutomationModel.h).
+    // An automation lane, under its track's row (song/automation/AutomationModel.h).
     struct LaneRow
     {
         AutomationLane lane;
@@ -354,7 +354,7 @@ private:
     void letGoOfDrop();      // it is held here no more, and nothing of it shows
     TrackID selectionAnchor; // where Shift-click ranges start
 
-    // While tracks are dragged by a header: where they would go, at a row's track (TrackDrop, model/arrangement/PlaylistModel.h);
+    // While tracks are dragged by a header: where they would go, at a row's track (TrackDrop, song/arrangement/PlaylistModel.h);
     // nothing where they can't go. Before or after a track by the half of it the pointer is in; on a folder, into it in its
     // middle, and before or after it in its top and bottom quarters (before its first track while that shows); under the
     // tracks, at the end.
@@ -405,7 +405,7 @@ private:
     void commandAdded (const Command&) override {}
     void commandInvoked (const Command&) override;
 
-    // Audio clips whose renders are being made (model/arrangement/AudioClipModel.h): silent until then, and shown so, with
+    // Audio clips whose renders are being made (song/arrangement/AudioClipModel.h): silent until then, and shown so, with
     // how far each has come: asked ten times a second (every third of the ticker's ticks), which walks the song's audio clips
     // while anything renders, and nothing otherwise.
     bool showsRendering = false;

@@ -15,7 +15,7 @@
 
 #include "ChannelStrip.h"
 #include "MasterStrip.h"
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/KeptComponents.h"
 #include "ui/components/SightWatcher.h"
 #include "ui/theme/Icons.h"

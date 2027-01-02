@@ -6,8 +6,8 @@
 #include "TestHelpers.h"
 #include "devices/dsp/Math.h"
 #include "devices/sampler/MeasuredInstrument.h"
-#include "model/devices/MeasuredInstrumentFile.h"
-#include "model/devices/SamplerInstrumentModel.h"
+#include "song/devices/MeasuredInstrumentFile.h"
+#include "song/devices/SamplerInstrumentModel.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Phazite's own instruments, kept as measurements of real ones (devices/sampler/MeasuredInstrument.h) in files beside the app
-// (model/devices/MeasuredInstrumentFile.h): each file that comes with Phazite is read, and a damaged one refused; a note made
+// (song/devices/MeasuredInstrumentFile.h): each file that comes with Phazite is read, and a damaged one refused; a note made
 // of its numbers has the pitches, the levels and the noise they say, at a rate that holds them, and is the same every time;
 // its regions play every key at every velocity; and a song names one as a pack's, on every computer. How a note is held is
 // tests/HeldNoteTests.cpp's, and that a sampler loads and plays an instrument tests/SamplerInstrumentModelTests.cpp's.
@@ -8,9 +8,9 @@
 #include "TestPacks.h"
 #include "devices/sampler/MeasuredInstrument.h"
 #include "devices/sampler/SampleAnalysis.h"
-#include "model/devices/MeasuredInstrumentFile.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/devices/internal/InstrumentPaths.h"
+#include "song/devices/MeasuredInstrumentFile.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/devices/internal/InstrumentPaths.h"
 
 #include <juce_dsp/juce_dsp.h>
 

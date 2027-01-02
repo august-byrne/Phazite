@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Whole numbers made of numbers that may be no finite number (src/model/base/Numbers.h; known bug 148): a cast to an integer
+// Whole numbers made of numbers that may be no finite number (src/song/base/Numbers.h; known bug 148): a cast to an integer
 // of a NaN, an infinity or a number past the integer's range is undefined behaviour, which UndefinedBehaviorSanitizer
 // (linux-asan) reports where these tests reach one; and what a file or a value typed brings there.
 #include "TestClips.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/GridSettings.h"
-#include "model/base/Json.h"
-#include "model/base/Numbers.h"
-#include "model/base/TempoValues.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/engine/StartupSound.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/GridSettings.h"
+#include "song/base/Json.h"
+#include "song/base/Numbers.h"
+#include "song/base/TempoValues.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <cmath>
 #include <limits>

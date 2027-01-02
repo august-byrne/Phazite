@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Making a song like another as values (model/versions/internal/ApplySong.h) against the tree form it replaced
+// Making a song like another as values (song/versions/internal/ApplySong.h) against the tree form it replaced
 // (ReferenceApply.h): every call any test makes is compared already (ApplyAlike.h, TestMain.cpp); these make the calls on
 // the songs that reach the most of the passes. Random songs that went on from each other, each made like the other whole,
 // line by line and in their own part, with frozen tracks, containers, sidechains, pads' tracks, aliases, sends, macros,
@@ -25,20 +25,20 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongPieces.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <functional>
 #include <map>

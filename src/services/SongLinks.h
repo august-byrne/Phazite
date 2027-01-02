@@ -7,9 +7,9 @@
 // ID made at random alone, by which it is found again once it was moved or renamed. Message thread.
 #pragma once
 
-#include "model/base/IDs.h"
 #include "player/project/SharedSong.h"
 #include "services/SharingServer.h"
+#include "song/base/IDs.h"
 
 #include <juce_events/juce_events.h>
 
@@ -41,7 +41,7 @@ public:
     // The track that a stem of a mix was, by the name it has there; or none, as for a mix that another computer sent.
     TrackID findTrack (const juce::String& link, int mix, const juce::String& stem) const;
 
-    // The version of the song that a mix was made of (model/versions/VersionsModel.h), by its link and its number there, once
+    // The version of the song that a mix was made of (song/versions/VersionsModel.h), by its link and its number there, once
     // that is known (SharedVersions.h): nothing the server is told, and none of a link that isn't the song's. Nothing for a mix
     // whose version isn't known, as one that another computer sent.
     void setVersion (const juce::String& link, int mix, const juce::String& version);

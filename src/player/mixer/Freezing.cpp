@@ -1,35 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Freezing.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Consolidate.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/FreezeModel.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/SoundLoops.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/playback/internal/OfflineRender.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/transport/internal/AudioRecorder.h"
 #include "player/transport/internal/Playback.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Consolidate.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/FreezeModel.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/SoundLoops.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
-#include <PhaziteText/model-commands.h>
-#include <PhaziteText/model-project.h>
 #include <PhaziteText/player-mixer.h>
+#include <PhaziteText/song-commands.h>
+#include <PhaziteText/song-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -41,8 +41,8 @@
 namespace phazite
 {
 namespace words = ::phazite::text::player::mixer;
-namespace categories = ::phazite::text::model::commands::categories;
-namespace writing = ::phazite::text::model::project::writing; // what the song's own files say too
+namespace categories = ::phazite::text::song::commands::categories;
+namespace writing = ::phazite::text::song::project::writing; // what the song's own files say too
 
 namespace
 {
@@ -421,7 +421,7 @@ namespace
     };
 
     //==============================================================================
-    // Joins every part Consolidate has (model/arrangement/internal/Consolidate.h), each with the file rendered for its track's
+    // Joins every part Consolidate has (song/arrangement/internal/Consolidate.h), each with the file rendered for its track's
     // audio, if any, as one undo step, "Consolidate". What it made is selected, unless a time range was: that stays over it.
     void joinParts (ProjectContext& context, Song& song, const std::vector<ConsolidatePart>& parts,
                     const std::function<juce::File (TrackID)>& renderedFor)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PackRow.h"
-#include "model/base/RealPath.h"
+#include "song/base/RealPath.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/ButtonRole.h"

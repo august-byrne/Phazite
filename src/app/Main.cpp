@@ -8,18 +8,18 @@
 #include "ProjectSession.h"
 #include "RunMarker.h"
 #include "SecondStart.h"
-#include "model/base/RealPath.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/UnsavedProjects.h"
-#include "model/scripting/AssistantEdits.h"
-#include "model/versions/VersionsModel.h"
 #include "player/engine/EngineContext.h"
 #include "player/engine/StartupSound.h"
 #include "player/engine/internal/EngineContext.h"
 #include "services/AiControl.h"
 #include "services/JuceMainThread.h"
+#include "song/base/RealPath.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/UnsavedProjects.h"
+#include "song/scripting/AssistantEdits.h"
+#include "song/versions/VersionsModel.h"
 #include "ui/components/ModalCard.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/KeymapStore.h"
@@ -321,7 +321,7 @@ public:
         smokeTestLog = nullptr;
     }
 
-    // AI Control's calls, each through the open project's AI edits (model/scripting/AssistantEdits.h), which put every change an
+    // AI Control's calls, each through the open project's AI edits (song/scripting/AssistantEdits.h), which put every change an
     // AI asks for on a branch of its own: never on the song as it is, and nothing once the project closes or Phazite quits.
     // AI Control goes before the session and the commands, and what it posts runs only while it lives.
     void followAiControl()

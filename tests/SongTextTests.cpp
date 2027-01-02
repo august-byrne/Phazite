@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// How Phazite writes a song as text (model/base/internal/SongText.h; docs/project-format.md): one text for each value, the
+// How Phazite writes a song as text (song/base/internal/SongText.h; docs/project-format.md): one text for each value, the
 // same in a project file and in a version's pieces; bytes in standard base 64; and XML that any XML reader takes.
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "devices/modulation/Modulators.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/SongLoader.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/SongLoader.h"
 
 #include <cmath>
 

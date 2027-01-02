@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestEngine.h"
 #include "UiTestHelpers.h"
-#include "model/base/TrackColours.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/ProjectContext.h"
 #include "services/BrowserModel.h"
+#include "song/base/TrackColours.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/ProjectContext.h"
 #include "ui/browser/FilterBar.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/PowerSwitch.h"

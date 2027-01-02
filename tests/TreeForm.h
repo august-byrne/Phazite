@@ -9,21 +9,21 @@
 // sink (TreeSink), as the model's writers write into any sink (ElementSink.h: VirtualSink).
 #pragma once
 
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/base/PluginIdentity.h"
-#include "model/base/internal/ElementSink.h"
-#include "model/base/internal/ElementView.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/TracksArea.h"
-#include "model/base/internal/WholeState.h"
-#include "model/chords/internal/Chords.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/SongPieces.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/base/PluginIdentity.h"
+#include "song/base/internal/ElementSink.h"
+#include "song/base/internal/ElementView.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/TracksArea.h"
+#include "song/base/internal/WholeState.h"
+#include "song/chords/internal/Chords.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>

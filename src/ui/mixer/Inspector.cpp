@@ -2,9 +2,9 @@
 #include "Inspector.h"
 #include "InspectorPage.h"
 #include "InspectorPages.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/automation/AutomationModel.h"
-#include "model/mixer/MixerModel.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/automation/AutomationModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-mixer.h>

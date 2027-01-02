@@ -2,11 +2,11 @@
 // The menus that add devices (docs/design.md, section 8): an instrument, which turns a track's notes into sound,
 // and effects, which change a sound. Built-in devices come first (each after a container), then the plug-ins found by
 // scanning, by maker.
-// What is chosen goes in as one named undo step (model/mixer/MixerModel.h, ContainerModel.h).
+// What is chosen goes in as one named undo step (song/mixer/MixerModel.h, ContainerModel.h).
 #pragma once
 
-#include "model/base/IDs.h"
-#include "model/mixer/MixerModel.h"
+#include "song/base/IDs.h"
+#include "song/mixer/MixerModel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -40,7 +40,7 @@ juce::PopupMenu makeReplaceEffectMenu (ProjectContext&, DeviceID effect, juce::C
 // (addSendToNewTrackWith()).
 juce::PopupMenu makeEffectTrackMenu (ProjectContext&, TrackID from, juce::Component& target);
 
-// For a container's chain (model/mixer/ContainerModel.h): the effects, the one chosen going after its devices; and an
+// For a container's chain (song/mixer/ContainerModel.h): the effects, the one chosen going after its devices; and an
 // instrument container's chain's instruments, the one chosen in place of its instrument.
 void showChainEffectMenu (ProjectContext&, DeviceID chain, juce::Component& target);
 void showChainInstrumentMenu (ProjectContext&, DeviceID chain, juce::Component& target);

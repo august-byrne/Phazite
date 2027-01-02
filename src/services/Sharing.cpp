@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Sharing.h"
 
-#include "model/base/WholeFile.h"
-#include "model/commands/CommandValue.h"
-#include "model/engine/AppInfo.h"
 #include "services/Download.h"
 #include "services/SecretStore.h"
 #include "services/Settings.h"
+#include "song/base/WholeFile.h"
+#include "song/commands/CommandValue.h"
+#include "song/engine/AppInfo.h"
 
 #include <PhaziteText/services.h>
 

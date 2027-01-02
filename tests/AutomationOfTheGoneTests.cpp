@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The automation of what is deleted goes with it, in its step: what takes a track, a device, a container, a
 // chain, a modulator, a macro's container, a send, a fader or a VCA out of the song erases the curves of its parameters from
-// the song's curves (model/mixer/internal/Mixer.h: forgetWhatNamesTheGone()), so that the song passes its check, Undo brings
+// the song's curves (song/mixer/internal/Mixer.h: forgetWhatNamesTheGone()), so that the song passes its check, Undo brings
 // every curve back as it was (its points, their keys, its place in the curves' order), Redo takes them again, and a save
 // right after opens as the same song, with no unsaved change, a second save writing the same text. Each remover: Delete
 // Track, a device removed, a container ungrouped (its devices keep theirs), a chain removed, a modulator removed, a send
@@ -21,28 +21,28 @@
 #include "devices/eq/Equalizer.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/Utf8.h"
-#include "model/base/internal/CurveValues.h"
-#include "model/base/internal/IDsHeld.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/Selection.h"
-#include "model/commands/internal/Undo.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Buses.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongMerge.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/Utf8.h"
+#include "song/base/internal/CurveValues.h"
+#include "song/base/internal/IDsHeld.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/Selection.h"
+#include "song/commands/internal/Undo.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Buses.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <algorithm>
 #include <functional>

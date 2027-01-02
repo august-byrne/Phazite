@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PlaybackModel.h"
 #include "internal/Playback.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playhead.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Playhead.h"
 
 namespace phazite
 {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MixerView.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/automation/AutomationModel.h"
-#include "model/mixer/MixerModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/automation/AutomationModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"

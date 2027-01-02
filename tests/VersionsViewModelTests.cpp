@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the Versions view shows, as the model describes it without a window (model/versions/VersionsViewModel.h): each state the
+// What the Versions view shows, as the model describes it without a window (song/versions/VersionsViewModel.h): each state the
 // view can be in, by value.
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/VersionsModel.h"
-#include "model/versions/VersionsViewModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/VersionsModel.h"
+#include "song/versions/VersionsViewModel.h"
 
 #include <algorithm>
 #include <optional>

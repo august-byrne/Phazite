@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The tracks are values of the song (model/base/internal/SongValues.h, tracks;
+// The tracks are values of the song (song/base/internal/SongValues.h, tracks;
 // TracksArea.h). What takes, moves, copies or renders a track is one exact undo step, its Undo and Redo putting every area
 // back with it (UndoCheck.h); a drag rolled back and a trial put back leave the tracks as they were; and what plays follows
 // a folder moved.
@@ -16,27 +16,27 @@
 #include "UndoCheck.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SendsValue.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/TracksValue.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/DeviceType.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongMerge.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SendsValue.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/TracksValue.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/DeviceType.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <functional>
 #include <optional>

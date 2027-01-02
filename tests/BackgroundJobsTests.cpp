@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Jobs in the background on threads of their own, never ended by force (src/model/base/BackgroundJobs.h).
+// Jobs in the background on threads of their own, never ended by force (src/song/base/BackgroundJobs.h).
 #include "TestHelpers.h"
-#include "model/base/BackgroundJobs.h"
+#include "song/base/BackgroundJobs.h"
 
 #include <atomic>
 #include <chrono>

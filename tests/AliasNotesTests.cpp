@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The alias rule: the clips of an alias group hold the same notes and controller values (src/model/notes/internal/Notes.h:
-// "Each is made to the note in each of its clip's aliases too"; src/model/arrangement/internal/Clips.h: getAliasClips()).
+// The alias rule: the clips of an alias group hold the same notes and controller values (src/song/notes/internal/Notes.h:
+// "Each is made to the note in each of its clip's aliases too"; src/song/arrangement/internal/Clips.h: getAliasClips()).
 // Every note edit of Notes.h made through a member that isn't the group's first, each one undo step, exact, made once
 // (not once for each member), every member the same after it, its Undo and its Redo; a note named through two members in
 // one call edited once, whichever is named first; and notes pasted, duplicated and replaced in a member. All through the
@@ -13,17 +13,17 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Arrangement.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Arrangement.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Playhead.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <functional>

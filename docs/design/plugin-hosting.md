@@ -378,7 +378,7 @@ thread's layout, so that a key it took always means to Phazite what Phazite aske
 - `src/player/plugins/internal/PluginHost.h`: the host that starts a helper for each plug-in file, the reload, the
   plug-ins kept off, `setLoadsPlugins()`.
 - `src/player/plugins/internal/PluginInstances.h`: a song's plug-ins, each by its device's ID, and their status;
-  `src/model/plugins/internal/LoadedPlugins.h`: what editing asks of them, with an answer for a song that nobody plays.
+  `src/song/plugins/internal/LoadedPlugins.h`: what editing asks of them, with an answer for a song that nobody plays.
 - `src/player/plugins/internal/HostedPlugin.h`, `SandboxedProcessor.h`: an instance, and what the engine plays
   of it, with its deadline and its failure in a render.
 - `src/player/engine/internal/PluginScanner.h`: the scan (`pluginScanSecondsEach`).
@@ -387,7 +387,7 @@ thread's layout, so that a key it took always means to Phazite what Phazite aske
 - `src/sandbox/client/Helper.h` (a helper process, its time limits and the hang limits), `RemoteInstance.h`.
 - `src/host/core/Host.h`, `Instance.h`, `Editor.h`; `src/host/app/`: the helper program's `main` and its formats.
 - `src/app/PluginWindow.h`, `src/app/SandboxedEditor.h`: a plug-in's window.
-- `src/model/devices/internal/Parameters.h`, `src/model/base/ParameterRef.h`: parameters by reference.
+- `src/song/devices/internal/Parameters.h`, `src/song/base/ParameterRef.h`: parameters by reference.
 - Tests: `tests/SandboxTests.cpp`, `tests/SandboxedPluginTests.cpp`, `tests/PluginParametersTests.cpp`,
   `tests/PluginWindowTests.cpp`, `tests/Vst3StateTests.cpp`, `tests/Vst3PluginTests.cpp` (the tests' real VST3s: MIDI
   channels, the bend, programs); the stand-in plug-ins are in `tests/host/`.

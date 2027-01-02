@@ -2,7 +2,7 @@
 // Phazite's drum sampler (src/devices/drums/DrumSampler.h): a pad on every note, the default kit on sixteen of them; its
 // pads' one-shots and gated hits, level, pan, velocity, tuning, start, reverse, envelope, sweep, filter, mute, solo and
 // choke groups, a pad cutting its own earlier hits, a busy voice taken with a fade, sound files swapped in as it plays, and
-// the pads played from its editor; and in a project (src/model/devices/internal/DrumKit.h), putting a file on a pad as an
+// the pads played from its editor; and in a project (src/song/devices/internal/DrumKit.h), putting a file on a pad as an
 // undo step, which the project keeps a copy of, its samples that aren't numbers read as silence, and the piano roll's rows
 // named after the pads that play.
 #include "EnginePlayback.h"
@@ -16,22 +16,22 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/drums/FactoryDrums.h"
 #include "engine/nodes/DeviceRunner.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/Wavetables.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/devices/internal/Wavetables.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/Sidechain.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <array>

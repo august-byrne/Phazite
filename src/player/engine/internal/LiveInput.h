@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Live MIDI input: what is played on a MIDI keyboard or the computer keyboard (AudioIO::playLive(), AudioIO.h) goes to one
-// track of the open project (model/transport/internal/LiveTrack.h), which Phazite's engine plays
+// track of the open project (song/transport/internal/LiveTrack.h), which Phazite's engine plays
 // (player/playback/internal/PlaybackSession.h keeps which track, by its ID). Whether a track has an instrument that it can play
-// is hasInstrument() (model/mixer/internal/Mixer.h).
+// is hasInstrument() (song/mixer/internal/Mixer.h).
 #pragma once
 
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
-#include "model/base/internal/Selection.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
+#include "song/base/internal/Selection.h"
 
 namespace phazite
 {

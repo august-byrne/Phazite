@@ -5,8 +5,8 @@
 // the transport the message thread asks for (Engine.h), a device's sample tap made as a display listens (SampleTap.h) and a
 // dynamics device's trail (LevelTrail.h), and the sounds the synth, the sampler and the drum sampler let go of once the
 // audio thread can't be reading them, and the models of the Amp's captures (devices/amp/CaptureStage.h); a song's state
-// (model/base/internal/SongState.h) written on another thread while the
-// song changes; and the song's values (model/base/internal/Immer.h) built and dropped on several threads at once.
+// (song/base/internal/SongState.h) written on another thread while the
+// song changes; and the song's values (song/base/internal/Immer.h) built and dropped on several threads at once.
 // Each race runs a fixed count of operations, never for a time, and waits only for what the other threads do, so that it
 // says the same on one core as on many; ThreadSanitizer (linux-tsan) sees each access the threads share. What a thread
 // finds wrong it counts, and the test thread checks the counts once the threads have ended (doctest's checks are the test
@@ -38,20 +38,20 @@
 #include "engine/nodes/AheadSound.h"
 #include "engine/nodes/DeviceNode.h"
 #include "engine/nodes/LevelMeter.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/Immer.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongPieces.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "player/engine/internal/MidiTap.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/Immer.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongPieces.h"
 
 #include <algorithm>
 #include <array>
@@ -2178,7 +2178,7 @@ TEST_CASE ("The MIDI tap raced by four inputs while the message thread changes w
 
 TEST_CASE ("A song's state raced: written on another thread while the message thread edits the song, each as it was taken")
 {
-    // model/base/internal/SongState.h: a state taken on the message thread (getSongState(), a copy of each area's value that
+    // song/base/internal/SongState.h: a state taken on the message thread (getSongState(), a copy of each area's value that
     // shares what it holds) is read on another (writeSongTree()) while the message thread goes on editing the song, its new
     // values sharing nodes with those the state holds and letting go of others: immer's counts of what shares a node are
     // atomic. Each state's text is written on the message thread as it is taken, and on the other thread from the state alone,
@@ -2238,7 +2238,7 @@ TEST_CASE ("A song's state raced: written on another thread while the message th
 TEST_CASE ("A project's autosaves raced: the song's state written on the writer's thread while the message thread edits on, each "
            "file the song as its autosave began")
 {
-    // model/project/internal/Project.h: autosaveInBackground() hands the song's state (SongState.h) to its writer, whose thread
+    // song/project/internal/Project.h: autosaveInBackground() hands the song's state (SongState.h) to its writer, whose thread
     // writes the song's tree and text from it and lets it go there once written, while the message thread edits the song on:
     // the counts of the nodes the state shares with the song's new values raised and dropped on both threads, and the last
     // holder of a node the song let go of meanwhile the writer's thread. A fixed count of autosaves, three edits made while

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "StatusBar.h"
 #include "StatusItem.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/TimelineModel.h"
-#include "model/automation/AutomationModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/ProjectContents.h"
-#include "model/transport/TransportModel.h"
 #include "player/engine/AudioDevices.h"
 #include "player/mixer/PlayedLevels.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/TimelineModel.h"
+#include "song/automation/AutomationModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/ProjectContents.h"
+#include "song/transport/TransportModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-#include <PhaziteText/model-versions.h>
+#include <PhaziteText/song-versions.h>
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/ui-shell.h>
 #include <PhaziteText/ui-versions.h>
@@ -227,7 +227,7 @@ void StatusBar::showSaveState (SaveState state, std::optional<juce::Time> lastAu
         // "just now" as the versions say it, "5 min ago" as the lost versions' rows say it.
         namespace when = words::statusBar::autosavedWhen;
         const auto minutes = (int) (juce::Time::getCurrentTime() - *lastAutosave).inMinutes();
-        autosaved = minutes < 1    ? juce::String (::phazite::text::model::versions::ago::justNow)
+        autosaved = minutes < 1    ? juce::String (::phazite::text::song::versions::ago::justNow)
                     : minutes < 60 ? juce::String (::phazite::text::ui::versions::branchPicker::times::ago (units::minutes (minutes)))
                                    : juce::String (when::overAnHour);
     }
@@ -331,7 +331,7 @@ void StatusBar::showMidi()
         resized();
 }
 
-// "Stretching 2 clips" and a bar, while clips are being rendered in the background (model/arrangement/AudioClipModel.h).
+// "Stretching 2 clips" and a bar, while clips are being rendered in the background (song/arrangement/AudioClipModel.h).
 void StatusBar::showRenders()
 {
     const auto progress = getClipRenderProgress (context);
@@ -355,7 +355,7 @@ void StatusBar::showRenders()
         resized();
 }
 
-// "Loading 2 plug-ins", while the project's plug-ins load in the background (model/project/ProjectContents.h); nothing once
+// "Loading 2 plug-ins", while the project's plug-ins load in the background (song/project/ProjectContents.h); nothing once
 // none does. Read at the ticks, as the renders are: what the plug-ins' loading tells reaches no view as a change of the song.
 void StatusBar::showPluginsLoading()
 {

@@ -6,7 +6,7 @@
 
 #include "devices/core/SampleTap.h"
 #include "devices/core/Spectrum.h"
-#include "model/devices/ParameterHandle.h"
+#include "song/devices/ParameterHandle.h"
 #include "ui/components/WheelBurst.h"
 #include "ui/theme/DesignTokens.h"
 

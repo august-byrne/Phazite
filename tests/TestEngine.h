@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The engine the tests play on, for a test that plays its song or asks what plays. A test of a song alone makes its project
-// context without one (model/project/ProjectContext.h).
+// context without one (song/project/ProjectContext.h).
 #pragma once
 
 #include "player/engine/EngineContext.h"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The script's commands that change what is there already (src/model/scripting/ScriptCommands.h): clips moved, copied, split
+// The script's commands that change what is there already (src/song/scripting/ScriptCommands.h): clips moved, copied, split
 // and trimmed, notes changed and deleted, sections, devices and containers, tracks in folders, presets, playing and the
 // loop. Each by the IDs its reads give, one undo step, or a refusal that changes nothing. And the long lists read in parts.
 #include "ScriptTestHelpers.h"
@@ -12,26 +12,26 @@
 #include "devices/reverb/Reverb.h"
 #include "devices/synth/Synth.h"
 #include "engine/nodes/Channel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/automation/internal/Automation.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/scripting/internal/ScriptValues.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playhead.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/transport/internal/Playback.h"
 #include "services/AiTools.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/automation/internal/Automation.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/scripting/internal/ScriptValues.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Playhead.h"
 
-#include <PhaziteText/model-scripting.h>
+#include <PhaziteText/song-scripting.h>
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -39,7 +39,7 @@
 
 namespace
 {
-namespace errors = ::phazite::text::model::scripting::errors;
+namespace errors = ::phazite::text::song::scripting::errors;
 using namespace phazite::test::script;
 using phazite::ClipID;
 using phazite::CommandValue;

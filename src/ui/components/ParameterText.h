@@ -5,9 +5,9 @@
 // waiting (known bug 166).
 #pragma once
 
-#include "model/automation/AutomationModel.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/project/ProjectContext.h"
+#include "song/automation/AutomationModel.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/project/ProjectContext.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

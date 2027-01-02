@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The work of the commands that read much of an audio file (src/model/arrangement/internal/AudioWork.h; known bug 123):
+// The work of the commands that read much of an audio file (src/song/arrangement/internal/AudioWork.h; known bug 123):
 // an import, Normalize and Quantize Audio read in the background, the window usable meanwhile, and make their undo steps
 // once what they read is in; nothing changes, and the user is told, when the song no longer fits what they read; a job
 // shows its progress window after a while, whose Cancel stops it; and a job's step never joins a drag's.
@@ -10,19 +10,19 @@
 #include "UiTestHelpers.h"
 #include "app/InputHold.h"
 #include "devices/drums/DrumSampler.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/AudioWork.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Import.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/arrangement/internal/Transients.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/SwapModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/project/internal/UnsavedProjects.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/AudioWork.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Import.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/arrangement/internal/Transients.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/SwapModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/project/internal/UnsavedProjects.h"
 
 #include <cstdint>
 #include <optional>

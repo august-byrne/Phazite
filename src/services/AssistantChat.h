@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Assistant's conversation (ui/shell/AssistantView.h shows it): the user's messages, sent to the model of their choice
 // (ChatSetup.h) with Phazite's tools (AiTools.h), its answers as they are written, and the tools it calls, each run one
-// after another through the same rules as an AI app's calls (model/scripting/AssistantEdits.h): every change on a branch of
+// after another through the same rules as an AI app's calls (song/scripting/AssistantEdits.h): every change on a branch of
 // its own, a version of it saved as each answer ends. What the model asks for, its results and its next answer go round
 // until it calls nothing more, at most maxRequests times for one message. The conversation is about the open project and
 // lasts as long as it is open: it is kept in memory alone, and another project begins another. Message thread; the server is
 // read on a thread of its own.
 #pragma once
 
-#include "model/base/BackgroundJobs.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/ProjectContext.h"
-#include "model/scripting/AssistantClient.h"
 #include "services/AiTools.h"
 #include "services/ChatFormats.h"
 #include "services/ChatSetup.h"
+#include "song/base/BackgroundJobs.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/ProjectContext.h"
+#include "song/scripting/AssistantClient.h"
 
 #include <juce_events/juce_events.h>
 

@@ -38,7 +38,7 @@
 #include "DeviceGraph.h"
 #include "devices/core/DeviceParameter.h"
 #include "devices/dynamics/DynamicsCurve.h"
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 

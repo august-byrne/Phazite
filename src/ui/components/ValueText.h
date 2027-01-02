@@ -3,7 +3,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
-#include "model/base/TempoValues.h"
+#include "song/base/TempoValues.h"
 
 #include <juce_core/juce_core.h>
 

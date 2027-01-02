@@ -12,16 +12,6 @@
 #include "TestHelpers.h"
 #include "TestLabels.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/commands/internal/Undo.h"
-#include "model/engine/AudioFiles.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/project/SharedSong.h"
 #include "player/project/internal/Export.h"
 #include "player/project/internal/ExportScope.h"
@@ -29,6 +19,16 @@
 #include "services/Download.h"
 #include "services/Settings.h"
 #include "services/Sharing.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/commands/internal/Undo.h"
+#include "song/engine/AudioFiles.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Loop.h"
+#include "song/transport/internal/Tempo.h"
 #include "ui/components/DayText.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/ShareForm.h"
@@ -138,7 +138,7 @@ struct ShareWindow
     explicit ShareWindow (bool hasShared = false, std::function<void (Service&)> prepare = {}, int numTracks = 1)
         : service (hasShared)
     {
-        phazite::askFileIdentity (sound); // as it is now, not as the test before left it (model/engine/AudioFiles.h)
+        phazite::askFileIdentity (sound); // as it is now, not as the test before left it (song/engine/AudioFiles.h)
 
         for (const auto track : phazite::ensureTracks (*song, numTracks))
             for (const auto start : { 0.0, 2.0 })

@@ -6,8 +6,8 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/SyncedLfo.h"
 #include "devices/motion/Motion.h"
-#include "model/base/Utf8.h"
 #include "player/devices/PlayedDevice.h"
+#include "song/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 

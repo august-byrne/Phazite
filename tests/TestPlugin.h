@@ -7,8 +7,8 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
 
 namespace phazite::test
 {

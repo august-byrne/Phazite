@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Undo and Redo are exact: a check for any change to a song, which compares the song as text (as a project file and a
-// version's pieces write it: model/base/internal/SongText.h) before the change, after it, after Undo (the text before) and
+// version's pieces write it: song/base/internal/SongText.h) before the change, after it, after Undo (the text before) and
 // after Redo (the text after); and, once many changes were made, steps back through all of them and forth again, the song
 // at each step the one it was there. A test makes one for its song and runs its changes through it:
 //
@@ -16,12 +16,12 @@
 // With each comparison it checks that the order of its tracks the song keeps is the one they make afresh
 // (TestTracks.h: holdsExactTrackOrder()), and that the song's values hold together (SongCheck.h: findValueProblems()):
 // among them, that no area holds anything of a track out of the song but the kept entries of the keyed and outside values
-// (what takes a track out erases what it holds first, model/arrangement/internal/Tracks.h: eraseTrackHoldings()).
+// (what takes a track out erases what it holds first, song/arrangement/internal/Tracks.h: eraseTrackHoldings()).
 //
 // It also keeps a player of the song and compiles its plan after each change, Undo and Redo, as a render does, keeping what
 // didn't change from the plan before, and compares it with a fresh player's whole compile of the song (PlanCheck.h).
 //
-// What the comparisons leave out, on purpose, is what no undo step keeps (model/base/internal/Schema.h says of each name
+// What the comparisons leave out, on purpose, is what no undo step keeps (song/base/internal/Schema.h says of each name
 // which kind it is):
 //   - view settings, how the song plays (the loop, the metronome, where playback starts, the punch, the input chosen last)
 //     and the count of IDs, which an undo never takes back: what schema::isUncountedProperty() and isUncountedElement()
@@ -38,10 +38,10 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/Song.h"
-#include "model/base/internal/SongState.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/project/ProjectContext.h"
+#include "song/base/Song.h"
+#include "song/base/internal/SongState.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/project/ProjectContext.h"
 
 #include <functional>
 #include <memory>
@@ -136,7 +136,7 @@ private:
 };
 // Whether a project's three answers to "is the song as saved?" agree (CHECK): its quick check (Project::hasUnsavedChanges(),
 // area by area, from what was marked since the saved copy was taken), its whole comparison with its saved copy
-// (Project::isWholeAsSaved(): model/base/internal/WholeState.h, holdSameSong()), and the two files' texts, the saved state's and
+// (Project::isWholeAsSaved(): song/base/internal/WholeState.h, holdSameSong()), and the two files' texts, the saved state's and
 // the song's now as a save writes them (writeSongTree(), writeProjectText()), with what counts alone, as the old whole
 // comparison read them (Schema.h: isUncountedProperty(), isUncountedElement(); the root's places in no order). Each check then
 // takes the song as it is as the saved copy (Project::takeAsSavedForTests()), so that the next compares what changed since.

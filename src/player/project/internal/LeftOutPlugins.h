@@ -5,8 +5,8 @@
 // (player/playback/internal/OfflineRender.h). Not for the UI.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/base/Song.h"
+#include "song/base/Beats.h"
+#include "song/base/Song.h"
 
 #include <juce_core/juce_core.h>
 

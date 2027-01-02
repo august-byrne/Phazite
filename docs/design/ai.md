@@ -329,10 +329,10 @@ conversations kept. Of AI Control: MCP's revision of 2026-07-28 and its notifica
 
 ## In the code
 
-- `src/model/commands/CommandValue.h`: the values commands take and give back, and JSON read within limits and
+- `src/song/commands/CommandValue.h`: the values commands take and give back, and JSON read within limits and
   written; `CommandRegistry.h`: `invoke()` with arguments, `invokeNow()`, `checkArguments()`, and each command's
   parameters and tool set (`Command::assistant`).
-- `src/model/scripting/`: the script's commands (`ScriptCommands.h`), its reads and changes (`internal/`), and the AI's
+- `src/song/scripting/`: the script's commands (`ScriptCommands.h`), its reads and changes (`internal/`), and the AI's
   edits on a branch of their own (`AssistantEdits.h`, with its client and state as plain values in `AssistantClient.h`;
   Stop AI Editing, `ai.stopEditing`, and Let AI Apps Continue, `ai.letContinue`).
 - `src/services/HttpServer.h`, `McpServer.h`, `AiTools.h`, `AiControl.h`: the server, MCP, the tools made from the
@@ -349,8 +349,8 @@ conversations kept. Of AI Control: MCP's revision of 2026-07-28 and its notifica
   `tests/ModelStoreTests.cpp`, `ModelRunnerTests.cpp`.
 - Audio to MIDI: `src/services/AudioToMidi.h` (Convert to MIDI and Detect Chords), `BasicPitch.h` (runs the model over a
   sound), `BasicPitchNetwork.h` (works its network out), `BasicPitchNotes.h` (makes notes of what it hears);
-  `src/model/arrangement/ClipAudio.h` (what a clip plays, for any model), `HeardNotes.h` (the notes and chords put into the
-  song), `src/model/chords/ChordDetection.h`; `src/ui/shell/AudioToMidiPanel.h`. Tests: `tests/AudioToMidiTests.cpp`,
+  `src/song/arrangement/ClipAudio.h` (what a clip plays, for any model), `HeardNotes.h` (the notes and chords put into the
+  song), `src/song/chords/ChordDetection.h`; `src/ui/shell/AudioToMidiPanel.h`. Tests: `tests/AudioToMidiTests.cpp`,
   `BasicPitchNetworkTests.cpp`, `BasicPitchNotesTests.cpp`, `ChordDetectionTests.cpp`, `ClipAudioTests.cpp`,
   `HeardNotesTests.cpp`.
 - Tests: `tests/CommandValueTests.cpp`, `ScriptCommandTests.cpp`, `HttpServerTests.cpp`, `McpServerTests.cpp`,

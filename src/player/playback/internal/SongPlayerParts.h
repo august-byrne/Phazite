@@ -9,11 +9,11 @@
 #pragma once
 
 #include "SongPlayer.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/base/internal/DevicesArea.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/TrackSwitchesValue.h"
-#include "model/base/internal/TracksValue.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/base/internal/DevicesArea.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/TrackSwitchesValue.h"
+#include "song/base/internal/TracksValue.h"
 
 #include <atomic>
 #include <cstdint>

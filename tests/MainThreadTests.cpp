@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's main thread (model/base/MainThread.h), which is JUCE's message thread here as in the app
+// The song's main thread (song/base/MainThread.h), which is JUCE's message thread here as in the app
 // (services/JuceMainThread.h).
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/base/MainThread.h"
+#include "song/base/MainThread.h"
 
 #include <atomic>
 #include <juce_events/juce_events.h>

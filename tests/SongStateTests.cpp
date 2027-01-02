@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song whole as one value (model/base/internal/SongState.h): a song's state written as its
+// The song whole as one value (song/base/internal/SongState.h): a song's state written as its
 // file's tree (TreeForm.h: writeSongTree(), the tests' tree of what every save, version and copy writes the song's file form
 // by: WholeState.h, writeSongInto()) is the song's whole copy (TreeForm.h: copyWholeSong()), element for element in their
 // order, each property as the file writes it; and read back (TreeForm.h: readSongTree(), through what the song takes its
@@ -22,34 +22,34 @@
 #include "TestTracks.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/Grid.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/ElementTree.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/WholeState.h"
-#include "model/chords/ChordModel.h"
-#include "model/chords/internal/Chords.h"
-#include "model/commands/internal/Undo.h"
-#include "model/midi/MidiLinkValues.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/project/ExampleSongs.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/ExampleSongs.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/SongDiff.h"
-#include "model/versions/internal/SongPieces.h"
-#include "model/versions/internal/VersionHistory.h"
+#include "song/arrangement/internal/Grid.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/internal/DevicesValue.h"
+#include "song/base/internal/ElementTree.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/base/internal/SongState.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/WholeState.h"
+#include "song/chords/ChordModel.h"
+#include "song/chords/internal/Chords.h"
+#include "song/commands/internal/Undo.h"
+#include "song/midi/MidiLinkValues.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/project/ExampleSongs.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/ExampleSongs.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/SongDiff.h"
+#include "song/versions/internal/SongPieces.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <memory>
 #include <string>
@@ -207,7 +207,7 @@ TEST_CASE ("Song state: a state taken is a moment, which writes the song as it w
 
 TEST_CASE ("Song state: the chord lane's value says whether the song has a lane, as its file's CHORDLANE does")
 {
-    // ChordLaneValue.h: placed, set by the writers that add or take away the song's CHORDLANE (model/chords/Chords.cpp), with
+    // ChordLaneValue.h: placed, set by the writers that add or take away the song's CHORDLANE (song/chords/Chords.cpp), with
     // whole state writing an empty CHORDLANE for a lane placed without chords or keys.
     auto song = phazite::createSong();
     CHECK_FALSE (phazite::getSongState (*song).chordLane.placed);

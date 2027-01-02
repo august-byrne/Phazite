@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The versions' differences of two songs' states (model/versions/internal/SongDiff.h: findChanges() of two SongStates, what the
+// The versions' differences of two songs' states (song/versions/internal/SongDiff.h: findChanges() of two SongStates, what the
 // history and the changes' worker compare) against those of the same two songs written as trees (TreeForm.h: writeSongTree())
 // and compared as trees (ReferenceDiff.h: findChanges() of two trees, the comparison the model kept while it held trees):
 // the same lines, with the same words, counts and names, in the same order. A test that has two songs asks it of them:
@@ -12,8 +12,8 @@
 #pragma once
 
 #include "ReferenceDiff.h"
-#include "model/base/internal/SongState.h"
-#include "model/versions/internal/SongDiff.h"
+#include "song/base/internal/SongState.h"
+#include "song/versions/internal/SongDiff.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>

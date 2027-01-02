@@ -286,7 +286,7 @@ Ten minutes, on a snare loop, a vocal and one clap. Hand check E12 goes further.
   `src/devices/dsp/DelayLine.h`; the cuts, `src/devices/dsp/Filters.h`. The Impulse space:
   `src/devices/reverb/ImpulseResponse.h` (its responses), `src/devices/reverb/ImpulseSpace.h` (made off the audio thread,
   handed over, glided to), `src/devices/dsp/StagedConvolution.h` (the convolution at no latency).
-- Its sound in a project: `src/model/devices/internal/ReverbSound.h`, saved as the Sampler's is, under the device's
+- Its sound in a project: `src/song/devices/internal/ReverbSound.h`, saved as the Sampler's is, under the device's
   `SOUNDS` as `sampleFile`.
 - Editor: `src/ui/devices/ReverbEditor.h`, `src/ui/devices/ReverbEditor.cpp`.
 - Tests: `tests/ReverbTests.cpp` (the Room and the Plate beside a copy of their code before the Hall came, and the Hall's

@@ -4,11 +4,11 @@
 #include "internal/AudioIO.h"
 #include "internal/EngineContext.h"
 #include "internal/PluginScanner.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/internal/Mixer.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/plugins/internal/PluginHost.h"
 #include "player/project/internal/ContextPlayer.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/internal/Mixer.h"
 
 #include <PhaziteText/player-engine.h>
 #include <juce_events/juce_events.h>

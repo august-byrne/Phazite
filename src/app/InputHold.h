@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The window's one hold on its input (the model's InputHolder, model/project/ProjectContext.h), for whatever must
+// The window's one hold on its input (the model's InputHolder, song/project/ProjectContext.h), for whatever must
 // keep the user from changing the project while it waits: a command waiting for the plug-ins' states (ProjectSession's
 // gate), the work of a command that reads much of an audio file, a value typed into a plug-in's control while the plug-in
 // reads it (ui/components/ParameterText.h, through the context's hold for work), and whatever else takes it (a
@@ -38,7 +38,7 @@
 // passKey); and a quit cancels every kind at once (ProjectSession::cancelWork()), waiting for none of their reads.
 #pragma once
 
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/input/InputGate.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

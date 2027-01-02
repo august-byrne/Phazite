@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The sound generator below its window: a drum's recipe and the sound it makes (src/devices/drums/DrumRecipe.h), the words
-// it knows, its sets, a sound's file with its recipe in it and the pad it is tried on (src/model/generator/), and what the
+// it knows, its sets, a sound's file with its recipe in it and the pad it is tried on (src/song/generator/), and what the
 // app keeps of it, with the command an assistant runs (src/services/SoundGenerator.h).
 #include "TestEngine.h"
 #include "TestHelpers.h"
@@ -10,19 +10,19 @@
 #include "devices/drums/DrumRecipe.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/synth/Synth.h"
-#include "model/base/internal/Selection.h"
-#include "model/base/internal/SongHistory.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/commands/CommandValue.h"
-#include "model/commands/internal/Undo.h"
-#include "model/generator/SoundRecipes.h"
-#include "model/generator/SoundSets.h"
-#include "model/generator/SoundTarget.h"
-#include "model/generator/SoundWords.h"
-#include "model/notes/NotesModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
 #include "services/SoundGenerator.h"
+#include "song/base/internal/Selection.h"
+#include "song/base/internal/SongHistory.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/commands/CommandValue.h"
+#include "song/commands/internal/Undo.h"
+#include "song/generator/SoundRecipes.h"
+#include "song/generator/SoundSets.h"
+#include "song/generator/SoundTarget.h"
+#include "song/generator/SoundWords.h"
+#include "song/notes/NotesModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>

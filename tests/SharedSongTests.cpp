@@ -8,19 +8,19 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/engine/AudioFiles.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/project/Export.h"
 #include "player/project/SharedSong.h"
 #include "player/project/internal/Export.h"
 #include "player/project/internal/SharedSong.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/engine/AudioFiles.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -46,7 +46,7 @@ struct LongSong
 {
     explicit LongSong (int numBars)
     {
-        phazite::askFileIdentity (sound); // as it is now, not as the test before left it (model/engine/AudioFiles.h)
+        phazite::askFileIdentity (sound); // as it is now, not as the test before left it (song/engine/AudioFiles.h)
         const auto track = phazite::ensureTracks (*song, 1)[0];
 
         for (int bar = 0; bar < numBars; ++bar)

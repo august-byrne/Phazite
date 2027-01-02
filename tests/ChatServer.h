@@ -7,9 +7,9 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/base/Utf8.h"
-#include "model/commands/CommandValue.h"
 #include "services/SocketWriter.h"
+#include "song/base/Utf8.h"
+#include "song/commands/CommandValue.h"
 
 #include <juce_core/juce_core.h>
 

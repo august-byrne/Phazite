@@ -28,14 +28,14 @@
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
 #include "player/playback/internal/SongPlayer.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
 
 #include <chrono>
 #include <map>

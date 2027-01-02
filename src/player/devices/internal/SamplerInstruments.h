@@ -31,11 +31,11 @@
 #pragma once
 
 #include "devices/sampler/SamplerInstrument.h"
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
-#include "model/base/internal/SongValues.h"
-#include "model/devices/Sfz.h"
 #include "player/devices/InstrumentLoads.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
+#include "song/base/internal/SongValues.h"
+#include "song/devices/Sfz.h"
 
 #include <juce_events/juce_events.h>
 
@@ -255,7 +255,7 @@ private:
 };
 
 //==============================================================================
-// The loads of a song no session plays (an old version's, which an export renders: model/project/), on a thread of their
+// The loads of a song no session plays (an old version's, which an export renders: song/project/), on a thread of their
 // own, for as long as this lives: what plays the song then finds its instruments (loadSamplerInstrument()), which a render
 // waits for (whenLoaded()) as it waits for its own plug-ins, so that the message thread reads no recording. Message thread.
 class OwnInstrumentLoads final : private juce::Timer

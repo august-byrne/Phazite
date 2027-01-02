@@ -9,18 +9,18 @@
 // onto the playlist (a track, or empty space for a new one) or a mixer channel. So do Enter and a double-click: a sound
 // onto the selected track at the play start, a device or a preset onto the selected track. A track dragged in from the
 // playlist is saved as a preset (roadmap step 2.4), as are the selected device and track by their commands. While it swaps
-// a drum pad's sound or a device's preset (Swap, model/devices/SwapModel.h), what it moves to plays in that place instead.
+// a drum pad's sound or a device's preset (Swap, song/devices/SwapModel.h), what it moves to plays in that place instead.
 #pragma once
 
 #include "FilterBar.h"
 #include "SoundView.h"
 #include "TreeState.h"
-#include "model/commands/CommandRegistry.h"
-#include "model/devices/SwapModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/ProjectContext.h"
 #include "player/engine/Preview.h"
 #include "services/BrowserModel.h"
+#include "song/commands/CommandRegistry.h"
+#include "song/devices/SwapModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/Controls.h"
 #include "ui/components/SightWatcher.h"
 #include "ui/components/ViewTitle.h"
@@ -51,7 +51,7 @@ public:
     Browser (Library&, Previewer&, SoundPack&, Settings&, const ProjectContext&);
     ~Browser() override;
 
-    // Saving presets of the selected device and the selected track (model/presets/PresetModel.h), each in a dialog that
+    // Saving presets of the selected device and the selected track (song/presets/PresetModel.h), each in a dialog that
     // starts in its folder of the presets: "device.savePreset" and "track.savePreset". The registry's "browser.getMore"
     // names the row that opens Get More Plug-ins.
     void addCommands (CommandRegistry&);
@@ -129,7 +129,7 @@ public:
     const BrowserFilters& getFilters() const noexcept { return filters; }
     void clearFiltersAndSearch();
 
-    // Swap (docs/design.md, section 11; model/devices/SwapModel.h): the sound on a drum sampler's pad, or with pad -1 the
+    // Swap (docs/design.md, section 11; song/devices/SwapModel.h): the sound on a drum sampler's pad, or with pad -1 the
     // preset of one of Phazite's own devices, tried in place as the browser moves to each, heard in the beat; Enter or Keep
     // keeps one as one undo step, Esc or Put Back puts the old one back, and starting another, or anything else that changes
     // the song, keeps what was tried. Meanwhile a strip over the search says what is swapped, previews stay silent, and

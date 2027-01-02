@@ -35,7 +35,7 @@ juce::StringArray describePlanDifferences (const engine::Plan& kept, const engin
 
 // The plan a player that keeps what didn't change compiles now, against a fresh player's whole compile of its song, both at
 // 44.1 kHz in blocks of 512 as a render compiles them, described as above. The whole compile sees the disk as the first saw
-// it: what is known of the files is held while it compiles (model/engine/AudioFiles.h: HeldFileIdentities), so that a clip's
+// it: what is known of the files is held while it compiles (song/engine/AudioFiles.h: HeldFileIdentities), so that a clip's
 // render made in the background that lands between the two is in neither, not in the second alone. between, if given, runs
 // between the two compiles: for the test of that.
 juce::StringArray describeKeptPlanDifferences (SongPlayer& kept, Song&, const std::function<void()>& between = {});

@@ -4,7 +4,7 @@
 // lowercase as search has it, and the start of a file, which a set knows it by.
 #pragma once
 
-#include "model/engine/AudioFiles.h"
+#include "song/engine/AudioFiles.h"
 
 #include <juce_core/juce_core.h>
 

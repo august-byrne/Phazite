@@ -23,7 +23,7 @@
 #include "DeviceGraph.h"
 #include "ParameterControls.h"
 #include "devices/eq/Equalizer.h"
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 

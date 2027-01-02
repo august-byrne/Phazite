@@ -5,7 +5,7 @@
 // window's (ui/shell/ShellLayout.h). A component in no window that offers any (most tests) has the defaults.
 #pragma once
 
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

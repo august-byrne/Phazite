@@ -6,12 +6,12 @@
 
 #include "TestHelpers.h"
 #include "devices/core/DeviceInfo.h"
-#include "model/base/IDs.h"
-#include "model/base/ParameterRef.h"
-#include "model/base/Song.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/mixer/DeviceType.h"
-#include "model/project/ProjectContext.h"
+#include "song/base/IDs.h"
+#include "song/base/ParameterRef.h"
+#include "song/base/Song.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/mixer/DeviceType.h"
+#include "song/project/ProjectContext.h"
 
 #include <functional>
 #include <string_view>
@@ -59,7 +59,7 @@ DeviceType findOwnDeviceType (std::string_view typeID);
 TrackID addTrackWithOwnEffect (Song&, TrackID sender, std::string_view typeID);
 
 //==============================================================================
-// What the song holds of a device, a container or a chain as its element, written whole (model/base/internal/
+// What the song holds of a device, a container or a chain as its element, written whole (song/base/internal/
 // WholeState.h): what a test reads a property, a VALUES, a VALUE or a SOUNDS of. An invalid tree for one the song hasn't.
 // A copy: what a test writes into it changes nothing in the song. And whether the song holds it.
 juce::ValueTree copyDevice (const Song&, DeviceID);
@@ -67,7 +67,7 @@ bool hasDevice (const Song&, DeviceID);
 
 // The song whole (copyWholeSong()) with a device's element made by hand put on a channel after its devices (a track's by its
 // ID, the master's by its or none), or with a device's element, a container's or a chain's as the song holds it changed by
-// hand: what a test opens (model/project/internal/Project.h: makeSong(), or TestSong::openSong()) for a song that holds what
+// hand: what a test opens (song/project/internal/Project.h: makeSong(), or TestSong::openSong()) for a song that holds what
 // no model function makes (a plug-in's element another program wrote, a sidechain the model offers no device of its kind),
 // as a song opens any file. A live song's own elements are never written so.
 juce::ValueTree copyWholeSongWithDevice (const Song&, TrackID channel, const juce::ValueTree& device);
@@ -85,20 +85,20 @@ juce::String getDeviceTypeOf (const Song&, DeviceID);
 //==============================================================================
 // What a plug-in's store, or the plug-in's own window, writes into the song outside its undo history, for the tests that
 // write it by hand as either does: the plug-in's state, into the song's devices' store by the device's ID, as its instance
-// stores it (model/plugins/internal/DeviceStore.h: storePluginOutsideHistory()); as bytes, or as base 64 of some bytes.
+// stores it (song/plugins/internal/DeviceStore.h: storePluginOutsideHistory()); as bytes, or as base 64 of some bytes.
 void storePluginState (Song&, DeviceID, const juce::MemoryBlock&);
 void storePluginState (Song&, DeviceID, const juce::String& base64);
 
 // A plug-in's state of some bytes given by the song in the caller's undo step, as a preset loaded into it gives one
-// (Presets.h), through the model's (model/plugins/internal/DeviceStore.h); and its program alone, as a merge's choice gives it.
+// (Presets.h), through the model's (song/plugins/internal/DeviceStore.h); and its program alone, as a merge's choice gives it.
 void setPluginStateInStep (Song&, DeviceID, const juce::MemoryBlock&);
 void setPluginProgramInStep (Song&, DeviceID, int program);
 
 // One of a device's sounds (Schema.h: SOUNDS) written outside the history, as a sound file gone since the song took it.
 void writeDeviceSoundByHand (Song&, DeviceID, const juce::Identifier& property, const juce::String& value);
 
-// A parameter's value set by hand as a control sets it outside a drag (model/devices/ParameterHandle.h): in an undo step of
-// its own named as the control's change ("Change Filter Cutoff": model/devices/internal/Parameters.h, getChangeName()), or
+// A parameter's value set by hand as a control sets it outside a drag (song/devices/ParameterHandle.h): in an undo step of
+// its own named as the control's change ("Change Filter Cutoff": song/devices/internal/Parameters.h, getChangeName()), or
 // in the caller's step where one is in progress, which it joins. The model's setValueSetByHand() begins none and asserts
 // that its caller has.
 void setValueAsControl (Song&, const ParameterRef&, float value);

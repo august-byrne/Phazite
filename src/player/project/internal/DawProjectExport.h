@@ -3,7 +3,7 @@
 // plays the song. For a project context's player (ContextPlayer.h), which the versions' commands ask for it, and the tests.
 #pragma once
 
-#include "model/base/Song.h"
+#include "song/base/Song.h"
 
 #include <functional>
 #include <juce_core/juce_core.h>

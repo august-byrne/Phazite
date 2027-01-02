@@ -5,8 +5,8 @@
 // sharing service sends both (services/Sharing.h).
 #pragma once
 
-#include "model/base/IDs.h"
-#include "model/base/TrackColours.h"
+#include "song/base/IDs.h"
+#include "song/base/TrackColours.h"
 
 #include <juce_core/juce_core.h>
 
@@ -63,7 +63,7 @@ juce::String findWhyNoStems (const SharedSong&);
 // The track of the open song whose stem a link made now would call this, or none.
 TrackID findTrackOfStem (const ProjectContext&, const juce::String& name);
 
-// A name as a link takes it: one line, without what shows nothing (model/versions/VersionsModel.h: toOneLineName()), and no
+// A name as a link takes it: one line, without what shows nothing (song/versions/VersionsModel.h: toOneLineName()), and no
 // longer than so many of JavaScript's letters, of which most emoji have two. Empty if nothing is left that shows.
 juce::String toSharedText (const juce::String&, int maxLetters);
 } // namespace phazite

@@ -2,8 +2,8 @@
 // The playlist's tools: what the mouse does in the lanes (ui/timeline/SmartTool.h), and the edits of the selected clips
 // that the time line's commands make.
 #include "PlaylistDrags.h"
-#include "model/arrangement/ClipTakes.h"
-#include "model/arrangement/TimelineModel.h"
+#include "song/arrangement/ClipTakes.h"
+#include "song/arrangement/TimelineModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 

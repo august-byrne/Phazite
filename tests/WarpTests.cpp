@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Warping audio clips (src/model/arrangement/AudioClipModel.h, internal/AudioClips.h; docs/archive/recording-audit.md), as Ableton
+// Warping audio clips (src/song/arrangement/AudioClipModel.h, internal/AudioClips.h; docs/archive/recording-audit.md), as Ableton
 // Live's: warp markers pin a time of a clip's file to a beat, the audio between them stretched to fit; the hits in a file,
 // found in the background; and Quantize Audio, which moves the hits a clip plays to the grid through markers.
 #include "TestClips.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/ClipRenders.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Transients.h"
-#include "model/commands/internal/Undo.h"
-#include "model/engine/AudioFiles.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/ClipRenders.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Transients.h"
+#include "song/commands/internal/Undo.h"
+#include "song/engine/AudioFiles.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <cmath>
 

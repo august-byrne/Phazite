@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MP3 files: written with LAME (src/player/project/internal/Mp3Writer.h), and read in place, from the sound's first sample to
-// its last and the same however a place in them is reached, whole or damaged (src/model/engine/Mp3File.h). An export of a
+// its last and the same however a place in them is reached, whole or damaged (src/song/engine/Mp3File.h). An export of a
 // song as one, and its import, are in ExportTests.cpp.
 #include "TestHelpers.h"
-#include "model/engine/AudioFiles.h"
-#include "model/engine/Mp3File.h"
 #include "player/project/Export.h"
 #include "player/project/internal/Mp3Writer.h"
+#include "song/engine/AudioFiles.h"
+#include "song/engine/Mp3File.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 

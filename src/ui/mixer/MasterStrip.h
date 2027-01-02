@@ -7,7 +7,7 @@
 #include "DeviceSlots.h"
 #include "StripParts.h"
 #include "StripRows.h"
-#include "model/project/ProjectContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/InUse.h"

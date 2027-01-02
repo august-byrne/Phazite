@@ -3,10 +3,10 @@
 #include "AudioThreadMonitor.h"
 #include "TestEngine.h"
 #include "UiTestHelpers.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/project/internal/ProjectContext.h"
 
 namespace phazite::test
 {

@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's MIDI links as a value (model/base/internal/MidiLinksValue.h):
+// The song's MIDI links as a value (song/base/internal/MidiLinksValue.h):
 // the conversion between the value and the MIDILINKS element (the one place that reads and writes MIDILINK by name), round
-// trip through the links of the golden files and through damaged ones; and the links' readers (model/midi/internal/
+// trip through the links of the golden files and through damaged ones; and the links' readers (song/midi/internal/
 // MidiLinks.h) on the value, against what the song's elements hold.
 //   phazite_tests.exe --test-case="MIDI links value*"
 #include "GoldenFiles.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "devices/synth/Synth.h"
-#include "model/base/internal/MidiLinksValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/modulation/ModulationModel.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/base/internal/MidiLinksValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/modulation/ModulationModel.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <vector>
 

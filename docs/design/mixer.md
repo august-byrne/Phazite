@@ -163,7 +163,7 @@ power symbol on a small key (the owner, 2026-12-20; [window.md](window.md), "One
   heard costs it nothing.
 - A solo never changes the mute switches.
 - **One rule says what a solo leaves heard,** the same for every channel, by outputs and by sends alike, and what plays and
-  the faint lights both follow it (`KeptBySolos`, `src/model/base/internal/TracksValue.h`):
+  the faint lights both follow it (`KeptBySolos`, `src/song/base/internal/TracksValue.h`):
   - A soloed channel, what a soloed folder holds, and what plays into a soloed channel by its output play whole. So soloing
     a folder solos its tracks, and soloing Fed, which Lead plays into, keeps Lead heard.
   - Every channel their sound goes into, by an output or a send, however many steps on, is heard too, but only as it
@@ -409,11 +409,11 @@ An AI reads the same results ([ai.md](ai.md#what-an-ai-can-do-and-where-it-goes)
 - `src/ui/components/Controls.h` (`ui::MeterFader`, `ui::FaderScale`, `ui::LevelMeter`, `ui::Fader`), `TrackSwitch.h`,
   `ArmButton.h`.
 - `src/ui/devices/SidechainMenus.h`: the sidechain picker.
-- `src/model/mixer/MixerModel.h`: the mixer by IDs (channels, volume and pan handles, sends, outputs, sidechains,
+- `src/song/mixer/MixerModel.h`: the mixer by IDs (channels, volume and pan handles, sends, outputs, sidechains,
   `duckUnder()`), `SidechainChoice.h`.
 - `src/player/mixer/PlayedLevels.h`: what its meters show (levels as `LevelSource.h`'s, loudness, `getCpuLoad()`, delay
   compensation).
-- `src/model/mixer/internal/Mixer.h`, `Buses.h`, `Sidechain.h`, `SoundLoops.h`: the song's side.
+- `src/song/mixer/internal/Mixer.h`, `Buses.h`, `Sidechain.h`, `SoundLoops.h`: the song's side.
 - `src/engine/nodes/Channel.h` (fader curve, pan, mute, meter), `Strip.h`, `LoudnessMeter.h`.
 - Check Mix: `src/engine/analysis/MixMeter.h` (what is measured), `src/player/mixer/MixCheckModel.h`,
   `internal/MixCheck.h` (the rules and their thresholds), `src/ui/mixer/MixCheckView.h`.

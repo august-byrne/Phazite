@@ -5,15 +5,15 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/engine/AudioFiles.h"
-#include "model/project/ProjectContext.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/engine/AudioFiles.h"
+#include "song/project/ProjectContext.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
 #include "ui/playlist/ClipWaveform.h"
 
 #include <atomic>
@@ -152,7 +152,7 @@ TEST_CASE ("A clip's waveform shows its file anew once an ask of the disk finds 
            "(known bug 198)")
 {
     // The second review of known bug 198: each paint asked the disk about the clip's file, twice at every paint for a file
-    // that isn't there (which the record of identities never trusts, model/engine/AudioFiles.h), and a file written again
+    // that isn't there (which the record of identities never trusts, song/engine/AudioFiles.h), and a file written again
     // showed only at the clip's next paint. Now a paint reads what the record knows, and the record's listeners tell the
     // waveform of a file found written again (by the player's next plan, here an ask as it makes).
     phazite::test::TemporaryFolder temp;

@@ -13,8 +13,8 @@
 #pragma once
 
 #include "HintBar.h"
-#include "model/project/ProjectContext.h"
 #include "player/engine/EngineContext.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
 

@@ -3,7 +3,7 @@
 // context: what the player alone can tell or do. Each function gives nothing, or does nothing, while no project is open.
 #pragma once
 
-#include "model/base/Beats.h"
+#include "song/base/Beats.h"
 
 namespace phazite
 {

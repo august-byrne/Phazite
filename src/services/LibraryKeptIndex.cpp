@@ -3,10 +3,10 @@
 // one read from it, trusted in nothing.
 #include "Library.h"
 #include "LibraryParts.h"
-#include "model/base/Utf8.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/engine/AudioFiles.h"
-#include "model/presets/PresetModel.h"
+#include "song/base/Utf8.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/engine/AudioFiles.h"
+#include "song/presets/PresetModel.h"
 
 #include <algorithm>
 #include <cstdint>

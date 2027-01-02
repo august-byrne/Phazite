@@ -5,11 +5,11 @@
 #pragma once
 
 #include "engine/analysis/MixMeter.h"
-#include "model/base/IDs.h"
-#include "model/base/Progress.h"
-#include "model/base/internal/SongState.h"
-#include "model/commands/CommandRegistry.h"
 #include "player/mixer/MixCheckModel.h"
+#include "song/base/IDs.h"
+#include "song/base/Progress.h"
+#include "song/base/internal/SongState.h"
+#include "song/commands/CommandRegistry.h"
 
 #include <juce_core/juce_core.h>
 

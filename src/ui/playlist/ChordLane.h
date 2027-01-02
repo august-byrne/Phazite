@@ -4,10 +4,10 @@
 // click on a chord offers the key's chords and others to put in its place, its kind and inversion, and Delete; a click on
 // empty space adds a chord there, a bar long. Dragging a chord moves it, and with Ctrl a copy of it, as clips and sections go;
 // dragging its right edge makes it longer or shorter. Its header, over the track headers, offers the progressions and Delete
-// All Chords. It reaches the chords through the model (model/chords/ChordModel.h).
+// All Chords. It reaches the chords through the model (song/chords/ChordModel.h).
 #pragma once
 
-#include "model/chords/ChordModel.h"
+#include "song/chords/ChordModel.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/KeptText.h"
 #include "ui/timeline/TimelineEditor.h"

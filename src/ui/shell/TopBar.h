@@ -3,10 +3,10 @@
 
 #include "TempoStretchPanel.h"
 #include "TransportDisplay.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/ProjectContext.h"
-#include "model/transport/TransportModel.h"
-#include "model/versions/VersionsModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/ProjectContext.h"
+#include "song/transport/TransportModel.h"
+#include "song/versions/VersionsModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
@@ -141,7 +141,7 @@ private:
     juce::Label hearing;
     void updateCompare();
 
-    // While an AI client edits the song (model/scripting/AssistantEdits.h): "LM Studio is editing", its tooltip naming the
+    // While an AI client edits the song (song/scripting/AssistantEdits.h): "LM Studio is editing", its tooltip naming the
     // branch its changes go on, and Stop (ai.stopEditing), beside A/B; then, until the user lets the AI apps it stopped change
     // the song again, "AI apps stopped" and Continue (ai.letContinue); updated as the project context says it changed.
     juce::Label assistantEditing;

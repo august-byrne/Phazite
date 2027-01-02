@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The merge of three songs as the model made it on their trees, before it merged their states
-// (model/versions/internal/SongMerge.h): what the comparison (MergeAlike.h) holds each merge the model makes against. Its
+// (song/versions/internal/SongMerge.h): what the comparison (MergeAlike.h) holds each merge the model makes against. Its
 // result is the merged song's tree, with the same clashes, notes and IDs given anew as the model's. Goes when the versions
 // keep no trees.
 #pragma once
 
-#include "model/versions/internal/SongMerge.h"
+#include "song/versions/internal/SongMerge.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 

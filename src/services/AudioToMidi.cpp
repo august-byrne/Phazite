@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AudioToMidi.h"
-#include "model/arrangement/HeardNotes.h"
-#include "model/base/BackgroundJobs.h"
 #include "services/BasicPitch.h"
 #include "services/Settings.h"
+#include "song/arrangement/HeardNotes.h"
+#include "song/base/BackgroundJobs.h"
 
 #include <PhaziteText/services.h>
 #include <atomic>

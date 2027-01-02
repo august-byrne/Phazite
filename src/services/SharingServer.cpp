@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SharingServer.h"
 
-#include "model/base/Utf8.h"
-#include "model/commands/CommandValue.h"
-#include "model/engine/AppInfo.h"
-#include "model/versions/VersionsModel.h"
+#include "song/base/Utf8.h"
+#include "song/commands/CommandValue.h"
+#include "song/engine/AppInfo.h"
+#include "song/versions/VersionsModel.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 

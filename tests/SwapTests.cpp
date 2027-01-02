@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Swap (docs/design.md, section 11; model/devices/SwapModel.h): a drum pad's sound and a device's preset tried in place in
+// Swap (docs/design.md, section 11; song/devices/SwapModel.h): a drum pad's sound and a device's preset tried in place in
 // the song, then kept as one undo step or put back; and the undo convention's Trial under it, which keeps what it tried as
 // soon as anything else changes the song.
 #include "TestDeviceValues.h"
@@ -9,20 +9,20 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/AutomationModel.h"
-#include "model/base/WholeFile.h"
-#include "model/base/internal/Schema.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/SwapModel.h"
-#include "model/devices/internal/DeviceFiles.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/AutomationModel.h"
+#include "song/base/WholeFile.h"
+#include "song/base/internal/Schema.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/SwapModel.h"
+#include "song/devices/internal/DeviceFiles.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <optional>
 

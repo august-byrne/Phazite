@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A part of what a device plays that goes to a mixer channel of its own, as Phazite's engine plays it: a drum sampler's pad
-// on a track of its own (model/devices/internal/DrumKit.h), as FL Studio's FPC sends a pad to a mixer track. The device
+// on a track of its own (song/devices/internal/DrumKit.h), as FL Studio's FPC sends a pad to a mixer track. The device
 // plays the part into this buffer rather than into its strip (devices::ProcessContext::partOutputs), and the channel's strip
 // adds it up as it adds up another strip (Plan::Input::part). Kept by the device's ID and the part from one plan to the next,
 // made on the message thread, and handed to both in the plan.

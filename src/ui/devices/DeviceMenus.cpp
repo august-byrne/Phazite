@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceMenus.h"
-#include "model/arrangement/SongSelection.h"
-#include "model/mixer/ContainerModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/project/ProjectContext.h"
+#include "song/arrangement/SongSelection.h"
+#include "song/mixer/ContainerModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/project/ProjectContext.h"
 #include "text/Text.h"
 #include "ui/input/CommandBridge.h"
 

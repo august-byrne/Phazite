@@ -3,17 +3,17 @@
 // to choose from, and the channels heard in it, which its stems are. Not for the UI.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
 #include "player/project/ExportPart.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
 
 #include <optional>
 #include <vector>
 
 namespace phazite
 {
-// The song's time that an export covers: from its start to its end (model/transport/internal/Playhead.h: getSongEnd()); or a
+// The song's time that an export covers: from its start to its end (song/transport/internal/Playhead.h: getSongEnd()); or a
 // part's, which ends with the song at the latest unless it is exported as a loop, which is as long as it is.
 BeatRange getExportRange (const Song&, const std::optional<ExportPart>& = std::nullopt);
 
@@ -26,7 +26,7 @@ BeatRange getHeardRange (const Song&, const std::optional<ExportPart>& = std::nu
 // plays).
 bool hasSomethingToPlay (const Song&, TrackID channel, BeatRange);
 
-// Whether a channel plays straight into the master (model/mixer/internal/Mixer.h: getOutput(); not into a bus or a track, nor
+// Whether a channel plays straight into the master (song/mixer/internal/Mixer.h: getOutput(); not into a bus or a track, nor
 // nowhere) and is on: not muted, nor left silent by a solo.
 bool reachesMaster (const Song&, TrackID channel);
 

@@ -7,36 +7,36 @@
 #include "devices/drums/FactoryDrums.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/modulation/Modulators.h"
-#include "model/arrangement/internal/Arrangement.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/ContainerValues.h"
-#include "model/base/Utf8.h"
-#include "model/base/internal/ChordLaneValue.h"
-#include "model/base/internal/Devices.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongOwnValue.h"
-#include "model/chords/internal/Chords.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerSound.h"
-#include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Freeze.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/presets/internal/Presets.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/internal/Arrangement.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/automation/internal/Automation.h"
+#include "song/base/ContainerValues.h"
+#include "song/base/Utf8.h"
+#include "song/base/internal/ChordLaneValue.h"
+#include "song/base/internal/Devices.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongOwnValue.h"
+#include "song/chords/internal/Chords.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/internal/DrumKit.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/devices/internal/SamplerSound.h"
+#include "song/midi/internal/MidiLinks.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Freeze.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/mixer/internal/Sidechain.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/notes/internal/Notes.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/presets/internal/Presets.h"
+#include "song/transport/internal/Tempo.h"
 
-#include <PhaziteText/model-devices.h>
+#include <PhaziteText/song-devices.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1016,9 +1016,9 @@ void RandomEdits::edit()
 
                     if (! presets.isEmpty())
                     {
-                        // In a step of its own, as Swap's trial makes one of what it tried (model/devices/Swap.cpp), never one it
+                        // In a step of its own, as Swap's trial makes one of what it tried (song/devices/Swap.cpp), never one it
                         // falls into: tryPresetIn() begins none.
-                        const UndoStep step (song, juce::String (::phazite::text::model::devices::steps::swapPreset));
+                        const UndoStep step (song, juce::String (::phazite::text::song::devices::steps::swapPreset));
                         tryPresetIn (song, device, presets[draw (presets.size())]);
                     }
                 }

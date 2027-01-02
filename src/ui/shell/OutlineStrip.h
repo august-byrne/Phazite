@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A song outline's sections drawn along the song (model/arrangement/Outlines.h), as the Genre Guide shows them: each as wide as
+// A song outline's sections drawn along the song (song/arrangement/Outlines.h), as the Genre Guide shows them: each as wide as
 // it is long and filled as high as its energy, in the color it gets in a song, with its name and, under it, the bar it starts
 // at. A click on one selects it. The list beside it says all of it in words, so screen readers pass the picture by.
 #pragma once
 
-#include "model/arrangement/Outlines.h"
+#include "song/arrangement/Outlines.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

@@ -3,7 +3,7 @@
 // and the other keys too for a plug-in that gets them all.
 #include "TestKeyboardLayouts.h"
 #include "UiTestHelpers.h"
-#include "model/commands/CommandRegistry.h"
+#include "song/commands/CommandRegistry.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/InputGate.h"
 #include "ui/input/KeyDispatcher.h"

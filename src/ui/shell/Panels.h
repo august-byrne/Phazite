@@ -14,9 +14,9 @@
 #pragma once
 
 #include "PanelLayout.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/base/TrackColours.h"
-#include "model/project/ProjectContext.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/base/TrackColours.h"
+#include "song/project/ProjectContext.h"
 #include "ui/components/ToolRow.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -99,7 +99,7 @@ std::optional<View> readViewDrag (const juce::var&);
 
 //==============================================================================
 // The selected clip's editor: the piano roll for MIDI clips, the audio clip editor for audio clips, as the song's selection
-// asks (model/arrangement/AudioClipModel.h: getClipTypeToEdit()); its tab is named for the one it shows.
+// asks (song/arrangement/AudioClipModel.h: getClipTypeToEdit()); its tab is named for the one it shows.
 class ClipEditorView : public juce::Component,
                        private juce::ChangeListener,
                        private ProjectContext::Listener

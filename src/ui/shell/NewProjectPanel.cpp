@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "NewProjectPanel.h"
-#include "model/arrangement/Outlines.h"
+#include "song/arrangement/Outlines.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"

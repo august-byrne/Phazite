@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's chord lane as an area of its values (model/base/internal/SongValues.h, ChordLaneArea.h). What hears the lane change
+// The song's chord lane as an area of its values (song/base/internal/SongValues.h, ChordLaneArea.h). What hears the lane change
 // hears it from one place (Listener::chordLaneChanged()), which the lane's area tells: for each edit made through the model, its
 // Undo and its Redo, once for each change of the value, and nothing of the clips or the tempo map, a lane placed or taken away
 // among them; another area's change tells it nothing. A set equal to the lane held makes no step; every edit is one exact undo
@@ -16,22 +16,22 @@
 #include "TreeForm.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/ChordLaneValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/chords/Progressions.h"
-#include "model/chords/internal/Chords.h"
-#include "model/commands/internal/Undo.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/internal/ApplySong.h"
-#include "model/versions/internal/AreaClashes.h"
-#include "model/versions/internal/SongMerge.h"
-#include "model/versions/internal/VersionHistory.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/ChordLaneValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/chords/Progressions.h"
+#include "song/chords/internal/Chords.h"
+#include "song/commands/internal/Undo.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/internal/ApplySong.h"
+#include "song/versions/internal/AreaClashes.h"
+#include "song/versions/internal/SongMerge.h"
+#include "song/versions/internal/VersionHistory.h"
 
 #include <array>
 #include <functional>

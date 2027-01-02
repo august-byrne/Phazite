@@ -6,7 +6,7 @@
 // song's mix, which another song's coming forgets. Message thread only.
 #pragma once
 
-#include "model/project/internal/ProjectPlayer.h"
+#include "song/project/internal/ProjectPlayer.h"
 
 #include <juce_events/juce_events.h>
 

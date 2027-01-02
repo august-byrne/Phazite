@@ -14,10 +14,10 @@
 // it. Sound lost while the drive didn't keep up is silence in the take, which stays in time, and Phazite says where.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/transport/RecordingValues.h"
 #include "player/mixer/LevelSource.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/transport/RecordingValues.h"
 
 #include <juce_core/juce_core.h>
 

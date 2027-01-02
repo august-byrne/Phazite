@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UsageNumbers.h"
 
-#include "model/base/SharedFile.h"
-#include "model/base/Utf8.h"
-#include "model/base/WholeFile.h"
-#include "model/commands/CommandValue.h"
 #include "services/SecretStore.h"
 #include "services/SharingServer.h"
+#include "song/base/SharedFile.h"
+#include "song/base/Utf8.h"
+#include "song/base/WholeFile.h"
+#include "song/commands/CommandValue.h"
 
 #include <algorithm>
 #include <cmath>

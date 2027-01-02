@@ -10,11 +10,11 @@
 #include "TestSong.h"
 #include "devices/amp/Amp.h"
 #include "devices/amp/Capture.h"
-#include "model/devices/DeviceHandle.h"
-#include "model/devices/internal/DeviceHandle.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/devices/DeviceHandle.h"
+#include "song/devices/internal/DeviceHandle.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <juce_core/juce_core.h>
 

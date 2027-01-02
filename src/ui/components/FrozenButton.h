@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A frozen track's snowflake (model/mixer/FreezeModel.h), in its playlist header, its mixer strip and the inspector: it shows
+// A frozen track's snowflake (song/mixer/FreezeModel.h), in its playlist header, its mixer strip and the inspector: it shows
 // while the track plays a file of its sound, and a click plays the track live again.
 #pragma once
 
-#include "model/base/IDs.h"
+#include "song/base/IDs.h"
 #include "ui/theme/Icons.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

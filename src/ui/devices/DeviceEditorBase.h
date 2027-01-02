@@ -23,7 +23,7 @@
 #include "DeviceLayout.h"
 #include "ParameterControls.h"
 #include "devices/core/DeviceParameter.h"
-#include "model/devices/DeviceHandle.h"
+#include "song/devices/DeviceHandle.h"
 #include "ui/components/ToolRow.h"
 #include "ui/theme/DesignTokens.h"
 

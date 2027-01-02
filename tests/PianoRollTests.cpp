@@ -5,22 +5,22 @@
 #include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "devices/synth/Synth.h"
-#include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/arrangement/internal/Selection.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/ChordLaneValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongValues.h"
-#include "model/chords/ChordModel.h"
-#include "model/commands/internal/Undo.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/NotesModel.h"
-#include "model/notes/internal/Notes.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playhead.h"
+#include "song/arrangement/PlaylistModel.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/arrangement/internal/Selection.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/ChordLaneValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongValues.h"
+#include "song/chords/ChordModel.h"
+#include "song/commands/internal/Undo.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/NotesModel.h"
+#include "song/notes/internal/Notes.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Playhead.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
@@ -355,7 +355,7 @@ TEST_CASE ("Selecting a track shows its clip nearest the playhead, or lets the f
 TEST_CASE ("Clips of two tracks show together: the piano roll edits the track of the clip new notes go into, which the lower "
            "panel shows")
 {
-    // The owner, 2026-12-17: the lower panel shows one track (model/mixer/MixerModel.h: getShownChannel()). With clips of
+    // The owner, 2026-12-17: the lower panel shows one track (song/mixer/MixerModel.h: getShownChannel()). With clips of
     // several tracks shown, the one new notes go into says which: the first, until a note is drawn or pressed in another.
     PianoRollScreen screen;
     auto& context = screen.context;

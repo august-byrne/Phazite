@@ -2,7 +2,7 @@
 // The catalogue's reader (services/Catalogue.h): the list that ships read whole, and a file anyone could have written read
 // entry by entry, every field judged, an entry that breaks a rule left out and counted, and limits on what it takes.
 #include "CatalogueTestHelpers.h"
-#include "model/base/WholeFile.h"
+#include "song/base/WholeFile.h"
 
 #include <functional>
 #include <set>

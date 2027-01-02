@@ -2,7 +2,7 @@
 #include "DeviceEditorBase.h"
 #include "DeviceTint.h"
 #include "SidechainMenus.h"
-#include "model/base/Utf8.h"
+#include "song/base/Utf8.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/PictureList.h"

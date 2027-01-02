@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the song's devices store in the history and outside it alike (model/base/internal/DeviceStoreValue.h: a plug-in's
+// What the song's devices store in the history and outside it alike (song/base/internal/DeviceStoreValue.h: a plug-in's
 // values set by hand, its state, program, format ID and version, a chain's mute and solo) is an area of the song's values,
 // keyed (an Undo puts back only the entries its step changed), with each device's window's place outside the history alone
 // (DeviceStoreArea.h). For each write the model makes, its Undo and its Redo: what the values' listener is
@@ -16,27 +16,27 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/DeviceStoreValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
-#include "model/base/internal/SongValues.h"
-#include "model/base/internal/WholeState.h"
-#include "model/commands/internal/Undo.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/devices/internal/ParameterHandle.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Containers.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/plugins/internal/DeviceStore.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/versions/internal/ApplySong.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/DeviceStoreValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongText.h"
+#include "song/base/internal/SongValues.h"
+#include "song/base/internal/WholeState.h"
+#include "song/commands/internal/Undo.h"
+#include "song/devices/ParameterHandle.h"
+#include "song/devices/internal/ParameterHandle.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/mixer/MixerModel.h"
+#include "song/mixer/internal/Containers.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/plugins/internal/DeviceStore.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/versions/internal/ApplySong.h"
 
 #include <algorithm>
 #include <cmath>

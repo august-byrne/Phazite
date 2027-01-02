@@ -3,7 +3,7 @@
 // there or as a loop that repeats without a gap.
 #pragma once
 
-#include "model/base/Beats.h"
+#include "song/base/Beats.h"
 
 #include <juce_core/juce_core.h>
 

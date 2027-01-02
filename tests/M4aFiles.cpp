@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "M4aFiles.h"
-#include "model/engine/internal/AacTables.h"
-#include "model/engine/internal/BitReader.h"
+#include "song/engine/internal/AacTables.h"
+#include "song/engine/internal/BitReader.h"
 
 #include <algorithm>
 #include <cmath>

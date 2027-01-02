@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The playlist's automation lanes (docs/design.md, section 10): each lane's header, under its track's header, and its
-// curve, under its track's clips, which the tools edit through the model (model/automation/AutomationModel.h).
+// curve, under its track's clips, which the tools edit through the model (song/automation/AutomationModel.h).
 #include "PlaylistParts.h"
 #include "TrackHeights.h"
-#include "model/base/Numbers.h"
-#include "model/mixer/MixerModel.h"
+#include "song/base/Numbers.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/components/ParameterText.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"

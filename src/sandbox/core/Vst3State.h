@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A VST3's state, as its format keeps it outside any host: Steinberg's preset file (.vstpreset), which the song holds as a
-// plug-in's state (model/base/internal/Schema.h: pluginState) and which DAWproject holds too; and as JUCE's host of VST3s
+// plug-in's state (song/base/internal/Schema.h: pluginState) and which DAWproject holds too; and as JUCE's host of VST3s
 // takes and gives the same streams (its getStateInformation(), which the helper calls: src/host/core/Instance.h), so that
 // the helper turns one into the other and nothing of JUCE's is saved. Engine-neutral, juce_core alone; any thread.
 #pragma once

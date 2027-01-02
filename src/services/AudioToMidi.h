@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Convert to MIDI and Detect Chords: the notes in an audio clip, heard by the Basic Pitch model on this computer, put into the
-// song. One clip at a time: what the clip plays is read (model/arrangement/ClipAudio.h) on a thread that nothing waits for, as
+// song. One clip at a time: what the clip plays is read (song/arrangement/ClipAudio.h) on a thread that nothing waits for, as
 // its drive may be long in answering; the model runs over it (services/BasicPitch.h) and the notes are made
 // (services/BasicPitchNotes.h) on the model runner's thread; and the change to the song is made on the message thread once they
-// are there, as one undo step (model/arrangement/HeardNotes.h).
+// are there, as one undo step (song/arrangement/HeardNotes.h).
 //
 // Meanwhile the window is held as for any command that waits for work before it changes the song
 // (ProjectContext::holdForWork()): a second in, its progress window shows, with Cancel, which leaves the song as it was. A
 // cancel, as a quit's, lets go of the window at once, whatever its threads are in the middle of.
 #pragma once
 
-#include "model/arrangement/ClipAudio.h"
-#include "model/project/ProjectContext.h"
 #include "services/BasicPitchNotes.h"
 #include "services/ModelRunner.h"
 #include "services/ModelStore.h"
+#include "song/arrangement/ClipAudio.h"
+#include "song/project/ProjectContext.h"
 
 #include <juce_core/juce_core.h>
 

@@ -6,7 +6,7 @@
 #pragma once
 
 #include "ClipWaveform.h"
-#include "model/arrangement/PlaylistModel.h"
+#include "song/arrangement/PlaylistModel.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/KeptText.h"
 
@@ -27,7 +27,7 @@ public:
     ClipID getClip() const noexcept { return id; }
     const ClipInfo& getInfo() const noexcept { return info; } // as it was shown last
 
-    // Shows the clip as it is now (getClip() in model/arrangement/PlaylistModel.h), with what it holds; call it when
+    // Shows the clip as it is now (getClip() in song/arrangement/PlaylistModel.h), with what it holds; call it when
     // the song changes. Told that what it holds (its notes, its audio) is as it was, a clip as it was keeps its picture and
     // reads nothing again, unless its waveform would draw otherwise now (ClipWaveform::readClip()).
     void showClip (const ClipInfo&, bool whatItHoldsChanged = true);
@@ -41,12 +41,12 @@ public:
     // tracks' solos).
     void showLook (std::optional<TrackColourKey>, bool isSelected, bool isFrozen = false, bool trackSilent = false);
 
-    // While its render is being made (model/arrangement/AudioClipModel.h), how far it has come, from 0 to 1: its waveform
+    // While its render is being made (song/arrangement/AudioClipModel.h), how far it has come, from 0 to 1: its waveform
     // faint, as it is silent until then, and a bar along its bottom edge; nothing once it plays.
     void showRendering (std::optional<double> progress);
     std::optional<double> getRendering() const noexcept { return rendering; }
 
-    // Whether its render failed (model/arrangement/AudioClipModel.h: getClipsWhoseRenderFailed()), which it shows in place
+    // Whether its render failed (song/arrangement/AudioClipModel.h: getClipsWhoseRenderFailed()), which it shows in place
     // of the render's progress: its waveform faint, as it is silent, and a bar along its bottom edge in the warning colour.
     void showRenderFailed (bool);
     bool hasRenderFailed() const noexcept { return renderFailed; }

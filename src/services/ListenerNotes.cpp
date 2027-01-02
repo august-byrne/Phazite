@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ListenerNotes.h"
 
-#include "model/base/WholeFile.h"
-#include "model/commands/CommandValue.h"
 #include "services/SecretStore.h"
 #include "services/Sharing.h"
 #include "services/SongLinks.h"
+#include "song/base/WholeFile.h"
+#include "song/commands/CommandValue.h"
 #include "text/Text.h"
 
 #include <PhaziteText/services.h>

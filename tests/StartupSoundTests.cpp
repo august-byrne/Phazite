@@ -4,10 +4,10 @@
 #include "EnginePlayback.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
-#include "model/mixer/MixerModel.h"
 #include "player/engine/Preview.h"
 #include "player/engine/StartupSound.h"
 #include "player/engine/internal/Preview.h"
+#include "song/mixer/MixerModel.h"
 
 #include <algorithm>
 #include <cmath>

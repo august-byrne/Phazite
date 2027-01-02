@@ -4,10 +4,10 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
-#include "model/notes/internal/Notes.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/arrangement/internal/AudioClips.h"
+#include "song/arrangement/internal/Clips.h"
+#include "song/notes/internal/Notes.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <cmath>
 

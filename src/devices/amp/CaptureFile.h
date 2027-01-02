@@ -48,7 +48,7 @@ struct CheckedCapture
     juce::var model {}; // what the library is given: the version, the network's name, its settings and its weights, checked
 };
 
-// A capture's JSON, as the model reads it from its file (model/base/Json.h), checked.
+// A capture's JSON, as the model reads it from its file (song/base/Json.h), checked.
 CheckedCapture checkCapture (const juce::var& json);
 
 // The limits it holds a file to, for tests: a network's most channels, so that a block of maxModelFrames of it is worked

@@ -6,8 +6,8 @@
 // the grid names its steps, "1/4 beat"; and one typed so.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/base/TempoValues.h"
+#include "song/base/Beats.h"
+#include "song/base/TempoValues.h"
 
 #include <juce_core/juce_core.h>
 

@@ -13,14 +13,14 @@
 #include "SessionPlaying.h"
 #include "SongPlayer.h"
 #include "engine/core/Engine.h"
-#include "model/base/Beats.h"
-#include "model/base/IDs.h"
-#include "model/base/Song.h"
-#include "model/base/internal/SongHistory.h"
-#include "model/base/internal/SongValues.h"
-#include "model/engine/AudioFiles.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "song/base/Beats.h"
+#include "song/base/IDs.h"
+#include "song/base/Song.h"
+#include "song/base/internal/SongHistory.h"
+#include "song/base/internal/SongValues.h"
+#include "song/engine/AudioFiles.h"
 
 #include <cstdint>
 #include <deque>
@@ -151,7 +151,7 @@ public:
     // What tells the user of a problem with what it recorded that it can't show itself, a title and a message (a take
     // kept in time with silence where its sound was lost: Take::finish(); a drive with little room as recording starts; a
     // take stopped by a write that failed or by the audio device's new rate). The context's player that makes the session
-    // sets it (model/project/internal/ProjectPlayer.h: playerHasProblem()); unset, nothing is said.
+    // sets it (song/project/internal/ProjectPlayer.h: playerHasProblem()); unset, nothing is said.
     std::function<void (const juce::String& title, const juce::String& message)> onProblem;
 
     // The audio device started (again), the engine prepared for it (PlaybackHost.h): the song for its rate, in a new plan.
@@ -170,7 +170,7 @@ public:
     void keepPlayedFrom (std::optional<std::int64_t> clock);
 
     // Live MIDI (the computer keyboard and the MIDI inputs, player/engine/internal/AudioIO.h) plays the track it goes to
-    // (model/transport/internal/LiveTrack.h), none at first, while the engine plays the project, in its next block. After that
+    // (song/transport/internal/LiveTrack.h), none at first, while the engine plays the project, in its next block. After that
     // track or the project the engine plays changes, followLiveMidi() sends it there again.
     TrackID getLiveTrack() const noexcept { return liveTrack; }
     void setLiveTrack (TrackID);
@@ -182,11 +182,11 @@ public:
     bool recordsLiveTrack() const noexcept { return liveTrackRecords; }
     void setRecordsLiveTrack (bool records) noexcept { liveTrackRecords = records; }
 
-    // MIDI learn (model/midi/internal/MidiLinks.h): while the engine plays this project, what the MIDI inputs send on the
+    // MIDI learn (song/midi/internal/MidiLinks.h): while the engine plays this project, what the MIDI inputs send on the
     // controllers of the song's links, and while one of its parameters learns, on any controller that can be linked, comes
     // to onMidiController rather than playing live (player/engine/internal/MidiTap.h), within a turn of the message loop: by
     // its channel (1 to 16), number (0 to 119) and value (0 to 127), of the values of one controller that came together the
-    // last alone. The context's player that makes the session sets it (model/project/internal/ProjectPlayer.h:
+    // last alone. The context's player that makes the session sets it (song/project/internal/ProjectPlayer.h:
     // controllerMoved()), and what learns says while a parameter does.
     void setMidiLearning (bool);
     std::function<void (int channel, int number, int value)> onMidiController;
@@ -385,7 +385,7 @@ private:
     // as what tells of it goes on to read what the engine plays, or to delete what it played.
     void playedFilesChanged() override { update(); }
 
-    // A sound file found written again in its place, by whatever asked the disk or looked (model/engine/AudioFiles.h): a new
+    // A sound file found written again in its place, by whatever asked the disk or looked (song/engine/AudioFiles.h): a new
     // plan where the song plays it, which plays it as it is now (an audio clip's track made again, SongPlayer::getFileKey(); a
     // device's sounds loaded again, SongPlayer::soundFileChanged()). Not where this session's own plan found it as it
     // compiled, which plays its clips' audio as it is now already, unless one of its devices names the file, whose sounds

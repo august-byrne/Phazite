@@ -462,9 +462,9 @@ commands act on the editor used last.
 - `src/ui/timeline/TimelineEditor.h` (the time line, grid, tools, rulers and their commands), `SmartTool.h`,
   `TimelineView.h`, `TimelineGesture.h`, `TimelineOverview.cpp`, `SongPlaceText.h`.
 - `src/ui/components/PeakBar.h`, `TrackSwitch.h`, `ArmButton.h`, `InputMeter.h`.
-- `src/model/arrangement/PlaylistModel.h` (the playlist by IDs; `getClipSubRows()`, `getTimelineEnd()`),
-  `PlaylistValues.h`, `SongRange.h`; `src/model/base/TrackColours.h`.
-- `src/model/arrangement/internal/Tracks.h`, `Clips.h`, `AudioClips.h`, `Sections.h`, `Consolidate.h`, `Clipboard.h`.
-- `src/model/transport/internal/Loop.h`, `Playhead.h`: the loop, and the song's end and playhead.
+- `src/song/arrangement/PlaylistModel.h` (the playlist by IDs; `getClipSubRows()`, `getTimelineEnd()`),
+  `PlaylistValues.h`, `SongRange.h`; `src/song/base/TrackColours.h`.
+- `src/song/arrangement/internal/Tracks.h`, `Clips.h`, `AudioClips.h`, `Sections.h`, `Consolidate.h`, `Clipboard.h`.
+- `src/song/transport/internal/Loop.h`, `Playhead.h`: the loop, and the song's end and playhead.
 - `src/ui/input/Keymap.h`, `resources/keymaps/`: the keymaps and their settings.
 - `tests/golden/commands/app-catalogue.txt`: every command with its keys.

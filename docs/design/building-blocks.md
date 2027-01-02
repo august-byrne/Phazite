@@ -87,11 +87,11 @@ and its file in [projects-saving-export.md](projects-saving-export.md).
 
 ## In the code
 
-- `src/model/base/internal/Schema.h`: every name written into a project file, and where it is stored.
-- `src/model/base/Song.h`, `IDs.h`, `Beats.h`: the song, the IDs, and positions and lengths in beats.
-- `src/model/arrangement/internal/Tracks.h`, `Clips.h`, `AudioClips.h`, `Sections.h`: tracks, clips and sections.
-- `src/model/arrangement/internal/Import.h`: files dropped or imported, and the tracks they make.
-- `src/model/mixer/internal/Mixer.h`, `Buses.h`, `Containers.h`: devices, sends, buses and containers.
-- `src/model/automation/internal/Automation.h`, `src/model/modulation/internal/Modulation.h`.
-- `src/model/chords/ChordModel.h`, `src/model/notes/NotesModel.h`.
+- `src/song/base/internal/Schema.h`: every name written into a project file, and where it is stored.
+- `src/song/base/Song.h`, `IDs.h`, `Beats.h`: the song, the IDs, and positions and lengths in beats.
+- `src/song/arrangement/internal/Tracks.h`, `Clips.h`, `AudioClips.h`, `Sections.h`: tracks, clips and sections.
+- `src/song/arrangement/internal/Import.h`: files dropped or imported, and the tracks they make.
+- `src/song/mixer/internal/Mixer.h`, `Buses.h`, `Containers.h`: devices, sends, buses and containers.
+- `src/song/automation/internal/Automation.h`, `src/song/modulation/internal/Modulation.h`.
+- `src/song/chords/ChordModel.h`, `src/song/notes/NotesModel.h`.
 - `docs/project-format.md`: the project file written down for other tools.

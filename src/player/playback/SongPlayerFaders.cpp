@@ -2,9 +2,9 @@
 // Which of the song player's channels are heard, and how loud (SongPlayer.h): each channel's fader with the VCAs over it, and
 // what mute and solo leave of the channels and their sends.
 #include "internal/SongPlayerParts.h"
-#include "model/base/internal/Immer.h"
-#include "model/base/internal/TrackSwitchesValue.h"
-#include "model/base/internal/TracksValue.h"
+#include "song/base/internal/Immer.h"
+#include "song/base/internal/TrackSwitchesValue.h"
+#include "song/base/internal/TracksValue.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -41,8 +41,8 @@ namespace
     // given (SongPlayer::updateAudibility(); docs/design/mixer.md, "Mute and solo").
     //
     // A channel is heard unless it is muted, or something that covers it is (a folder it is in, a channel its sound plays into,
-    // a pad's own track its sampler's track: model/base/internal/TracksValue.h, ChannelsCovering), or other channels are soloed
-    // and no solo keeps it (KeptBySolos: the one rule the window shows too, model/arrangement/internal/Tracks.h:
+    // a pad's own track its sampler's track: song/base/internal/TracksValue.h, ChannelsCovering), or other channels are soloed
+    // and no solo keeps it (KeptBySolos: the one rule the window shows too, song/arrangement/internal/Tracks.h:
     // isTrackMuted(), isSilencedBySolo()). A render before a channel's fader (a freeze, a bounce: RenderOf) hears that
     // channel whatever its switches say, and what feeds it whatever other channels' solos say: it plays the channel alone
     // already.

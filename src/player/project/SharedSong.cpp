@@ -2,11 +2,11 @@
 #include "SharedSong.h"
 #include "internal/Export.h"
 #include "internal/SharedSong.h"
-#include "model/arrangement/internal/Sections.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Tempo.h"
-#include "model/versions/VersionsModel.h"
+#include "song/arrangement/internal/Sections.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/project/internal/ProjectContext.h"
+#include "song/transport/internal/Tempo.h"
+#include "song/versions/VersionsModel.h"
 
 #include <PhaziteText/player-project.h>
 

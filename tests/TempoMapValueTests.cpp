@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's tempo map as a value (model/base/internal/TempoMapValue.h): the
+// The song's tempo map as a value (song/base/internal/TempoMapValue.h): the
 // conversion between the value and the TEMPOMAP element (the one place that reads and writes TEMPO and TIMESIGNATURE by
 // name), round trip through every tempo map of the golden files and through damaged ones; a merge's clash on an entry's
 // property; the engine's tempo map made from the value, the same as the one made from the tree before the value came; and
-// the time signatures a test gives a song (model/transport/internal/Tempo.h: setTimeSignatureChanges()).
+// the time signatures a test gives a song (song/transport/internal/Tempo.h: setTimeSignatureChanges()).
 //   phazite_tests.exe --test-case="Tempo map value*"
 #include "AudioThreadMonitor.h"
 #include "GoldenFiles.h"
 #include "PerformanceCounts.h"
 #include "TestHelpers.h"
 #include "UndoCheck.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/TempoMapValue.h"
-#include "model/project/internal/Project.h"
-#include "model/transport/internal/Tempo.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/TempoMapValue.h"
+#include "song/project/internal/Project.h"
+#include "song/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <cmath>

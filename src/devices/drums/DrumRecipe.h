@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A drum sound as a recipe: which engine made it, the kind of drum, a few traits as whole numbers and a seed, from which
 // DrumSynthesis.h's drums make the sound again at any sample rate (docs/design/sound-generator.md). The sound generator
-// draws them (model/generator/SoundSets.h). A recipe is whole numbers alone, so that two are the same or they aren't, on
+// draws them (song/generator/SoundSets.h). A recipe is whole numbers alone, so that two are the same or they aren't, on
 // every compiler and through every file. The sound it makes is the same every time the same build makes it; between builds
 // its samples differ by what their math libraries round. It allocates: never on the audio thread.
 #pragma once

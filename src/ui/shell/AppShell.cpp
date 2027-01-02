@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AppShell.h"
 #include "CommandPalette.h"
-#include "model/arrangement/AudioClipModel.h"
-#include "model/base/Numbers.h"
-#include "model/devices/SamplerInstrumentModel.h"
-#include "model/mixer/MixerModel.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/ProjectContents.h"
-#include "model/versions/VersionsModel.h"
 #include "player/devices/InstrumentLoads.h"
+#include "song/arrangement/AudioClipModel.h"
+#include "song/base/Numbers.h"
+#include "song/devices/SamplerInstrumentModel.h"
+#include "song/mixer/MixerModel.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/ProjectContents.h"
+#include "song/versions/VersionsModel.h"
 #include "ui/browser/CataloguePage.h"
 #include "ui/browser/PluginPicker.h"
 #include "ui/input/CommandUI.h"
@@ -17,13 +17,13 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
-#include <PhaziteText/model-commands.h>
+#include <PhaziteText/song-commands.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
-namespace categories = ::phazite::text::model::commands::categories;
+namespace categories = ::phazite::text::song::commands::categories;
 
 namespace
 {
@@ -148,7 +148,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
 
     soundPacks.addListener (this); // the packs added later, as the catalogue's list grows
 
-    // A pack the open project's samplers play isn't removed (model/project/ProjectContents.h: usesPack()).
+    // A pack the open project's samplers play isn't removed (song/project/ProjectContents.h: usesPack()).
     soundPacks.setInUse ([this] (const juce::String& pack) { return usesPack (projectContext, pack); });
 
     getHintBar().setDefaultHint ([this] { return getDefaultHint(); });
@@ -465,7 +465,7 @@ PresetPick AppShell::placeItem (const LibraryItem& item, std::function<void()> w
         return placePreset (projectContext, item.file, track, std::move (whenPutLater));
 
     // An SFZ instrument on a new track of its own, below the tracks, as the browser's other instruments go where no track
-    // is selected (model/devices/SamplerInstrumentModel.h: addInstrumentTrack()).
+    // is selected (song/devices/SamplerInstrumentModel.h: addInstrumentTrack()).
     if (item.kind == LibraryItem::Kind::instrumentFile)
         return putIf (addInstrumentTrack (projectContext, item.file, {}).isValid());
 

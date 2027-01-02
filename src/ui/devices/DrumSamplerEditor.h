@@ -8,7 +8,7 @@
 // what it plays without the kit's shared word ("Kick" for the 808 kit's "808 Kick": DeviceHandle::getShownPadName()), an
 // empty one, faintly, the drum General MIDI puts on its note, its choke group in its corner, M while it is muted (faint) and S
 // while it is soloed, and lights when it plays. Clicking a pad, or Space or Enter on it, plays it and shows it in the
-// panel beside the pads: its note and name with Reverse, Swap (model/devices/SwapModel.h) and Reset; its sound, drawn
+// panel beside the pads: its note and name with Reverse, Swap (song/devices/SwapModel.h) and Reset; its sound, drawn
 // as it plays (reversed, from its end), with its envelope over it: its start, the attack's ramp, the hold and the
 // decay, each a handle dragged sideways as one undo step (a press takes the nearest, which lights up under the
 // pointer), and a line where it is as it plays; under it its Start, Attack, Hold, Decay and Choke, then its Tune, Fine,
@@ -24,7 +24,7 @@
 #include "DeviceEditorBase.h"
 #include "SynthParts.h"
 #include "devices/drums/DrumSampler.h"
-#include "model/devices/ParameterHandle.h"
+#include "song/devices/ParameterHandle.h"
 #include "ui/components/DisplayTicker.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

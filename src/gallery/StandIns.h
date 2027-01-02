@@ -7,7 +7,7 @@
 // gallery's: the places the parts are laid in (as the window's code lays them, named at each) and the values they show.
 #pragma once
 
-#include "model/mixer/MixerModel.h"
+#include "song/mixer/MixerModel.h"
 #include "ui/shell/PanelLayout.h"
 #include "ui/shell/StatusItem.h"
 #include "ui/shell/TransportDisplay.h"

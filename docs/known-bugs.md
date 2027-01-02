@@ -76,7 +76,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **238. A plug-in's own move of a parameter whose curve has one point moves the point in the last undo step, not in a
   step of its own** (2026-11-22, found by reading while the automation's first piece of roadmap step S5.20 was built;
   not seen). A parameter automated by one point plays that point's value everywhere, so a value set by hand moves the
-  point (`moveOnlyPoint()`, `src/model/automation/Automation.cpp`). A control's change does it in the control's own
+  point (`moveOnlyPoint()`, `src/song/automation/Automation.cpp`). A control's change does it in the control's own
   step; a value the plug-in sets itself (its own window's knob, its own preset) comes from its helper
   (`PluginInstances::listen()`, `onParameterChanged`, `src/player/plugins/PluginInstances.cpp`), which stores the
   plug-in's value outside the history and tells the song (`tellValueSetByHand (..., true)`), and the automation's
@@ -108,7 +108,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `knowsValueSetByHand()`: `src/player/plugins/internal/HostedPlugin.h`). To fix: the helper's answer that the plug-in took
   a state or a program (`src/host/core/Host.cpp`) brings every parameter's value as it left them, and until it is in, each
   not set by hand since counts as still to come: nothing stores it or gives it back, and a value set by hand is set whatever
-  it is (`setValueSetByHand()`, `src/model/devices/Parameters.cpp`, which asks `LoadedPlugin`). `SetState::moved` then goes,
+  it is (`setValueSetByHand()`, `src/song/devices/Parameters.cpp`, which asks `LoadedPlugin`). `SetState::moved` then goes,
   and with it the mark that a damaged state, which sets nothing, leaves on until a value is set. The Undo of the first needs
   one thing more: the preset's value, once told, in place of the one kept in the history's step. The plug-in can't be asked
   as the step is undone, and giving it the preset's state again would throw away what was changed in its own window since.
@@ -116,7 +116,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   the song is saved** (2026-12-25, seen in a test as what a save stores of such a value was mended; older than that). Turned
   then, it starts from the value it shows, and set to just that value it isn't set: the plug-in keeps the program's. A
   parameter never set by hand shows the program's value at once. Why: a control reads the song's value where the song sets
-  the parameter (`getValueSetByHand()`, `src/model/devices/Parameters.cpp`), and a program that is played changes nothing of
+  the parameter (`getValueSetByHand()`, `src/song/devices/Parameters.cpp`), and a program that is played changes nothing of
   the song until a save stores it, so that playing makes no unsaved change. To fix: a parameter that such a program has set
   since is read from the plug-in (`HostedPlugin::parameterSetByProgram()` marks it, a value or a state given unmarks it),
   and a value set by hand over it first stores the program's outside the undo history, for its Undo to come back to.
@@ -154,18 +154,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 
 - **249. Folders in folders can make a song's file deeper than Phazite's reader opens.** Each folder in a folder adds a
   level to the file (`TRACK` in `TRACK`), and nothing in the model limits how many (`moveTrackIntoFolder()`,
-  `insertFolder()`, `src/model/arrangement/Tracks.cpp`, refuse only a folder moved into itself). A song's file holds
+  `insertFolder()`, `src/song/arrangement/Tracks.cpp`, refuse only a folder moved into itself). A song's file holds
   `PHAZITE`, `TRACKS` and a top track (3 levels), then one level for each folder it is in, then at most 4 for what a
   track holds (`CONTAINER`, `CHAIN`, `DEVICE` and its `VALUES` or `SOUNDS`; a clip and its notes are 2; a lane, a
   modulator and its modulations 2). Containers don't nest (`canGroupIntoContainer()` takes no container), so 2 + 2
   levels is the most a track's devices add. With 250 folders in folders the deepest element is at level 257, which the
-  reader refuses ("nested more than 256 deep": `src/model/base/internal/XmlReader.h`, `Limits::mostDepth`), so a song
+  reader refuses ("nested more than 256 deep": `src/song/base/internal/XmlReader.h`, `Limits::mostDepth`), so a song
   saved so can't be opened again. No one builds 250 folders by hand, but a script or a paste of a folder into its copy
   can. To fix: the model refuses an edit that would put a track 250 or more folders deep (`moveTrackIntoFolder()`,
   `insertFolder()`, a paste and a duplicate of a folder), and the user is told "Folders can't be nested more than 249 deep";
   with a test of the deepest folder that saves and opens again, and one past it that is refused.
 - **250. Clean Up counts no audio of a backup or an autosave the reader refuses, so its audio is offered as unused.**
-  `src/model/project/UnusedAudio.cpp` reads each
+  `src/song/project/UnusedAudio.cpp` reads each
   saved file for the sound files it names; a file the reader refuses names none, and the audio only it used is listed as
   unused, and can be deleted. It was so before for what JUCE's reader refused; Phazite's reader refuses more (a file cut
   short, a malformed tag: `docs/project-format.md`, section 2). To fix, as for a version that can't be read whole:
@@ -175,7 +175,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 
 
 - **288. A DAWproject read back can take a track for another where neither has a name of its own** (2026-12-23, found by
-  reading). Where the other program gave the tracks ids of its own, `Reader::take()` (`src/model/project/DawProjectReader.cpp`)
+  reading). Where the other program gave the tracks ids of its own, `Reader::take()` (`src/song/project/DawProjectReader.cpp`)
   matches them by name. A track without a name is called by its instrument's preset, so a preset loaded since the export
   leaves the file's track unmatched ("Acid Bass", now "Warm Pad"): the song's track goes, with its devices, and the
   file's comes in as a new one; and of two called "Synth" and "Synth 2", a change to one can match the other's. A track
@@ -185,9 +185,9 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **315. A project file renamed to begin with "~" has its autosave and backups written elsewhere on Linux and macOS**
   (2026-12-31, found by reading). There `juce::File::getChildFile()` takes a name that begins with "~" for the path of a
   user's home folder, whatever folder it is asked of. Phazite gives no file such a name (`makeUsableFileName()`,
-  `src/model/base/WholeFile.h`), but a user can rename `Song.phazite` to `~Song.phazite`. Its autosave
+  `src/song/base/WholeFile.h`), but a user can rename `Song.phazite` to `~Song.phazite`. Its autosave
   (`Project::getAutosaveFile()`), its backups and what its takes write down for a crash
-  (`Project::getNewTakeJournalFile()`, all in `src/model/project/Project.cpp`) then go into the folder Phazite was
+  (`Project::getNewTakeJournalFile()`, all in `src/song/project/Project.cpp`) then go into the folder Phazite was
   started in, not into the project's `Backups`, where another project of that name finds them too. To fix it: make a
   file of a folder and a name in one function of the model's, which joins the two as text, and use it wherever the name
   comes from a file's; with a test of a project renamed so.
@@ -202,7 +202,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   edited messages keep their room for ever. Recover Lost Versions stops offering them after 30 days, and the room the
   Project view shows never falls but by Delete Bounce. The weekly sweep runs (it walks what is named, says when it can't
   be sure, and joins this computer's packs by size, so their count stays small), but its letting go is off in the
-  product (`sweepLetsGo` in `src/model/versions/internal/StoreSweep.h`; the tests turn it on with `SweepLetsGo`). Why:
+  product (`sweepLetsGo` in `src/song/versions/internal/StoreSweep.h`; the tests turn it on with `SweepLetsGo`). Why:
   three reviews of S4.4 each found a way for the letting go to lose work that two computers sharing a folder need, and
   the copying that should stop it isn't sound yet:
   - a song recovered from another computer's log, named only in this computer's records, was never copied into this
@@ -245,7 +245,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   Pad) and C's Pad comes in again at n+2. Both songs hold each ID once, so the check that refuses a merge which would
   put two items under one ID (199's fix) doesn't see it. Likewise where merges crossed and two versions could be the
   parting: the newest is chosen, and the records of merges that only the other one follows go unread. Why:
-  `findRenumbering()` (`src/model/versions/VersionHistory.cpp`) keeps a merge's records only if the other head
+  `findRenumbering()` (`src/song/versions/VersionHistory.cpp`) keeps a merge's records only if the other head
   follows the merged-in version; a merge of a version after the parting on a third line is dropped.
   A fix was built and reviewed three times in the round of 2026-12-09 and not joined, as each review found a history
   it got wrong. It read such a later merge's records along the way from the parting to the merged-in version, a
@@ -273,7 +273,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   file, differently; the start chosen first, past the end the song holds, takes the end along (a clip's part never
   ends before it starts), and the clash on the end still shows its old choice, which chosen again is then refused.
   Choosing the end first, or the other value for the end after, works. Why: a choice on a clip's property sets the
-  clip's whole value (`chooseClash()`, `src/model/versions/VersionsModel.cpp`), and a value keeps the part in order.
+  clip's whole value (`chooseClash()`, `src/song/versions/VersionsModel.cpp`), and a value keeps the part in order.
   Found by reading (2026-11-21); needs both clashes on one clip. To fix: a choice that would move another property
   of the clip that has a clash of its own sets both clashes' choices to what the song then holds (or to none), with a
   test in `tests/VersionsMergeWaitingTests.cpp`.
@@ -282,18 +282,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   Was Before on the clash leaves a tempo change at that beat without a bpm, which reads and plays as 120 BPM and is
   saved so. Why: the merge keys a TEMPO by its beat, so the two are one element; the clash is on its `bpm`, with no
   value before (the line they parted from had no such element), and `chooseClash()`
-  (`src/model/versions/VersionsModel.cpp`) removes a property whose chosen value is none. Fixed for the tempo map
+  (`src/song/versions/VersionsModel.cpp`) removes a property whose chosen value is none. Fixed for the tempo map
   (roadmap step S5.20, the tempo map's switch, 2026-11-22): a clash in it is chosen through its value, and what was
   before takes away an entry the parting's song held none of at the clash's step (and a later choice puts it back as
   that side holds it). What is left of it for the tempo map: where the side before can't be read (its song isn't a
   `PHAZITE` element: `canRead` false in `chooseTempoMapClash()`), what was before still takes the bpm away, which
   reads as 120. Fixed for modulation too (roadmap step S5.20, modulation's third piece, 2026-11-22): a modulation both
   lines made of one parameter from one modulator, chosen as what was before, is taken away where the parting's song can
-  be read (`chooseModulationClash()`, `src/model/modulation/Modulation.cpp`), with a test in
+  be read (`chooseModulationClash()`, `src/song/modulation/Modulation.cpp`), with a test in
   `tests/ModulationWritersTests.cpp`. Fixed for a plug-in's value set by hand too (roadmap step S5.20, the devices'
   versions pass, 2026-11-23): both lines set a parameter the parting's song held no value of, and what was before left
   a VALUE without a value, which every reader read as 0, now and at every load; a clash on one is chosen through the
-  store's functions (`chooseDeviceStoreClash()`, `src/model/mixer/DeviceClashes.cpp`), and what was before takes the
+  store's functions (`chooseDeviceStoreClash()`, `src/song/mixer/DeviceClashes.cpp`), and what was before takes the
   value away, so that the plug-in plays what its state holds, with a test in `tests/DevicesVersionsTests.cpp` (the
   store's switch was to fix it, decision L.2 of the devices' design; its chooser made it one line here), which passes
   unchanged on the store's area since its switch (2026-11-23): the choice takes the song's entry of the value away from
@@ -302,8 +302,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   right. Any other keyed element both lines added with a clashing property is likely the
   same (a chord, a chord lane's key, a MIDI link). A section's property can be so only in a damaged commit's song:
   sections merge by their IDs, and the merge renumbers what both lines added under one ID, or joins it (`renumberAdditions()`,
-  `src/model/versions/SongMerge.cpp`); and there a void length chosen is refused (`chooseSectionClash()`,
-  `src/model/arrangement/Sections.cpp`). Found by the
+  `src/song/versions/SongMerge.cpp`); and there a void length chosen is refused (`chooseSectionClash()`,
+  `src/song/arrangement/Sections.cpp`). Found by the
   review of roadmap step S5.20's tempo map listener (2026-11-22). To fix: where the parting had no element at the
   clash's path, what was before removes the element: the merge reports such a clash as one on the whole element, or
   `chooseClash()` is told that the parting held none; the tempo map does it through its value (`chooseTempoMapClash()`),
@@ -312,7 +312,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 
 - **285. A merge's clash in a track inside a folder the other branch added shows on the folder's line, not the
   track's.** When the other branch adds a folder with a new track in it, the merge walks into the inner track with the
-  folder's line (`Merger::takeOurs()`, `src/model/versions/SongMerge.cpp`: a track inside isn't matched as an item of
+  folder's line (`Merger::takeOurs()`, `src/song/versions/SongMerge.cpp`: a track inside isn't matched as an item of
   its own line), so a clash in that track names the folder's line and ID. Effect: in the merge's list, the folder's line
   is marked as conflicting and the inner track's isn't; choosing the clash still writes the right place, as a choice
   goes by its path. Example: the other branch moves a clip of the base onto the inner track and renames the clip, and
@@ -350,7 +350,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   to Now.
 - **307. A Local History entry whose time is past the year 3000 ends Phazite on Windows** (2026-12-29, found by reading
   JUCE's dates; not seen, and only a damaged `history` file can hold such a time). Restoring the entry, or looking at it,
-  names its time (`describeSnapshotTime()`, `src/model/versions/VersionsModel.cpp`), and Windows' calendar has no day for
+  names its time (`describeSnapshotTime()`, `src/song/versions/VersionsModel.cpp`), and Windows' calendar has no day for
   it ([juce-workarounds.md](juce-workarounds.md), W103). To fix: `VersionStore::readSnapshotsIn()` passes over a time later
   than ten years past the clock, as `settleStampFloor()` does. With a test in `tests/VersionStoreTests.cpp` that reads a
   history with such a line.
@@ -359,8 +359,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   the swap open, and open a version from the command search (the Versions view closes the swap first). The sound stays on
   the pad and its copy comes into the project's `Audio` folder, but after Back to Now the pad still names the file outside
   the project: on another computer, or once that file goes, the pad is silent, its copy unused beside it. Why:
-  `Swap::Impl::keepForAnother()` (`src/model/devices/Swap.cpp`) has the copy made in the background, and the change that
-  names it runs once it is there (`src/model/arrangement/AudioWork.cpp`), on the version shown in the song's place by then,
+  `Swap::Impl::keepForAnother()` (`src/song/devices/Swap.cpp`) has the copy made in the background, and the change that
+  names it runs once it is there (`src/song/arrangement/AudioWork.cpp`), on the version shown in the song's place by then,
   where it changes nothing. To fix: opening a version keeps the swap as its Keep button does, and waits for the copy
   (`Swap::keep()`) before it takes the song. With a test in `tests/VersionsOpenTests.cpp` that opens a version with such a
   swap open and reads what the pad names after Back to Now.
@@ -388,7 +388,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **271. A sound file rewritten in the moment it is dropped on the Reverb plays as it was before** (2026-12-07, found
   in the Impulse space's review; read, not reproduced). A drop decodes the file in the background, then copies it
   into the project and keeps the decoded sound under the copy's name, size and time
-  (`src/model/devices/ReverbSound.cpp`, `setImpulseFile()`): a file another program rewrites between the decode and
+  (`src/song/devices/ReverbSound.cpp`, `setImpulseFile()`): a file another program rewrites between the decode and
   the copy leaves the earlier sound playing under the later copy until the project is opened again. To fix: take the
   source's size and time as the decode begins and keep the decoded sound only if they are the same when the copy is
   made; otherwise let the engine read the copy.
@@ -480,7 +480,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   end** (2027-01-01, found by reading, as the same was mended for exports of a part). Why: a plug-in's helper tells what
   the plug-in changed of its own thirty times a second, in which time a render plays several seconds of the song.
   `RenderOfTrack::finish()` (`src/player/mixer/Freezing.cpp`) takes the file as soon as the render has gone, and
-  `freezeFromFile()` (`src/model/mixer/Freeze.cpp`) stores the program that Phazite was told last. The one that the last
+  `freezeFromFile()` (`src/song/mixer/Freeze.cpp`) stores the program that Phazite was told last. The one that the last
   notes chose comes a moment later, the next save stores it, and what keeps the frozen tracks takes it for a change made
   since. To fix: as an export waits before it takes its plug-ins back, let `finish()` go on only once each of the
   track's plug-ins has told all that it did in the render (`HostedPlugin::hasToldRender()`), and test it with a plug-in
@@ -498,10 +498,10 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **296. Starts typed past a million beats pile up** (2026-12-25, found by reading as pitches typed for several notes were
   made to go together). A bar past the song's last beat typed in the inspector for several notes or clips (bar 300000 in
   4/4) moves each to where it may go alone, the last beat, so that all of them start on it. A drag of clips can't: it goes
-  only as far as the last of them may (`keepDistanceDescribed()`, `src/model/base/internal/SongText.h`). A drag of notes
-  can. To fix: limit the distance the same way in `nudgeNotes()` (`src/model/notes/Notes.cpp`), in the notes' drag
+  only as far as the last of them may (`keepDistanceDescribed()`, `src/song/base/internal/SongText.h`). A drag of notes
+  can. To fix: limit the distance the same way in `nudgeNotes()` (`src/song/notes/Notes.cpp`), in the notes' drag
   (`src/ui/pianoroll/PianoRollDrags.cpp`), and in `changeClips()` and `setClipsTo()`
-  (`src/model/arrangement/AudioClipModel.cpp`). Rare: a song of a million beats lasts 139 hours at 120 BPM.
+  (`src/song/arrangement/AudioClipModel.cpp`). Rare: a song of a million beats lasts 139 hours at 120 BPM.
 
 ## The window
 
@@ -631,7 +631,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   began. Why: `systemRequestedQuit()` (`src/app/Main.cpp`) cancels the work that holds the window, and takes a window
   that is still open for a question to answer first; Clean Up lets go of its hold, and so of its progress window, only as
   its thread says that it has stopped, after the file it is at (`UnusedAudioFinder::deleteUnused()`,
-  `src/model/project/UnusedAudio.cpp`). To fix: a quit that finds cancelled work still holding the window goes on once
+  `src/song/project/UnusedAudio.cpp`). To fix: a quit that finds cancelled work still holding the window goes on once
   the hold has gone, as one asked during a wait for the plug-ins' settings does (`afterPluginStatesGate()`), with a test
   that quits in the middle of a deletion.
 

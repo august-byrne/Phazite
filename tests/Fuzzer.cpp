@@ -2,8 +2,8 @@
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
 #include "devices/core/OutsideXml.h"
-#include "model/base/Json.h"
-#include "model/base/Utf8.h"
+#include "song/base/Json.h"
+#include "song/base/Utf8.h"
 
 #include <array>
 #include <cstring>
@@ -78,7 +78,7 @@ juce::String Mutator::makeExtremeNumber()
                                            "-9223372036854775808", "18446744073709551615", "99999999999999999999999999", "1e15", "0.5",
                                            "127.5", "128", "300.01", "19.99", "0x10",
                                            // Exponents JUCE's reader of numbers counts into an int past its end (known bug
-                                           // 170; model/base/Json.h: hasExponentTooLongToRead()).
+                                           // 170; song/base/Json.h: hasExponentTooLongToRead()).
                                            "1e12345678901", "-2.5E-98765432109", "1e0000000002147483648", "7e+9999999999 1",
                                            // Switches and IDs as other tools write them (known bug 179).
                                            "true", "false", "TRUE", "yes", "no", "12.0", "007", "+12", "1.50" };

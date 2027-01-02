@@ -72,7 +72,7 @@ public:
     Amp();
 
     // Message thread: the capture it plays (nullptr for none), and its cabinet's response (nullptr for none), with those it
-    // holds. The model loads them from the song (model/devices/internal/AmpSound.h). A capture that would change its latency
+    // holds. The model loads them from the song (song/devices/internal/AmpSound.h). A capture that would change its latency
     // plays once the device is made anew (CaptureStage.h). The numbers change each time one is set (any thread), so that its
     // editor asks for them only then.
     void setCapture (std::shared_ptr<const amp::Capture> newCapture) { captureStage.setCapture (std::move (newCapture)); }

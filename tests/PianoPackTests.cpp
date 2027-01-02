@@ -20,16 +20,16 @@
 #include "TestPacks.h"
 #include "TestSong.h"
 #include "engine/nodes/LoudnessMeter.h"
-#include "model/base/Json.h"
-#include "model/base/internal/Schema.h"
-#include "model/devices/internal/InstrumentPaths.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/notes/internal/Notes.h"
-#include "model/presets/PresetModel.h"
-#include "model/project/internal/ProjectContext.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/devices/internal/SamplerInstruments.h"
 #include "services/SoundPack.h"
+#include "song/base/Json.h"
+#include "song/base/internal/Schema.h"
+#include "song/devices/internal/InstrumentPaths.h"
+#include "song/mixer/internal/Mixer.h"
+#include "song/notes/internal/Notes.h"
+#include "song/presets/PresetModel.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 

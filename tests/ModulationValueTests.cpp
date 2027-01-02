@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's modulation as a value (model/base/internal/ModulationValue.h): the round trip of its elements through the golden
+// The song's modulation as a value (song/base/internal/ModulationValue.h): the round trip of its elements through the golden
 // files' modulators and macros and through damaged ones; the readers; the value's helpers and its IDs; a merge's clash on a
 // modulator's property; and the readers of a song (Modulation.h) against what its elements hold, on a song made through the model
 // and on one opened through the loader.
@@ -7,14 +7,14 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/base/internal/ModulationValue.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongState.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/modulation/internal/Modulation.h"
-#include "model/project/internal/Project.h"
-#include "model/project/internal/ProjectContext.h"
+#include "song/arrangement/internal/Tracks.h"
+#include "song/base/internal/ModulationValue.h"
+#include "song/base/internal/Schema.h"
+#include "song/base/internal/SongState.h"
+#include "song/devices/internal/Parameters.h"
+#include "song/modulation/internal/Modulation.h"
+#include "song/project/internal/Project.h"
+#include "song/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <functional>
