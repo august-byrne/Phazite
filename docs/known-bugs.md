@@ -23,8 +23,8 @@ that 280 was not a bug. What stays, each entry saying why:
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
   271, 284, 285, 288, 289, 302, 303, 304, 307, 308, 315 to 317 and 322.
-- **Found as exports of a part were made, 2027-01-01, each small:** 320 (a click that a loop around a section often has)
-  and 321 (a faint tick, measured in a test).
+- **Found as exports of a part were made, 2027-01-01 and 02, each small:** 320 (a click that a loop around a section
+  often has), 321 (a faint tick, measured in a test) and 323 (a list's field that lights up late, seen in the window).
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -708,15 +708,3 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   of an instrument at once. To find it: read the crash report the test program writes since that day
   (`tests/CrashReport.h`: the stack of the thread that crashed, its registers, and where the other threads were). CI's
   `windows-debug` crashed so in 1 of its 21 runs before, so one before long should name the place.
-
-- **324. Check Mix's own test finds problems in the example songs as they come** (2027-01-02: the nightly's step
-  "Check Mix on the example songs" failed on `9e7aa867`, run 53240688095, and so does the suite, `mix-check-songs` in
-  `tests/ExampleSongTests.cpp`, in a release build on Linux). It wants nothing found in them, as their mixes were
-  approved by ear, and then only what it spoils. Both find the same, as they come: in Exodus that it is louder than the
-  target (-9.3 LUFS) and a wide bass (Sub), in Lo-fi Beat that Keys and Pad crowd the same mids (bars 29 to 31), in
-  House Groove that Strings and Keys do (bars 49 to 52). Spoiled, Exodus shows neither of the two crowded pairs it is
-  spoiled with, and both Exodus and House Groove almost no loudness range (2.0 LU), which isn't expected of them. Why
-  isn't known. Check Mix was drafted on 2026-12-24, and House Groove and Lo-fi Beat were made anew a day later
-  (`0bcff8ec`), so its limits may be tuned on songs that have changed since. To fix: listen to those bars, and tune
-  either the limits (`mixLimits`, `src/player/mixer/internal/MixCheck.h`) or the songs, until the suite passes from
-  `windows-profile` (three minutes).
