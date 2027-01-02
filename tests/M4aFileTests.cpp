@@ -1095,6 +1095,30 @@ TEST_CASE ("M4A: sounds joined into one file follow on each other without a gap,
         CHECK ((readAll (*reader) == both));
     }
 
+    SUBCASE ("Times that mislead: each gap is found as long as some are, however many whole packets lie between them")
+    {
+        // Twenty sounds of a whole packet and one of 100 samples. By the times the file gives them, each of these comes right after
+        // a whole one.
+        const m4a::Lossless form { .samplesPerPacket = 512 };
+        std::vector<m4a::Track> parts;
+        Samples all (2);
+
+        for (int i = 0; i < 20; ++i)
+        {
+            parts.push_back (makeLossless (makeSamples (random, 2, 512 + 100, 16), form, random));
+            all = join (all, readFile (m4a::makeFile ({ parts.back() })));
+        }
+
+        auto track = joinTracks (parts);
+        REQUIRE (track.lasting.size() == 40);
+
+        for (std::size_t packet = 0; packet < track.lasting.size(); ++packet)
+            track.lasting[packet] = 300 + (int) packet;
+
+        REQUIRE (all[0].size() == 20 * 612);
+        CHECK ((readFile (m4a::makeFile ({ track })) == all));
+    }
+
     SUBCASE ("AAC: each packet as it sounds, and the sound to its end")
     {
         // What its coder put around each part is heard there, as in other programs: nothing in the file tells of it.
@@ -1950,14 +1974,14 @@ TEST_CASE ("The hits of a sound that begins with more than a second of silence a
     CHECK (hits->size() == 1);
     CHECK (kept == 2 * 44100);
 
-    // And a header that says minutes of it in many channels is given up on, after as much as three hours of a song.
+    // And a header that says minutes of it in many channels is given up on, after as much as 11 minutes of a song at 192 kHz.
     auto numSteps = 0;
     const auto wide = writeLongWav (temp.folder.getChildFile ("Wide.wav"), 1LL << 27, 0, 2, 64, 768000);
     REQUIRE (phazite::makeAudioReader (wide) != nullptr);
     REQUIRE (phazite::makeAudioReader (wide)->lengthInSamples == 1LL << 27);
     REQUIRE (phazite::Transients::analyse (wide, nullptr, [&numSteps] (float) { ++numSteps; }, &kept).has_value());
     CHECK (kept == 0);
-    CHECK (numSteps < 40); // of 175 seconds
+    CHECK (numSteps < 10); // of 175 seconds
 }
 
 TEST_CASE ("M4A files are among those that Phazite reads, whatever the case of their names")

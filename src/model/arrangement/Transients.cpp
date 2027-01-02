@@ -129,7 +129,7 @@ std::optional<std::vector<double>> Transients::analyse (const juce::File& file, 
     // header says that the file is longer than it is. Nor is any sound looked for after more of it than mostHeldBack, as a few
     // bytes can say hours of it, in many channels.
     constexpr float quietest = 1.0e-7f;           // no hit is found of less (devices::detectOnsets()); an Opus file's silence isn't zero
-    constexpr juce::int64 mostHeldBack = 1 << 30; // samples, each channel's: three hours in stereo at 48 kHz
+    constexpr juce::int64 mostHeldBack = 1 << 28; // samples, each channel's: over 11 minutes in stereo at 192 kHz
     const auto every = std::max (1, (int) std::ceil (reader->sampleRate / keptRate));
     const auto rate = reader->sampleRate / every;
     const auto frames = std::min (reader->lengthInSamples, (juce::int64) (longestSeconds * reader->sampleRate));
