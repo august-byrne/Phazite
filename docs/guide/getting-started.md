@@ -17,7 +17,7 @@ The Welcome window opens the first time Phazite starts. Every page is optional:
 
 1. **Coming from another music app?** Choose the shortcuts you know. **Keymap** in the menu of the gear at the bottom left changes them later.
 2. **Hear Phazite:** Choose where Phazite plays and try its test sound.
-3. **Phazite Sounds:** Download free drums, loops and effects. Phazite Grand Piano is a second pack with a concert grand.
+3. **Phazite Sounds:** Download free drums, loops and effects. Phazite Grand Piano is a second pack with a concert grand. **More sound packs...** lists [the others](browser.md#more-sound-packs): one for each of many styles of music, and basses, drum kits and guitars.
 4. **Help make Phazite better:** Choose whether Phazite may send [usage numbers](privacy.md#phazite). It sends none unless you agree. This page comes once Phazite's server is online.
 5. **Where to start:** Open an example song or a lesson.
 

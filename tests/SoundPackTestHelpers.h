@@ -17,7 +17,7 @@
 
 namespace phazite::test
 {
-// The id a pack of this name has, as Phazite's own two have theirs: "Phazite Sounds" is "phazite-sounds".
+// The id a pack of this name has, as the two that Phazite pins itself have theirs: "Phazite Sounds" is "phazite-sounds".
 inline juce::String getPackId (const juce::String& name)
 {
     return name.toLowerCase().replaceCharacter (' ', '-');

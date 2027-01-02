@@ -33,7 +33,8 @@ struct AppServicesOptions
     juce::File presetsFolder = Library::getDefaultPresetsFolder(); // where the user's presets are saved
     juce::File generatedSoundsFolder = SoundGenerator::getDefaultFavoritesFolder(); // where generated sounds made favorites go
     juce::File factoryPresetsFolder = Library::getDefaultFactoryPresetsFolder();    // the presets that come with Phazite
-    // Phazite's own packs' releases, downloaded when the user asks; the catalogue's sound packs (pluginInstalls') follow them.
+    // The releases of the packs Phazite pins itself, downloaded when the user asks; the catalogue's sound packs
+    // (pluginInstalls') follow them.
     std::vector<SoundPack::Release> soundPackReleases = SoundPack::getPinnedReleases();
     Download::Opener packsOpener {};    // for tests: a stand-in for the web that the packs download through (none: the web)
     SoundPack::Discard packsDiscard {}; // for tests: what throws a removed pack away (none: the recycle bin)

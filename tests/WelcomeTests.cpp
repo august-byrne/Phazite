@@ -268,7 +268,8 @@ TEST_CASE ("The welcome window lists every pack, each with its own download, and
     phazite::test::checkChildrenApart (page);
 }
 
-TEST_CASE ("The welcome window lists Phazite's own packs alone, and More sound packs... under them asks for the catalogue's")
+TEST_CASE ("The welcome window lists the two packs Phazite pins itself alone, and More sound packs... under them asks for the "
+           "catalogue's")
 {
     phazite::test::PackRelease source;
     phazite::test::PianoPackRelease piano;

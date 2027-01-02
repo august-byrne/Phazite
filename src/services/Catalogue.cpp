@@ -143,13 +143,17 @@ namespace
         }
 
         // A sound pack's.
+        juce::String packCategory()
+        {
+            return "a sound pack has no category: the page tells packs of instruments from those of sounds by their programs";
+        }
         juce::String packName()
         {
             return "its name isn't one a folder can have, as a sound pack's must be";
         }
         juce::String packNameTaken()
         {
-            return "its name is a sound pack's before it, or one of Phazite's own packs', in any case";
+            return "its name is that of a sound pack before it, or of one that Phazite pins itself, in any case";
         }
         juce::String packPlatforms()
         {
@@ -170,7 +174,7 @@ namespace
 
         juce::String programs (const juce::String& where)
         {
-            return where + ": its programs aren't a list of 1 to " + juce::String (maxCataloguePrograms)
+            return where + ": its programs aren't a list of up to " + juce::String (maxCataloguePrograms)
                    + " paths of .sfz files inside its topFolder, each named once";
         }
 
@@ -178,6 +182,11 @@ namespace
         {
             return where + ": its instrumentFolders aren't a list of up to " + juce::String (maxCatalogueInstrumentFolders)
                    + " paths inside its topFolder, each named once";
+        }
+
+        juce::String foldersWithoutPrograms (const juce::String& where)
+        {
+            return where + ": it names instrumentFolders and no programs, so the browser would hide sounds that nothing plays";
         }
 
         juce::String programHidden (const juce::String& where)
@@ -324,8 +333,8 @@ namespace
         return true;
     }
 
-    // What a sound pack's archive says of the pack: its top folder, its licence's text within it, its programs and its
-    // instruments' folders, none of its programs in one of those.
+    // What a sound pack's archive says of the pack: its top folder, its licence's text within it, its programs (none: a pack
+    // of sounds, each of which the browser lists) and its instruments' folders, none of its programs in one of those.
     bool readPack (const juce::DynamicObject& object, CatalogueArchive& archive, const juce::String& where, Reading& reading)
     {
         if (const auto& top = object.getProperty ("topFolder"); ! top.isVoid())
@@ -341,12 +350,15 @@ namespace
         if (archive.licenceFile.isEmpty() || ! isWithin (archive.licenceFile, archive.topFolder))
             return reading.fail (problem::packLicence (where));
 
-        if (! readPaths (object, "programs", 1, maxCataloguePrograms, archive.topFolder, true, archive.programs))
+        if (! readPaths (object, "programs", 0, maxCataloguePrograms, archive.topFolder, true, archive.programs))
             return reading.fail (problem::programs (where));
 
         if (! readPaths (object, "instrumentFolders", 0, maxCatalogueInstrumentFolders, archive.topFolder, false,
                          archive.instrumentFolders))
             return reading.fail (problem::instrumentFolders (where));
+
+        if (archive.programs.isEmpty() && ! archive.instrumentFolders.isEmpty())
+            return reading.fail (problem::foldersWithoutPrograms (where));
 
         for (const auto& program : archive.programs)
             for (const auto& folder : archive.instrumentFolders)
@@ -469,8 +481,13 @@ namespace
                                                                                          { "tool", CatalogueEntry::Category::tool } };
 
         if (! readText (*object, "name", true, entry.name, reading) || ! readText (*object, "maker", true, entry.maker, reading)
-            || ! readWord (*object, "kind", kinds, entry.kind, reading)
-            || ! readWord (*object, "category", categories, entry.category, reading)
+            || ! readWord (*object, "kind", kinds, entry.kind, reading))
+            return false;
+
+        if (entry.kind == CatalogueEntry::Kind::sounds && object->hasProperty ("category"))
+            return reading.fail (problem::packCategory());
+
+        if ((entry.kind != CatalogueEntry::Kind::sounds && ! readWord (*object, "category", categories, entry.category, reading))
             || ! readText (*object, "what", true, entry.what, reading) || ! readText (*object, "licence", true, entry.licence, reading)
             || ! readPage (*object, "licenceUrl", entry.licenceUrl, reading) || ! readPage (*object, "homepage", entry.homepage, reading)
             || ! readText (*object, "version", entry.kind != CatalogueEntry::Kind::link, entry.version, reading)

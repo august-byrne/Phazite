@@ -173,6 +173,13 @@ piano or a guitar.
 | MX1 | **File > Check Mix** on a song of your own that you call finished | You agree with what it lists, or can hear why it says so; nothing you can hear wrong is missing | | |
 | MX2 | **Show Me** on each problem, and play from there | The tracks and the bars it names are selected, and the problem is where it says | | |
 
+## With the sound packs
+
+| # | Do | Right when | From | Checked on |
+|---|---|---|---|---|
+| SP1 | **Get More Sound Packs...**, the last row under the browser's **Sounds**: type "UKG" and install the pack that stays, Phazite House. Open its folder under **Sounds**, and put the loops named "House Deep" into a new song at 122 BPM | The drums, the bass, the chords and the melody go together, and the sounds are what you'd want for the style | | |
+| SP2 | Install Phazite Guitars and Phazite Drum Kits, and put some of their instruments on tracks. Play them softly and hard | They sound like the real ones, and a harder key sounds harder, not only louder | | |
+
 ## With an AI (AI Control and the AI Assistant)
 
 An AI's changes go on a branch of their own ([AI Control](guide/ai-control.md), [AI Assistant](guide/ai-assistant.md)).

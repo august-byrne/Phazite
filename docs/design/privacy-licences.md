@@ -14,7 +14,7 @@ Phazite is installed and updated.
 | Usage numbers, only once the user agreed | Built | Asked once Phazite has its server's address; everyone can see the totals |
 | Crash reports, each sent only if the user says so | Built | Asked once Phazite has its server's address; until then the log gets each, and the last one is kept to ask about |
 | No personal data in project files | Built | |
-| Online only for what the user asked for or agreed to | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself; usage numbers and a crash's report after a yes |
+| Online only for what the user asked for or agreed to | Built | The sound packs and the plug-ins to download, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself; usage numbers and a crash's report after a yes |
 | Update check as Phazite opens | Built | Off until the user turns it on |
 | AI Assistant | Built | Off until the user chooses a provider; sends to that provider alone, over HTTPS whenever a key goes with it to another computer |
 | API keys in the system's store for passwords | Built | Windows' Credential Manager; on Linux a file only the user can read |
@@ -36,10 +36,9 @@ Phazite is installed and updated.
   it plays are kept by their paths within the project's folder.
 - **A project's history names no one.** It knows each computer that writes it by an ID made at random, once, and
   kept in the app's settings, never by the computer's name or the user's ([versions.md](versions.md)).
-- **Downloads:** Phazite connects to the internet only when the user asks it to download something. So far that is
-  Phazite Sounds (Help > Phazite Sounds), from the release of its repository on GitHub that Phazite is built to
-  install, over HTTPS, following redirects only to HTTPS. Phazite checks the download against the size and SHA-256 it
-  was built with.
+- **Downloads:** Phazite downloads only what the user asks it to: a sound pack, its own or another maker's, or a plug-in
+  ([catalogue.md](catalogue.md)), each from the release on GitHub that Phazite is built to install, over HTTPS,
+  following redirects only to HTTPS. Phazite checks each download against the size and SHA-256 it was built with.
 - **Models that hear** ([ai.md](ai.md#models-that-hear)): each downloads the same way, from a window that shows its licence
   first. Convert to MIDI and Detect Chords open that window where their model isn't there yet; Basic Pitch's licence is
   accepted first. The audio stays on the computer, where Phazite's own code runs the model.
@@ -189,9 +188,9 @@ that may go to its server.
   role.
 - **Fonts** may also use the SIL Open Font License 1.1. They ship as separate files next to the app, not compiled
   into it, with their licence text and copyright notice. The UI font is Inter.
-- **Sounds:** the program holds no sounds or samples. Phazite Sounds are CC0 1.0 and a separate download from their
-  own repository. The metronome's click and the startup sound are synthesized; the instruments and drums that come with
-  it are synthesized or made of measurements.
+- **Sounds:** the program holds no sounds or samples. Phazite's sound packs are CC0 1.0 and separate downloads from
+  their own repository, and the other makers' packs it lists are CC0 1.0 too. The metronome's click and the startup
+  sound are synthesized; the instruments and drums that come with it are synthesized or made of measurements.
 - **Example songs** that someone else made ship as their notes alone, under CC0 or CC BY only, credited in the
   song's description, its project's notes and the notices.
 - **The formats' specifications:** [../project-format.md](../project-format.md) and
@@ -263,7 +262,7 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - One Phazite runs at a time. A file opened while Phazite runs goes to that Phazite, which asks to save the open
   project first.
 - **The uninstaller** takes the app, its shortcuts and its associations away, and leaves the user's projects,
-  presets, Phazite Sounds, settings and the models downloaded.
+  presets, sound packs, settings and the models downloaded.
 
 ### Updates
 
@@ -318,8 +317,9 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `resources/licenses/notices.json`, `cmake/PhaziteNotices.cmake`: the notices and what puts them next to the app.
 - `src/ui/shell/AboutPanel.h`, `src/song/engine/AppInfo.h`: the About box, the version and the copyright.
 - `src/services/Updates.h`, `src/ui/shell/UpdatePanel.h`, `tools/release.sh`: the update check, and what writes its file.
-- `src/services/SoundPack.h`: the Phazite Sounds download and its pin (`SoundPack::getPinnedRelease()`).
-- `src/services/Download.h`: the one download both use: HTTPS and its redirects, the size cap, the SHA-256 and a cancel.
+- `src/services/SoundPack.h`: a sound pack's download, and the pins of Phazite Sounds and Phazite Grand Piano
+  (`SoundPack::getPinnedReleases()`); `src/services/Catalogue.h`: the list that pins the other packs and the plug-ins.
+- `src/services/Download.h`: the one download they all use: HTTPS and its redirects, the size cap, the SHA-256 and a cancel.
 - `src/services/Settings.h`: every setting, among them `updateCheck` and `computer`.
 - `src/services/SecretStore.h`, `ChatExchange.h`: where the assistant's keys are kept, and the one place that sends
   them.

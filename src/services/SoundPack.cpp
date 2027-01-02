@@ -431,7 +431,7 @@ SoundPack::Release SoundPack::getPinnedRelease()
              .id = "phazite-sounds",
              .maker = appName,
              .licence = "CC0-1.0",
-             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE"),
+             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt"),
              .topFolder = "Phazite Sounds",               // not user text: the folder in its zip
              .licenceFile = "Phazite Sounds/LICENSE.txt", // not user text: a path in its zip
              .programs = {},
@@ -453,7 +453,7 @@ SoundPack::Release SoundPack::getGrandPianoRelease()
              .id = "phazite-grand-piano",
              .maker = appName,
              .licence = "CC0-1.0",
-             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE"),
+             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt"),
              .topFolder = "Phazite Grand Piano", // not user text: the folder in its zip
              .licenceFile = {},
              .programs = { "Phazite Grand Piano/Grand Piano.sfz" },  // not user text: a path in its zip

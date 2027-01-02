@@ -5,11 +5,15 @@
 // plug-ins and licence found in it (checkArchive() and the zip's list of names: nothing is unpacked, run, loaded or opened);
 // then deleted. Each sound pack installed as the user's install installs it (services/SoundPack.h), its licence's text
 // checked as CC0's and each program it lists loaded and measured as the Sampler plays it, then deleted (the catalogue's packs
-// alone: never Phazite's own): it fails where a program doesn't play whole, leaves unread an opcode that changes which
-// recording plays or its pitch (changesWhatPlays), plays other keys than it was listed for (listedKeys), or plays a
-// recording outside the instruments' folders its entry names. And each page the list links to (homepages, licences'
-// texts) asked for. Run it after changing resources/catalogue/catalogue.json. Each archive and each page is one line,
-// printed, and added to the file that PHAZITE_CATALOGUE_REPORT names, if it names one.
+// alone: never the two Phazite pins itself): it fails where a program doesn't play whole, leaves unread an opcode that
+// changes which recording plays or its pitch (changesWhatPlays), plays other keys than it was listed for (listedKeys), or
+// plays a recording outside the instruments' folders its entry names; and, of a pack of sounds, which lists no program,
+// where one of its sounds or MIDI files doesn't open, or its sentence counts other sounds than it holds. And each page the
+// list links to (homepages, licences' texts) asked for. Run it after changing resources/catalogue/catalogue.json. Each
+// archive and each page is one line, printed, and added to the file that PHAZITE_CATALOGUE_REPORT names, if it names one.
+// PHAZITE_CATALOGUE_ENTRIES checks some entries alone, by their ids ("phazite-*", or several with commas between them);
+// PHAZITE_CATALOGUE_ZIPS names a folder whose zips stand in for the web's, each under its address's own file name, so that
+// a pack is checked before its release is published.
 #include "CatalogueTestHelpers.h"
 #include "TestSong.h"
 #include "player/devices/InstrumentLoads.h"
@@ -19,10 +23,15 @@
 #include "services/SoundPack.h"
 #include "song/devices/SamplerInstrumentModel.h"
 #include "song/devices/Sfz.h"
+#include "song/engine/AudioFiles.h"
 #include "song/project/internal/ProjectContext.h"
+
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
 #include <array>
+#include <memory>
 
 namespace
 {
@@ -62,6 +71,22 @@ void report (const juce::String& line)
 
     if (const auto path = juce::SystemStats::getEnvironmentVariable ("PHAZITE_CATALOGUE_REPORT", {}); path.isNotEmpty())
         CHECK (juce::File (path).appendText (line + "\n", false, false, "\n"));
+}
+
+// Whether PHAZITE_CATALOGUE_ENTRIES asks for the entry, by its id: for every entry, where it names none.
+bool isWanted (const phazite::CatalogueEntry& entry)
+{
+    const auto wanted =
+        juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("PHAZITE_CATALOGUE_ENTRIES", "*"), ",", {});
+    return std::any_of (wanted.begin(), wanted.end(),
+                        [&entry] (const juce::String& ids) { return entry.id.matchesWildcard (ids.trim(), false); });
+}
+
+// Where an archive is taken from: its own address, or the zip of its file's name in the folder PHAZITE_CATALOGUE_ZIPS names.
+juce::URL getSource (const juce::URL& address)
+{
+    const auto folder = juce::SystemStats::getEnvironmentVariable ("PHAZITE_CATALOGUE_ZIPS", {});
+    return folder.isEmpty() ? address : juce::URL (juce::File (folder).getChildFile (address.getFileName()));
 }
 
 // Whether the zip holds the path: the file, or a folder's files under it, by names as the unpacker reads them.
@@ -186,6 +211,24 @@ struct ListedKeys
 };
 
 constexpr ListedKeys listedKeys[] {
+    { "phazite-basses/Electric Bass.sfz", 16, 71, 56 }, // five strings, from B0, their lowest notes played down to E0
+    { "phazite-basses/Upright Bass.sfz", 16, 67, 52 },
+    { "phazite-drum-kits/Rock Kit.sfz", 26, 84, 56 }, // General MIDI's drums from 35 up, and below them more
+    { "phazite-drum-kits/Studio Kit.sfz", 24, 84, 58 },
+    { "phazite-drum-kits/Jazz Kit.sfz", 24, 84, 58 },
+    { "phazite-drum-kits/Brush Kit.sfz", 26, 84, 55 },
+    { "phazite-drum-kits/Dusty Kit.sfz", 24, 84, 55 },
+    { "phazite-drum-kits/Metal Kit.sfz", 30, 84, 53 },
+    { "phazite-drum-kits/Mallet Kit.sfz", 24, 84, 56 },
+    { "phazite-drum-kits/Percussion.sfz", 39, 84, 29 },        // General MIDI's percussion alone
+    { "phazite-guitars/Steel-String Guitar.sfz", 36, 88, 53 }, // a guitar's range, its low E also tuned down to C
+    { "phazite-guitars/Twelve-String Guitar.sfz", 36, 88, 53 },
+    { "phazite-guitars/Nylon-String Guitar.sfz", 36, 88, 53 },
+    { "phazite-guitars/Jazz Guitar.sfz", 36, 87, 52 },
+    { "phazite-guitars/Clean Electric Guitar.sfz", 36, 89, 54 },
+    { "phazite-guitars/Muted Electric Guitar.sfz", 36, 89, 54 },
+    { "phazite-guitars/Lead Guitar.sfz", 36, 88, 53 },
+    { "phazite-guitars/Rock Rhythm Guitar.sfz", 31, 69, 39 },        // each key a chord of three strings, from G1
     { "upright-piano-kw/UprightPianoKW-20220221.sfz", 21, 108, 88 }, // a piano's 88 keys, A0 to C8
     { "spanish-classical-guitar/SpanishClassicalGuitar-20190618.sfz", 29, 88, 60 },
     { "emilyguitar/emily_basic.sfz", 33, 96, 64 }, // a guitar's range, its low E string also tuned down to D flat
@@ -297,6 +340,69 @@ Measured measureInstrument (const juce::File& sfz, const juce::File& packFolder)
          << (measured.playsRight ? "; PLAYS RIGHT" : "; NOT RIGHT");
     return measured;
 }
+
+// What an installed pack of sounds holds: its sounds, each opened as Phazite opens one and read whole, its MIDI files, and
+// what of it is wrong: a sound that doesn't open or is silent, a MIDI file without a note, an SFZ file, which would be an
+// instrument that the pack's entry doesn't list.
+struct Sounds
+{
+    int sounds = 0, midiFiles = 0;
+    double seconds = 0.0;
+    juce::StringArray wrong {};
+};
+
+Sounds readSounds (const juce::File& packFolder)
+{
+    const auto extensions = phazite::test::getEngineContext().getAudioFileExtensions();
+    Sounds found;
+
+    for (const auto& entry : juce::RangedDirectoryIterator (packFolder, true, "*", juce::File::findFiles))
+    {
+        const auto file = entry.getFile();
+        const auto path = file.getRelativePathFrom (packFolder);
+
+        if (file.hasFileExtension (".sfz"))
+            found.wrong.add (path + " (an instrument, not listed)");
+
+        if (file.hasFileExtension (".mid;.midi"))
+        {
+            ++found.midiFiles;
+            juce::MidiFile midi;
+            juce::FileInputStream stream (file);
+            auto notes = 0;
+
+            if (stream.openedOk() && midi.readFrom (stream))
+                for (int t = 0; t < midi.getNumTracks(); ++t)
+                    for (const auto* event : *midi.getTrack (t))
+                        notes += event->message.isNoteOn() ? 1 : 0;
+
+            if (notes == 0)
+                found.wrong.add (path + " (no notes)");
+        }
+
+        if (! extensions.contains (file.getFileExtension().toLowerCase()))
+            continue;
+
+        ++found.sounds;
+        const auto reader = phazite::makeAudioReader (phazite::getAudioFormats(), file);
+
+        if (reader == nullptr || reader->lengthInSamples <= 0)
+        {
+            found.wrong.add (path + " (doesn't open)");
+            continue;
+        }
+
+        juce::AudioBuffer<float> sound ((int) reader->numChannels, (int) reader->lengthInSamples);
+        found.seconds += (double) reader->lengthInSamples / reader->sampleRate;
+
+        if (! reader->read (&sound, 0, sound.getNumSamples(), 0, true, true))
+            found.wrong.add (path + " (damaged)");
+        else if (sound.getMagnitude (0, sound.getNumSamples()) < 0.001f)
+            found.wrong.add (path + " (silent)");
+    }
+
+    return found;
+}
 } // namespace
 
 TEST_CASE ("Each archive the catalogue lists is on GitHub, of its size and SHA-256, and holds what the list says, as the "
@@ -310,6 +416,9 @@ TEST_CASE ("Each archive the catalogue lists is on GitHub, of its size and SHA-2
 
     for (const auto& entry : catalogue.entries)
     {
+        if (! isWanted (entry))
+            continue;
+
         for (const auto& archive : entry.archives)
         {
             const auto what = entry.id + " " + archive.platform;
@@ -321,7 +430,7 @@ TEST_CASE ("Each archive the catalogue lists is on GitHub, of its size and SHA-2
             REQUIRE (folder.createDirectory().wasOk());
 
             phazite::Download download;
-            auto got = download.fetch (archive.url, folder.getChildFile ("archive.zip"),
+            auto got = download.fetch (getSource (archive.url), folder.getChildFile ("archive.zip"),
                                        { .maxSize = archive.size, .expectedSize = archive.size });
             CHECK_MESSAGE (got.arrived(), describe (got.problem, got.status));
             auto line = "archive " + what + ": ";
@@ -370,10 +479,11 @@ TEST_CASE ("Each archive the catalogue lists is on GitHub, of its size and SHA-2
 }
 
 TEST_CASE ("Each sound pack the catalogue lists installs as the user's install does, holds the CC0's text, and each program it "
-           "lists loads and plays right"
+           "lists loads and plays right, or, in a pack of sounds, each sound opens"
            * doctest::test_suite ("catalogue-online") * doctest::skip())
 {
-    // The catalogue's packs alone: Phazite's own are pinned elsewhere, and none of their addresses is asked for here.
+    // The catalogue's packs alone: the two Phazite pins itself are checked elsewhere (PianoPackTests.cpp), and neither's
+    // address is asked for here.
     const auto catalogue = phazite::readCatalogueFile (phazite::test::getSourceCatalogueFile());
     REQUIRE (catalogue.leftOut == 0);
     phazite::test::TemporaryFolder temp;
@@ -382,13 +492,14 @@ TEST_CASE ("Each sound pack the catalogue lists installs as the user's install d
 
     for (const auto& entry : catalogue.entries)
     {
-        if (entry.kind != phazite::CatalogueEntry::Kind::sounds)
+        if (entry.kind != phazite::CatalogueEntry::Kind::sounds || ! isWanted (entry))
             continue;
 
         CAPTURE (entry.id);
         ++total;
-        const auto release = phazite::SoundPack::Release::fromCatalogue (entry);
+        auto release = phazite::SoundPack::Release::fromCatalogue (entry);
         REQUIRE (release.has_value());
+        release->zip = getSource (release->zip);
         phazite::SoundPack pack (packs, *release, {}, phazite::PluginInstalls::deleteInstead);
         pack.download();
         REQUIRE (phazite::test::runTimersUntil (
@@ -415,6 +526,23 @@ TEST_CASE ("Each sound pack the catalogue lists installs as the user's install d
         CHECK (licence.contains ("CC0 1.0 Universal"));
         line << "installed; licence " << (licence.contains ("CC0 1.0 Universal") ? "CC0 1.0" : "NOT CC0 1.0");
         auto allRight = licence.contains ("CC0 1.0 Universal");
+
+        if (! release->holdsInstruments())
+        {
+            const auto found = readSounds (pack.getFolder());
+            CHECK_MESSAGE (found.wrong.isEmpty(), found.wrong.joinIntoString (", "));
+            CHECK (found.sounds > 0);
+
+            // Its sentence begins with how many it holds, where it says so.
+            const auto counted = ! juce::CharacterFunctions::isDigit (entry.what[0]) || entry.what.getIntValue() == found.sounds;
+            CHECK_MESSAGE (counted, entry.what);
+
+            allRight = allRight && found.wrong.isEmpty() && found.sounds > 0 && counted;
+            line << "; " << found.sounds << " sounds of " << juce::String (found.seconds / 60.0, 1) << " minutes, " << found.midiFiles
+                 << " MIDI files: "
+                 << (found.wrong.isEmpty() ? juce::String ("every one opens") : "WRONG: " + found.wrong.joinIntoString (", "))
+                 << (counted ? "" : "; NOT as many as its sentence says");
+        }
 
         for (const auto& program : record->programs)
         {
@@ -462,7 +590,8 @@ TEST_CASE ("Each sound pack the catalogue lists installs as the user's install d
         CHECK (pack.getFolder().deleteRecursively());
     }
 
-    report (juce::String (installed) + " of " + juce::String (total) + " packs installed, CC0 1.0, every program playing right");
+    report (juce::String (installed) + " of " + juce::String (total)
+            + " packs installed, CC0 1.0, every program playing right and every sound opening");
 }
 
 TEST_CASE ("Every SFZ instrument in a folder, measured as Phazite loads it" * doctest::test_suite ("catalogue-online") * doctest::skip())
@@ -495,6 +624,9 @@ TEST_CASE ("Each page the catalogue links to answers" * doctest::test_suite ("ca
 
     for (const auto& entry : catalogue.entries)
     {
+        if (! isWanted (entry))
+            continue;
+
         for (const auto& page : { entry.homepage, entry.licenceUrl })
         {
             const auto address = page.toString (false);

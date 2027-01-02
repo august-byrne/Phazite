@@ -243,7 +243,7 @@ The mixer, the Devices view and the inspector.
 | `FilterBar.*` | The filters under its search. |
 | `SoundView.*` | What a sound selected in the browser holds, under its tree: its waveform, whether it is a loop (at what tempo, how many bars) or a one-shot, how long it lasts, and its format. |
 | `PluginPicker.*` | The plug-in picker (F8). |
-| `CataloguePage.*` | Get More Plug-ins and Sound Packs (`browser.getMore`), in the window's modal card: the catalogue's free plug-ins by category, then the sound packs (Phazite's own first, through `services/SoundPack.h`), a filter, the buttons that show one part of the list (`Show`), and each row's one button whose word is its state (Install, Cancel with the share downloaded, Remove, Update, Open Its Page; a pack's failed install adds Install from a File...), through `services/CatalogueInstalls.h`. Every word it shows is in one place at the top of its `.cpp`. |
+| `CataloguePage.*` | Get More Plug-ins and Sound Packs (`browser.getMore`), in the window's modal card: the catalogue's free plug-ins by category, then the sound packs (those of sounds and loops, then those of instruments, Phazite's own first in each, through `services/SoundPack.h`), a filter, the buttons that show one part of the list (`Show`), and each row's one button whose word is its state (Install, Cancel with the share downloaded, Remove, Update, Open Its Page; a pack's failed install adds Install from a File...), through `services/CatalogueInstalls.h`. Every word it shows is in one place at the top of its `.cpp`. |
 | `TreeState.*` | What the browser's tree shows of its rows, as a value: the rows open by their paths, the row selected and how far it is scrolled, which each of its roots holds and its tree is brought to; and the open rows as the settings keep them between sessions. |
 
 ## project/
@@ -295,7 +295,7 @@ The window's content and everything around the views.
 | `ShortcutsEditor.*` | The Shortcuts page's list, as VS Code's Keyboard Shortcuts editor: search by name or key, the keys of every command, changed in a card that says what else a key does. |
 | `UsagePanels.*` | The welcome window's page that asks whether Phazite may send usage numbers (`UsagePage`), and the window that shows what was sent last (`SentUsagePanel`). |
 | `UsageWatch.*` | Which part of Phazite is in use, for those numbers: looks at the pointer once a second, and hears of each command, only once the user agreed. |
-| `Welcome.*` | The welcome window; its page of Phazite's own packs ends with More sound packs..., which opens the catalogue's packs. |
+| `Welcome.*` | The welcome window; its page of Phazite Sounds and Phazite Grand Piano ends with More sound packs..., which opens the catalogue's page with every pack. |
 | `PackRow.*` | One sound pack as the window offers it: what it is, its download with its progress and Cancel, why one failed with the release's page, and Install from a File...; the welcome window lists one for each pack. |
 | `PackCard.*` | The card that offers the sound pack a preset (or a project's missing instrument) needs, with the pack's row and Cancel, which stops the download or install it started, and tells the window once the pack is installed; another card shown over it hides it until that card closes, its work going on (`ownsWork()`). |
 | `NewProjectPanel.*` | The new-project window. |

@@ -30,8 +30,8 @@ inline constexpr const char* linuxPlatform = "linux-x64";
 inline constexpr const char* anyPlatform = "any";
 juce::String getThisPlatform();
 
-// The names of Phazite's own packs (services/SoundPack.h), each its folder in Packs: no catalogue's pack has one of them, in
-// any case, nor the name of a pack before it.
+// The names of the two packs Phazite pins itself (services/SoundPack.h), each its folder in Packs: no catalogue's pack has
+// one of them, in any case, nor the name of a pack before it.
 // not user text: the packs' folders and names, which the catalogue compares
 inline constexpr const char* phazitePackNames[] { "Phazite Sounds", "Phazite Grand Piano" };
 
@@ -39,7 +39,8 @@ inline constexpr const char* phazitePackNames[] { "Phazite Sounds", "Phazite Gra
 // each path inside it with "/" between its parts. A plug-in's: the paths of each VST3 (a bundle's folder or a single .vst3
 // file) and of its licence's text, if it holds one. A sound pack's (one that names no plug-in): everything under its top
 // folder (none: the zip's top), its licence's text (which it must hold), its programs (the SFZ files the browser lists, each
-// a file in the top folder or below) and the folders of its instruments' recordings, which the browser never lists.
+// a file in the top folder or below; none for a pack of sounds to pick one by one) and the folders of its instruments'
+// recordings, which the browser never lists.
 struct CatalogueArchive
 {
     juce::String platform {};
@@ -59,7 +60,7 @@ struct CatalogueEntry
     enum class Kind
     {
         plugin, // VST3s, unpacked from an archive into a folder of Phazite's own
-        sounds, // a sound pack, one archive for every platform, installed as Phazite's own packs are (services/SoundPack.h)
+        sounds, // a sound pack, one archive for every platform, installed as every pack is (services/SoundPack.h)
         link    // installed only by its maker's installer: its page opens in the browser, and Phazite downloads nothing
     };
 
@@ -73,9 +74,9 @@ struct CatalogueEntry
     juce::String id {}; // lower case letters, digits and '-', never changed: the folder it is installed into is named so
     juce::String name {}, maker {};
     Kind kind = Kind::plugin;
-    Category category = Category::effect;
-    juce::String what {};    // one plain sentence
-    juce::String licence {}; // the licence's SPDX short name, as the maker's repository states it (docs/design/catalogue.md)
+    Category category = Category::effect; // a plug-in's or a link's: a sound pack has none
+    juce::String what {};                 // one plain sentence
+    juce::String licence {};              // its SPDX short name, as the maker's repository states it (docs/design/catalogue.md)
     juce::URL licenceUrl {}, homepage {};
     juce::String version {}; // a link's may be empty
     juce::String note {};    // what the user should know, or empty

@@ -112,8 +112,8 @@ TEST_CASE ("Get More Plug-ins and Sound Packs opens by its command in the window
     auto& page = openPage (screen);
 
     const auto& entries = screen.services.pluginInstalls.getCatalogue().entries;
-    REQUIRE (entries.size() >= 36);
-    CHECK (page.getShownIds().size() == (int) entries.size() + 2); // and Phazite's own two packs
+    REQUIRE (entries.size() >= 53);
+    CHECK (page.getShownIds().size() == (int) entries.size() + 2); // and the two packs Phazite pins itself
     CHECK (page.showsSourcesSentence());
     CHECK (page.getFilter().hasKeyboardFocus (false)); // the keys in the filter, as the card opens
 
@@ -122,10 +122,12 @@ TEST_CASE ("Get More Plug-ins and Sound Packs opens by its command in the window
     CHECK (shown.indexOf ("dexed") < shown.indexOf ("dragonfly-reverb"));
     CHECK (shown.indexOf ("dragonfly-reverb") < shown.indexOf ("neuralnote"));
 
-    // The sound packs last, Phazite's own first.
+    // The sound packs last: those of sounds and loops, then those of instruments, Phazite's own first.
     CHECK (shown.indexOf ("neuralnote") < shown.indexOf ("phazite-sounds"));
-    CHECK (shown.indexOf ("phazite-sounds") < shown.indexOf ("phazite-grand-piano"));
-    CHECK (shown.indexOf ("phazite-grand-piano") < shown.indexOf ("upright-piano-kw"));
+    CHECK (shown.indexOf ("phazite-sounds") < shown.indexOf ("phazite-cinematic"));
+    CHECK (shown.indexOf ("phazite-trap") < shown.indexOf ("phazite-grand-piano"));
+    CHECK (shown.indexOf ("phazite-grand-piano") < shown.indexOf ("phazite-basses"));
+    CHECK (shown.indexOf ("phazite-guitars") < shown.indexOf ("upright-piano-kw"));
 
     REQUIRE (page.findButton ("dexed") != nullptr);
     CHECK (page.findButton ("dexed")->getButtonText() == "Install");
@@ -151,6 +153,18 @@ TEST_CASE ("Get More Plug-ins and Sound Packs opens by its command in the window
 
     type ("karoryfer bass");                                                            // a pack's maker and what it is
     CHECK (page.getShownIds() == juce::StringArray { "growlybass", "string-cyborgs" }); // not D. Smolken's double bass
+
+    // A style of music, by a name of it that isn't its pack's.
+    for (const auto& [style, pack] :
+         { std::pair ("ukg", "phazite-house"), std::pair ("g-house", "phazite-house"), std::pair ("jungle", "phazite-dnb"),
+           std::pair ("synthwave", "phazite-retrowave"), std::pair ("psytrance", "phazite-trance"), std::pair ("drill", "phazite-trap"),
+           std::pair ("neo-soul", "phazite-rnb"), std::pair ("grime", "phazite-dubstep"), std::pair ("amapiano", "phazite-latin-and-afro"),
+           std::pair ("metal reggae", "phazite-live-band") })
+    {
+        CAPTURE (style);
+        type (style);
+        CHECK (page.getShownIds() == juce::StringArray (pack));
+    }
 
     type ({});
     CHECK (page.getShownIds().size() == (int) entries.size() + 2);
@@ -254,7 +268,7 @@ TEST_CASE ("Get More Plug-ins is used by the keys alone: Tab to a row's button s
     screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
     phazite::test::dispatchPendingMessages();
     CHECK (page.getFilter().isEmpty());
-    CHECK (page.getShownIds().size() == 16); // with Phazite's own two packs
+    CHECK (page.getShownIds().size() == 16); // with the two packs Phazite pins itself
     CHECK (screen.shell.getModal() != nullptr);
 }
 
@@ -303,7 +317,7 @@ TEST_CASE ("The browser's row for the catalogue opens Get More Plug-ins in the w
 }
 
 TEST_CASE ("Get More Plug-ins and Sound Packs shows one part of its list at a time, by the buttons over it, with the mouse and the "
-           "keys; the sound packs Phazite's own first")
+           "keys; the sound packs in two lists, Phazite's own first in each")
 {
     AppScreen screen;
     auto& page = openPage (screen);
@@ -317,24 +331,49 @@ TEST_CASE ("Get More Plug-ins and Sound Packs shows one part of its list at a ti
         phazite::test::dispatchPendingMessages();
     };
 
-    // The sound packs: Phazite's own two, then the catalogue's in its order; one button down at a time.
+    // The headings in sight, from the top.
+    const auto getHeadings = [&page]
+    {
+        juce::StringArray shown;
+
+        for (const auto* label : phazite::test::findAll<juce::Label> (*page.getListView().getViewedComponent()))
+            if (label->isVisible() && label->getParentComponent() == page.getListView().getViewedComponent())
+                shown.add (label->getText());
+
+        return shown;
+    };
+
+    CHECK (getHeadings()
+           == juce::StringArray { "Instruments", "Effects", "Tools", "Sound Packs: Sounds and Loops", "Sound Packs: Instruments" });
+
+    // The sound packs: those of sounds and loops, then those of instruments, each list led by the pack Phazite pins itself,
+    // then the catalogue's in its order; one button down at a time.
     click (*page.getShowButton (CataloguePage::Show::soundPacks));
     CHECK (page.getShown() == CataloguePage::Show::soundPacks);
     CHECK (page.getShowButton (CataloguePage::Show::soundPacks)->getToggleState());
     CHECK_FALSE (page.getShowButton (CataloguePage::Show::all)->getToggleState());
-    juce::StringArray packs { "phazite-sounds", "phazite-grand-piano" };
+    juce::StringArray packs { "phazite-sounds" }, packsOfInstruments { "phazite-grand-piano" };
 
     for (const auto& entry : entries)
         if (entry.kind == phazite::CatalogueEntry::Kind::sounds)
-            packs.add (entry.id);
+            (entry.archives.front().programs.isEmpty() ? packs : packsOfInstruments).add (entry.id);
 
-    CHECK (packs.size() == 9);
+    CHECK (packs.size() == 15);
+    CHECK (packsOfInstruments.size() == 11);
+    packs.addArray (packsOfInstruments);
     CHECK (page.getShownIds() == packs);
+    CHECK (getHeadings() == juce::StringArray { "Sound Packs: Sounds and Loops", "Sound Packs: Instruments" });
 
-    // The filter within them.
+    // The filter within them: a heading goes with the last of its rows.
     page.getFilter().setText ("piano", true);
     phazite::test::dispatchPendingMessages();
-    CHECK (page.getShownIds() == juce::StringArray { "phazite-grand-piano", "upright-piano-kw" });
+    CHECK (page.getShownIds()
+           == juce::StringArray { "phazite-house", "phazite-latin-and-afro", "phazite-rnb", "phazite-grand-piano", "upright-piano-kw" });
+    CHECK (getHeadings().size() == 2);
+    page.getFilter().setText ("upright", true);
+    phazite::test::dispatchPendingMessages();
+    CHECK (page.getShownIds() == juce::StringArray { "phazite-basses", "upright-piano-kw" });
+    CHECK (getHeadings() == juce::StringArray { "Sound Packs: Instruments" });
     page.getFilter().setText ({}, true);
     phazite::test::dispatchPendingMessages();
 
@@ -354,7 +393,7 @@ TEST_CASE ("Get More Plug-ins and Sound Packs shows one part of its list at a ti
     CHECK (page.getShown() == CataloguePage::Show::instruments);
     CHECK (page.getShownIds().contains ("dexed"));
     CHECK_FALSE (page.getShownIds().contains ("dragonfly-reverb"));
-    CHECK_FALSE (page.getShownIds().contains ("upright-piano-kw")); // a pack is no plug-in, whatever its category
+    CHECK_FALSE (page.getShownIds().contains ("upright-piano-kw")); // a pack is no plug-in, though it holds an instrument
 
     click (*page.getShowButton (CataloguePage::Show::all));
     CHECK (page.getShownIds().size() == (int) entries.size() + 2);

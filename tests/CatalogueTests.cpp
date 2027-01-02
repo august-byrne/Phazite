@@ -62,6 +62,7 @@ juce::var list (const juce::StringArray& items)
 void makePack (juce::DynamicObject& entry)
 {
     entry.setProperty ("kind", "sounds");
+    entry.removeProperty ("category");
     entry.setProperty ("licence", "CC0-1.0");
     auto archive = getArchive (entry).clone();
     archive->removeProperty ("plugins");
@@ -136,7 +137,6 @@ TEST_CASE (
             REQUIRE (entry.archives.size() == 1);
             CHECK (entry.archives.front().platform == phazite::anyPlatform);
             CHECK (entry.archives.front().licenceFile.isNotEmpty());
-            CHECK (! entry.archives.front().programs.isEmpty());
         }
 
         // Its page and its licence's text are its maker's repository's, where anyone can check them.
@@ -173,20 +173,46 @@ TEST_CASE (
         CHECK (entry->kind == CatalogueEntry::Kind::link);
     }
 
-    // The sound packs (docs/design/catalogue.md, "The sound packs"), each measured as the Sampler loads it.
-    const juce::StringArray packs { "upright-piano-kw",      "spanish-classical-guitar", "emilyguitar", "growlybass",
-                                    "d-smolken-double-bass", "string-cyborgs",           "ganjo" };
+    // The sound packs (docs/design/catalogue.md, "The sound packs"): those of instruments, each program measured as the
+    // Sampler loads it, and those of sounds and loops, which name none.
+    const juce::StringArray instruments {
+        "phazite-basses", "phazite-drum-kits", "phazite-guitars",       "upright-piano-kw", "spanish-classical-guitar",
+        "emilyguitar",    "growlybass",        "d-smolken-double-bass", "string-cyborgs",   "ganjo"
+    };
+    const juce::StringArray sounds { "phazite-cinematic", "phazite-dnb",   "phazite-dubstep",        "phazite-future",
+                                     "phazite-hip-hop",   "phazite-house", "phazite-latin-and-afro", "phazite-live-band",
+                                     "phazite-retrowave", "phazite-rnb",   "phazite-techno",         "phazite-textures",
+                                     "phazite-trance",    "phazite-trap" };
 
-    for (const auto& id : packs)
+    for (const auto* packs : { &instruments, &sounds })
     {
-        CAPTURE (id);
-        const auto* entry = catalogue.find (id);
-        REQUIRE (entry != nullptr);
-        CHECK (entry->kind == CatalogueEntry::Kind::sounds);
-        CHECK (entry->findArchive (phazite::windowsPlatform) == entry->findArchive (phazite::linuxPlatform));
+        for (const auto& id : *packs)
+        {
+            CAPTURE (id);
+            const auto* entry = catalogue.find (id);
+            REQUIRE (entry != nullptr);
+            REQUIRE (entry->kind == CatalogueEntry::Kind::sounds);
+            const auto* archive = entry->findArchive (phazite::windowsPlatform);
+            CHECK (archive == entry->findArchive (phazite::linuxPlatform));
+            CHECK (archive->programs.isEmpty() == (packs == &sounds));
+            CHECK (archive->instrumentFolders.isEmpty() == (packs == &sounds));
+
+            // Phazite's own: a release of their one repository, its zip named after the pack and its version, everything in
+            // it in a folder of the pack's name.
+            const auto own = id.startsWith ("phazite-");
+            CHECK (own == (entry->maker == "Phazite"));
+
+            if (own)
+            {
+                CHECK (entry->homepage.toString (false) == "https://github.com/august-byrne/phazite-sounds");
+                CHECK (archive->url.getFileName() == entry->name.replaceCharacter (' ', '-') + "-" + entry->version + ".zip");
+                CHECK (archive->topFolder == entry->name);
+                CHECK (archive->licenceFile == entry->name + "/LICENSE.txt");
+            }
+        }
     }
 
-    CHECK (catalogue.entries.size() == (size_t) (plugins.size() + links.size() + packs.size()));
+    CHECK (catalogue.entries.size() == (size_t) (plugins.size() + links.size() + instruments.size() + sounds.size()));
 
     // JS80P's build needs AVX, and the page says so.
     CHECK (catalogue.find ("js80p")->note.contains ("AVX"));
@@ -391,6 +417,7 @@ TEST_CASE ("A catalogue's entry that breaks a rule is left out and counted, and 
         checkLeftOut ([] (auto& e) { e.setProperty ("kind", "sounds"); });
         checkRead ([] (auto& e) { makePack (e); });
         checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("plugins", list ({ "Pack/Test.vst3" })); });
+        checkPackLeftOut ([] (auto& e) { e.setProperty ("category", "instrument"); }); // a plug-in's or a link's alone
         checkLeftOut ([] (auto& e) { getArchive (e).setProperty ("topFolder", "Test"); });
         checkLeftOut ([] (auto& e) { getArchive (e).setProperty ("programs", list ({ "Test/A.sfz" })); });
         checkLeftOut ([] (auto& e) { getArchive (e).setProperty ("instrumentFolders", list ({ "Test/Samples" })); });
@@ -420,8 +447,8 @@ TEST_CASE ("A catalogue's entry that breaks a rule is left out and counted, and 
         checkPackLeftOut ([] (auto& e) { e.setProperty ("name", ".."); });
         checkPackLeftOut ([] (auto& e) { e.setProperty ("name", "CON"); });
 
-        // A name of its own, in any case (a folder in Packs, which Windows tells apart by no case): not Phazite's own packs',
-        // nor a pack's before it.
+        // A name of its own, in any case (a folder in Packs, which Windows tells apart by no case): not one of the two packs'
+        // that Phazite pins itself, nor a pack's before it.
         checkPackLeftOut ([] (auto& e) { e.setProperty ("name", "Phazite Sounds"); });
         checkPackLeftOut ([] (auto& e) { e.setProperty ("name", "phazite grand PIANO"); });
         {
@@ -438,7 +465,8 @@ TEST_CASE ("A catalogue's entry that breaks a rule is left out and counted, and 
             CHECK (catalogue.entries[1].id == "c");
             REQUIRE (catalogue.problems.size() == 1);
             CHECK (catalogue.problems[0]
-                   == juce::String ("Entry 2 (b): its name is a sound pack's before it, or one of Phazite's own packs', in any case."));
+                   == juce::String ("Entry 2 (b): its name is that of a sound pack before it, or of one that Phazite pins itself, in any "
+                                    "case."));
         }
 
         // Up to 700 MiB.
@@ -460,9 +488,23 @@ TEST_CASE ("A catalogue's entry that breaks a rule is left out and counted, and 
         checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("licenceFile", "Other/LICENSE"); });
         checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("licenceFile", "PackLICENSE"); });
 
-        // Its programs: 1 to 12 SFZ files within the top folder, none twice (any case).
+        // Its programs: up to 12 SFZ files within the top folder, none twice (any case). A pack of sounds names none, and then
+        // no instruments' folder either: the browser would hide sounds that nothing plays.
         checkPackLeftOut ([] (auto& e) { getPackArchive (e).removeProperty ("programs"); });
         checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("programs", list ({})); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("programs", "Pack/One.sfz"); });
+        checkPackRead (
+            [] (auto& e)
+            {
+                getPackArchive (e).removeProperty ("programs");
+                getPackArchive (e).removeProperty ("instrumentFolders");
+            });
+        checkPackRead (
+            [] (auto& e)
+            {
+                getPackArchive (e).setProperty ("programs", list ({}));
+                getPackArchive (e).setProperty ("instrumentFolders", list ({}));
+            });
 
         for (const juce::String program : { "Other/One.sfz", "Pack/One.wav", "Pack/../One.sfz", "Pack\\One.sfz", "One.sfz" })
         {

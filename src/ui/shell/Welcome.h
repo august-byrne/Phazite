@@ -70,10 +70,11 @@ private:
 };
 
 //==============================================================================
-// The page of sound packs (Help > Phazite Sounds opens the window at it): a row for each of Phazite's own packs (PackRow.h),
-// Phazite Sounds first, each with what it is, its own download (or, where Phazite can't download, its page in a browser),
-// how far that is, what became of it and its own Install from a File...; nothing downloads unless its button is pressed.
-// Under them, More sound packs... opens the catalogue's page of packs by other makers (onMoreSoundPacks).
+// The page of sound packs (Help > Phazite Sounds opens the window at it): a row for each of the two packs Phazite pins
+// itself (PackRow.h), Phazite Sounds first, each with what it is, its own download (or, where Phazite can't download, its
+// page in a browser), how far that is, what became of it and its own Install from a File...; nothing downloads unless its
+// button is pressed. Under them, More sound packs... opens the page of all the packs, the catalogue's too
+// (onMoreSoundPacks).
 class SoundPackPage : public juce::Component
 {
 public:

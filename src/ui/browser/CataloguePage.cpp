@@ -104,6 +104,7 @@ namespace
 
     constexpr int buttonWidth = 150; // as wide as "Cancel (100%)", "Open Its Page" and "Install from a File..." need
     constexpr Category categories[] = { Category::instrument, Category::effect, Category::tool };
+    constexpr bool packsHoldInstruments[] = { false, true }; // the sound packs' two headings, in their order
 
     using Show = CataloguePage::Show;
 
@@ -745,15 +746,22 @@ CataloguePage::CataloguePage (PluginInstalls& i, SoundPacks* sp, const juce::Str
         }
     }
 
-    // The sound packs, Phazite's own first, as the list of them has them.
-    setUpLabel (packsHeading, juce::FontOptions (TextSize::title, juce::Font::bold));
-    packsHeading.setText (said::headings::soundPacks, juce::dontSendNotification);
-    list.addChildComponent (packsHeading);
-
-    for (int p = 0; packs != nullptr && p < packs->size(); ++p)
+    // The sound packs, Phazite's own first under each heading, as the list of them has them.
+    for (const auto instruments : packsHoldInstruments)
     {
-        packRows.push_back (std::make_unique<PackRow> (*this, (*packs)[p]));
-        list.addAndMakeVisible (*packRows.back());
+        auto* heading = packHeadings.add (new juce::Label());
+        setUpLabel (*heading, juce::FontOptions (TextSize::title, juce::Font::bold));
+        heading->setText (instruments ? said::headings::packsOfInstruments : said::headings::packsOfSounds, juce::dontSendNotification);
+        list.addChildComponent (heading);
+
+        for (int p = 0; packs != nullptr && p < packs->size(); ++p)
+        {
+            if ((*packs)[p].getRelease().holdsInstruments() != instruments)
+                continue;
+
+            packRows.push_back (std::make_unique<PackRow> (*this, (*packs)[p]));
+            list.addAndMakeVisible (*packRows.back());
+        }
     }
 
     listView.setViewedComponent (&list, false);
@@ -907,7 +915,9 @@ void CataloguePage::layOutList()
     for (int c = 0; c < (int) std::size (categories); ++c)
         layOut (*headings[c], rows, [c] (const Row& row) { return row.getEntry().category == categories[c]; });
 
-    layOut (packsHeading, packRows, [] (const PackRow&) { return true; });
+    for (int h = 0; h < (int) std::size (packsHoldInstruments); ++h)
+        layOut (*packHeadings[h], packRows,
+                [h] (const PackRow& row) { return row.getPack().getRelease().holdsInstruments() == packsHoldInstruments[h]; });
 
     empty.setVisible (! anyShown);
     empty.setBounds (Space::s, 0, width - 2 * Space::s, controlHeight);
@@ -973,9 +983,9 @@ void CataloguePage::lookAndFeelChanged()
     setThemeColour (sources, juce::Label::textColourId, &Palette::text);
     setThemeColour (empty, juce::Label::textColourId, &Palette::textMuted);
     setThemeColour (footer, juce::Label::textColourId, &Palette::textMuted);
-    setThemeColour (packsHeading, juce::Label::textColourId, &Palette::heading);
 
-    for (auto* heading : headings)
-        setThemeColour (*heading, juce::Label::textColourId, &Palette::heading);
+    for (const auto* each : { &headings, &packHeadings })
+        for (auto* heading : *each)
+            setThemeColour (*heading, juce::Label::textColourId, &Palette::heading);
 }
 } // namespace phazite::ui

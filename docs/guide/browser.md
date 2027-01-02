@@ -1,6 +1,6 @@
 ---
 title: The browser and plug-ins
-description: Finding sounds and presets, filters, previews, favorites and collections, Swap, the Sound Generator, Phazite Sounds, plug-ins, and free plug-ins to install.
+description: Finding sounds and presets, filters, previews, favorites and collections, Swap, the Sound Generator, Phazite Sounds and more sound packs, plug-ins, and free plug-ins to install.
 sidebar:
   order: 9
 ---
@@ -19,7 +19,7 @@ selected sound and the preview's controls.
 | Favorites | What you starred |
 | Recent | The last items you put into the song |
 | Collections | Your named sets, then **New Collection...** |
-| Sounds | The free Phazite Sounds, once downloaded, by their folders (Drums, Loops...); until then a row that downloads them. Then a folder for each other sound pack you installed (Phazite Grand Piano, and those from **Get More Sound Packs...**), with its instruments; then **Get More Sound Packs...** |
+| Sounds | The free Phazite Sounds, once downloaded, by their folders (Drums, Loops...); until then a row that downloads them. Then a folder for each other sound pack you installed (Phazite Grand Piano, and those from **Get More Sound Packs...**), with its sounds or its instruments; then **Get More Sound Packs...** |
 | Instruments | Phazite's instruments, and the instrument plug-ins found by scanning, each with its presets; then the SFZ instruments in your folders and the sound packs' instruments; then **Get More Plug-ins and Sound Packs...** |
 | Effects | Phazite's effects, and the effect plug-ins found by scanning, each with its presets; then **Get More Plug-ins and Sound Packs...** |
 | Track Presets | Your track presets |
@@ -199,19 +199,46 @@ listed or found by search, so a search for a kick doesn't wade through piano not
 
 **Get More Sound Packs...**, the last row under Sounds (and in each sound pack's folder there), or **More sound
 packs...** on the Welcome window's Phazite Sounds page, opens the same page as **Get More Plug-ins and Sound Packs...**
-with **Sound Packs** chosen: Phazite's own two packs, then free packs other people made: an upright piano, a classical
-guitar, an electric guitar, two basses, a double bass, bowed strings played as a synth, and a guitar banjo. You can use
-them all in anything you release. Each row says what the pack is, who made
-it, its license (**CC0 1.0**, click it to read it) and how large its download is, and has the same one button as a
-plug-in's row: **Install**, **Cancel (n%)** while it downloads, **Cancel (Installing...)** while it unpacks,
-**Remove**, or **Update** when the list has a newer version. Phazite lists only the instruments of a pack that play
-right in its Sampler, and a pack's note says what it leaves out.
+with **Sound Packs** chosen. All of them are free, and you can use them in anything you release. Type a style into the
+field at the top, such as "UKG", "amapiano" or "psytrance", and only the packs that have it stay.
 
-- **An installed pack shows under Sounds** as a folder named after it, with its instruments, which Instruments and
-  search list too; its recordings never show. Its other SFZ files (parts of its instruments, or mappings that don't play
-  right in Phazite) are in its folder, as files, but not under Instruments nor in search. A project or preset that
-  plays one names it by the pack, so it plays on any computer where the pack is installed, and the Project view offers
-  the download where it isn't.
+**Sounds and loops** come first. Besides Phazite Sounds, there is a pack for each of these:
+
+| Pack | Music it is for |
+|---|---|
+| Phazite Cinematic | Film, trailer and game music |
+| Phazite DnB | Drum and bass, from jungle and liquid to jump-up and neurofunk |
+| Phazite Dubstep | Dubstep, from deep to riddim and tearout, with grime and future garage |
+| Phazite Future | Future bass, from festival to kawaii |
+| Phazite Hip-Hop | Hip-hop, from boom bap and lo-fi to funk and electro |
+| Phazite House | House, from deep and acid to big room, with UK garage, bass house, G-house and UK bass |
+| Phazite Latin and Afro | Reggaeton, salsa, cumbia, samba, Afro house, Afrobeats, amapiano and more |
+| Phazite Live Band | Rock, punk, metal, funk, soul, reggae, blues, swing, country and folk |
+| Phazite Retrowave | Retrowave (synthwave), chillsynth, vaporwave, darksynth and Italo disco |
+| Phazite RnB | R&B, neo-soul and gospel, from the slow jam to new jack swing |
+| Phazite Techno | Techno, from minimal, dub and Detroit to acid, industrial and hard |
+| Phazite Textures | Any: rain, sea, birds, streets, rooms and machines, and foley |
+| Phazite Trance | Trance, from progressive and uplifting to goa, psytrance and hard |
+| Phazite Trap | Trap, drill, phonk, plugg and rage |
+
+The folders in a pack for a style are the same in each: Drums, Bass, Chords, Vocals, FX, Textures and Loops. Loops with
+the same name go together, such as the drums, bass and chords of "House Deep". Next to each loop that plays notes is a
+MIDI file of them: drag that in to play them with an instrument of your own.
+
+**Instruments** come after them, for the Sampler. Phazite Basses, Phazite Drum Kits and Phazite Guitars are recordings of
+real ones, as Phazite Grand Piano is. Other people made the rest: an upright piano, a classical guitar, an electric
+guitar, two basses, a double bass, bowed strings played as a synth, and a guitar banjo. Phazite lists only the
+instruments of a pack that play right in its Sampler, and a pack's note says what it leaves out.
+
+Each row says what the pack is, who made it, its license (**CC0 1.0**, click it to read it) and how large its download
+is, and has the same one button as a plug-in's row: **Install**, **Cancel (n%)** while it downloads, **Cancel
+(Installing...)** while it unpacks, **Remove**, or **Update** when the list has a newer version.
+
+- **An installed pack shows under Sounds** as a folder named after it, and search finds what is in it.
+- **A pack of instruments** shows its instruments, which Instruments lists too; its recordings never show. Its other SFZ
+  files (parts of its instruments, or mappings that don't play right in Phazite) are in its folder, as files, but not
+  under Instruments nor in search. A project or preset that plays one of its instruments names it by the pack, so it
+  plays on any computer where the pack is installed, and the Project view offers the download where it isn't.
 - **Each is checked byte for byte** against the list before anything of it is installed, and Phazite takes only the
   pack's own files from the download, never a program. A pack downloaded in a browser installs with **Install from a
   File...**, beside **Open Its Page** once a download failed.

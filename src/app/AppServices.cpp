@@ -191,7 +191,7 @@ struct AppServices::PacksFollower final : private SoundPacks::Listener
 
 namespace
 {
-    // Phazite's own packs' releases, then the catalogue's sound packs'.
+    // The releases of the packs Phazite pins itself, then the catalogue's sound packs'.
     std::vector<SoundPack::Release> withCatalogue (std::vector<SoundPack::Release> releases, const Catalogue& catalogue)
     {
         for (auto& release : SoundPacks::getCatalogueReleases (catalogue))

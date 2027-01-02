@@ -3174,6 +3174,8 @@ TEST_CASE ("Fuzz: the catalogue of free plug-ins is read into entries Phazite ca
                            return "every entry has a name, a page and its licence's page";
 
                        const auto installs = entry.kind == phazite::CatalogueEntry::Kind::plugin;
+                       const auto mostBytes = entry.kind == phazite::CatalogueEntry::Kind::sounds ? phazite::maxCataloguePackArchive
+                                                                                                  : phazite::maxCatalogueArchive;
 
                        if ((entry.kind == phazite::CatalogueEntry::Kind::link) != entry.archives.empty())
                            return "a link has no archive, and what Phazite installs has one";
@@ -3183,11 +3185,16 @@ TEST_CASE ("Fuzz: the catalogue of free plug-ins is read into entries Phazite ca
                            if (! phazite::isArchiveAddress (archive.url.toString (true)) || ! phazite::isSha256 (archive.sha256))
                                return "an archive is downloaded from where the rules allow, and checked by its SHA-256";
 
-                           if (archive.size <= 0 || archive.size > phazite::maxCatalogueArchive)
+                           if (archive.size <= 0 || archive.size > mostBytes)
                                return "an archive's size is within the limit";
 
                            if (archive.plugins.isEmpty() == installs || archive.plugins.size() > phazite::maxCatalogueArchivePlugins)
                                return "a plug-in's archive holds a plug-in or more, within the limit, and a sound pack's none";
+
+                           if (archive.programs.size() > phazite::maxCataloguePrograms
+                               || archive.instrumentFolders.size() > phazite::maxCatalogueInstrumentFolders
+                               || (archive.programs.isEmpty() && ! archive.instrumentFolders.isEmpty()))
+                               return "a pack's programs and their folders are within the limits, and no folders without programs";
 
                            for (const auto& path : archive.plugins)
                                if (phazite::readArchivePath (path) != std::optional<juce::String> (path))

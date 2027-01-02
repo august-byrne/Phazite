@@ -101,7 +101,7 @@
   },
   "cataloguePage": {
     "title": "Get More Plug-ins and Sound Packs",
-    "sources": "Phazite downloads each from its maker's release on GitHub and checks that it is exactly the file listed here; these are other people's programs and recordings under their own licenses.",
+    "sources": "Phazite downloads each from its maker's release on GitHub and checks that it is exactly the file listed here. All but Phazite's own packs are other people's programs and recordings, under their own licenses.",
     "filter": "Filter by name, maker or what it does",
     "filterDescription": "Shows only the plug-ins and sound packs whose name, maker or description has each word typed",
     "noMatch": "Nothing here matches the filter.",
@@ -113,12 +113,14 @@
     "fromItsPage": "Installed by its maker's own installer",
     "notHere": "No download for this computer",
     "licenceTip": "Opens the text of its license in the browser",
-    "headings_note": "The page's lists, by the kind of plug-in, and the sound packs'; the buttons over them that choose which show say them too.",
+    "headings_note": "The page's lists, by the kind of plug-in, then the sound packs in two: those of sounds to pick one by one and loops, and those of instruments the Sampler plays. The buttons over the lists, which choose what shows, say the first three and Sound Packs, for both lists of packs.",
     "headings": {
       "instruments": "Instruments",
       "effects": "Effects",
       "tools": "Tools",
-      "soundPacks": "Sound Packs"
+      "soundPacks": "Sound Packs",
+      "packsOfSounds": "Sound Packs: Sounds and Loops",
+      "packsOfInstruments": "Sound Packs: Instruments"
     },
     "showAll_note": "The button over the lists that shows them all.",
     "showAll": "All",
@@ -228,6 +230,6 @@
   "getMoreSoundPacks_note": "The browser's row last under Sounds and in each sound pack's folder, which opens the page of packs to install, and its hover help.",
   "getMoreSoundPacks": {
     "row": "Get More Sound Packs...",
-    "tip": "Free sound packs by other makers to download and install, each under its own license"
+    "tip": "Free sound packs to download and install, by Phazite and by other makers"
   }
 }

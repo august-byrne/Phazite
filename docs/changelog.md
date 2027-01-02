@@ -11,6 +11,20 @@ entries that are new in that version, and the text under it, up to the next head
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Seventeen more sound packs, 2027-01-02
+
+Asked for by the owner: Phazite Sounds grown into a collection, sorted by style.
+
+- **A pack for your style of music,** in **Get More Sound Packs...**: cinematic, drum and bass, dubstep, future bass,
+  hip-hop, house (with UK garage and bass house), Latin and Afro, live band, retrowave, R&B, techno, trance and trap, from
+  189 to 448 sounds and loops each, the loops' notes beside them as MIDI files; and Textures, 156 sounds of weather,
+  places, machines and foley for any of them.
+- **Real instruments for the Sampler:** Phazite Basses, Phazite Drum Kits and Phazite Guitars, two basses, seven kits with
+  percussion and eight guitars, recorded note by note at several strengths.
+- **The page of packs** lists sounds and loops first, then instruments, and its field finds a pack by any style it holds,
+  such as "UKG" or "amapiano". Each pack downloads alone, and only when you ask
+  ([catalogue.md](design/catalogue.md#the-sound-packs)).
+
 ## Features with AI, from 2027-01-01
 
 Asked for by the owner: four of the features drafted on 2026-12-24.

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The sound packs Phazite offers to download (docs/design.md, section 11; docs/design/catalogue.md): Phazite Sounds, the
 // free sounds it offers when it first opens, Phazite Grand Piano, the Grand Piano preset's instrument, and the catalogue's
-// sound packs, made by others. None is part of Phazite's own download: each is a zip pinned by its address, size and
-// SHA-256 (Phazite's own two here, released from the phazite-sounds repository; the others by the catalogue). Phazite
-// downloads one only when the user asks, checks it byte for byte, and unpacks it with the unpacker that trusts nothing in a
-// zip (services/CatalogueInstalls.h) into a folder of its own in Documents/Phazite/Packs, beside the record Phazite writes
-// of what it installed there (installed.json), which alone says that a pack is installed and which of its files the browser
+// sound packs: Phazite's other ones (instruments, and the sounds and loops of one style of music each) and other makers'.
+// None is part of Phazite's own download: each is a zip pinned by its address, size and SHA-256 (the first two here, the
+// others by the catalogue; Phazite's are all released from the phazite-sounds repository). Phazite downloads one only when
+// the user asks, checks it byte for byte, and unpacks it with the unpacker that trusts nothing in a zip
+// (services/CatalogueInstalls.h) into a folder of its own in Documents/Phazite/Packs, beside the record Phazite writes of
+// what it installed there (installed.json), which alone says that a pack is installed and which of its files the browser
 // lists: no file the pack holds is trusted to say it. A zip downloaded in a browser installs the same way. SoundPack is one
 // pack; SoundPacks the list of them.
 #pragma once
@@ -45,7 +46,10 @@ public:
         juce::String topFolder {}, licenceFile {};
         juce::StringArray programs {}, instrumentFolders {};
 
-        bool catalogued = false; // the catalogue's, not one of Phazite's own
+        bool catalogued = false; // the catalogue's, not one of the two pinned here
+
+        // Whether it holds instruments, which the Sampler plays, rather than sounds to pick one by one.
+        bool holdsInstruments() const noexcept { return ! programs.isEmpty(); }
 
         // What a catalogue entry of kind sounds releases; none for any other entry.
         static std::optional<Release> fromCatalogue (const CatalogueEntry&);

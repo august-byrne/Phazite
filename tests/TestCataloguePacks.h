@@ -69,7 +69,6 @@ struct StandInPackRelease
                  .name = standInPackName,
                  .maker = "A Maker",
                  .kind = CatalogueEntry::Kind::sounds,
-                 .category = CatalogueEntry::Category::instrument,
                  .what = "Bowed and plucked strings, recorded at two notes.",
                  .licence = "CC0-1.0",
                  .licenceUrl = juce::URL ("https://github.com/maker/stand-in-strings/blob/main/LICENSE"),

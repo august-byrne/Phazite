@@ -595,11 +595,361 @@
       "version": "26.02"
     },
     {
+      "id": "phazite-basses",
+      "name": "Phazite Basses",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "An electric bass played with the fingers and a plucked upright bass: 864 recordings, each note at four strengths.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/basses-v1/Phazite-Basses-1.zip",
+          "size": 78955421,
+          "sha256": "4a0963f524f9af4e400a78771f0953e594685610e203df5456e196fa3cee8f99",
+          "topFolder": "Phazite Basses",
+          "licenceFile": "Phazite Basses/LICENSE.txt",
+          "programs": [ "Phazite Basses/Electric Bass.sfz", "Phazite Basses/Upright Bass.sfz" ],
+          "instrumentFolders": [ "Phazite Basses/Samples" ]
+        }
+      }
+    },
+    {
+      "id": "phazite-drum-kits",
+      "name": "Phazite Drum Kits",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "Seven real drum kits (rock, studio, jazz, brushes, dusty, metal and soft mallets) with congas, bongos, shakers and other percussion: 2,492 recordings.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/drum-kits-v1/Phazite-Drum-Kits-1.zip",
+          "size": 379569645,
+          "sha256": "6bf0ec8a5572b68425cc3a6e96536a39a2347517dfbb259bfaf8b670bf2c4fd2",
+          "topFolder": "Phazite Drum Kits",
+          "licenceFile": "Phazite Drum Kits/LICENSE.txt",
+          "programs": [ "Phazite Drum Kits/Rock Kit.sfz", "Phazite Drum Kits/Studio Kit.sfz", "Phazite Drum Kits/Jazz Kit.sfz",
+                        "Phazite Drum Kits/Brush Kit.sfz", "Phazite Drum Kits/Dusty Kit.sfz", "Phazite Drum Kits/Metal Kit.sfz",
+                        "Phazite Drum Kits/Mallet Kit.sfz", "Phazite Drum Kits/Percussion.sfz" ],
+          "instrumentFolders": [ "Phazite Drum Kits/Samples" ]
+        }
+      }
+    },
+    {
+      "id": "phazite-guitars",
+      "name": "Phazite Guitars",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "Eight guitars from recordings of real ones: steel-string, twelve-string and nylon-string acoustics, and jazz, clean, muted, lead and rock rhythm electrics.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/guitars-v1/Phazite-Guitars-1.zip",
+          "size": 124957374,
+          "sha256": "959f4f39ab8b4c87b5ed8ac98b751778aaa8672e59e8235237a35356735bed56",
+          "topFolder": "Phazite Guitars",
+          "licenceFile": "Phazite Guitars/LICENSE.txt",
+          "programs": [ "Phazite Guitars/Steel-String Guitar.sfz", "Phazite Guitars/Twelve-String Guitar.sfz",
+                        "Phazite Guitars/Nylon-String Guitar.sfz", "Phazite Guitars/Jazz Guitar.sfz",
+                        "Phazite Guitars/Clean Electric Guitar.sfz", "Phazite Guitars/Muted Electric Guitar.sfz",
+                        "Phazite Guitars/Lead Guitar.sfz", "Phazite Guitars/Rock Rhythm Guitar.sfz" ],
+          "instrumentFolders": [ "Phazite Guitars/Samples" ]
+        }
+      }
+    },
+    {
+      "id": "phazite-cinematic",
+      "name": "Phazite Cinematic",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "276 sounds and loops for film, trailer and game music: an orchestra, big drums, a choir, braams, impacts, risers and drones, at 56 to 140 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/cinematic-v1/Phazite-Cinematic-1.zip",
+          "size": 141375136,
+          "sha256": "761468987a7e463d1e1ec1210bbfacee2d6963353c636fdfbd92716e2b9bf4d9",
+          "topFolder": "Phazite Cinematic",
+          "licenceFile": "Phazite Cinematic/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-dnb",
+      "name": "Phazite DnB",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "273 sounds and loops for drum and bass, from jungle and liquid to jump-up and neurofunk: drums, breaks by real drummers, Reeses, growls, stabs and vocals, at 160 to 175 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/drum-and-bass-v1/Phazite-DnB-1.zip",
+          "size": 81293188,
+          "sha256": "68b97350aeba886141647215383380a63b9b1d166de1f31c5f1b11b42634d172",
+          "topFolder": "Phazite DnB",
+          "licenceFile": "Phazite DnB/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-dubstep",
+      "name": "Phazite Dubstep",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "292 sounds and loops for dubstep, from deep to riddim and tearout, with grime and future garage: heavy drums, wobbles, growls, talking basses, dub chords, sirens and vocals, at 134 to 150 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/dubstep-v1/Phazite-Dubstep-1.zip",
+          "size": 88042818,
+          "sha256": "981d0e383bf9ca72c8ff7f17630e78de378a649fbc5cb105d062c6ecfac2f6f0",
+          "topFolder": "Phazite Dubstep",
+          "licenceFile": "Phazite Dubstep/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-future",
+      "name": "Phazite Future",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "330 sounds and loops for future bass, from festival to kawaii: drums, super-saw chords, cut-up vocals, plucks, music boxes and squeaky toys, at 90 to 170 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/future-bass-v1/Phazite-Future-1.zip",
+          "size": 110880486,
+          "sha256": "4e9c381e66d9694a7018249343e2eff29fd839f9e0e467fb36e1b57d4e8b9db3",
+          "topFolder": "Phazite Future",
+          "licenceFile": "Phazite Future/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-hip-hop",
+      "name": "Phazite Hip-Hop",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "347 sounds and loops for hip-hop, from boom bap and lo-fi to funk and electro: dusty drums, basses, keys, scratches, vocals, and famous breaks played anew, at 72 to 127 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/hip-hop-v1/Phazite-Hip-Hop-1.zip",
+          "size": 138915672,
+          "sha256": "dd6f68cc24de8e339d36973ee419f928f715c21113029a62446a86ddbe38b2d2",
+          "topFolder": "Phazite Hip-Hop",
+          "licenceFile": "Phazite Hip-Hop/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-house",
+      "name": "Phazite House",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "406 sounds and loops for house, from deep and acid to big room, with UK garage (UKG), bass house, G-house and UK bass: drums, organ and warped basses, pianos, stabs and vocals, at 110 to 150 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/house-v1/Phazite-House-1.zip",
+          "size": 149441530,
+          "sha256": "49fc75dd02d5ff43b78a3ba7bc39fd94cc61cde6a81aa1e39c8da77f0da79a76",
+          "topFolder": "Phazite House",
+          "licenceFile": "Phazite House/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-latin-and-afro",
+      "name": "Phazite Latin and Afro",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "382 sounds and loops for Latin and African dance music, from reggaeton, salsa, cumbia and samba to Afro house, Afrobeats and amapiano: hand drums and other percussion, basses, chords and vocals, at 92 to 150 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/latin-afro-v1/Phazite-Latin-and-Afro-1.zip",
+          "size": 131619836,
+          "sha256": "75c9dbe5bc3b7d007c4990bf593f13bdc8b340e29c9a46e898ce5b6fcdbb7f9d",
+          "topFolder": "Phazite Latin and Afro",
+          "licenceFile": "Phazite Latin and Afro/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-live-band",
+      "name": "Phazite Live Band",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "448 sounds and loops for band music, from rock, punk and metal to funk, soul, reggae, blues, swing, country and folk: drums, basses, guitars, keys, horns and vocals, at 70 to 200 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/live-band-v1/Phazite-Live-Band-1.zip",
+          "size": 202716619,
+          "sha256": "074a7d4866a422b47e7164082ae43df625fd23847c79357f1611c300e33ec682",
+          "topFolder": "Phazite Live Band",
+          "licenceFile": "Phazite Live Band/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-retrowave",
+      "name": "Phazite Retrowave",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "189 sounds and loops for retrowave (synthwave), chillsynth, vaporwave, darksynth and Italo disco: gated drums, rolling basses, pads, leads, a vocoder and a saxophone, at 76 to 130 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/retrowave-v1/Phazite-Retrowave-1.zip",
+          "size": 78532055,
+          "sha256": "eade4cb7323932fcd64c075b12126ae4b8159b7ee5392e8c6e72c0a2d02a62ee",
+          "topFolder": "Phazite Retrowave",
+          "licenceFile": "Phazite Retrowave/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-rnb",
+      "name": "Phazite RnB",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "421 sounds and loops for R&B, neo-soul and gospel, from the slow jam to new jack swing: drums and finger snaps, basses, electric pianos, guitars, harps and vocals, at 50 to 160 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/rnb-v1/Phazite-RnB-1.zip",
+          "size": 169230427,
+          "sha256": "d37c32e3049fdfa0a27dae5a97372dba9c513b7789ab290dec7f79e0dec1435a",
+          "topFolder": "Phazite RnB",
+          "licenceFile": "Phazite RnB/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-techno",
+      "name": "Phazite Techno",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "239 sounds and loops for techno, from minimal, dub and Detroit to acid, industrial and hard: drums, steel and steam, rumbles, acid lines, dub chords and rave stabs, at 122 to 150 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/techno-v1/Phazite-Techno-1.zip",
+          "size": 71953383,
+          "sha256": "72a3ec00f348de2faca02b7128073ace5751b876c52e7055bde58090475731d6",
+          "topFolder": "Phazite Techno",
+          "licenceFile": "Phazite Techno/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-textures",
+      "name": "Phazite Textures",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "156 sounds from the world around us, for behind the music and between the beats: rain, sea, birds, streets, rooms and machines, and foley of steps, doors, paper and glass.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/textures-v1/Phazite-Textures-1.zip",
+          "size": 97917464,
+          "sha256": "f7ab955365a912e8cdd33b68e747b0799eda280cd47bd9cb0b28bb543575aebb",
+          "topFolder": "Phazite Textures",
+          "licenceFile": "Phazite Textures/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-trance",
+      "name": "Phazite Trance",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "307 sounds and loops for trance, from progressive and uplifting to goa, psytrance and hard: drums, rolling basses, super saws, gated chords, plucks, acid and vocals, at 128 to 150 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/trance-v1/Phazite-Trance-1.zip",
+          "size": 129576973,
+          "sha256": "9f544f90f9a356955bd1150253ac27ee9278332c40959d8f262a5c911d38f8ef",
+          "topFolder": "Phazite Trance",
+          "licenceFile": "Phazite Trance/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "phazite-trap",
+      "name": "Phazite Trap",
+      "maker": "Phazite",
+      "kind": "sounds",
+      "what": "284 sounds and loops for trap, drill, phonk, plugg and rage: hard and quiet drums, 808s, bells, leads, sirens and rap vocals, at 130 to 155 BPM.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/august-byrne/phazite-sounds",
+      "version": "1",
+      "archives": {
+        "any": {
+          "url": "https://github.com/august-byrne/phazite-sounds/releases/download/trap-v1/Phazite-Trap-1.zip",
+          "size": 95441080,
+          "sha256": "0236accb65285113c7a928f354fbbf708817b29dc23826c91ded07689fac8967",
+          "topFolder": "Phazite Trap",
+          "licenceFile": "Phazite Trap/LICENSE.txt"
+        }
+      }
+    },
+    {
       "id": "upright-piano-kw",
       "name": "Upright Piano KW",
       "maker": "FreePats",
       "kind": "sounds",
-      "category": "instrument",
       "what": "An upright piano recorded in a living room, across the whole keyboard.",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/freepats/upright-piano-KW/blob/main/LICENSE",
@@ -621,7 +971,6 @@
       "name": "Spanish Classical Guitar",
       "maker": "FreePats",
       "kind": "sounds",
-      "category": "instrument",
       "what": "A nylon-string classical guitar, plucked across its range.",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/freepats/spanish-classical-guitar/blob/main/LICENSE",
@@ -643,7 +992,6 @@
       "name": "Emilyguitar",
       "maker": "Karoryfer Samples",
       "kind": "sounds",
-      "category": "instrument",
       "what": "An electric guitar recorded direct, with string noises and releases, in plain and layered programs.",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/sfzinstruments/karoryfer.emilyguitar/blob/master/LICENSE",
@@ -668,7 +1016,6 @@
       "name": "Growlybass",
       "maker": "Karoryfer Samples",
       "kind": "sounds",
-      "category": "instrument",
       "what": "An electric bass, sustained and staccato, from clean to growling, in seven programs.",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/sfzinstruments/karoryfer.growlybass/blob/master/LICENSE",
@@ -693,7 +1040,6 @@
       "name": "D. Smolken Double Bass",
       "maker": "D. Smolken",
       "kind": "sounds",
-      "category": "instrument",
       "what": "A 1958 Otto Rubner double bass, bowed and plucked, each in a program of its own.",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/sfzinstruments/dsmolken.double-bass/blob/master/LICENSE",
@@ -717,7 +1063,6 @@
       "name": "String Cyborgs",
       "maker": "Karoryfer Samples",
       "kind": "sounds",
-      "category": "instrument",
       "what": "A bowed cello and a bowed double bass, played as a synth's oscillators.",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/sfzinstruments/karoryfer.string-cyborgs/blob/master/LICENSE",
@@ -741,7 +1086,6 @@
       "name": "Ganjo",
       "maker": "itsclipping",
       "kind": "sounds",
-      "category": "instrument",
       "what": "A six-string guitar banjo, plucked.",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/sfzinstruments/ganjo/blob/main/LICENSE.md",

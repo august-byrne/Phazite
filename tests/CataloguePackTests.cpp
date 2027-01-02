@@ -13,6 +13,8 @@
 #include "services/CatalogueInstalls.h"
 #include "services/Library.h"
 
+#include <juce_audio_basics/juce_audio_basics.h>
+
 #include <algorithm>
 #include <atomic>
 #include <mutex>
@@ -495,6 +497,70 @@ TEST_CASE ("A pack added after the library was made is a root of the library's, 
 
     for (const auto& item : *library.getIndex())
         CHECK_FALSE (item.file.getFileName() == "Map.sfz");
+}
+
+TEST_CASE ("A pack of sounds, whose entry names no program, installs from the catalogue, and the browser lists every sound and MIDI file "
+           "of it")
+{
+    // A pack as the maker zips it: sounds and loops, a loop's notes beside it, and no instrument.
+    PacksFolder packs;
+    const auto folder = packs.temp.folder.getChildFile ("made/Stand-In Loops");
+    phazite::test::writeSound (folder.getChildFile ("Drums/Kick.wav"), 0.3);
+    phazite::test::writeSound (folder.getChildFile ("Loops/Bass 120 BPM Am.wav"), 2.0);
+    phazite::test::writeText (folder.getChildFile ("LICENSE.txt"), "Creative Commons Legal Code\n\nCC0 1.0 Universal\n");
+    juce::MidiMessageSequence notes;
+    notes.addEvent (juce::MidiMessage::noteOn (1, 45, 0.8f), 0.0);
+    notes.addEvent (juce::MidiMessage::noteOff (1, 45), 480.0);
+    juce::MidiFile midi;
+    midi.setTicksPerQuarterNote (480);
+    midi.addTrack (notes);
+    juce::MemoryOutputStream bytes;
+    REQUIRE (midi.writeTo (bytes));
+    REQUIRE (folder.getChildFile ("Loops/Bass 120 BPM Am.mid").replaceWithData (bytes.getData(), bytes.getDataSize()));
+    const auto zip = phazite::test::zipFolder (folder, folder.getSiblingFile ("Stand-In-Loops-1.zip"), "Stand-In Loops/");
+
+    // The catalogue's entry for it, as its file says it.
+    const juce::String address = "https://github.com/maker/loops/releases/download/v1/Stand-In-Loops-1.zip";
+    const auto catalogue = phazite::readCatalogue (
+        juce::String (R"({ "entries": [ { "id": "stand-in-loops", "name": "Stand-In Loops", "maker": "A Maker", "kind": "sounds",
+                           "what": "2 sounds and loops.", "licence": "CC0-1.0", "version": "1",
+                           "licenceUrl": "https://github.com/maker/loops/blob/main/LICENSE.txt", "homepage": "https://github.com/maker/loops",
+                           "archives": { "any": { "url": "ADDRESS", "size": SIZE, "sha256": "SHA256", "topFolder": "Stand-In Loops",
+                                                  "licenceFile": "Stand-In Loops/LICENSE.txt" } } } ] })")
+            .replace ("ADDRESS", address)
+            .replace ("SIZE", juce::String (zip.getSize()))
+            .replace ("SHA256", juce::SHA256 (zip).toHexString()));
+    REQUIRE (catalogue.problems == juce::StringArray());
+    const auto releases = phazite::SoundPacks::getCatalogueReleases (catalogue);
+    REQUIRE (releases.size() == 1);
+    CHECK_FALSE (releases.front().holdsInstruments());
+
+    phazite::test::PackServer server;
+    server.answer (juce::URL (address), zip);
+    phazite::SoundPacks list (packs.folder, { phazite::test::PackRelease().release, releases.front() }, server.getOpener(),
+                              phazite::PluginInstalls::deleteInstead);
+    auto& pack = *list.find ("Stand-In Loops");
+    pack.download();
+    REQUIRE (waitForSoundPack (pack));
+    CHECK (pack.getError() == juce::String());
+    REQUIRE (pack.isInstalled());
+    const auto record = SoundPack::readRecord (pack.getFolder());
+    REQUIRE (record.has_value());
+    CHECK (record->programs.isEmpty());
+    CHECK (record->instrumentFolders.isEmpty());
+
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, {}, {}, {}, nullptr, list.getOtherFolders());
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    juce::StringArray found;
+
+    for (const auto& item : *library.getIndex())
+        found.add (item.file.getRelativePathFrom (packs.folder).replaceCharacter ('\\', '/'));
+
+    found.sort (true);
+    CHECK (found
+           == juce::StringArray { "Stand-In Loops/Drums/Kick.wav", "Stand-In Loops/Loops/Bass 120 BPM Am.mid",
+                                  "Stand-In Loops/Loops/Bass 120 BPM Am.wav" });
 }
 
 TEST_CASE ("The library's walk of an installed pack lists no folder of its instruments, however many recordings they hold")

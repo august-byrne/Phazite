@@ -50,17 +50,16 @@ An example song that someone else made ships as its notes alone (`resources/song
 ## Offered, not shipped
 
 **Get More Plug-ins and Sound Packs...** lists free plug-ins that other people make, under licences Phazite's may sit
-beside, and sound packs they released in the public domain, and installs those the user picks from their makers' releases
-on GitHub ([design/catalogue.md](design/catalogue.md)). They are not
-part of Phazite: none of their code is in it, nothing of theirs goes into the installer or into
-`resources/licenses/notices.json`, and Phazite downloads one only when the user asks, checked byte for byte against the
-list. Each stays under its own licence, which its row names and links to, and whose text, where its archive holds one, is
-installed beside it. The list itself, `resources/catalogue/catalogue.json`, is Phazite's own data: names, addresses,
-sizes and hashes.
+beside, and sound packs in the public domain, theirs and Phazite's own, and installs those the user picks from their
+makers' releases on GitHub ([design/catalogue.md](design/catalogue.md)). They are not part of Phazite: none of their
+code is in it, nothing of theirs goes into the installer or into `resources/licenses/notices.json`, and Phazite
+downloads one only when the user asks, checked byte for byte against the list. Each stays under its own licence, which
+its row names and links to, and whose text, where its archive holds one, is installed beside it. The list itself,
+`resources/catalogue/catalogue.json`, is Phazite's own data: names, addresses, sizes and hashes.
 
-The sound packs it lists, each under CC0 1.0 by the licence's text in its zip and by its maker's repository, so that
-what a user makes with them owes nothing to anyone (the row says "CC0 1.0", and the licence's text is installed with
-the pack):
+The sound packs it lists from other makers, each under CC0 1.0 by the licence's text in its zip and by its maker's
+repository, so that what a user makes with them owes nothing to anyone (the row says "CC0 1.0", and the licence's text is
+installed with the pack):
 
 | Pack | Maker | Its repository |
 |---|---|---|
@@ -72,7 +71,10 @@ the pack):
 | String Cyborgs | Karoryfer Samples | https://github.com/sfzinstruments/karoryfer.string-cyborgs |
 | Ganjo | itsclipping | https://github.com/sfzinstruments/ganjo |
 
-Phazite's own packs, Phazite Sounds and Phazite Grand Piano, are CC0 1.0 too, and released from their own repository.
+Phazite's own packs, Phazite Sounds, Phazite Grand Piano and the seventeen in the list, are CC0 1.0 too, and released
+from their own repository, https://github.com/august-byrne/phazite-sounds. They are made from recordings that other people
+put into the public domain, and from Phazite's own synthesis: each pack's `sources.json` names every recording, and its
+`README.txt` the people to thank.
 
 The models Phazite runs on the user's computer (`src/services/ModelStore.cpp`) are offered the same way. A model's window
 shows its licence, its notice and what it was trained on, the user accepts the licence before the download, and the licence

@@ -66,7 +66,7 @@
       "getMore": {
         "name": "Get More Plug-ins and Sound Packs...",
         "description": "Lists free plug-ins and sound packs under open licenses to install from their makers' releases on GitHub, each checked byte for byte, and removes or updates those installed.",
-        "synonyms": "download plug-ins, install plug-ins, free plugins, vst, vst3, catalogue, catalog, more instruments, more effects, synths, sound packs, samples, sfz, sample library, download sounds"
+        "synonyms": "download plug-ins, install plug-ins, free plugins, vst, vst3, catalogue, catalog, more instruments, more effects, synths, sound packs, sample packs, samples, loops, drum kits, basses, guitars, sfz, sample library, download sounds"
       }
     },
     "view": {
@@ -264,7 +264,7 @@
     "needs_note": "The card's sentence: {{preset}} is the preset picked (Grand Piano), {{pack}} the pack it needs (Phazite Grand Piano).",
     "needs": "{{preset}} needs the {{pack}} pack ({{size}}).",
     "moreSoundPacks": "More sound packs...",
-    "moreSoundPacksTip": "Opens the list of free sound packs by other makers to install"
+    "moreSoundPacksTip": "Opens the list of all the free sound packs to install, by Phazite and by other makers"
   },
   "panels_note": "The window's panels: their names as a command names them, and as a sentence names them.",
   "panels": {

@@ -7,25 +7,25 @@ and `src/ui/browser/CataloguePage.h` (the page).
 
 ## What it is
 
-Phazite ships a list of free plug-ins under licences its own may sit beside, and of free sound packs in the public domain
-(`resources/catalogue/catalogue.json`, copied next to the app as `catalogue/catalogue.json` and installed with it). **Get
-More Plug-ins and Sound Packs...** (`browser.getMore`, and the last row of the browser's Instruments and Effects, and the
-gear's menu under Scan for Plug-ins) opens it in the window's card, as the settings open: the plug-ins by category
-(instruments, effects, tools), then the sound packs (Phazite's own two first, then the list's), with a field that filters
-them by name, maker and what they do, and buttons over the list (**All**, **Instruments**, **Effects**, **Tools**,
-**Sound Packs**) that show one part of it. **Get More Sound Packs...**, the last row under the browser's Sounds and in
-each sound pack's folder there, and **More sound packs...** on the welcome window's page of Phazite's own packs, open the
-same page with **Sound Packs** chosen: one page, one command, one name. Each row
-says what the plug-in is, who makes it, its licence (a link to its text), the size of its download and what to know of
-it (JS80P needs a processor with AVX, say), and has one button whose word is the state: **Install**, **Cancel (n%)**
-while it downloads, **Remove**, **Update** where another version is installed, or **Open Its Page** for an entry Phazite
-doesn't install itself.
+Phazite ships a list of free plug-ins under licences its own may sit beside, and of free sound packs in the public
+domain (`resources/catalogue/catalogue.json`, copied next to the app as `catalogue/catalogue.json` and installed with
+it). **Get More Plug-ins and Sound Packs...** (`browser.getMore`, and the last row of the browser's Instruments and
+Effects, and the gear's menu under Scan for Plug-ins) opens it in the window's card, as the settings open: the plug-ins
+by category (instruments, effects, tools), then the sound packs under two headings, those of sounds and loops and those
+of instruments, with a field that filters them by name, maker and what they do, and buttons over the list (**All**,
+**Instruments**, **Effects**, **Tools**, **Sound Packs**) that show one part of it. **Get More Sound Packs...**, the
+last row under the browser's Sounds and in each sound pack's folder there, and **More sound packs...** on the welcome
+window's page of Phazite Sounds and Phazite Grand Piano, open the same page with **Sound Packs** chosen: one page, one
+command, one name. Each row says what the plug-in is, who makes it, its licence (a link to its text), the size of its
+download and what to know of it (JS80P needs a processor with AVX, say), and has one button whose word is the state:
+**Install**, **Cancel (n%)** while it downloads, **Remove**, **Update** where another version is installed, or **Open
+Its Page** for an entry Phazite doesn't install itself.
 
 Phazite installs a plug-in only from a release its maker published on GitHub, the very file the list names, byte for byte:
 the list pins each archive's address, size and SHA-256, and nothing else is accepted. Showing the page asks nothing of the
 network; only Install does. Until the first install since Phazite started, the page says, over the list: "Phazite
-downloads each from its maker's release on GitHub and checks that it is exactly the file listed here; these are other
-people's programs and recordings under their own licences."
+downloads each from its maker's release on GitHub and checks that it is exactly the file listed here. All but Phazite's
+own packs are other people's programs and recordings, under their own licences."
 
 Phazite offers these programs and sounds; it doesn't ship them, and none of their code or recordings is in Phazite.
 Each stays under its own licence, with its licence's text beside it where its archive has one
@@ -34,15 +34,17 @@ Each stays under its own licence, with its licence's text beside it where its ar
 ## The list
 
 Each entry: `id` (lower case letters, digits and `-`, never changed: the folder it installs into is named so), `name`,
-`maker`, `kind` (`plugin`, `sounds` or `link`), `category` (`instrument`, `effect` or `tool`), `what` (one plain
-sentence: what the maker says of it, or what is plain from its kind), `licence`, `licenceUrl`, `homepage`, `version` (a
-link's may be left out), `note` (optional), and `archives` by platform (`windows-x64`, `linux-x64`), each with its `url`, `size`,
-`sha256`, the `plugins` it holds (paths inside the zip, `/` between their parts) and its `licenceFile` (optional). A
-link has no archive. A sound pack (`sounds`) has one archive, for every platform, named `any`, which names no plug-in but
-its `topFolder` (the folder in the zip the pack is in; none: the zip's top), its `licenceFile` (required, inside the top
-folder), its `programs` (1 to 12 SFZ files the browser lists, each inside the top folder) and its `instrumentFolders`
-(up to 64 folders of the programs' recordings, which the browser never lists; no program inside one). A pack's `name` is
-its folder's in `Packs`: one name, as a part of a path inside an archive is one.
+`maker`, `kind` (`plugin`, `sounds` or `link`), `category` (`instrument`, `effect` or `tool`; a sound pack has none),
+`what` (one plain sentence: what the maker says of it, or what is plain from its kind), `licence`, `licenceUrl`,
+`homepage`, `version` (a link's may be left out), `note` (optional), and `archives` by platform (`windows-x64`,
+`linux-x64`), each with its `url`, `size`, `sha256`, the `plugins` it holds (paths inside the zip, `/` between their
+parts) and its `licenceFile` (optional). A link has no archive. A sound pack (`sounds`) has one archive, for every
+platform, named `any`, which names no plug-in but its `topFolder` (the folder in the zip the pack is in; none: the zip's
+top), its `licenceFile` (required, inside the top folder), its `programs` (up to 12 SFZ files the browser lists, each
+inside the top folder) and its `instrumentFolders` (up to 64 folders of the programs' recordings, which the browser
+never lists; no program inside one). A pack that names no programs is one of sounds and loops, every file of which the
+browser lists, so it names no `instrumentFolders` either. A pack's `name` is its folder's in `Packs`: one name, as a
+part of a path inside an archive is one.
 
 `licence` is the licence's name as the maker's repository states it, in SPDX's short form: `GPL-3.0`, `GPL-2.0`,
 `AGPL-3.0`, `MIT`, `BSD-3-Clause`... A plain form asserts neither `-only` nor `-or-later`: it names the licence in the
@@ -72,10 +74,47 @@ effects; Windows), gate12, time12 (Windows), filtr (Windows), Fire, PeakEater (W
 Odin 2, Wavetable, ChowTapeModel, Neural Amp Modeler, NeuralNote, plugdata and Cardinal.
 That is 18 installed and 11 linked.
 
-### The sound packs (2026-12-08)
+### The sound packs
 
-Seven packs in the public domain (CC0 1.0, by the licence file in the archive and by the maker's repository), each a zip
-attached to its maker's release on GitHub, each measured as Phazite's Sampler loads it before it was listed (below):
+All of them are in the public domain (CC0 1.0, by the licence file in the archive and by the maker's repository), each a
+zip attached to its maker's release on GitHub. The page shows them, and the two that Phazite pins itself
+(`SoundPack::getPinnedReleases()`: Phazite Sounds, which the welcome window offers, and Phazite Grand Piano, which a
+preset plays), under two headings: **Sound Packs: Sounds and Loops**, those that name no programs, and **Sound Packs:
+Instruments**, those that do. Each list begins with Phazite's own.
+
+#### Phazite's own (2027-01-02)
+
+Seventeen packs, which the [phazite-sounds](https://github.com/august-byrne/phazite-sounds) repository makes from its
+recipes and releases each on its own. Each style has a pack to itself, so that nobody downloads gospel to make techno.
+
+| Pack | What | Sounds | Zip |
+|---|---|---|---|
+| Phazite Basses | an electric bass played with the fingers and a plucked upright bass | 2 programs | 75 MB |
+| Phazite Drum Kits | seven kits, and hand percussion | 8 programs | 362 MB |
+| Phazite Guitars | eight guitars, from nylon strings to power chords | 8 programs | 119 MB |
+| Phazite Cinematic | film, trailer and game music | 276 | 135 MB |
+| Phazite DnB | drum and bass | 273 | 78 MB |
+| Phazite Dubstep | dubstep, grime and future garage | 292 | 84 MB |
+| Phazite Future | future bass | 330 | 106 MB |
+| Phazite Hip-Hop | hip-hop, from boom bap and lo-fi to funk and electro | 347 | 132 MB |
+| Phazite House | house, UK garage, bass house, G-house and UK bass | 406 | 143 MB |
+| Phazite Latin and Afro | Latin and African dance music | 382 | 126 MB |
+| Phazite Live Band | rock, metal, funk, soul, reggae, blues, swing, country and folk | 448 | 193 MB |
+| Phazite Retrowave | retrowave (synthwave), vaporwave, darksynth and Italo disco | 189 | 75 MB |
+| Phazite RnB | R&B, neo-soul and gospel | 421 | 161 MB |
+| Phazite Techno | techno | 239 | 69 MB |
+| Phazite Textures | weather, water, places, machines and foley, for any music | 156 | 93 MB |
+| Phazite Trance | trance, goa and psytrance | 307 | 124 MB |
+| Phazite Trap | trap, drill, phonk, plugg and rage | 284 | 91 MB |
+
+A new version of one is a new release there, and a new pin here: its entry's `version`, its archive's `url`, `size` and
+`sha256`, and the numbers in its `what`. The list and its zips can be checked before a release is public
+(`PHAZITE_CATALOGUE_ZIPS`, `tests/CatalogueOnlineTests.cpp`); the list goes out once it is, as its downloads answer 404
+until then.
+
+#### Other makers' (2026-12-08)
+
+Seven packs, each measured as Phazite's Sampler loads it before it was listed (below):
 
 | Pack | Maker | What | Programs listed | Zip |
 |---|---|---|---|---|
@@ -87,21 +126,23 @@ attached to its maker's release on GitHub, each measured as Phazite's Sampler lo
 | String Cyborgs | Karoryfer Samples | bowed cello and double bass as a synth's oscillators | 2 of 34 | 61 MB |
 | Ganjo | itsclipping | six-string guitar banjo | 1 | 23 MB |
 
-A program is listed only where it plays right as Phazite loads it: every region loads, none is left out (a key switch,
-a release or controller trigger the Sampler doesn't read yet leaves one out), no file is missing, and nothing it leaves
+A program is listed only where it plays right as Phazite loads it: every region loads, none is left out (a key switch, a
+release or controller trigger the Sampler doesn't read yet leaves one out), no file is missing, and nothing it leaves
 unread changes which recording a key plays or its pitch, it plays the keys it is listed for, and every recording it
 plays is in one of its entry's `instrumentFolders`. `tests/CatalogueOnlineTests.cpp` judges each listed program so as it
 measures it ("Every SFZ instrument in a folder, measured as Phazite loads it"): the opcodes that change what plays, each
 with its reason, are its `changesWhatPlays`, and the keys each program is listed for its `listedKeys`, each kept in that
 one place. What a listed program leaves unread changes only its tone or its feel: `amp_velcurve`, `amp_random`, `bend`,
-`offset_random`, `cutoff`, `fil_type` and `width`. A pack's entry says in its `note` what of it isn't listed and why.
+`offset_random`, `cutoff`, `fil_type` and `width`. A pack's entry says in its `note` what of it isn't listed and why. Of
+a pack of sounds the same tests open every sound and every MIDI file, and compare how many sounds it holds with the
+number its `what` begins with.
 
 #### Not in the list, and why
 
 | Pack | Maker | Why |
 |---|---|---|
 | Bear Sax (wind) | Karoryfer Samples | Its solo and duo programs leave out key-switched and triggered regions; its one program that plays whole, a percussion of key noises, leaves `pitch` unread, which changes its pitch. No wind pack plays right. |
-| Big Rusty Drums | Karoryfer Samples | Its kits leave out the regions played by controllers and generated ones; its programs in `Programs/` fail to load (they include files by relative paths the Sampler doesn't follow); the one that plays whole is a set of noises, no kit. Its zip (619 MB, 4,871 files) fits the limits. No drum pack plays right. |
+| Big Rusty Drums | Karoryfer Samples | Its kits leave out the regions played by controllers and generated ones; its programs in `Programs/` fail to load (they include files by relative paths the Sampler doesn't follow); the one that plays whole is a set of noises, no kit. Its zip (619 MB, 4,871 files) fits the limits. No drum pack tried plays right (Phazite Drum Kits, made for the Sampler, does). |
 | Bigcat Cello | Karoryfer Samples | All three programs leave out release triggers and controller regions. |
 | Osiris Piano | Versilian Studios and Karoryfer Samples | Both programs leave out about 2,500 controller regions each. |
 
@@ -172,9 +213,8 @@ bin as that pack is installed in its place: where the bin can't hold it, Windows
 
 ## A sound pack's install
 
-A sound pack installs as Phazite's own packs do, the same way for every pack (`SoundPack`, one for each pack in
-`SoundPacks`: Phazite Sounds, Phazite Grand Piano, then the list's in its order), each on a thread of its own, several at
-once:
+Every sound pack installs the same way (`SoundPack`, one for each pack in `SoundPacks`: Phazite Sounds, Phazite Grand
+Piano, then the list's in its order), each on a thread of its own, several at once:
 
 1. Its zip downloads into the packs' work folder, `Documents/Phazite/Packs (work)`, beside the packs' folder on the same
    volume, which the library leaves out of every listing, walk and search, whichever of its folders reaches it; its
@@ -208,13 +248,14 @@ stopped by force leaves in the packs' work folder (an unpacking, a download, a v
 thread of its own as Phazite starts, as the plug-ins' is: a version set aside goes to the recycle bin, or stays whole.
 The work folder goes once no install or removal uses it.
 
-In the browser an installed pack is a folder under Sounds, named after it; its programs are instruments, under
+In the browser an installed pack is a folder under Sounds, named after it. A pack of sounds shows its folders and every
+sound and MIDI file in them, which search finds. Of a pack of instruments, its programs are instruments, under
 Instruments and in search; its instruments' folders are never listed, indexed or found, and its SFZ files that aren't
 programs are neither instruments nor found by search, though its folder lists them, as files ([browser.md](browser.md),
 "Sound packs"). A folder in the packs' folder that holds Phazite's record is a pack, whether or not the list still names
-it. A song names a program by the pack's form,
-`pack:<pack's name>/<path>.sfz`, so that it plays wherever the packs' folder is, and the Project view offers the download
-of a pack a song needs that isn't installed, as a preset that needs one offers it.
+it. A song names a program by the pack's form, `pack:<pack's name>/<path>.sfz`, so that it plays wherever the packs'
+folder is, and the Project view offers the download of a pack a song needs that isn't installed, as a preset that needs
+one offers it.
 
 ## Where they go, and the scan
 
