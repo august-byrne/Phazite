@@ -419,7 +419,7 @@ protected:
     }
 
 private:
-    static constexpr float lowestGain = -36.0f, highestGain = 12.0f;  // the response's levels, in decibels
+    static constexpr float lowestGain = -36.0f, highestGain = 18.0f;  // the response's levels, in decibels
     static constexpr double shortestShown = 0.1, longestShown = 30.0; // its milliseconds, on a log scale
 
     ParameterHandle delay, feedback, depth;

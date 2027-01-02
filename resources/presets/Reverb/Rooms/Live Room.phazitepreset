@@ -1,0 +1,22 @@
+{
+  "kind": "device",
+  "device": {
+    "name": "Reverb",
+    "instrument": false,
+    "type": "phaziteReverb",
+    "parameters": {
+      "mode": "Room",
+      "size": 0.45,
+      "decay": 0.9,
+      "predelay": 8.0,
+      "diffusion": 0.7,
+      "damping": 7000.0,
+      "lowCut": 120.0,
+      "highCut": 14000.0,
+      "highCutSlope": "12 dB",
+      "width": 1.0,
+      "mix": 0.22,
+      "source": "Sound"
+    }
+  }
+}

@@ -25,9 +25,9 @@
 
 namespace phazite::engine
 {
-// What hears a strip in a render (Plan::Strip::listener), as its sound leaves its fader and its mute: two channels, each
-// stretch once and in order, on the thread that plays the strip, which may be another from one stretch to the next. It comes
-// as late as the strip's latency.
+// What hears a strip in a render: its sound as it leaves its fader and its mute (Plan::Strip::listener), as late as the
+// strip's latency, or what it adds up as its effects are given it (inputListener), as late as its inputs are. Two channels,
+// each stretch once and in order, on the thread that plays the strip, which may be another from one stretch to the next.
 struct StripListener
 {
     virtual ~StripListener() = default;

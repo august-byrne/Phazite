@@ -5,7 +5,7 @@
     "instrument": true,
     "type": "phaziteSampler",
     "parameters": {
-      "mode": "One-Shot",
+      "mode": "Instrument",
       "root": 60.0,
       "transpose": 0.0,
       "fine": 0.0,
@@ -19,7 +19,7 @@
       "loopCrossfade": 0.1,
       "playback": "Trigger",
       "fadeIn": 0.0,
-      "fadeOut": 20.0,
+      "fadeOut": 10.0,
       "sliceBy": "Transients",
       "sensitivity": 0.5,
       "sliceDivision": "1/16",
@@ -34,9 +34,9 @@
       "decayCurve": -0.46151206,
       "releaseCurve": -0.46151206,
       "keyTime": 0.0,
-      "filterOn": 1,
+      "filterOn": 0,
       "filterType": "Low Pass",
-      "cutoff": 2500.0,
+      "cutoff": 3000.0,
       "resonance": 0.15,
       "filterSlope": "12 dB",
       "keyTracking": 0.5,
@@ -50,19 +50,19 @@
       "filterAttackCurve": -0.14663371,
       "filterDecayCurve": -0.46151206,
       "filterReleaseCurve": -0.46151206,
-      "lfoOn": 1,
+      "lfoOn": 0,
       "lfoShape": "Sine",
-      "lfoTarget": "Cutoff",
-      "lfoRate": 0.5,
-      "lfoDepth": 0.3,
+      "lfoTarget": "Pitch",
+      "lfoRate": 5.0,
+      "lfoDepth": 0.25,
       "voiceMode": "Poly",
       "glide": 0.0,
       "bendRange": 2.0,
-      "velocity": 0.6,
-      "level": 1.0
+      "velocity": 0.0,
+      "level": -0.1
     },
     "sounds": {
-      "sample": "808 Mid Tom"
+      "instrument": "pack:Phazite/Electric Bass.phaziteinstrument"
     }
   }
 }

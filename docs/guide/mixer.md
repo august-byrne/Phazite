@@ -129,7 +129,7 @@ Right-click a device, here or in the mixer, to replace it, move it, group it, sa
 
 ### The Sampler's instruments
 
-The Sampler's **Instrument** mode plays a whole instrument. Twenty come with Phazite as presets, among them a piano, a guitar, strings, brass, winds and mallets.
+The Sampler's **Instrument** mode plays a whole instrument. Twenty-three come with Phazite as presets, among them a piano, guitars, basses, strings, brass, winds and mallets.
 
 It also plays SFZ files, which are instruments made of many recordings. Drag one from the browser onto a track or choose **Choose an SFZ File...** in the Sampler.
 

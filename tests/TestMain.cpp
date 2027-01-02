@@ -169,7 +169,23 @@ int runWithEngineContext (const phazite::test::TestRun& run)
     phazite::useJuceMainThread();
     phazite::test::ignoreXErrors();
     phazite::test::makeWindowStateNames();
-    phazite::setOwnInstrumentsFolder (phazite::test::getFactoryPresetsFolder().getSiblingFile ("instruments"));
+
+    // Without the presets a song's devices play their default sounds and nothing says so: what a test measures of it is another
+    // song's (Check Mix's limits were first set on such, 2027-01-01).
+    const auto presets = phazite::test::getFactoryPresetsFolder();
+
+    if (! presets.isDirectory())
+    {
+        std::fprintf (stderr,
+                      "No folder above %s holds resources/presets: the tests run from a build inside the source tree. Where the build's "
+                      "folder is a link, start them from the tree, not from within that folder: Git Bash then starts them by the path it "
+                      "leads to.\n",
+                      juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toRawUTF8());
+        std::fflush (stderr);
+        return EXIT_FAILURE;
+    }
+
+    phazite::setOwnInstrumentsFolder (presets.getSiblingFile ("instruments"));
 
     // Asked: the whole run as where Phazite can't use the web (a Linux without libcurl), on any system
     // (services/Download.h: setActingWithoutWeb()), so that the tests show here what fails only there.

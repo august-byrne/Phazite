@@ -11,7 +11,7 @@
       "fine": 0.0,
       "start": 0.0,
       "startRandom": 0.0,
-      "end": 0.55,
+      "end": 0.3288,
       "reverse": 1,
       "loopOn": 0,
       "loopStart": 0.6666667,
@@ -59,10 +59,10 @@
       "glide": 0.0,
       "bendRange": 2.0,
       "velocity": 0.6,
-      "level": -0.5
+      "level": -4.3
     },
     "sounds": {
-      "sample": "909 Crash"
+      "sample": "Acoustic Crash"
     }
   }
 }

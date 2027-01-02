@@ -104,9 +104,11 @@ what plays and the sound passes as it comes.
 of its own band (the master's, in place of the mid band too), so that only the lows duck under a kick, say. A band's
 Input gain does not drive the key. Nothing about the key changes the sound while no band's Sidechain is on.
 
-Choosing a sidechain for a Multiband whose parameters are all still as it was made sets it up to duck its lows, in
-the same undo step: the low band's Sidechain on, its curve 8:1 over -30 dB, its Attack 1 ms and its Slow Release 150 ms,
-and the key's High Cut at 150 Hz when the key's track plays a Drum Sampler.
+Choosing a sidechain for a Multiband whose parameters are all still as it was made sets it up to duck its lows as the
+preset Low Duck does, in the same undo step: the low band's Sidechain on, its curve a step that goes 11 dB down between
+-18 and -14 dB, its Attack 3 ms, its Hold 30 ms and its Slow Release 80 ms, and the key's cuts at 60 and 100 Hz when the
+key's track plays a Drum Sampler. Under each factory kit's kick at velocity 100 the lows go 11 dB down and are back
+within 3 dB in 0.2 to 0.3 s, and no kit's snare, clap, hats or cymbals move them.
 
 **Listen** plays the key, as the bands hear it through the cuts, in place of what comes out, as late as it and faded
 over 5 ms, while its switch is on and the editor shows. It stops half a second after the editor last asked. It is not

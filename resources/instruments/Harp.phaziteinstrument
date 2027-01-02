@@ -1197,53 +1197,6 @@
           ]
         },
         {
-          "key": 72,
-          "level": 5.0,
-          "partials": [
-            "0.9995 0.66 TNBCADDEFGHHJLNOOPRRTWZcrz",
-            "1.9987 0.01 ROJKMLJJKKKLMNNOPSZXXbfrzz",
-            "3.0004 0.26 ULHIIHHHIJKLNQUSWaaemwzzzz",
-            "4.0028 0.78 WURUUUUVVUVWcXabgmrwxzzzzz",
-            "5.0150 0.01 UOMMLKKKNNQQUabaemnvzzzzzz",
-            "6.0191 0.98 WWTVYXVYaUYbdfjlsxwyzzzzzz",
-            "6.9989 0.01 SMMPSRRQQRSXdbfjqxxyzzzzzz",
-            "8.0199 0.44 VVXbdeagcciioqvvxyxyzzzzzz",
-            "9.1141 0.11 VOQSUVYZadhiottwxyyzzzzzzz",
-            "10.0464 0.96 aYZabcggghkoruxxwwxzzzzzzz",
-            "11.2021 0.07 ZUSWVYdgcdjmutvwxyyyzzzzzz",
-            "12.1898 0.53 ecZdfeejilmrxwwwxzzyzzzzzz",
-            "13.2433 0.83 aUVXYZbfeimoswwxwzzzzzzzzz",
-            "14.3058 0.39 eddfjfhhklptvxwxwzzzzzzzzz",
-            "15.3778 0.46 cXXXabggimqtwvwwxzzzzzzzzz",
-            "16.4601 0.85 eecdgiimmosvwxxxxzzzzzzzzz",
-            "17.5531 0.03 jdfeihmmlouwvywxxzyzzzzzzz",
-            "18.6576 0.62 rgghhkknoruvvyyyyzyzzzzzzz",
-            "19.7740 0.25 ngejiiomrquvwyzyzzxzzzzzzz",
-            "22.0453 0.23 jgghpkmqrstvwzzzzzxzzzzzzz",
-            "24.3715 0.52 pkfkmnqrtuwvvxxxzzvzzzzzzz"
-          ],
-          "noise": [
-            "pqppppppppspppppsyzzzzzzzzzzzzz",
-            "ikmiinjilljkpkmovxyzzzzzzzzzzzz",
-            "kgihgkgiihliklmqvwzzzzzzzzzzzzz",
-            "fiehegegghhikkoutzuzzzzzzzzzzzz",
-            "fffdcddcehjknppmpqszzzzzzzzzzzz",
-            "edccehbYXXXYadcddellosuuyyzzzzz",
-            "ZYVUTTTUUUUUVVXWXbegijlnopswzzz",
-            "dbZXYZeedccfgcaadegghjkmopsxzzz",
-            "ppkkglnmnkoljghkkmnopqsstuyzzzz",
-            "mljigghggghijighffghhijkmpsxzzz",
-            "olhfdddddddddeddcdefghkpnsvzzzz",
-            "oooooooooooooooppppqqrsuwzzzzzz",
-            "okighgggggfgffffffhillswuyzzzzz",
-            "geedeefhiijjjjkljillouxzzzzzzzz",
-            "gdighhiknkklmlnnoqprwzzzzzzzzzz",
-            "mjhghikljlkllmmmprsuzzzzzzzzzzz",
-            "rrrrrrrrrrrrrrrrrtuxzzzzzzzzzzz",
-            "qqqqqqqqqqqrqrrrstvwvvwxyzzzzzz"
-          ]
-        },
-        {
           "key": 76,
           "level": -0.0,
           "partials": [

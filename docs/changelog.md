@@ -65,6 +65,22 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
 - **Check Mix** (2027-01-01), **File > Check Mix**: Phazite listens through the song and lists the likely problems of its
   mix in the left panel, each with its tracks and its bars: clipping, loudness against where the song is headed, what
   goes in mono, a kick and a bass that cancel each other, parts that crowd each other. **Show Me** goes to the place.
+  Since 2027-01-02 it judges each track as the mix has it, past its buses, and its limits are set on the example songs as
+  they sound.
+
+## The nightly run, 2027-01-02
+
+- **Its clang-tidy is two jobs,** each with half of the files. In one it was cut off at its limit of 150 minutes, on a
+  slow runner.
+- **Its fuzzer allows for an assertion of JUCE's JSON reader** in the case that damages a recording's journal too. Debug
+  builds raise it for a value without a name, and it harms nothing.
+
+## Tests that failed by chance, 2027-01-02
+
+- **Known bug 290, a folder's read a test holds:** three of the browser's tests could begin to hold the reads of a folder
+  while one that a click had started was still under way. The next listing joined that read, which nothing held, and the
+  row the test waits for, "Reading this folder...", never showed. Every browser test that holds a folder's reads now
+  waits for those under way first (`tests/HeldReads.h`).
 
 ## The song's folder, 2027-01-01
 
@@ -160,6 +176,27 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   three added (Slap House Bass, Sweep Pad, and a Distorted 808 in place of the Sampler's); and 37 gone, which were doubles,
   first drafts, or drums that a kit plays better. The mod wheel now opens the filter on most of the Synth's older basses,
   plucks and chords ([presets.md](presets.md#the-classic-sounds)). None of the genres' 76 changed.
+- **The effects' presets, gone through** (2027-01-01): each played on the sounds it is for and measured against what went
+  in. 29 added, among them a rotary speaker, a distorted 808, a fuzz, presets for a guitar, a piano, a kick and a snare,
+  a voice at the front of a mix, and a synth that sings the words; 29 mended, most of them because they came out far
+  louder or quieter than the sound went in; and 8 gone, which were doubles ([presets.md](presets.md#the-effects)).
+- **The Vocoder's Formant makes a voice larger or smaller,** with the Voice as its carrier, and each note stays as loud
+  as it was sung. Before, it hardly moved the voice's formants, and its highs came out 4 to 6 dB too loud.
+- **A synth's chord comes in through the Vocoder without a crack.** After a rest, its first 2 ms played up to 24 dB too
+  loud if someone sang, and a voice's first consonant up to 11 dB, if the song began with it. Another carrier comes in
+  without one too: the change fades out and in, where the Voice cracked after a silent track.
+- **Motion's flanger keeps more of its level as Feedback is turned up.** Music falls by 4 to 5 dB at full, where it fell
+  by 12 to 13.
+- **A bass's lows are back before the next kick.** Choosing a kick's track under a new Multiband's Sidechain ducks them
+  by 11 dB for 0.2 to 0.3 s, as the preset Low Duck does, and a snare on that track leaves them alone. Before, they went
+  18 to 21 dB down, and under an 808 they stayed 12 dB down.
+- **Two more guitars and an electric bass, with no download** (2027-01-02): an acoustic guitar with steel strings, a
+  clean electric guitar and an electric bass, measured and kept as numbers like the other real instruments, 0.4 MB for
+  the three. Twenty-three instruments come with Phazite now. And the Harp's B4 to D5 no longer drop by 6 dB for a
+  harder key.
+- **The Sampler's older presets, gone through** (2027-01-02): Reverse Crash is a real cymbal now, 2 s long. Ride Chops and
+  Rising Toms are gone: one was silent on most keys, and the other was a single tom.
+- **Chord Stab, made anew** (2027-01-02): bright at the hit, and as loud as the other plucks. It was dull, and 7 dB quieter.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 

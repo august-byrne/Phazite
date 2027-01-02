@@ -60,6 +60,11 @@ bool isChild (const char* what)
     return juce::SystemStats::getEnvironmentVariable (childVariable, {}) == what;
 }
 
+juce::File getTestProgram()
+{
+    return juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+}
+
 // The test program run with one test case of its own, as a child told what to do: its exit code and all it wrote.
 struct ChildRun
 {
@@ -69,14 +74,13 @@ struct ChildRun
 
 // With the exit marker on (TestRunner.cpp: a line written if exit() goes on past where the program ends on Windows), and with
 // the program ended as the runtime would end it, if asked.
-ChildRun runChild (const char* what, const char* testCase, bool endAsEver = false)
+ChildRun runChild (const char* what, const char* testCase, bool endAsEver = false, const juce::File& program = getTestProgram())
 {
     const EnvironmentVariable variable (childVariable, what);
     const EnvironmentVariable marker ("PHAZITE_TEST_EXIT_MARKER", "1");
     const EnvironmentVariable asEver ("PHAZITE_TEST_EXIT_AS_EVER", endAsEver ? "1" : "");
-    const auto program = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
     juce::ChildProcess child;
-    REQUIRE (child.start (juce::StringArray { program, juce::String ("--test-case=") + testCase },
+    REQUIRE (child.start (juce::StringArray { program.getFullPathName(), juce::String ("--test-case=") + testCase },
                           juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr));
     ChildRun run;
     run.output = child.readAllProcessOutput(); // until it has ended
@@ -264,6 +268,26 @@ TEST_CASE ("The test program ends with its result and all its output, its tempor
     CHECK (leaked.output.contains ("after the tests had ended"));
     CHECK (countTestFolders() == foldersBefore);
 #endif
+}
+
+// Started by a link's path, a program has above it what the link has, and not what the folder the link leads to has.
+TEST_CASE ("The test program runs no test where no folder above it holds the presets, and says so")
+{
+    phazite::test::TemporaryFolder temp;
+
+    if (temp.folder.isAChildOf (phazite::test::getFactoryPresetsFolder().getParentDirectory().getParentDirectory()))
+        return; // the tests' temporary folder is in the source tree itself
+
+    const auto link = temp.folder.getChildFile ("build");
+    REQUIRE (phazite::test::linkFolder (link, getTestProgram().getParentDirectory()));
+    const auto run =
+        runChild ("passes", "The test program as a child: a case that passes*", false, link.getChildFile (getTestProgram().getFileName()));
+    REQUIRE (link.deleteFile()); // the link alone
+    REQUIRE (getTestProgram().existsAsFile());
+    CAPTURE (run.output);
+    CHECK (run.exitCode == EXIT_FAILURE);
+    CHECK (run.output.contains ("holds resources/presets"));
+    CHECK_FALSE (run.output.contains ("Status: SUCCESS!"));
 }
 
 // A sanitizer's build reports a crash itself.

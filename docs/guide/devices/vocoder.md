@@ -11,8 +11,9 @@ The Vocoder makes another sound speak with a voice. Put it on the voice's track.
 |---|---|
 | Sound like a robot | Load the preset **Robot Voice** |
 | Turn a voice into a whisper | Load the preset **Whisper Voice** |
-| Make a synth sing the words | Play chords on another track. Choose that track beside **Track** at the top |
-| Make a voice larger or smaller | Turn **Formant** down or up |
+| Make a synth sing the words | Play chords on another track. Load the preset **Synth Choir** and choose that track beside **Track** at the top |
+| Make a synth talk | The same, with the preset **Talking Synth**, which keeps every consonant clear |
+| Make a voice larger or smaller | Load the preset **Formant Down** or **Formant Up** |
 
 ## The carrier
 
@@ -22,7 +23,7 @@ Choose the carrier at the top.
 |---|---|
 | **Buzz** | A bright synth tone on one note. **Pitch** moves it from C3 |
 | **Noise** | A whisper |
-| **Voice** | The voice itself, smeared |
+| **Voice** | The voice itself. Turn **Formant** to make it larger or smaller |
 | **Track** | The sound of another track |
 
 Mute the other track to hear it only through the voice. A muted track still feeds the Vocoder.

@@ -78,6 +78,6 @@ std::int64_t getBytesMade (const MeasuredInstrument&);
 // The instrument the sampler plays: each note made of its numbers, at the lowest rate that holds all of it that is heard
 // (16, 24 or 48 kHz), the same every time; one that rings out in one channel, until it is 60 dB under its start or for 10 s,
 // and a held one with its loop, a section's in stereo. Nullptr once stopped, which it asks between two notes. Not on the
-// audio thread: the largest, a piano of 66 notes, takes some tenths of a second, and 50 MB.
+// audio thread: a piano of 66 notes takes some tenths of a second, and 50 MB.
 std::shared_ptr<const SamplerInstrument> makeInstrument (const MeasuredInstrument&, const std::function<bool()>& stopped = {});
 } // namespace phazite::devices

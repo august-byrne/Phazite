@@ -76,7 +76,7 @@
       "mod1Amount": 0.1737,
       "mod2Source": "LFO 2",
       "mod2Target": "Osc 2 Position",
-      "mod2Amount": 0.2,
+      "mod2Amount": 0.125,
       "mod3Source": "Mod Wheel",
       "mod3Target": "Cutoff",
       "mod3Amount": 0.25,

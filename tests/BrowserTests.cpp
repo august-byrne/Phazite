@@ -3,6 +3,7 @@
 // putting items into the song with Enter, a drop or the picker (roadmap step 1.5).
 #include "ButtonIntentWalk.h"
 #include "EditorScreens.h"
+#include "HeldReads.h"
 #include "InstrumentFiles.h"
 #include "SoundPackTestHelpers.h"
 #include "TestCataloguePacks.h"
@@ -416,46 +417,6 @@ void waitForFolders (BrowserScreen& screen)
         { return ! screen.library.isReadingFolders() && ! screen.browser.isReadingFolders() && ! screen.browser.isWaitingForRows(); }));
     phazite::test::dispatchPendingMessages(); // what a read posted as it ended
 }
-
-// A hold on the reads of some folders (all of them, with none named), as a drive asleep holds them: let go of as it goes, and
-// waited for until no read of the library's is under way, so that nothing reads its flag after it (a shared flag).
-struct HeldReads
-{
-    HeldReads (const phazite::Library& l, juce::Array<juce::File> heldFolders = {})
-        : library (l)
-    {
-        library.setBeforeListing (
-            [going = goOn, folders = std::move (heldFolders), inHold = holding, heldReads = held] (const juce::File& folder)
-            {
-                if (! folders.isEmpty() && ! folders.contains (folder))
-                    return;
-
-                ++*inHold;
-                ++*heldReads;
-
-                while (! going->load())
-                    juce::Thread::sleep (1);
-
-                --*inHold;
-            });
-    }
-
-    ~HeldReads()
-    {
-        letGo();
-        phazite::test::dispatchMessagesUntil ([this] { return ! library.isReadingFolders(); });
-        library.setBeforeListing (nullptr);
-    }
-
-    void letGo() { *goOn = true; }
-    int countHolding() const { return holding->load(); } // reads inside the hold now: in their system call, as it were
-    int countHeldReads() const { return held->load(); }  // reads of the folders held, ever
-
-    const phazite::Library& library;
-    const std::shared_ptr<std::atomic<bool>> goOn = std::make_shared<std::atomic<bool>> (false);
-    const std::shared_ptr<std::atomic<int>> holding = std::make_shared<std::atomic<int>> (0);
-    const std::shared_ptr<std::atomic<int>> held = std::make_shared<std::atomic<int>> (0);
-};
 } // namespace
 
 TEST_CASE ("Performance gate: a folder opened in the browser reads no folder from the disk on the message thread")
@@ -514,7 +475,7 @@ TEST_CASE (
     screen.library.setListsFromIndex (false);
     const auto drums = screen.soundPack.getFolder().getChildFile ("Drums");
     const phazite::test::HeldClock clock;
-    HeldReads held (screen.library, { drums });
+    phazite::test::HeldReads held (screen.library, { drums });
 
     auto& tree = screen.browser.getTree();
     phazite::test::Mouse mouse (tree);
@@ -557,7 +518,7 @@ TEST_CASE ("A key waits for the rows of a folder being read only a moment: later
     screen.library.setListsFromIndex (false);
     const auto drums = screen.soundPack.getFolder().getChildFile ("Drums");
     phazite::test::HeldClock clock;
-    HeldReads held (screen.library, { drums });
+    phazite::test::HeldReads held (screen.library, { drums });
 
     auto& tree = screen.browser.getTree();
     phazite::test::Mouse mouse (tree);
@@ -592,7 +553,7 @@ TEST_CASE (
     screen.library.setListsFromIndex (false);
     const auto drums = screen.soundPack.getFolder().getChildFile ("Drums");
     phazite::test::HeldClock clock;
-    HeldReads held (screen.library, { drums });
+    phazite::test::HeldReads held (screen.library, { drums });
 
     auto& tree = screen.browser.getTree();
     phazite::test::Mouse mouse (tree);
@@ -645,7 +606,7 @@ TEST_CASE ("Folders open within a folder still being read open again once it is 
 
     // Made again, every folder read held: Sounds says it is being read; once let go, Drums is open within it.
     library.setListsFromIndex (false);
-    HeldReads held (library);
+    phazite::test::HeldReads held (library);
     phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
     phazite::test::TestWindow window { browser, 320, 700 };
     phazite::test::dispatchPendingMessages();
@@ -660,7 +621,7 @@ TEST_CASE ("Folders open within a folder still being read open again once it is 
     REQUIRE (phazite::test::runMenuItem (*menu, { "Loops" }));
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! browser.isWaitingForRows(); }));
 
-    HeldReads heldAgain (library);
+    phazite::test::HeldReads heldAgain (library);
     phazite::test::Mouse clear (browser.getFilterBar().getClearButton());
     clear.click (browser.getFilterBar().getClearButton().getLocalBounds().getCentre());
     phazite::test::dispatchPendingMessages();
@@ -694,7 +655,7 @@ TEST_CASE ("Folders open within a folder still being read as the index changes o
 
     // Made again, every folder read held; the index changes meanwhile, which lists the folders being read again.
     library.setListsFromIndex (false);
-    HeldReads held (library);
+    phazite::test::HeldReads held (library);
     phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
     phazite::test::TestWindow window { browser, 320, 700 };
     phazite::test::dispatchPendingMessages();
@@ -961,7 +922,7 @@ TEST_CASE ("A place listed anew selects again the row selected in it once its fo
 
     {
         screen.library.setListsFromIndex (false);
-        HeldReads held (screen.library, { drums });
+        phazite::test::HeldReads held (screen.library, { drums });
         addToFavorites ("Loops/Break 120 BPM.wav");
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return screen.getRows().contains ("Reading this folder..."); }));
         CHECK (tree.getNumSelectedItems() == 0);
@@ -1141,7 +1102,7 @@ TEST_CASE ("A row the mouse holds stays under it whatever is to be listed meanwh
     // A folder above it, opened before and slow to read.
     mouse.click (screen.getRow ("Drums").getCentre()); // closed
     screen.library.setListsFromIndex (false);          // read from the disk, as one the index hasn't whole
-    HeldReads reads (screen.library, { drums });
+    phazite::test::HeldReads reads (screen.library, { drums });
     mouse.click (screen.getRow ("Drums").getCentre());
     phazite::test::dispatchPendingMessages();
     REQUIRE (browser.isReadingFolders());
@@ -1239,17 +1200,16 @@ TEST_CASE ("A folder closed while its rows are being read forgets the folders as
     // Made again, every folder read held: Sounds, being read, closed by a click, then its read let go and Sounds opened
     // again: Drums closed in it.
     library.setListsFromIndex (false);
+    std::optional<phazite::test::HeldReads> held (std::in_place, library);
     phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
     phazite::test::TestWindow window { browser, 320, 700 };
     phazite::test::Mouse mouse (browser.getTree());
-    {
-        HeldReads held (library);
-        phazite::test::dispatchPendingMessages();
-        REQUIRE (getRows (browser).contains ("Reading this folder..."));
-        mouse.click (getRow (browser, "Sounds").getCentre());
-        phazite::test::dispatchPendingMessages();
-        CHECK_FALSE (getRows (browser).contains ("Reading this folder..."));
-    }
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (getRows (browser).contains ("Reading this folder..."));
+    mouse.click (getRow (browser, "Sounds").getCentre());
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (getRows (browser).contains ("Reading this folder..."));
+    held.reset();
 
     mouse.click (getRow (browser, "Sounds").getCentre());
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! browser.isReadingFolders() && getRows (browser).contains ("Drums"); }));
@@ -1357,7 +1317,7 @@ TEST_CASE ("Performance gate: the open folders looked at again make no row and r
     waitForFolders (screen);
     REQUIRE (screen.getRows().contains ("Sound 49"));
 
-    const HeldReads counted (screen.library);
+    const phazite::test::HeldReads counted (screen.library);
     counted.goOn->store (true);
     const auto made = phazite::ui::Browser::countRowsMade();
     const auto queries = phazite::Library::getFileQueriesOnMessageThread();
@@ -1512,7 +1472,7 @@ TEST_CASE ("A folder whose drive stopped answering gives its root's turn on afte
     waitForFolders (screen);
     screen.library.setListsFromIndex (false);
     phazite::test::HeldClock clock;
-    HeldReads held (screen.library, { screen.soundPack.getFolder().getChildFile ("Drums") });
+    phazite::test::HeldReads held (screen.library, { screen.soundPack.getFolder().getChildFile ("Drums") });
     phazite::test::Mouse mouse (screen.browser.getTree());
     mouse.click (screen.getRow ("Drums").getCentre());
     REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held.countHolding() == 1; })); // inside its system call
@@ -1555,7 +1515,7 @@ TEST_CASE ("Four roots whose drives stopped answering leave a fifth root's folde
     waitForFolders (screen);
     screen.library.setListsFromIndex (false);
     phazite::test::HeldClock clock;
-    HeldReads held (screen.library, dead);
+    phazite::test::HeldReads held (screen.library, dead);
     phazite::test::Mouse mouse (screen.browser.getTree());
 
     for (int i = 0; i < 4; ++i)
@@ -1656,7 +1616,7 @@ TEST_CASE ("Four roots whose drives stopped answering, opened with a fifth root'
     waitForFolders (screen);
     screen.library.setListsFromIndex (false);
     phazite::test::HeldClock clock;
-    HeldReads held (screen.library, dead);
+    phazite::test::HeldReads held (screen.library, dead);
     phazite::test::Mouse mouse (screen.browser.getTree());
 
     for (int i = 0; i < 5; ++i)
@@ -1686,7 +1646,7 @@ TEST_CASE ("Past the spare threads, a folder whose read has waited a few seconds
     BrowserScreen screen (juce::StringArray { dead.getFullPathName() });
     waitForFolders (screen);
     phazite::test::HeldClock clock;
-    HeldReads held (screen.library, subfolders);
+    phazite::test::HeldReads held (screen.library, subfolders);
     std::vector<std::unique_ptr<phazite::Library::FolderListing>> listings;
 
     for (int i = 0; i < 6; ++i)
@@ -2917,7 +2877,7 @@ TEST_CASE (
     PresetScreen screen;
     screen.library.setListsFromIndex (false); // every folder read from the disk
     phazite::test::HeldClock clock;
-    HeldReads held (screen.library, { screen.own.getChildFile ("Synth") });
+    phazite::test::HeldReads held (screen.library, { screen.own.getChildFile ("Synth") });
 
     {
         screen.makeBrowser();

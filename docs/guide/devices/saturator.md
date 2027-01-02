@@ -10,6 +10,7 @@ The Saturator drives a sound into a curve that rounds off or breaks up its peaks
 | To | Do |
 |---|---|
 | Thicken a bass | Load the preset **Bass Warmth** |
+| Hear an 808 on small speakers | Load the preset **808 Grit** |
 | Make a vocal brighter | Load the preset **Vocal Air**. It drives only the highs |
 | Make drums rough and digital | Load the preset **Bit Crush**. Raise **Drive** for fewer bits |
 

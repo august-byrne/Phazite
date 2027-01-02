@@ -5,11 +5,11 @@
     "instrument": false,
     "type": "phaziteSaturator",
     "parameters": {
-      "drive": 4.0,
+      "drive": 6.0,
       "shape": "Soft",
       "colour": 0.0,
       "tone": 0.0,
-      "output": 0.0,
+      "output": 0.5,
       "autoGain": 1,
       "band": 0,
       "bandLow": 3000.0,

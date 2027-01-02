@@ -155,7 +155,7 @@ def pitch_of(audio, lowest=36, highest=96):
 def recordings_of(source, folder, wants):
     """A source's recordings whose names its pattern takes and that hold a key it wants, each with what the pattern found in
     its name. Downloaded once: the pages' recordings one by one, or an archive, read in memory and never unpacked; of a zip,
-    the files wanted alone."""
+    the files wanted alone, unless a copy of it lies beside the instruments' folders."""
     def kept(url, get=download):
         path = os.path.join(folder, urllib.parse.unquote(url.rsplit("/", 1)[-1]))
         if not os.path.exists(path):
@@ -174,7 +174,9 @@ def recordings_of(source, folder, wants):
         return
 
     if "zip" in source:
-        with zipfile.ZipFile(Web(source["zip"])) as archive:
+        named = urllib.parse.unquote(urllib.parse.urlsplit(source["zip"]).path)
+        here = os.path.join(os.path.dirname(folder), named.rsplit("/", 1)[-1])
+        with zipfile.ZipFile(here if os.path.exists(here) else Web(source["zip"])) as archive:
             names = sorted(archive.namelist(), key=lambda name: archive.getinfo(name).header_offset)
             if "inside" in source:                                   # an archive in it, with one instrument's
                 inside = next(name for name in names if name.rsplit("/", 1)[-1] == source["inside"])

@@ -16,7 +16,7 @@
       "levelHold": 0.0,
       "release": 120.0,
       "releaseCurve": 0.0,
-      "makeup": 0.0,
+      "makeup": -3.0,
       "autoMakeup": 0,
       "drive": 0.0,
       "punch": 0.5,

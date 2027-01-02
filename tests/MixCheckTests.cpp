@@ -9,6 +9,7 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/drums/DrumSampler.h"
+#include "devices/eq/Equalizer.h"
 #include "devices/stereo/Stereo.h"
 #include "engine/analysis/MixMeter.h"
 #include "player/mixer/Freezing.h"
@@ -132,7 +133,8 @@ phazite::MixInput makeInput (const std::vector<Sound>& sounds, int bars = numBar
         phazite::MixInput::Track track;
         track.id = TrackID::fromRaw (i + 1);
         track.plays.assign ((std::size_t) input.windows->getNumWindows(), 1);
-        track.measure = measure (audio, false);
+        track.own = measure (audio, false);
+        track.measure = track.own; // no bus, and nothing on the master
         input.tracks.push_back (std::move (track));
     }
 
@@ -163,6 +165,7 @@ phazite::MixInput repeat (phazite::MixInput input, int times)
     for (auto& track : input.tracks)
     {
         again (track.plays);
+        again (track.own.windows);
         again (track.measure.windows);
         again (track.measure.lows);
     }
@@ -269,6 +272,23 @@ TEST_CASE ("Two tracks as loud as each other in the same lows are found, but not
                       tracks ({ 1, 3 }), { { 2, 5 } });
     CHECK (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (75.0, 0.2f, 3, 4) })).empty());
 
+    // A bar that its last note is only held on into, for 80 ms, isn't one of them.
+    const auto heldOn = [] (int bar, double seconds)
+    {
+        const auto value = (bar >= 2 && bar <= 5) || (bar == 6 && seconds < 6.08) ? sine (seconds, 75.0, 0.2f) : 0.0f;
+        return Stereo { value, value };
+    };
+    checkOnlyProblem (phazite::findMixProblems (makeInput ({ bass(), lead(), heldOn })), MixProblemKind::crowdedLows, tracks ({ 1, 3 }),
+                      { { 2, 5 } });
+
+    // Nor panned apart, as two guitars.
+    const auto left = [] (int, double seconds) { return Stereo { sine (seconds, 70.0, 0.2f), 0.0f }; };
+    const auto right = [] (int, double seconds) { return Stereo { 0.0f, sine (seconds, 75.0, 0.2f) }; };
+    CHECK (phazite::findMixProblems (makeInput ({ left, right, lead() })).empty());
+
+    // Nor where the lows are next to nothing of the song: 11 dB under the rest of it.
+    CHECK (phazite::findMixProblems (makeInput ({ tone (70.0, 0.02f), tone (75.0, 0.02f), lead() })).empty());
+
     // Nor for the lows that are left in a break, 17 dB under the bass's.
     CHECK (phazite::findMixProblems (makeInput ({ tone (70.0, 0.2f, 0, 3), tone (65.0, 0.02f, 4, 7), tone (75.0, 0.02f, 4, 7) })).empty());
 
@@ -278,33 +298,79 @@ TEST_CASE ("Two tracks as loud as each other in the same lows are found, but not
     CHECK (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (75.0, 0.2f, 1) }, 2)).empty());
 }
 
-TEST_CASE ("A bass crowds the kick where it is as loud as its hits, not where it only sounds between them or well under them")
+TEST_CASE ("Two basses that take turns bar by bar don't crowd each other, though each rings on under the other's next note")
 {
-    // Two hits a bar, each falling by 26 dB before the next; and a bass that swells up between them as a ducked one does, so that
-    // over the bar the two are as loud as each other.
-    const auto kick = [] (int, double seconds)
+    const auto inTurn = [] (int first, double frequency, double fading)
     {
-        const auto value = sine (seconds, 60.0, 0.4f) * (float) std::exp (-6.0 * std::fmod (seconds, 0.5));
-        return Stereo { value, value };
+        return [first, frequency, fading] (int bar, double seconds)
+        {
+            const auto rings = bar > 0 ? std::exp (-fading * std::fmod (seconds, 1.0)) : 0.0;
+            const auto value = sine (seconds, frequency, 0.2f) * (bar % 2 == first ? 1.0f : (float) rings);
+            return Stereo { value, value };
+        };
     };
+    CHECK (phazite::findMixProblems (makeInput ({ inTurn (0, 65.0, 8.0), inTurn (1, 75.0, 8.0), lead() })).empty());
+
+    // Held on through the other's turn, they do.
+    checkOnlyProblem (phazite::findMixProblems (makeInput ({ inTurn (0, 65.0, 0.2), inTurn (1, 75.0, 0.2), lead() })),
+                      MixProblemKind::crowdedLows, tracks ({ 1, 2 }), { { 1, 7 } });
+}
+
+TEST_CASE ("A bass crowds the kick where it is as loud as its hits or louder, not where it only sounds between them or well under them")
+{
+    // A hit a bar, which is gone well before the next, so that over the bar it is 7 dB quieter than it sounds; and a bass that
+    // swells up between the hits as a ducked one does, as loud as they are over the bar.
+    const auto hits = [] (float amplitude)
+    {
+        return [amplitude] (int, double seconds)
+        {
+            const auto value = sine (seconds, 60.0, amplitude) * (float) std::exp (-6.0 * std::fmod (seconds, 1.0));
+            return Stereo { value, value };
+        };
+    };
+    const auto kick = hits (0.2f);
     const auto ducked = [] (int, double seconds)
     {
-        const auto value = sine (seconds, 64.0, 0.4f) * (float) std::exp (-6.0 * (0.5 - std::fmod (seconds, 0.5)));
+        const auto value = sine (seconds, 64.0, 0.2f) * (float) std::exp (-6.0 * (1.0 - std::fmod (seconds, 1.0)));
         return Stereo { value, value };
     };
     CHECK (phazite::findMixProblems (makeInput ({ kick, ducked, lead() })).empty());
 
-    // One that holds on under the hits: as loud as they begin, and a third of that.
-    checkOnlyProblem (phazite::findMixProblems (makeInput ({ kick, tone (64.0, 0.25f), lead() })), MixProblemKind::crowdedLows,
-                      tracks ({ 1, 2 }), { { 0, 7 } });
-    CHECK (phazite::findMixProblems (makeInput ({ kick, tone (64.0, 0.12f), lead() })).empty());
+    // One that holds on under the hits: as loud as they begin, twice that, which they drown in, and half of it.
+    for (const auto amplitude : { 0.125f, 0.25f })
+        checkOnlyProblem (phazite::findMixProblems (makeInput ({ kick, tone (64.0, amplitude), lead() })), MixProblemKind::crowdedLows,
+                          tracks ({ 1, 2 }), { { 0, 7 } });
+
+    CHECK (phazite::findMixProblems (makeInput ({ kick, tone (64.0, 0.06f), lead() })).empty());
+
+    // However far the kick is turned down, as nothing else of it is left to hear: until it is far quieter than the mix, and
+    // no more than that.
+    for (const auto amplitude : { 0.1f, 0.05f, 0.02f })
+        checkOnlyProblem (phazite::findMixProblems (makeInput ({ hits (amplitude), tone (64.0, 0.2f), lead() })),
+                          MixProblemKind::crowdedLows, tracks ({ 1, 2 }), { { 0, 7 } });
+
+    checkOnlyProblem (phazite::findMixProblems (makeInput ({ hits (0.002f), tone (64.0, 0.2f), lead() })), MixProblemKind::farQuieter,
+                      tracks ({ 1 }), { { 0, 7 } });
+
+    // But not the thump of a sound that has more to hear.
+    const auto thump = [thumps = hits (0.1f)] (int bar, double seconds)
+    {
+        const auto value = thumps (bar, seconds).first + sine (seconds, 700.0, 0.05f);
+        return Stereo { value, value };
+    };
+    auto input = makeInput ({ thump, tone (64.0, 0.2f), lead() });
+    CHECK (phazite::findMixProblems (input).empty());
+
+    // Nor where a filter on the master leaves nothing of it but that.
+    input.tracks[0].measure = makeInput ({ hits (0.1f) }).tracks[0].measure;
+    CHECK (phazite::findMixProblems (input).empty());
 }
 
 TEST_CASE ("Two tracks that crowd each other's lows aren't said to crowd the mids these reach into as well")
 {
-    // 90 and 95 Hz leave about a tenth of themselves over 120 Hz, where nothing else here is louder.
-    checkOnlyProblem (phazite::findMixProblems (makeInput ({ tone (90.0, 0.2f), lead(), tone (95.0, 0.2f, 2, 5) })),
-                      MixProblemKind::crowdedLows, tracks ({ 1, 3 }), { { 2, 5 } });
+    // 100 and 105 Hz leave a tenth of themselves and more over 120 Hz, where nothing else here is louder.
+    checkOnlyProblem (phazite::findMixProblems (makeInput ({ tone (100.0, 0.2f), lead(), tone (105.0, 0.2f, 1) })),
+                      MixProblemKind::crowdedLows, tracks ({ 1, 3 }), { { 1, 7 } });
 }
 
 TEST_CASE ("The five pairs that crowd the lows over the most bars are listed, and one left out is found in the mids it crowds too")
@@ -319,8 +385,9 @@ TEST_CASE ("The five pairs that crowd the lows over the most bars are listed, an
         };
     };
     const auto problems =
-        phazite::findMixProblems (makeInput ({ tone (60.0, 0.2f, 0, 3), tone (65.0, 0.2f, 0, 3), tone (70.0, 0.2f, 0, 3),
-                                               tone (60.0, 0.2f, 4, 7), withMids (65.0, 440.0, 4), withMids (70.0, 420.0, 5) }));
+        phazite::findMixProblems (makeInput ({ tone (60.0, 0.2f, 0, 7), tone (65.0, 0.2f, 0, 7), tone (70.0, 0.2f, 0, 7),
+                                               tone (60.0, 0.2f, 8, 15), withMids (65.0, 440.0, 8), withMids (70.0, 420.0, 10) },
+                                             16));
     REQUIRE (problems.size() == 6);
 
     for (std::size_t i = 0; i < 5; ++i)
@@ -331,14 +398,18 @@ TEST_CASE ("The five pairs that crowd the lows over the most bars are listed, an
 
     CHECK (problems[5].kind == MixProblemKind::crowdedMids);
     CHECK (problems[5].tracks == tracks ({ 5, 6 }));
-    CHECK (problems[5].bars == std::vector<BarRun> { { 5, 7 } });
+    CHECK (problems[5].bars == std::vector<BarRun> { { 10, 15 } });
 }
 
-TEST_CASE ("Two tracks crowd the same mids at the same side, and don't where one is much quieter or they are panned apart")
+TEST_CASE ("Two tracks crowd the same mids through most of a part, and don't for less of it, much quieter or panned apart")
 {
-    checkOnlyProblem (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (420.0, 0.1f, 1, 3) })), MixProblemKind::crowdedMids,
-                      tracks ({ 2, 3 }), { { 1, 3 } });
-    CHECK (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (420.0, 0.04f, 1, 3) })).empty());
+    checkOnlyProblem (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (420.0, 0.1f, 1, 6) })), MixProblemKind::crowdedMids,
+                      tracks ({ 2, 3 }), { { 1, 6 } });
+    CHECK (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (420.0, 0.1f, 1, 5) })).empty());
+
+    // 8 dB quieter, and 4: the lead covers it there, and it has its other octaves.
+    for (const auto amplitude : { 0.04f, 0.06f })
+        CHECK (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (420.0, amplitude) })).empty());
 
     const auto left = [] (int, double seconds) { return Stereo { sine (seconds, 440.0, 0.1f), 0.0f }; };
     const auto right = [] (int, double seconds) { return Stereo { 0.0f, sine (seconds, 420.0, 0.1f) }; };
@@ -350,30 +421,52 @@ TEST_CASE ("Two tracks crowd the same mids at the same side, and don't where one
     CHECK (phazite::findMixProblems (makeInput ({ bass(), lead(), wide })).empty());
 }
 
-TEST_CASE ("Harshness between 2 and 5 kHz is found at its bars, on the track it comes from")
+TEST_CASE ("Harshness between 2 and 5 kHz is found at its bars, on the track it comes from, but not for a bar or two")
 {
-    checkOnlyProblem (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (3000.0, 0.25f, 5, 6) })), MixProblemKind::harsh,
-                      tracks ({ 3 }), { { 5, 6 } });
-}
+    checkOnlyProblem (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (3000.0, 0.25f, 5, 7) })), MixProblemKind::harsh,
+                      tracks ({ 3 }), { { 5, 7 } });
+    CHECK (phazite::findMixProblems (makeInput ({ bass(), lead(), tone (3000.0, 0.25f, 5, 6) })).empty()); // the top of a riser
 
-TEST_CASE ("A bass whose sides differ as much as they agree is wide, but not for a bar or two, nor what is left where no bass plays")
-{
-    // Its sides a quarter of a cycle apart up to a bar, from the third on.
-    const auto wideUpTo = [] (int last)
+    // Two that have it by turns: the one that has the more of it.
+    const auto inEveryOther = [] (int first, float amplitude)
     {
-        return [last] (int bar, double seconds)
+        return [first, amplitude] (int bar, double seconds)
         {
-            const auto isWide = bar >= 2 && bar <= last;
-            return Stereo { sine (seconds, 70.0, 0.2f), sine (seconds, 70.0, 0.2f, isWide ? juce::MathConstants<double>::halfPi : 0.0) };
+            const auto value = bar >= 2 && bar <= 5 && bar % 2 == first ? sine (seconds, 3000.0, amplitude) : 0.0f;
+            return Stereo { value, value };
         };
     };
-    checkOnlyProblem (phazite::findMixProblems (makeInput ({ wideUpTo (4), lead() })), MixProblemKind::wideBass, tracks ({ 1 }),
-                      { { 2, 4 } });
-    CHECK (phazite::findMixProblems (makeInput ({ wideUpTo (3), lead() })).empty());
+    checkOnlyProblem (phazite::findMixProblems (makeInput ({ bass(), lead(), inEveryOther (0, 0.2f), inEveryOther (1, 0.25f) })),
+                      MixProblemKind::harsh, tracks ({ 4 }), { { 2, 5 } });
+}
+
+TEST_CASE ("A bass whose sides cancel more than they agree is wide, but not for a bar or two, nor what is left where no bass plays")
+{
+    // Its sides so much of a cycle apart up to a bar, from the third on.
+    constexpr auto cycle = juce::MathConstants<double>::twoPi;
+    const auto wideUpTo = [] (int last, double apart)
+    {
+        return [last, apart] (int bar, double seconds)
+        {
+            const auto isWide = bar >= 2 && bar <= last;
+            return Stereo { sine (seconds, 70.0, 0.2f), sine (seconds, 70.0, 0.2f, isWide ? apart : 0.0) };
+        };
+    };
+    checkOnlyProblem (phazite::findMixProblems (makeInput ({ wideUpTo (4, cycle * 3 / 8), lead() })), MixProblemKind::wideBass,
+                      tracks ({ 1 }), { { 2, 4 } });
+    CHECK (phazite::findMixProblems (makeInput ({ wideUpTo (3, cycle * 3 / 8), lead() })).empty());
+
+    // Sides with nothing in common, as a wide chorus makes them, lose 3 dB in mono, and 5 for a while: a wide sound, and no
+    // problem.
+    for (const auto apart : { 0.25, 0.31 })
+        CHECK (phazite::findMixProblems (makeInput ({ wideUpTo (7, cycle * apart), lead() })).empty());
 
     // A pad's wide lows, 20 dB under the bass's, which rests in the second half.
     const auto pad = [] (int, double seconds)
-    { return Stereo { sine (seconds, 90.0, 0.02f), sine (seconds, 90.0, 0.02f, juce::MathConstants<double>::halfPi) }; };
+    {
+        const auto over = sine (seconds, 900.0, 0.04f);
+        return Stereo { over + sine (seconds, 90.0, 0.02f), over + sine (seconds, 90.0, 0.02f, cycle * 3 / 8) };
+    };
     CHECK (phazite::findMixProblems (makeInput ({ tone (70.0, 0.2f, 0, 3), lead(), pad })).empty());
 }
 
@@ -436,7 +529,7 @@ TEST_CASE ("A mix's loudness range is a problem where it is very wide, or almost
     CHECK (phazite::findMixProblems (input).empty());
     auto song = repeat (input, 8);
     checkOnlyProblem (phazite::findMixProblems (song), MixProblemKind::narrowRange, {}, {});
-    song.master.loudnessRange = 4.0f;
+    song.master.loudnessRange = 1.5f;
     CHECK (phazite::findMixProblems (song).empty());
 }
 
@@ -483,6 +576,35 @@ struct MixSong : public phazite::test::TestSong
         const auto file = getSoundsFolder().getChildFile (name + ".wav");
         phazite::test::writeSound (file, bars * 2.0, frequency, amplitude);
         const auto clip = addAudioClip (track, file, firstBar * 4.0);
+        waitForClipRenders();
+        return clip;
+    }
+
+    // A sound of two sides from a bar on (from 0), so many bars long, given by the seconds since that bar.
+    phazite::ClipID addSound (TrackID track, const juce::String& name, const std::function<Stereo (double seconds)>& sound, int firstBar,
+                              int bars)
+    {
+        const auto file = getSoundsFolder().getChildFile (name + ".wav");
+        juce::AudioBuffer<float> audio (2, (int) (bars * 2.0 * rate));
+
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+        {
+            const auto [left, right] = sound (i / rate);
+            audio.setSample (0, i, left);
+            audio.setSample (1, i, right);
+        }
+
+        {
+            file.getParentDirectory().createDirectory();
+            std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+            const auto writer = juce::WavAudioFormat().createWriterFor (
+                stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (24));
+            REQUIRE (writer != nullptr);
+            REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
+        }
+
+        const auto clip = addAudioClip (track, file, firstBar * 4.0);
+        REQUIRE (clip.isValid());
         waitForClipRenders();
         return clip;
     }
@@ -600,6 +722,10 @@ TEST_CASE ("A kick with its polarity flipped against the bass is found")
     s.setParameter (stereo, "invertRight", 1.0f);
     CHECK_FALSE (phazite::isMixCheckCurrent (s.context));
     checkOnlyFinding (s.check(), MixProblemKind::lowsCancel, { s.bassTrack, kick }, { { 1, 3 } });
+
+    // On a bus of their own too, into which nothing of the two comes: neither is silent by itself.
+    s.addBus ("Low End", { s.bassTrack, kick });
+    checkOnlyFinding (s.check(), MixProblemKind::lowsCancel, { s.bassTrack, kick }, { { 1, 3 } });
 }
 
 TEST_CASE ("A bass with one side upside down is wide, and a pad's section that cancels in mono is found by its bars")
@@ -627,11 +753,11 @@ TEST_CASE ("A loud tone at 3 kHz is harsh, and a track turned all the way down c
 {
     MixSong s;
     const auto whistle = s.addTrack ("Whistle");
-    s.addTone (whistle, "Whistle", 3000.0, 0.3f, 2, 2);
+    s.addTone (whistle, "Whistle", 3000.0, 0.3f, 2, 3);
 
     SUBCASE ("the tone")
     {
-        checkOnlyFinding (s.check(), MixProblemKind::harsh, { whistle }, { { 2, 3 } });
+        checkOnlyFinding (s.check(), MixProblemKind::harsh, { whistle }, { { 2, 4 } });
     }
 
     SUBCASE ("turned down")
@@ -640,7 +766,7 @@ TEST_CASE ("A loud tone at 3 kHz is harsh, and a track turned all the way down c
         CHECK (s.check().isCurrent);
         s.setVolume (whistle, -100.0f);
         CHECK_FALSE (phazite::isMixCheckCurrent (s.context));
-        checkOnlyFinding (s.check(), MixProblemKind::silent, { whistle }, { { 2, 3 } });
+        checkOnlyFinding (s.check(), MixProblemKind::silent, { whistle }, { { 2, 4 } });
     }
 
     SUBCASE ("muted, it is left out on purpose")
@@ -682,14 +808,14 @@ TEST_CASE ("A problem's bars and beats are the song's where its tempo and its ti
     phazite::addTimeSignatureChange (s.context, beat (8.0), { 3, 4 }); // from bar 3, whose beats last a second each
     phazite::addTempoChange (s.context, beat (8.0), 60.0);
     const auto whistle = s.addTrack ("Whistle");
-    const auto file = phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Whistle.wav"), 3.0, 3000.0, 0.3f);
-    REQUIRE (s.addAudioClip (whistle, file, 11.0).isValid()); // bar 4
+    const auto file = phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Whistle.wav"), 9.0, 3000.0, 0.3f);
+    REQUIRE (s.addAudioClip (whistle, file, 11.0).isValid()); // bars 4 to 6
     s.waitForClipRenders();
 
     const auto status = s.check();
-    checkOnlyFinding (status, MixProblemKind::harsh, { whistle }, { { 3, 3 } });
-    CHECK (status.findings[0].barNames == juce::String ("Bar 4"));
-    CHECK (status.findings[0].range == phazite::BeatRange (beat (11.0), beat (14.0)));
+    checkOnlyFinding (status, MixProblemKind::harsh, { whistle }, { { 3, 5 } });
+    CHECK (status.findings[0].barNames == juce::String ("Bars 4 to 6"));
+    CHECK (status.findings[0].range == phazite::BeatRange (beat (11.0), beat (20.0)));
 }
 
 TEST_CASE ("What a track loses in mono is judged section by section")
@@ -698,27 +824,14 @@ TEST_CASE ("What a track loses in mono is judged section by section")
     // what a wide pad loses, and nothing of it in the second half.
     MixSong s;
     const auto pad = s.addTrack ("Pad");
-    const auto file = s.getSoundsFolder().getChildFile ("Pad.wav");
-    juce::AudioBuffer<float> audio (2, (int) (12.0 * rate));
-
-    for (int i = 0; i < audio.getNumSamples(); ++i)
-    {
-        const auto value = sine (i / rate, 1500.0, 0.1f);
-        audio.setSample (0, i, value);
-        audio.setSample (1, i, i < audio.getNumSamples() / 2 ? value : -value);
-    }
-
-    {
-        file.getParentDirectory().createDirectory();
-        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
-        const auto writer = juce::WavAudioFormat().createWriterFor (
-            stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (24));
-        REQUIRE (writer != nullptr);
-        REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
-    }
-
-    REQUIRE (s.addAudioClip (pad, file, 0.0).isValid());
-    s.waitForClipRenders();
+    s.addSound (
+        pad, "Pad",
+        [] (double seconds)
+        {
+            const auto value = sine (seconds, 1500.0, 0.1f);
+            return Stereo { value, seconds < 6.0 ? value : -value };
+        },
+        0, MixSong::songBars);
     CHECK (s.check().findings.empty());
 
     REQUIRE (phazite::addSectionAt (s.context, phazite::BeatPosition::fromBeats (12.0)).isValid());
@@ -748,6 +861,91 @@ TEST_CASE ("A track turned far down by the bus it plays into, or by the folder t
     }
 
     checkOnlyFinding (s.check(), MixProblemKind::farQuieter, { s.leadTrack }, { { 0, 5 } });
+}
+
+TEST_CASE ("What the buses and the master do to a track is heard: a bass they duck under the kick, cut the lows of or make mono")
+{
+    MixSong s;
+
+    SUBCASE ("ducked, by the bus that its own is in")
+    {
+        // A hit a beat, which the bass covers as it holds on under it.
+        const auto kick = s.addTrack ("Kick");
+        s.addSound (
+            kick, "Kick",
+            [] (double seconds)
+            {
+                const auto value = sine (seconds, 60.0, 0.2f) * (float) std::exp (-12.0 * std::fmod (seconds, 0.5));
+                return Stereo { value, value };
+            },
+            0, MixSong::songBars);
+        const auto lowEnd = s.addBus ("Low End", { s.bassTrack });
+        const auto music = s.addBus ("Music", { lowEnd, s.leadTrack });
+        REQUIRE (phazite::getOutput (s.getSong(), s.bassTrack) == lowEnd);
+        REQUIRE (phazite::getOutput (s.getSong(), lowEnd) == music);
+        checkOnlyFinding (s.check(), MixProblemKind::crowdedLows, { kick, s.bassTrack }, { { 0, 5 } });
+
+        const auto ducker = phazite::duckUnder (s.context, music, kick);
+        REQUIRE (ducker.isValid());
+        s.setParameter (ducker, "threshold", -30.0f); // under the hits, which are at -14 dBFS
+        CHECK (s.check().findings.empty());
+    }
+
+    SUBCASE ("cut, by its bus")
+    {
+        const auto strings = s.addTrack ("Strings");
+        s.addSound (
+            strings, "Strings",
+            [] (double seconds)
+            {
+                const auto value = sine (seconds, 75.0, 0.2f) + sine (seconds, 900.0, 0.05f);
+                return Stereo { value, value };
+            },
+            0, MixSong::songBars);
+        const auto bus = s.addBus ("Orchestra", { strings });
+        checkOnlyFinding (s.check(), MixProblemKind::crowdedLows, { s.bassTrack, strings }, { { 0, 5 } });
+
+        const auto equalizer = s.addEffect (bus, phazite::devices::Equalizer::typeID);
+        s.setParameter (equalizer, "band1On", 1.0f); // its low cut
+        s.setParameter (equalizer, "band1Frequency", 300.0f);
+        CHECK (s.check().findings.empty());
+    }
+
+    SUBCASE ("darkened, by the master: one that is nothing but lows past it was not by itself")
+    {
+        // The bass covers its thump, 12 dB under it.
+        const auto strings = s.addTrack ("Strings");
+        s.addSound (
+            strings, "Strings",
+            [] (double seconds)
+            {
+                const auto value = sine (seconds, 75.0, 0.05f) + sine (seconds, 3000.0, 0.05f);
+                return Stereo { value, value };
+            },
+            0, MixSong::songBars);
+        CHECK (s.check().findings.empty());
+
+        const auto equalizer = s.addEffect ({}, phazite::devices::Equalizer::typeID);
+        s.setParameter (equalizer, "band8On", 1.0f); // its high cut
+        s.setParameter (equalizer, "band8Frequency", 600.0f);
+        CHECK (s.check().findings.empty());
+    }
+
+    SUBCASE ("made mono, by the master")
+    {
+        // Another bass, its sides three eighths of a cycle apart.
+        s.context.getSongSelection().selectOnly (s.bassTrack);
+        s.run ("track.mute");
+        const auto wide = s.addTrack ("Wide Bass");
+        s.addSound (
+            wide, "Wide Bass", [] (double seconds)
+            { return Stereo { sine (seconds, 70.0, 0.3f), sine (seconds, 70.0, 0.3f, juce::MathConstants<double>::twoPi * 3 / 8) }; }, 0,
+            MixSong::songBars);
+        checkOnlyFinding (s.check(), MixProblemKind::wideBass, { wide }, { { 0, 5 } });
+
+        s.setParameter (s.addEffect ({}, phazite::devices::Stereo::typeID), "mono", 1.0f);
+        CHECK (s.check().findings.empty());
+    }
 }
 
 TEST_CASE ("Nothing is said of the silence of a track that is heard elsewhere")

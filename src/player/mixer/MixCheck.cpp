@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <functional>
 #include <iterator>
+#include <map>
 
 namespace phazite
 {
@@ -43,11 +44,6 @@ namespace
     // The rate the mix is rendered at: BS.1770's own, whose filters are written for it, and enough for all it measures.
     constexpr double checkRate = 48000.0;
     constexpr int checkBlock = 512;
-
-    float toGain (float decibels)
-    {
-        return std::pow (10.0f, decibels / 20.0f);
-    }
 
     // The song's bars, to its end, which is the end of the bar its last clip ends in (getSongEnd()).
     std::vector<BeatPosition> getBarStarts (const Song& song)
@@ -133,42 +129,29 @@ namespace
         return plays;
     }
 
-    // A channel's fader, turned by those of the plain folders it is in, as it plays (SongPlayer::setChannelFrom()).
-    float getTurnedVolume (const Song& song, TrackID channel)
-    {
-        auto volume = getChannelVolume (song, channel);
-
-        for (auto folder = getParentFolder (song, channel); folder.isValid(); folder = getParentFolder (song, folder))
-            if (! isBus (song, folder))
-                volume += getChannelVolume (song, folder);
-
-        return volume;
-    }
-
-    // Whether a track's own sound reaches the master now, and at what gain past its own fader: the faders of the channels it
-    // goes through, as set by hand (their automation and devices left out: a check of balance needs no more than about
-    // that). None where it doesn't, as where it plays only through its sends.
-    std::optional<float> findGainToMaster (const Song& song, TrackID track)
+    // The channels a track's own sound goes through on its way to the master, in their order: its bus, the bus that one is in,
+    // a track it plays into. None at all where it doesn't reach the master now, as where it plays only through its sends.
+    std::optional<std::vector<TrackID>> findWayToMaster (const Song& song, TrackID track)
     {
         if (isTrackMuted (song, track, true) || isSilencedBySolo (song, track) || isOwnSoundCutBySolo (song, track)
             || hasNoOutput (song, track))
             return std::nullopt;
 
-        auto gain = 1.0f;
+        std::vector<TrackID> way;
 
         for (auto through = getOutput (song, track); through.isValid(); through = getOutput (song, through))
         {
             if (isTrackMuted (song, through, true) || isSilencedBySolo (song, through) || hasNoOutput (song, through))
                 return std::nullopt;
 
-            gain *= toGain (getTurnedVolume (song, through));
+            way.push_back (through);
         }
 
-        return gain;
+        return way;
     }
 
-    // What the rules read of the song, but what is measured: message thread.
-    MixInput readInput (const Song& song, const std::vector<BeatPosition>& barStarts)
+    // What the rules read of the song, but what is measured, and each track's way to the master: message thread.
+    MixInput readInput (const Song& song, const std::vector<BeatPosition>& barStarts, std::vector<std::vector<TrackID>>& ways)
     {
         MixInput input;
         std::vector<std::int64_t> samples;
@@ -181,14 +164,13 @@ namespace
 
         for (const auto id : getTrackIDsOfKind (song, TrackValue::Kind::track))
         {
-            const auto gain = findGainToMaster (song, id);
+            auto way = findWayToMaster (song, id);
 
-            if (! gain.has_value())
+            if (! way.has_value())
                 continue;
 
             MixInput::Track track;
             track.id = id;
-            track.gain = *gain;
             track.plays = findWhereItPlays (song, id, *input.windows);
 
             // A track without clips that plays a drum sampler's pad is heard too; any other has nothing to measure.
@@ -206,6 +188,7 @@ namespace
             const auto sendsBeforeFader = std::any_of (sends.begin(), sends.end(), [] (const SendValue& send) { return send.preFader; });
             track.isBalanced = ! playsPad && ! isListenedTo && ! sendsBeforeFader && ! hasPadsOnOwnTracks (song, id);
             input.tracks.push_back (std::move (track));
+            ways.push_back (std::move (*way));
         }
 
         for (const auto& from : input.tracks)
@@ -416,7 +399,8 @@ struct MixCheck::Found
 
 // The render under way, which the host shows: the song once, the mix measured as it plays and each track beside it as it
 // leaves its fader (OfflineRender::Job::hearChannels), none of their sound kept. Rendering each track by itself instead took
-// as many renders as the song has tracks. The rules run on the render's thread too, once it has played.
+// as many renders as the song has tracks. What the buses and the master do to a track is known from what comes into them and
+// what leaves them (hearInputs; engine::hearThrough()). The rules run on the render's thread too, once it has played.
 class MixCheck::Render final : public ProgressItem
 {
 public:
@@ -434,19 +418,35 @@ public:
         toCheck.storeDeviceStates();
         work->found.state = getSongState (toCheck);
         work->found.barStarts = getBarStarts (toCheck);
-        work->input = readInput (toCheck, work->found.barStarts);
-
-        work->tracks.resize (work->input.tracks.size());
+        work->input = readInput (toCheck, work->found.barStarts, work->ways);
 
         OfflineRender::Job job;
         job.endSeconds = toSeconds (toCheck, getSongEnd (toCheck));
         job.hear = [shared = work] (const juce::AudioBuffer<float>& audio, int numSamples)
         { shared->getMeter().process (audio.getArrayOfReadPointers(), audio.getNumChannels(), numSamples); };
 
-        for (std::size_t i = 0; i < work->input.tracks.size(); ++i)
-            job.hearChannels[(std::int64_t) work->input.tracks[i].id.getRaw()] =
-                [shared = work, i] (const float* const* channels, int numSamples)
-            { shared->getTrackMeter (i).process (channels, 2, numSamples); };
+        const auto hear =
+            [&shared = work] (std::map<std::int64_t, OfflineRender::Job::Hear>& into, Meters& meters, std::int64_t id, bool lows)
+        {
+            if (const auto [place, isNew] = meters.try_emplace (id); isNew)
+                into[id] = [shared, &meter = place->second, lows] (const float* const* channels, int numSamples)
+                { shared->make (meter, { .truePeak = false, .lows = lows }).process (channels, 2, numSamples); };
+        };
+
+        // The tracks first, whose lows are held against each other: one that another plays into is a channel on its way too.
+        for (const auto& track : work->input.tracks)
+            hear (job.hearChannels, work->leaving, (std::int64_t) track.id.getRaw(), true);
+
+        hear (job.hearInputs, work->coming, master, false);
+
+        for (const auto& way : work->ways)
+        {
+            for (const auto through : way)
+            {
+                hear (job.hearChannels, work->leaving, (std::int64_t) through.getRaw(), false);
+                hear (job.hearInputs, work->coming, (std::int64_t) through.getRaw(), false);
+            }
+        }
 
         auto* session = findSession (toCheck);
         const OfflineRender::Setup setup {
@@ -487,31 +487,38 @@ public:
     std::optional<RenderWait> getWait() const override { return render != nullptr ? render->findWait() : std::nullopt; }
 
 private:
-    // What the render's threads work on, and the message thread takes once they have ended: the mix's meter, and each track's
-    // in the input's order, made as its first sound comes and used by one thread at a time.
+    using Meters = std::map<std::int64_t, std::unique_ptr<engine::MixMeter>>; // by the channels' IDs, 0 for the master
+
+    static constexpr std::int64_t master = 0;
+
+    // What the render's threads work on, and the message thread takes once they have ended: the mix's meter, and those of what
+    // leaves the channels and of what comes into them, each made as its first sound comes and used by one thread at a time.
     struct Work
     {
         MixInput input {};
+        std::vector<std::vector<TrackID>> ways {}; // for each of its tracks, the channels it goes through to the master
         Found found {};
         std::unique_ptr<engine::MixMeter> mix {};
-        std::vector<std::unique_ptr<engine::MixMeter>> tracks {};
+        Meters leaving {}, coming {};
 
-        engine::MixMeter& getMeter()
+        engine::MixMeter& make (std::unique_ptr<engine::MixMeter>& meter, engine::MixMeter::Wants wants) const
         {
-            if (mix == nullptr)
-                mix = std::make_unique<engine::MixMeter> (input.windows, engine::MixMeter::Wants { .truePeak = true, .lows = false });
-
-            return *mix;
-        }
-
-        engine::MixMeter& getTrackMeter (std::size_t index)
-        {
-            auto& meter = tracks[index];
-
             if (meter == nullptr)
-                meter = std::make_unique<engine::MixMeter> (input.windows, engine::MixMeter::Wants { .truePeak = false, .lows = true });
+                meter = std::make_unique<engine::MixMeter> (input.windows, wants);
 
             return *meter;
+        }
+
+        engine::MixMeter& getMeter() { return make (mix, { .truePeak = true, .lows = false }); }
+
+        std::map<std::int64_t, engine::MixMeasure> finish (Meters& meters) const
+        {
+            std::map<std::int64_t, engine::MixMeasure> measures;
+
+            for (auto& [id, meter] : meters)
+                measures[id] = make (meter, {}).finish(); // silent, where its channel never played
+
+            return measures;
         }
 
         // On the render's thread, once the song has played.
@@ -528,8 +535,20 @@ private:
             if (highest > 0.0f)
                 found.truePeak = 20.0f * std::log10 (highest);
 
-            for (std::size_t i = 0; i < tracks.size(); ++i)
-                input.tracks[i].measure = getTrackMeter (i).finish();
+            const auto left = finish (leaving), came = finish (coming);
+
+            for (std::size_t i = 0; i < input.tracks.size(); ++i)
+            {
+                auto& track = input.tracks[i];
+                track.own = left.at ((std::int64_t) track.id.getRaw());
+                track.measure = track.own;
+
+                for (const auto through : ways[i])
+                    engine::hearThrough (track.measure, came.at ((std::int64_t) through.getRaw()),
+                                         left.at ((std::int64_t) through.getRaw()), *input.windows);
+
+                engine::hearThrough (track.measure, came.at (master), input.master, *input.windows);
+            }
 
             found.problems = findMixProblems (input);
             return juce::Result::ok();

@@ -16,7 +16,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Waits for the owner:** 137, 197, 238, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
   nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **The written reason of a test's exception:** 136.
-- **Seen once and not again in the runs made to find it:** 259, 275 and 310; 290, seen once on CI, not yet looked for.
+- **Seen once and not again in the runs made to find it:** 259, 275 and 310.
 - **A test that crashed twice, here and on CI, its cause not found:** 298.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
@@ -33,7 +33,7 @@ that 280 was not a bug. What stays, each entry saying why:
   neighbours, which moves them at every width).
 - **Found by reading, only past the length a song can have:** 296.
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
-- **Found by a review, seen in a test, and rare in use** (2026-12-30): 309.
+- **Found by a review, seen in a test, and rare in use:** 309 (2026-12-30) and 325 (2027-01-02).
 - **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
 - **Seen as something else was tried, and harmless** (2026-12-31): 313 and 314.
 - **Found by reading as new features were reviewed, seen in a test, and older than them** (2027-01-01): 318 and 319.
@@ -456,6 +456,14 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   folders above it, with their curves and their modulation, beside its volume in the engine's channel, and only for the
   folders that no channel its sound goes on into (`findOutput()`) is in too. With tests in `tests/EnginePlaybackTests.cpp`
   of each case here.
+- **325. Check Mix calls a track silent whose bus plays nothing but a late echo of it** (2027-01-02, found by a review,
+  then seen in a test). Short hits on a bus with a delay at 100 % wet are heard once they have ended themselves, when
+  nothing comes into the bus. Why: `engine::hearThrough()` (`src/engine/analysis/MixMeter.cpp`) tells what a bus does to a
+  track by what comes into it and what leaves it in the same window, so what it plays while nothing comes in is no
+  track's. A longer sound, or a bus that plays the dry sound too, is judged right, but for a reverb's tail, which is no
+  track's either: a short sound counts as up to 1.3 dB quieter than it is. To fix: share out what a bus plays while
+  nothing comes in among the sounds that came in last, as it does the sides that a reverb makes, and run Check Mix on the
+  example songs again (`mix-check-songs` in `tests/ExampleSongTests.cpp`).
 
 - **320. Looping clicks where an audio clip is split at the loop's start or end** (2027-01-01, found by reading, as
   exports of a part were made, whose loops did the same). Inserting, moving or duplicating a section splits every clip
@@ -685,19 +693,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   *DeviceWritersTests*,*MidiLinkTests*,*MergeAlike*,*ProjectViewTests*,*PluginWindow*,*ProjectContext*"`. To fix it: find
   who tells it (a breakpoint in `ProjectContext`'s `add (pending.devices)` on the second), and have the file that left it
   wait for it.
-
-- **290. A Swap ended while its folder is read didn't show "Reading this folder..." once** (2026-12-24, CI's
-  `windows-release` on `555a6139`, the AI Control branch, which changes nothing of the browser or the library:
-  `BrowserFilterTests`, "A Swap ended while a folder is still being read scrolls the browser back...", its second pass,
-  the wheel turned meanwhile; the first pass had passed; the job run again passed). The test holds the pack's listing in the library's
-  `setBeforeListing()` hook, lists from the disk (`setListsFromIndex (false)`), presses Escape to end the Swap, and waits
-  for the tree to show "Reading this folder..." (line 1280): it never did, in the two minutes a wait allows. So ending the
-  Swap didn't list the pack again through the held hook. Either the tree kept the pack's rows from a listing that ended
-  between `waitForRows()` and the hook being set, or a walk of the library already under way gave the rows. Each pass
-  makes a fresh song, library and browser, but the second may find the first's folder walk or index state. To find it:
-  run that case alone, 20 or more copies at once, from a `windows-release` build (whose timing meets what a debug build
-  doesn't), with the library's listings logged as they start and end, and see which listing the tree's rows came from
-  after Escape. (The commit that entered it, 4f1c79bd, calls it 286, a number `main` had given to another.)
 
 - **298. `PackOfferTests` has crashed twice in one case, its cause not found** (2026-12-21, in a whole ctest of the
   Debug build on this PC; 2026-12-25, on CI's `windows-debug`, run 51743359792 on `d6757b43`). Each time it was a

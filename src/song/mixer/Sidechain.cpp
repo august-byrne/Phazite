@@ -21,6 +21,7 @@
 
 #include <PhaziteText/song-mixer.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <set>
 #include <string_view>
@@ -115,7 +116,10 @@ namespace
     // 120 BPM it ducks 6 to 14 dB and is back within 3 dB in 180 to 270 ms, and no kit's snare, clap, hats or cymbals move it
     // (measured as docs/presets.md measures the sidechain presets). And a multiband still as it was made, its low band, which
     // then hears the key, so that the lows duck under it and the rest plays on (every band's Key is off at first, and a band at
-    // first limits at 0 dB, which a kick under full scale never reaches).
+    // first limits at 0 dB, which a kick under full scale never reaches): as the preset Low Duck, 11 dB down while the key is
+    // over -14 dB, and back within 3 dB in 0.2 to 0.3 s under each kit's kick, so that the lows are whole again before the next
+    // beat. It hears less of the key than the compressor does, from 60 to 100 Hz: its step is steeper, and a dark snare's body
+    // reaches it up to 150 Hz.
     void startDucking (Song& song, DeviceID id, TrackID source)
     {
         using devices::Compressor, devices::Multiband;
@@ -152,11 +156,14 @@ namespace
             multiband == nullptr || ! isAsMade (*multiband, Multiband::info))
             return;
 
-        // Its low band's curve: 8:1 over -30 dB, its last point in the places the others leave.
+        // Its low band's curve: a step 11 dB down between -18 and -14 dB, its last point in the places the others leave.
         namespace curves = devices::curves;
         const auto& info = Multiband::info;
         const auto firstPoint = Multiband::getBandParameter (Multiband::low, Multiband::points);
-        const auto points = curves::makeCompression (-30.0f, 8.0f);
+        using curves::axisForDecibels, curves::makePoint;
+        const std::array points { makePoint (0.0f, 0.0f), makePoint (axisForDecibels (-18.0f), axisForDecibels (-18.0f)),
+                                  makePoint (axisForDecibels (-14.0f), axisForDecibels (-25.0f)),
+                                  makePoint (1.0f, axisForDecibels (curves::topDecibels - 11.0f)) };
         setValue (info, info.parameters[(size_t) firstPoint].id, (float) points.size());
 
         for (int point = 0; point < curves::maxPoints; ++point)
@@ -164,13 +171,17 @@ namespace
                 setValue (info, info.parameters[(size_t) (firstPoint + curves::getPointParameter (point, (curves::PointField) field))].id,
                           points[(size_t) std::min (point, (int) points.size() - 1)][(size_t) field]);
 
-        // Quick to grip, and letting go over the second release, the slowing one, as long.
+        // Quick to grip, held for a moment, and letting go over the second release, the slowing one.
         setValue (info, "lowKey", 1.0f);
-        setValue (info, "lowAttack", 1.0f);
-        setValue (info, "lowRelease2", 150.0f);
+        setValue (info, "lowAttack", 3.0f);
+        setValue (info, "lowSustain", 30.0f);
+        setValue (info, "lowRelease2", 80.0f);
 
         if (playsDrumSampler (song, source))
-            setValue (info, "keyHighCut", 150.0f);
+        {
+            setValue (info, "keyLowCut", 60.0f);
+            setValue (info, "keyHighCut", 100.0f);
+        }
     }
 
     // A vocoder plays the track it listens to: its carrier becomes Track, joining the caller's step (setSidechainSource()),

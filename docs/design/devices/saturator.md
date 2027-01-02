@@ -197,41 +197,9 @@ Mix is the knob on the device's row in the Devices view.
 
 ## Presets
 
-Seven of its own (Distortion: Hard Clip, Wave Fold, Bit Crush; Warmth: Subtle Drive, Tube Glow, Warm Tape, Bass Warmth),
-and the Exciter's eight, converted, in its Exciter kind ([presets.md](../../presets.md)). The five it had before Color,
-Crush, the Band and Quality came play as they did: those parameters' defaults change nothing (a test played each against
-the saturator as it was, to 129 dB under its peak).
-
-The Exciter's presets became these (Band on, Soft, Auto Gain on, Quality 2x, Mix as it was). Each was played through
-both devices on one signal (pink noise at -18 dB RMS with sines at 2 and 6 kHz at -12 dB, stereo, 4 s) and compared in
-third-octave bands from 100 Hz to 16 kHz; the Drive, and the Low Cut by up to a third of an octave, were tuned until the
-bands met, and the worst band's difference is the last column. The Exciter's band fell 48 dB an octave and this one
-falls 24, so the bands beside the Low Cut are where they differ: the Low Cut moved a third of an octave up for most of
-them.
-
-| Preset | The Exciter's Frequency, Drive, Color, Amount, High Cut | Low Cut, High Cut | Output | Drive: from the rule, tuned, shipped | Worst band: at the rule's settings, tuned |
-| --- | --- | --- | --- | --- | --- |
-| Saturated Highs | 2.1 kHz, 16 dB, 35 %, 180 %, off | 2646 Hz, none | +8.75 dB (measured at +8.94) | 14.08, 11.33, 11.33 dB | 4.19, 2.24 dB at 3.2 kHz |
-| Gentle Sheen | 10 kHz, 8 dB, 75 %, 25 %, off | 10 kHz, none | +1.94 dB | 1.01, kept, 1.01 dB | 0.46 dB at 10.2 kHz |
-| Acoustic Presence | 3 kHz, 10 dB, 70 %, 40 %, 12 kHz | 3780 Hz, 12 kHz | +2.92 dB | 4.56, -4.19, 4.56 dB (Tone -10 %) | 2.55, 0.92 dB at 12.8 kHz |
-| Drum Bus Snap | 5 kHz, 14 dB, 50 %, 40 %, off | 6300 Hz, none | +2.92 dB | 8.56, 10.06, 10.06 dB | 0.91, 0.28 dB at 5.1 kHz |
-| Snare Crack | 3 kHz, 20 dB, 30 %, 60 %, 14 kHz | 3780 Hz, 14 kHz | +4.08 dB | 15.74, 12.99, 15.74 dB | 2.80, 1.67 dB at 12.8 kHz |
-| Synth Bite | 2.5 kHz, 20 dB, 35 %, 60 %, 16 kHz | 3150 Hz, 16 kHz | +4.08 dB | 15.74, 13.24, 15.74 dB | 2.39, 1.82 dB at 16.1 kHz |
-| Top End Restore | 3.5 kHz, 24 dB, 50 %, 80 %, off | 4410 Hz, none | +5.11 dB | 20.48, 17.73, 17.73 dB | 3.09, 2.51 dB at 5.1 kHz |
-| Vocal Air | 8 kHz, 10 dB, 60 %, 50 %, off | 10 kHz (the Low Cut's highest), none | +3.52 dB | 5.23, -3.52, 5.23 dB | 0.88, 0.34 dB at 12.8 kHz |
-
-Two stay over 2 dB in one band beside the Low Cut: Saturated Highs by 0.24 dB and Top End Restore by 0.51 dB. Saturated
-Highs ships with its Output 0.19 dB under the rule's lift, so that on the presets test's loud beat it peaks under 6 dB
-over full scale (at +8.94 dB it reached 6.05).
-
-Four ship with the rule's Drive rather than the tuned one: tuned down to match a band's level, Vocal Air and Acoustic
-Presence lifted their band with next to no harmonics. At the rule's Drive, a sine in the band at -12 dBFS gains its
-second harmonic 8.5 dB louder in both (and Acoustic Presence its third 16 dB louder), and Snare Crack's and Synth Bite's
-third come 4 dB louder; on the signal above, each third-octave band from 1 kHz up moved by at most 0.9 dB against the
-tuned version, but the 12.7 kHz band of Acoustic Presence, 1.2 dB up with the harmonics of the 6 kHz sine above its High
-Cut (the High Cut limits what goes into the curve, not what it makes; the Exciter's High Cut came after its curve),
-which its Tone at -10 % brings to 0.8 dB. Snare Crack's and Synth Bite's top bands came out lower (0.4 to 0.9 dB), so
-their Tone stays 0.
+Sixteen of its own, in three kinds ([presets.md](../../presets.md#saturator)): Warmth, for a sound that should be fuller and
+not heard to be driven; Distortion, for one that should be; and Exciter, which drives a band of highs alone (Band on, Soft)
+and lifts it with its Output. All but Fuzz keep Auto Gain on.
 
 ## Limits
 
@@ -269,7 +237,7 @@ Ten minutes, on a bass, a vocal, a snare, a bright synth and a whole mix. Hand c
 - Its curves are played by their antiderivatives at up to 8x, the worst alias 61.8 dB under the tone at 8x
   (`tests/AntialiasingTests.cpp`); a quiet sound keeps its level within 0.1 dB at any Color; its Band is flat within
   0.1 dB while it bends nothing, and adds nothing under the Low Cut but its crossover's slope (80 dB under at 8x); the
-  dry copy meets the sound in phase to 60 dB (this page). The Exciter's eight presets were matched within 2.5 dB a band.
+  dry copy meets the sound in phase to 60 dB (this page).
 - At its default Quality, 2x, a high tone driven hard into Fold aliases 15 dB under itself, where a flagship
   saturation plug-in oversamples more by default.
 - Against a flagship saturation plug-in: one band (no multiband with settings per band), six fixed curves with none

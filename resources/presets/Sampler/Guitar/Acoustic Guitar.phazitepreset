@@ -5,7 +5,7 @@
     "instrument": true,
     "type": "phaziteSampler",
     "parameters": {
-      "mode": "Slice",
+      "mode": "Instrument",
       "root": 60.0,
       "transpose": 0.0,
       "fine": 0.0,
@@ -20,7 +20,7 @@
       "playback": "Trigger",
       "fadeIn": 0.0,
       "fadeOut": 10.0,
-      "sliceBy": "Equal",
+      "sliceBy": "Transients",
       "sensitivity": 0.5,
       "sliceDivision": "1/16",
       "sliceCount": 8.0,
@@ -58,11 +58,11 @@
       "voiceMode": "Poly",
       "glide": 0.0,
       "bendRange": 2.0,
-      "velocity": 0.6,
-      "level": -1.0
+      "velocity": 0.0,
+      "level": -2.0
     },
     "sounds": {
-      "sample": "909 Ride"
+      "instrument": "pack:Phazite/Acoustic Guitar.phaziteinstrument"
     }
   }
 }

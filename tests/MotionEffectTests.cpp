@@ -365,10 +365,48 @@ TEST_CASE ("The flanger's comb: notches at the odd multiples of half the delay's
         CHECK (Flanger::getMagnitude (values, 2.0, 1000.0, rate) < 0.01);
     }
 
-    // Feedback raises its peaks by up to 8.5 dB.
+    // Feedback raises its peaks by up to 17 dB.
     values[Flanger::feedback] = 1.0f;
-    CHECK (toDecibels (Flanger::getMagnitude (values, 2.0, 500.0, rate)) == doctest::Approx (8.5).epsilon (0.02));
+    CHECK (toDecibels (Flanger::getMagnitude (values, 2.0, 500.0, rate)) == doctest::Approx (17.0).epsilon (0.02));
     CHECK (Flanger::getMagnitude (values, 2.0, 250.0, rate) < 0.01);
+}
+
+TEST_CASE ("The flanger lets half of a noise's power through at any feedback")
+{
+    // Noise, swept twice a second, in decibels of the noise that goes in: 3 dB under it without feedback, as half its power
+    // falls in the notches, and as far under it with. The noise is under 3 kHz for the most part, as a sound's power is
+    // (lines between random values 8 samples apart): over 10 kHz the loop's interpolation takes a little each time round.
+    const auto steps = makeNoise (4 * (int) rate / 8 + 1);
+    std::vector<float> noise;
+
+    for (size_t step = 0; step + 1 < steps.size(); ++step)
+        for (int i = 0; i < 8; ++i)
+            noise.push_back (steps[step] + (steps[step + 1] - steps[step]) * (float) i / 8.0f);
+
+    auto values = getDefaults (Flanger::info);
+    values[Flanger::sync] = 0.0f;
+    values[Flanger::rate] = 2.0f;
+    const auto power = [] (const float* samples, int count)
+    {
+        auto sum = 0.0;
+
+        for (int i = count / 4; i < count; ++i)
+            sum += (double) samples[i] * (double) samples[i];
+
+        return sum;
+    };
+
+    for (const auto feedback : { 0.0f, 0.35f, 0.7f, 1.0f, -0.35f, -0.7f, -1.0f })
+    {
+        values[Flanger::feedback] = feedback;
+        Flanger flanger;
+        flanger.prepare (rate, blockSize);
+        const auto out = play (flanger, values, noise);
+        const auto level =
+            10.0 * std::log10 (power (out.getReadPointer (0), out.getNumSamples()) / power (noise.data(), (int) noise.size()));
+        CAPTURE (feedback);
+        CHECK (level == doctest::Approx (-3.0).epsilon (0.25)); // within 1 dB
+    }
 }
 
 TEST_CASE ("The flanger plays what its response says, and rings no longer than its tail")

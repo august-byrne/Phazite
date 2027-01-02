@@ -554,10 +554,10 @@ velocity:
 - the level of what is left in 18 bands from 60 Hz to 15 kHz, at 31 times over its first 2.2 s.
 
 `src/devices/sampler/MeasuredInstrument.h` makes the notes of it as the instrument loads: the partials added up, their
-levels in straight lines of decibels between the times, and noise in the bands under them. Each note is made at the lowest of
-16, 24 and 48 kHz that holds all of it that is heard, until it is 60 dB under its start or for 10 s; one that still rings
-then fades out over the last 3 of them. The guitar's 45 notes are a file of 111 kB and 32 MB in memory; the piano's 66,
-155 kB and 50 MB, where all of it at 48 kHz would take 112.
+levels in straight lines of decibels between the times, and noise in the bands under them. Each note is made at the
+lowest of 16, 24 and 48 kHz that holds all of it that is heard, until it is 60 dB under its start or for 10 s; one that
+still rings then fades out over the last 3 of them. The Nylon Guitar's 45 notes are a file of 111 kB and 32 MB in
+memory; the piano's 66, 155 kB and 50 MB, where all of it at 48 kHz would take 112.
 
 What the ear needs of it was found by taking recorded guitar notes apart and leaving one thing out at a time, each version
 judged against the recordings by a sound classifier (AudioSet's labels) and two models of how alike two sounds are, all

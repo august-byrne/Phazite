@@ -1,0 +1,21 @@
+{
+  "kind": "device",
+  "device": {
+    "name": "Saturator",
+    "instrument": false,
+    "type": "phaziteSaturator",
+    "parameters": {
+      "drive": 32.0,
+      "shape": "Hard",
+      "colour": 0.45,
+      "tone": -0.35,
+      "output": -16.5,
+      "autoGain": 0,
+      "band": 0,
+      "bandLow": 3000.0,
+      "bandHigh": 20000.0,
+      "quality": "2x",
+      "mix": 1.0
+    }
+  }
+}

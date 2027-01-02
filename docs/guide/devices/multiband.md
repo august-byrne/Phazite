@@ -14,7 +14,7 @@ A new Multiband changes nothing until a band goes over 0 dB.
 | Make a mix denser | Load the preset **Gentle Master** on the master |
 | Soften the "s" in a vocal | Load the preset **De-esser Split Band** |
 | Bring up the quiet parts of a drum loop | Load the preset **Upward Squash** |
-| Duck only the lows of a bass under a kick | Add a new Multiband to the bass. Click **More** and choose the kick's track under **Sidechain** |
+| Duck only the lows of a bass under a kick | Load the preset **Low Duck** on the bass. Click **More** and choose the kick's track under **Sidechain** |
 
 ## The split
 
@@ -86,7 +86,7 @@ Any band can listen to another track.
 1. Click **More** and choose the track under **Sidechain**.
 2. Select a band and turn on its **Sidechain** button.
 
-If every control is still where it started, Phazite does the second step for you. It sets the low band to duck.
+If every control is still where it started, Phazite does the second step for you. It sets the low band to duck, as the preset **Low Duck** does.
 
 | Control | Does | Range |
 |---|---|---|

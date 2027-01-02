@@ -34,7 +34,7 @@ The song as Phazite's engine plays it.
 | `internal/SongPlayerParts.h` | What the song player's own `.cpp` files share, and what each of them has. |
 | `internal/PlaybackSession.h` | Each open song's session, which the project context's player makes for it, and `getSession()`, which finds a context's: it gives the engine the song again as it changes, or as the files it plays do (`Song::PlayedFilesListener`), owns the song's plug-in instances and its recorder, plays the transport, takes live MIDI and guide notes into it, and keeps the take it records. With `renderWithOwnEngine()`, the song rendered offline, which the session lends its plug-ins to while it plays them. |
 | `internal/SessionPlaying.h` | A session as editing sees it: the song's `Playing` (`src/song/base/internal/Playing.h`) while its session lives. |
-| `internal/OfflineRender.h` | The song or a part of it played offline on a thread of its own, for an export, a freeze, a bounce or a mix check (whose job is heard, its tracks by themselves too, and writes no file), each job (an export's stem) compiled on the message thread as its turn comes, once the clips' renders it plays are made on its own thread; the sound files it plays let go of what it has played. |
+| `internal/OfflineRender.h` | The song or a part of it played offline on a thread of its own, for an export, a freeze, a bounce or a mix check (whose job is heard, its channels and what comes into them by themselves too, and writes no file), each job (an export's stem) compiled on the message thread as its turn comes, once the clips' renders it plays are made on its own thread; the sound files it plays let go of what it has played. |
 | `internal/AutomationWriter.h` | The automation written by hand while the engine plays, in touch, latch and write: the song's `AutomationPasses` (`src/song/base/internal/AutomationPasses.h`) while its session lives. |
 
 ## devices/
@@ -70,7 +70,7 @@ The engine as the app and the UI reach it, and what Phazite opens around it.
 | `Freezing.h` | Freezing and bouncing a track in place, and consolidating clips, each a render the progress window shows (`src/song/base/Progress.h`). |
 | `LevelSource.h`, `internal/LevelSource.h` | `phazite::LevelSource`, what a meter shows: one of Phazite's engine's meters. |
 | `MixCheckModel.h` | Check Mix: likely problems of the song's mix, each with its tracks, bars and words, found by a render the progress window shows; Show Me, Dismiss and the target of loudness; and its commands, an AI's two among them (`MixCheckCommands.cpp`). |
-| `internal/MixCheck.h` | Its insides: the thresholds, each with its reason, and the rules, plain functions of what was measured (`MixCheckRules.cpp`); the render, which hears the mix and each track beside it, and what the open project keeps of the latest check (`MixCheck.cpp`). |
+| `internal/MixCheck.h` | Its insides: the thresholds, each with its reason, and the rules, plain functions of what was measured (`MixCheckRules.cpp`); the render, which hears the mix and each track beside it, past its buses, and what the open project keeps of the latest check (`MixCheck.cpp`). |
 
 ## modulation/
 

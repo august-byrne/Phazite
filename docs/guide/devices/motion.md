@@ -19,6 +19,7 @@ Motion makes a sound move by sweeping it back and forth. Choose one of its three
 | Widen a bass and keep its lows solid | Load the preset **Solid Bass Chorus** |
 | Send a jet through a guitar | Load the preset **Jet Sweep** |
 | Swirl a pad slowly | Load the preset **Slow Swirl** |
+| Play an organ through a rotating speaker | Load the preset **Rotary Slow** or **Rotary Fast** |
 
 **Mix** starts at 50 %. The flanger and the phaser are strongest there. At 100 % you only hear the moving copy.
 

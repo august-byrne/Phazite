@@ -5,17 +5,17 @@
     "instrument": false,
     "type": "phaziteSaturator",
     "parameters": {
-      "drive": 15.74,
-      "shape": "Soft",
-      "colour": 0.35,
+      "drive": 22.0,
+      "shape": "Hard",
+      "colour": 0.3,
       "tone": 0.0,
-      "output": 4.08,
+      "output": 8.5,
       "autoGain": 1,
-      "band": 1,
-      "bandLow": 3150.0,
-      "bandHigh": 16000.0,
+      "band": 0,
+      "bandLow": 3000.0,
+      "bandHigh": 20000.0,
       "quality": "2x",
-      "mix": 1.0
+      "mix": 0.55
     }
   }
 }

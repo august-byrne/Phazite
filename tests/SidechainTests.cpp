@@ -878,15 +878,18 @@ TEST_CASE ("Phazite's multiband, as it was made, starts ducking its lows when it
     model.getHistory().clear();
     phazite::setSidechainSource (model, multiband, song.kick);
 
-    // Its low band hears the key, through the compressor's ducking curve (8:1 over -30 dB), quick to grip; the other bands as
-    // they were, every band at first a limiter at 0 dB, which a kick under full scale never reaches.
-    const auto ducking = phazite::devices::curves::makeCompression (-30.0f, 8.0f);
+    // Its low band hears the key, as the preset Low Duck's (SidechainPresetTests compares the two): as it came under -18 dB, 11 dB
+    // down over -14 dB. The other bands as they were, every band at first a limiter at 0 dB, which a kick under full scale never
+    // reaches.
+    using phazite::devices::curves::axisForDecibels;
     CHECK (valueOf (multiband, "lowKey") == doctest::Approx (1.0f));
-    CHECK (valueOf (multiband, "lowPoints") == doctest::Approx ((float) ducking.size()));
-    CHECK (valueOf (multiband, "lowPoint2X") == doctest::Approx (ducking[1][0]));
-    CHECK (valueOf (multiband, "lowPoint3Y") == doctest::Approx (ducking[2][1]));
-    CHECK (valueOf (multiband, "lowAttack") == doctest::Approx (1.0f));
-    CHECK (valueOf (multiband, "lowRelease2") == doctest::Approx (150.0f));
+    CHECK (valueOf (multiband, "lowPoints") == doctest::Approx (4.0f));
+    CHECK (valueOf (multiband, "lowPoint2X") == doctest::Approx (axisForDecibels (-18.0f)));
+    CHECK (valueOf (multiband, "lowPoint2Y") == doctest::Approx (axisForDecibels (-18.0f)));
+    CHECK (valueOf (multiband, "lowPoint3X") == doctest::Approx (axisForDecibels (-14.0f)));
+    CHECK (valueOf (multiband, "lowPoint3Y") == doctest::Approx (axisForDecibels (-25.0f)));
+    CHECK (valueOf (multiband, "lowAttack") == doctest::Approx (3.0f));
+    CHECK (valueOf (multiband, "lowRelease2") == doctest::Approx (80.0f));
     CHECK (valueOf (multiband, "midKey") == doctest::Approx (0.0f));
     CHECK (valueOf (multiband, "masterKey") == doctest::Approx (0.0f));
     CHECK (valueOf (multiband, "midPoint2X") == doctest::Approx (phazite::devices::curves::axisForDecibels (0.0f)));

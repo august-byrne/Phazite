@@ -312,33 +312,42 @@ Check Mix (File menu, the command search, and the Mix Check view's button) lists
 words, at the bars where it is. It changes nothing in the song, and no trained model is in it: each problem is a rule with
 a threshold, named with its reason in `src/player/mixer/internal/MixCheck.h`. Where in doubt, each lets a mix pass, as a
 check that cries wolf is not run twice. The thresholds are tuned on the three example songs, whose mixes were approved by
-ear: it finds nothing in them, and finds what a test then spoils them with, a sub as loud as the kick's hits, a bass whose
-sides cancel, a lead 40 dB down (`tests/ExampleSongTests.cpp`, each night).
+ear: it finds nothing in them, each held to the loudness it is meant for, and finds what a test then spoils them with: a bass
+8 dB up, a beat 15 dB down, a guitar doubled, a record's crackle 20 dB down, a bass whose sides cancel, a lead 40 dB down
+(`tests/ExampleSongTests.cpp`, each night).
 
 **How it listens.** It stops the song and renders it once, off the audio thread as an export does, with its progress and
 Cancel. It hears the mix, and beside it each track as it leaves its fader. Each bar is cut into windows of at most 0.1 s, and
 only a few numbers of each window are kept, never the sound, so that a long song of many tracks fits in memory. Windows end
-at bar lines, so that a problem is at a bar, not across two. A song of 14 tracks and four minutes takes 20 s on a PC with 8
-cores (2027-01-01).
+at bar lines, so that a problem is at a bar, not across two. A song of 14 tracks and four minutes takes 24 s on a PC with 8
+cores (2027-01-02).
+
+**Each track is judged as the mix has it,** past the buses it goes through and the master's effects: a bass that its bus ducks
+under the kick, cuts or makes mono is heard so. A bus plays its tracks' sounds together, so what it does to one of them is
+told from what it does to all: the check hears what comes into it and what leaves it, and in each window and band the track
+is turned as the whole was, its middle and its sides each by themselves (`engine::hearThrough()`). Sides that a reverb or a
+chorus makes are shared out among the tracks. That is exact for a fader, and near for an EQ, a compressor or a saturator.
 
 | Problem | Found where |
 | --- | --- |
 | Clipping | A sample of the mix passes 0 dBFS by 0.05 dB. Names the track that peaks highest there |
 | True peak | The mix passes -1 dBTP (EBU R 128's ceiling) without clipping |
 | Loudness | The whole mix is outside the target chosen |
-| Loudness range | Over 20 LU; or under 2 LU, in a song of a minute or more |
+| Loudness range | Over 20 LU; or under 1 LU, in a song of a minute or more: a loud part of a song has that by itself |
 | Mono | Above 120 Hz, a track loses 6 dB or more when its sides are added up, or the mix 4.5 dB, in a section (8 bars at a time in a song without sections). Sides with nothing in common lose 3 dB, which is a wide sound and no problem |
 | Lows out of phase | Two tracks' lows together lose 3 dB or more of what they have apart |
-| Crowded lows, crowded mids | Half of what one track holds in a band sounds while another is within 3 dB of it there, for three bars running; each is a quarter of the band or more, and the band a tenth of the mix. In the mids, only in the same place: not panned apart, nor one wide and one in the middle. The 5 pairs over the most bars |
-| Harshness | 2 to 5 kHz as strong as everything from 120 Hz up to it |
-| Wide bass | The sides of the lows are within 6 dB of their middle, for three bars running |
+| Crowded lows | Below 120 Hz, 60 % of what one track holds sounds while another is as loud, within 3 dB, or louder, for three bars running and over them together. Both are within 6 dB of the loudest there while they sound; or the one covered plays little else, its lows 70 % of what leaves its fader, as a kick turned far down. Not panned apart. The 5 pairs over the most bars |
+| Crowded mids | In a band between 120 Hz and 2 kHz, 60 % of what one track holds sounds while another is within 3 dB of it, for six bars running, as two layers of a break meet for less. Each is a quarter of the band or more, and the band a tenth of the mix. Only in the same place: not panned apart, nor one wide and one in the middle. The 5 pairs over the most bars |
+| Harshness | 2 to 5 kHz as strong as everything from 120 Hz up to it, for three bars running: the top of a riser is that for one |
+| Wide bass | Below 120 Hz, a track loses 6 dB or more when its sides are added up, or the mix does, for three bars running. A wide, slow chorus on a sub costs it 2 or 3, and more in a bar or two |
 | Silent track, silent mix | A track's clips play, or the whole mix does, and its peak never passes -70 dBFS |
 | Far quieter track | 30 LU under the tracks together where it is loudest, and over 20 dB under them at its own pitches too, where a record's crackle is heard |
 
-**The kick and the bass** are found by what they play, not by their names: any two tracks whose sound below 120 Hz is within
-10 dB of the loudest there, in the bars whose lows are within 10 dB of the song's loudest. A track named "808" may be either,
-and one named "Track 3" may be a kick. The two are held against each other window by window, as a kick and a bass that is
-ducked under it are as loud as each other over a bar, and hardly meet.
+**The kick and the bass** are found by what they play, not by their names: any two tracks that sound below 120 Hz, in the
+bars whose lows are within 10 dB of the song's loudest, and a tenth of everything in them or more. A track named "808" may be
+either, and one named "Track 3" may be a kick. The two are held against each other window by window, as a kick and a bass that
+is ducked under it are as loud as each other over a bar, and hardly meet. In the lows the louder one counts too, as a kick's
+hits drown in a bass turned up; in the mids it doesn't, as a sound covered in one octave is heard by its others.
 
 **Left out on purpose:** a muted track, one a solo silences, or one with no output, heard only through its sends; the silence
 of a track others listen to through a sidechain (a ghost kick), of one that sends before its fader, of a drum pad's own track

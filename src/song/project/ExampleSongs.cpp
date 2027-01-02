@@ -840,7 +840,10 @@ namespace
         const auto arpBus = song.addBus (exodus::tracks::arp, colours::bluishGreen, { square, wideSaw, supersaw });
 
         if (const auto ducker = duckUnder (song.context, arpBus, kickTrack); ducker.isValid())
-            song.loadPreset (ducker, "Compressor/Sidechain/Sidechain Deep Pump"); // not user text: a preset's path
+        {
+            song.loadPreset (ducker, "Compressor/Sidechain/Sidechain Full Pump"); // not user text: a preset's path
+            song.set (ducker, { { "depth", 28.1f }, { "hold", 46.0f }, { "release", 180.0f } });
+        }
 
         song.addEffect (arpBus, devices::Age::typeID, "Age/Records/Warped Record"); // not user text: a preset's path
         song.setVolume (arpBus, arpBusLevel);

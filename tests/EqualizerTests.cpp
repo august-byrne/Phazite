@@ -624,7 +624,7 @@ TEST_CASE ("The EQ at its new parameters' defaults plays exactly what it played 
     // track, with each preset's values and others, and with each band's gain and frequency turned half way through.
     auto settings = getPresetValues();
 
-    // Those that came before it, the eleven that place no band, make none dynamic and play in Minimum.
+    // Those that place no band, make none dynamic and play in Minimum, as the eleven that came before it did.
     std::erase_if (settings,
                    [] (const auto& setting)
                    {
@@ -639,7 +639,7 @@ TEST_CASE ("The EQ at its new parameters' defaults plays exactly what it played 
                        return false;
                    });
 
-    REQUIRE (settings.size() == 11);
+    REQUIRE (settings.size() >= 11);
     settings.emplace_back ("its defaults", getDefaults());
     settings.emplace_back ("the golden render's", with ({ { "band2On", 1.0f }, { "band2Gain", 12.0f } }));
     settings.emplace_back ("every band on, a notch and steep resonant cuts", with ({ { "band1On", 1.0f },
