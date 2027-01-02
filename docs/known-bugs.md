@@ -717,7 +717,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **324. Check Mix's own test finds problems in the example songs as they come** (2027-01-02: the nightly's step
   "Check Mix on the example songs" failed on `9e7aa867`, run 53240688095, and so does the suite, `mix-check-songs` in
   `tests/ExampleSongTests.cpp`, in a release build on Linux). It wants nothing found in them, as their mixes were
-  approved by ear, and then only what it spoils. On Linux it finds, as they come: in Exodus that it is louder than the
+  approved by ear, and then only what it spoils. Both find the same, as they come: in Exodus that it is louder than the
   target (-9.3 LUFS) and a wide bass (Sub), in Lo-fi Beat that Keys and Pad crowd the same mids (bars 29 to 31), in
   House Groove that Strings and Keys do (bars 49 to 52). Spoiled, Exodus shows neither of the two crowded pairs it is
   spoiled with, and both Exodus and House Groove almost no loudness range (2.0 LU), which isn't expected of them. Why
