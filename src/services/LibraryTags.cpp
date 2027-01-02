@@ -93,13 +93,14 @@ namespace
             { "Snare", text::services::soundTypes::snare, { "snare", "snr", "sd" } },
             { "Clap", text::services::soundTypes::clap, { "clap", "handclap" } },
             { "Hat", text::services::soundTypes::hat, { "hat", "hihat", "hh", "hho", "hhc" } },
-            { "Cymbal", text::services::soundTypes::cymbal, { "cymbal", "crash", "ride", "china", "splash" } },
+            { "Cymbal", text::services::soundTypes::cymbal, { "cymbal", "crash", "ride", "ridebell", "china", "splash" } },
             { "Tom", text::services::soundTypes::tom, { "tom", "floortom" } },
             // not user text: a tag, beside its shown name
             { "Percussion",
               text::services::soundTypes::percussion,
-              { "perc",    "percussion", "shaker", "shake",     "tamb",     "tambourine", "conga",  "bongo",   "cowbell", "rim",
-                "rimshot", "snap",       "clave",  "woodblock", "triangle", "guiro",      "cabasa", "timbale", "agogo",   "tabla" } },
+              { "perc",    "percussion", "shaker",  "shake", "tamb",  "tambourine", "conga",     "bongo",
+                "cowbell", "rim",        "rimshot", "snap",  "clave", "woodblock",  "triangle",  "guiro",
+                "cabasa",  "timbale",    "agogo",   "tabla", "cajon", "cajonbass",  "sleighbell" } },
             { "Bass", text::services::soundTypes::bass, { "bass", "sub", "reese" } }, // and "808" alone (getSoundTags())
             // not user text: a tag, beside its shown name
             { "FX",
@@ -152,14 +153,22 @@ namespace
         return word.length() >= 4 && token.startsWith (word) && ! isTagWord (token);
     }
 
-    // Two words that make a tag word together, joined: "Bass Drum" and "BassDrum" are a kick, "Hi Hat" a hat.
+    // Two words that make a tag word together, joined: "Bass Drum" and "BassDrum" are a kick, "Hi Hat" a hat, and "Ride Bell"
+    // a cymbal, not a synth's bell. Without the style whose name says nothing of the sound: "Drum and Bass", "Drum & Bass"
+    // and "Drum n Bass" (a StringArray's word past its end is empty).
     juce::StringArray joinTagWords (const juce::StringArray& tokens)
     {
         juce::StringArray joined;
 
         for (int i = 0; i < tokens.size(); ++i)
         {
-            if (i + 1 < tokens.size() && isTagWord (tokens[i] + tokens[i + 1]))
+            const auto last = tokens[i + 1] == "and" || tokens[i + 1] == "n" ? i + 2 : i + 1;
+
+            if (tokens[i] == "drum" && tokens[last] == "bass")
+            {
+                i = last;
+            }
+            else if (i + 1 < tokens.size() && isTagWord (tokens[i] + tokens[i + 1]))
             {
                 joined.add (tokens[i] + tokens[i + 1]);
                 ++i;

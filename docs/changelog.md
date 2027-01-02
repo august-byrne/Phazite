@@ -165,6 +165,8 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   download. If you have version 1, **Help > Phazite Sounds** offers **Update**.
 - **A sound pack can be updated and removed after you play its sounds** (2027-01-02). On Windows, Phazite kept the last
   sound you previewed open, and then couldn't change the pack it was from.
+- **The browser's types, more often right** (2027-01-02): a sound or a folder named for drum and bass no longer counts as
+  a bass, nor a ride's bell or sleigh bells as a synth.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 

@@ -47,6 +47,19 @@ TEST_CASE ("A sound's tags come from the words in its name and its folders")
     CHECK (tagsOf ("Hi Hat Open.wav") == juce::StringArray { "Hat", "One-shot" });
     CHECK (tagsOf ("Riser 4 Bars 128 BPM.wav") == juce::StringArray { "FX", "One-shot", "128 BPM" });
 
+    // Drum and bass is a style, not a bass, however it is written; a bass in its folder is one.
+    CHECK (tagsOf ("Kick Drum and Bass.wav") == juce::StringArray { "Kick", "One-shot" });
+    CHECK (tagsOf ("DrumAndBass 174 BPM.wav") == juce::StringArray { "Loop", "174 BPM" });
+    CHECK (tagsOf ("Drum & Bass/Snare 01.wav") == juce::StringArray { "Snare", "One-shot" });
+    CHECK (tagsOf ("Drum n Bass/Reese 01.wav") == juce::StringArray { "Bass", "One-shot" });
+    CHECK (tagsOf ("Bass Drum and Bass.wav") == juce::StringArray { "Kick", "Bass", "One-shot" });
+
+    // A cymbal's bell and bells that are shaken aren't a synth's, nor the low hit of a cajon a bass.
+    CHECK (tagsOf ("Ride Bell.wav") == juce::StringArray { "Cymbal", "One-shot" });
+    CHECK (tagsOf ("Sleigh Bells.wav") == juce::StringArray { "Percussion", "One-shot" });
+    CHECK (tagsOf ("Cajon Bass.wav") == juce::StringArray { "Percussion", "One-shot" });
+    CHECK (tagsOf ("Bells 01.wav") == juce::StringArray { "Synth", "One-shot" });
+
     CHECK (phazite::getTempoFromName ("BPM 95 groove") == std::optional<double> (95.0));
     CHECK_FALSE (phazite::getTempoFromName ("Kick 808").has_value());
     CHECK_FALSE (phazite::getTempoFromName ("Loop 400 BPM").has_value());
