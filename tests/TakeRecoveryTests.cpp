@@ -2383,6 +2383,10 @@ TEST_CASE ("The app puts back what a crash cut off as it opens a project, says s
         track = app.record (playback);
         crashed = app.crash (temp.folder.getChildFile ("Song"));
         CHECK (app.notices.isEmpty());
+
+        // Without the autosave that a recording's beginning writes, which a slow machine has the time for before the copy is made:
+        // opened in place of the project's file, it is an unsaved change itself, whatever comes of the take.
+        REQUIRE (phazite::Project::getAutosaveFile (crashed).deleteFile());
     }
 
     AppSession app (temp.folder.getChildFile ("After"));
