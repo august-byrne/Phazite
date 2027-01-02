@@ -4364,6 +4364,7 @@ TEST_CASE ("Save As straight after a change in a plug-in's window holds it; whil
                                                    longWait));
     auto* instance = phazite::findPluginInstance (session.getProject()->getSong(), slow);
     REQUIRE (instance != nullptr);
+    REQUIRE (phazite::test::waitForVersionHistory (session.getContext())); // the opened project's version asks for the states too
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance->isStateUnasked() && ! instance->isAskingState(); }, longWait));
 
     // A slider in a window of the app's, as an edit the mouse makes.
@@ -5292,6 +5293,7 @@ struct SlowSession
             [this] { return phazite::getPluginsLoading (session.getProject()->getSong()).isEmpty(); }, longWait));
         instance = phazite::findPluginInstance (session.getProject()->getSong(), slow);
         REQUIRE (instance != nullptr);
+        REQUIRE (phazite::test::waitForVersionHistory (session.getContext())); // the opened project's version asks for the states too
         REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return ! instance->isStateUnasked() && ! instance->isAskingState(); },
                                                        longWait));
     }
