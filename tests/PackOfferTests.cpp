@@ -20,6 +20,8 @@
 #include "services/BrowserModel.h"
 #include "services/Library.h"
 #include "song/arrangement/internal/Tracks.h"
+#include "song/chords/ChordModel.h"
+#include "song/chords/Progressions.h"
 #include "song/commands/internal/Undo.h"
 #include "song/devices/DeviceHandle.h"
 #include "song/devices/internal/DeviceHandle.h"
@@ -1362,7 +1364,7 @@ TEST_CASE ("A pack's instrument's recordings are never listed or found, whicheve
 }
 
 TEST_CASE ("A pack updated, or installed again after its folder went, makes the open project's samplers that name its programs read "
-           "them again")
+           "them again, and a file of it that plays stops")
 {
     const phazite::test::StandInPackRelease strings;
     phazite::test::AppScreen screen;
@@ -1403,13 +1405,20 @@ TEST_CASE ("A pack updated, or installed again after its folder went, makes the 
     };
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return playsRegions (1); }));
 
-    // Updated between two messages, so that the window hears of the whole of it at once.
+    // Updated between two messages, so that the window hears of the whole of it at once, while a MIDI file in its folder
+    // plays, which isn't kept open.
+    auto& previewer = *screen.services.previewer;
+    const auto chords = folder.getChildFile ("Chords.mid");
+    REQUIRE (phazite::writeProgressionPreview (screen.session.getContext(), phazite::getBuiltInProgressions().front(), {}, chords));
+    REQUIRE (previewer.play (chords, screen.session.getContext()));
     pack.download();
     REQUIRE (phazite::test::waitForSoundPackSilently (pack));
     INFO ("the pack says: " << pack.getError());
     REQUIRE (pack.getState() == phazite::SoundPack::State::installed);
     REQUIRE_FALSE (pack.hasUpdate());
+    REQUIRE (previewer.isPlaying());
     CHECK (phazite::test::dispatchMessagesUntil ([&] { return playsRegions (2); }));
+    CHECK_FALSE (previewer.isPlaying());
     CHECK (told.isEmpty());
 
     // Its folder deleted by hand, so that a project opened then misses it, and the same version downloaded again.

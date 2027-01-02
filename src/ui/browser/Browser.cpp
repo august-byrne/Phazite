@@ -2205,6 +2205,7 @@ void Browser::changeListenerCallback (juce::ChangeBroadcaster*)
     // Once Phazite Sounds are installed, updated or gone, their place lists what is there, and search and the filters find it.
     if (soundPackWatch.haveFilesChanged())
     {
+        stopSoundOf (soundPack);
         model.soundPackChanged();
         library.refresh();
         refreshPlace (BrowserPlace::Kind::sounds);
@@ -3188,8 +3189,9 @@ void Browser::saveTrackPreset (TrackID track)
             });
 }
 
-void Browser::packsChanged()
+void Browser::packChanged (const SoundPack& pack)
 {
+    stopSoundOf (pack);
     library.refresh();
     packsMissing.clear();
     rebuildPlaces();
@@ -3219,6 +3221,14 @@ bool Browser::isInMovingPack (const juce::File& file) const
             return true;
 
     return false;
+}
+
+void Browser::stopSoundOf (const SoundPack& pack)
+{
+    // One the timer didn't stop as the pack's folder moved, which can begin and end between two of its looks: an open file
+    // holds the folder on Windows alone, and a MIDI file that plays isn't open.
+    if (previewer.isPlaying() && previewer.getFile().isAChildOf (pack.getFolder()))
+        previewer.stop();
 }
 
 const SoundPack* Browser::findMissingPack (const LibraryItem& item) const

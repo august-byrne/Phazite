@@ -750,20 +750,16 @@ void AppShell::resumePackOffers()
 
 void AppShell::packsChanged()
 {
-    auto changed = false;
-
     for (size_t i = 0; i < packWatches.size(); ++i)
     {
         if (packWatches[i].haveFilesChanged())
         {
             // The open project's samplers that name its instruments, missing until now, replaced or gone, read them again.
-            reloadPackInstruments (projectContext, soundPacks[(int) i + 1].getRelease().name);
-            changed = true;
+            const auto& pack = soundPacks[(int) i + 1];
+            reloadPackInstruments (projectContext, pack.getRelease().name);
+            browser.packChanged (pack);
         }
     }
-
-    if (changed)
-        browser.packsChanged();
 }
 
 void AppShell::soundPackAdded (SoundPack& pack)

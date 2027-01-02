@@ -24,6 +24,8 @@
 #include "song/arrangement/internal/AudioClips.h"
 #include "song/arrangement/internal/Clips.h"
 #include "song/arrangement/internal/Tracks.h"
+#include "song/chords/ChordModel.h"
+#include "song/chords/Progressions.h"
 #include "song/devices/DeviceHandle.h"
 #include "song/devices/internal/DeviceHandle.h"
 #include "song/mixer/DeviceType.h"
@@ -1087,7 +1089,7 @@ TEST_CASE ("A row the mouse holds stays under it whatever is to be listed meanwh
     phazite::test::dispatchPendingMessages();
     waitForRows();
     const auto rows = screen.getRows();
-    hold ("Kick", [&] { browser.packsChanged(); });
+    hold ("Kick", [&] { browser.packChanged (screen.soundPack); });
     CHECK (screen.getRows() == rows);
 
     // What was added in Explorer to the folder it is in, which is looked at again as Phazite comes to the front, perhaps by the
@@ -2162,7 +2164,8 @@ TEST_CASE ("Phazite Sounds updated: the browser lists the new version's folders 
     CHECK (phazite::test::dispatchMessagesUntil ([&screen] { return getRows (screen.browser).contains ("Bells"); }));
 }
 
-TEST_CASE ("Phazite Sounds are updated and removed while they are heard: a loop of theirs that plays stops, one from elsewhere plays on")
+TEST_CASE ("Phazite Sounds are updated, installed again and removed while they are heard: what plays of theirs stops, a loop from "
+           "elsewhere plays on")
 {
     // On a device that plays all the while, as the app's does. A sound heard to its end, and the loop after it, over and over.
     const phazite::test::RealTimePlayback device;
@@ -2182,8 +2185,18 @@ TEST_CASE ("Phazite Sounds are updated and removed while they are heard: a loop 
     REQUIRE (phazite::test::waitForSoundPack (screen.soundPack));
     CHECK (screen.soundPack.getError() == juce::String());
     CHECK_FALSE (screen.soundPack.hasUpdate());
-    CHECK_FALSE (previewer.isPlaying());
     CHECK (phazite::test::dispatchMessagesUntil ([&screen] { return getRows (screen.browser).contains ("Bells"); }));
+    CHECK_FALSE (previewer.isPlaying());
+
+    // Installed again between two messages, while a MIDI file in its folder plays, which isn't kept open.
+    const auto chords = screen.soundPack.getFolder().getChildFile ("Chords.mid");
+    REQUIRE (phazite::writeProgressionPreview (screen.context, phazite::getBuiltInProgressions().front(), {}, chords));
+    REQUIRE (previewer.play (chords, screen.context));
+    screen.soundPack.download();
+    REQUIRE (phazite::test::waitForSoundPackSilently (screen.soundPack));
+    CHECK (screen.soundPack.getError() == juce::String());
+    REQUIRE (previewer.isPlaying());
+    CHECK (phazite::test::dispatchMessagesUntil ([&previewer] { return ! previewer.isPlaying(); }));
 
     // Removed while a loop of the user's own plays.
     const auto own = phazite::test::writeSound (screen.made.folder.getChildFile ("Own Loop 120 BPM.wav"), 4.0);
@@ -3196,12 +3209,13 @@ TEST_CASE ("Sounds, and each sound pack's folder there, end with a row that open
     screen.browser.onGetMoreSoundPacks = [&asked] { ++asked; };
 
     // A pack installed beside Phazite Sounds, as the library is told of one the catalogue added.
-    const auto pack = screen.temp.folder.getChildFile ("Stand-In Strings");
+    const phazite::SoundPack strings (screen.temp.folder, phazite::test::StandInPackRelease().release);
+    const auto pack = strings.getFolder();
     phazite::test::writeStandInPack (pack);
     phazite::test::markInstalled (pack, "Stand-In Strings", 1, { "Bowed.sfz", "Plucked.sfz" }, { "Samples" });
     screen.library.setPacks ({ pack });
     REQUIRE (phazite::test::runTimersUntil ([&screen] { return ! screen.library.isIndexing(); }));
-    screen.browser.packsChanged();
+    screen.browser.packChanged (strings);
     phazite::test::dispatchPendingMessages();
 
     // Sounds, open at first: Phazite Sounds' folders, the pack's, then the row.

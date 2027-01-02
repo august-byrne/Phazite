@@ -10,6 +10,8 @@
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/Preview.h"
 #include "player/playback/internal/PlaybackHost.h"
+#include "song/chords/ChordModel.h"
+#include "song/chords/Progressions.h"
 #include "song/project/ProjectContext.h"
 #include "song/project/internal/Project.h"
 #include "song/project/internal/ProjectContext.h"
@@ -42,20 +44,6 @@ bool canMove (const juce::File& folder)
     { return phazite::test::runTimersUntil ([&] { return from.moveFileTo (to); }); };
     return moves (folder, away) && moves (away, folder);
 }
-
-// A MIDI file of one note, which previews over a bar, over and over.
-void writeMidiNote (const juce::File& file)
-{
-    juce::MidiMessageSequence notes;
-    notes.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0.0);
-    notes.addEvent (juce::MidiMessage::noteOff (1, 60), 960.0);
-    juce::MidiFile midi;
-    midi.setTicksPerQuarterNote (960);
-    midi.addTrack (notes);
-    juce::FileOutputStream out (file);
-    REQUIRE (out.openedOk());
-    REQUIRE (midi.writeTo (out));
-}
 } // namespace
 
 TEST_CASE ("A preview lets go of its file once its sound has ended, was stopped, or gave way to another that still plays")
@@ -69,11 +57,11 @@ TEST_CASE ("A preview lets go of its file once its sound has ended, was stopped,
     phazite::test::writeSound (kick, 0.1);
     phazite::test::writeSound (loop, 4.0);
     REQUIRE (own.createDirectory());
-    writeMidiNote (notes);
 
     const phazite::Song::Ptr song = phazite::createSong();
     phazite::ProjectContext context (phazite::test::getEngineContext());
     setSong (context, song.get());
+    REQUIRE (phazite::writeProgressionPreview (context, phazite::getBuiltInProgressions().front(), {}, notes));
     const auto previewer = phazite::createPreviewer (phazite::test::getEngineContext());
     const auto waitUntilLetGo = [] (const std::weak_ptr<phazite::engine::AudioFile>& file)
     { return phazite::test::runTimersUntil ([&file] { return file.expired(); }); };

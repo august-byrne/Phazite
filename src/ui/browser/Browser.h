@@ -66,8 +66,9 @@ public:
     // shown where it belongs, selected, once the index has it (BrowserModel::findHome()).
     void presetSaved (const juce::File&);
 
-    // Another sound pack (the Grand Piano's) installed or gone: indexed again, and its place listed or not, after Sounds.
-    void packsChanged();
+    // Another sound pack (the Grand Piano's) installed, updated or gone: a sound of it that plays stops, its files are
+    // indexed again, and its place is listed or not, after Sounds.
+    void packChanged (const SoundPack&);
 
     // The packs Phazite offers (the app's: services/SoundPack.h), by which a preset whose sound is in a pack not installed
     // shows a mark, and the pack and its size in its hint; none for no marks.
@@ -362,6 +363,7 @@ private:
     void noteUsed (const LibraryItem&);
     bool isPreviewing (const LibraryItem&) const;
     bool isInMovingPack (const juce::File&) const; // a file of a pack that is being installed anew or removed
+    void stopSoundOf (const SoundPack&);           // what plays, if it is a file of this pack, whose files have changed
     bool isPreviewOn() const;
     void selectionMoved();  // the sound view shows the item selected now
     void showFilters();     // the filter bar as the filters and the search are now
