@@ -256,21 +256,26 @@ off" on a channel ends that channel's notes alone.
 An export, a freeze or a bounce waits for a plug-in instead of skipping its block (a block of live playback the
 plug-in is still on too), so the file holds what the plug-in plays. Plug-ins are told that they play offline (JUCE's
 `setNonRealtime()`, a VST3's process mode) before the render's first block, so that one that streams from disk or
-loads in the background has what it plays in time, and that they play live again as the render gives them back
-(finished or cancelled), so that the first live block doesn't wait for the switch. A render waits for a plug-in that
-keeps a block for as long as it takes, as REAPER and Bitwig do, since it may only be slow: once it has waited as long as
-a hang takes live (5 seconds), its window's progress bar names the plug-in ("Waiting for *name* (12 s)"), and its
-Cancel is the user's answer. The render never keeps Phazite's window: it waits on a thread of its own, a little at a
-time, and Cancel or closing the project ends the wait at once. A plug-in whose helper goes while the song renders
-fails the render, which names the plug-in ("*name* crashed while Phazite rendered. Reload the plug-in, then render
-again."); one that had crashed before fails it at its start ("*name* has crashed. Reload the plug-in, then render
-again."), unless it is switched off, as it isn't heard then. Nothing is written. Cancelling a render does not wait
-for a plug-in, not even one to be prepared for the engine's rate again while it keeps the render's block: its channel
-waits for the block (the engine skips its blocks meanwhile), and a plug-in that keeps it as long as a hang takes is
-ended. A render prepares a plug-in for its own rate, kept apart from the rate it plays at live: one prepared for live
-playback while renders hold it keeps their rate to the end of the last, and is prepared for the live rate as the last
-of them lets go of it. A crashed plug-in keeps the rate it plays at live, never a
-render's, which its reload opens it at.
+loads in the background has what it plays in time. As the render gives them back, finished or cancelled, they are told
+that they play live again, so that the first live block doesn't wait for the switch. One that is still on a cancelled
+render's block is told only once it has given that back, as it plays the block offline to its end. A helper answers
+that it is done only once it has told what the plug-in changed of its own until then, which ends the loan of a frozen
+track's plug-in that an export of a part played again
+([projects-saving-export.md](projects-saving-export.md#a-part-of-the-song)). The next render begins when every plug-in
+has come back from the one before. Otherwise it would play one as that left it, and one told in its middle that it
+plays live would be prepared anew there. A render waits for a plug-in that keeps a block for as long as it takes, as
+REAPER and Bitwig do, since it may only be slow: once it has waited as long as a hang takes live (5 seconds), or as
+long to begin, its window's progress bar names the plug-in ("Waiting for *name* (12 s)"), and its Cancel is the user's
+answer. The render never keeps Phazite's window: it waits on a thread of its own, a little at a time, and Cancel or
+closing the project ends the wait at once. A plug-in whose helper goes while the song renders fails the render, which
+names the plug-in ("*name* crashed while Phazite rendered. Reload the plug-in, then render again."); one that had
+crashed before fails it at its start ("*name* has crashed. Reload the plug-in, then render again."), unless it is
+switched off, as it isn't heard then. Nothing is written. Cancelling a render does not wait for a plug-in, not even
+one to be prepared for the engine's rate again while it keeps the render's block: its channel waits for the block (the
+engine skips its blocks meanwhile), and a plug-in that keeps it as long as a hang takes is ended. A render prepares a
+plug-in for its own rate, kept apart from the rate it plays at live: one prepared for live playback while renders hold
+it keeps their rate to the end of the last, and is prepared for the live rate as the last of them lets go of it. A
+crashed plug-in keeps the rate it plays at live, never a render's, which its reload opens it at.
 
 While the open song renders, the render has the song's plug-ins, and playback stops. A song rendered beside the open
 one (an older version's bounce) gets plug-in instances of its own.

@@ -1964,6 +1964,42 @@ TEST_CASE ("A block whose channels the helper's side of the memory says otherwis
     CHECK (buffer.getMagnitude (0, 0, 256) == 0.0f);                   // the instrument silent, as for a block it didn't play
 }
 
+TEST_CASE ("A plug-in that a render gives back on another thread plays its next live block only once it is told that it plays live")
+{
+    // As a render's processor can go on any thread: its channel is for the render's rate until the message thread looks.
+    SandboxedPlugins sandboxed;
+    Played played (phazite::test::TestPlugins::Kind::playhead);
+    juce::AudioBuffer<float> audio (2, 256);
+
+    const auto playLive = [&]
+    {
+        for (int side = 0; side < 2; ++side)
+            juce::FloatVectorOperations::fill (audio.getWritePointer (side), 0.5f, 256);
+
+        played.play (audio, 0, false);
+        return audio.getSample (0, 255) > 0.4f; // the stand-in passes its sound
+    };
+
+    REQUIRE (phazite::test::dispatchMessagesUntil (playLive));
+    auto render = std::make_unique<phazite::SandboxedProcessor> (played.instance, true);
+    render->prepare (96000.0, 256);
+    CHECK_FALSE (playLive());
+
+    std::swap (played.processor, render);
+    played.play (audio, 0, true); // a block of the render's
+    std::swap (played.processor, render);
+    CHECK (played.getHeard().offline);
+
+    std::thread ([&render] { render.reset(); }).join();
+    REQUIRE_FALSE (played.instance->isRendered());
+    CHECK (played.instance->isLiveWanted());
+    CHECK_FALSE (playLive());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&played] { return ! played.instance->isComingBack(); }));
+    REQUIRE (phazite::test::dispatchMessagesUntil (playLive));
+    CHECK (played.instance->getRemote().getSampleRate() == doctest::Approx (48000.0));
+    CHECK_FALSE (played.getHeard().offline);
+}
+
 TEST_CASE ("A plug-in that crashed in a render at another rate is reloaded at the rate it plays at")
 {
     // The audit of 2026-11-13: a crashed plug-in kept the rate it was prepared at before it crashed, which its reload
@@ -4684,6 +4720,9 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
         CHECK_FALSE (phazite::isFrozen (song.context, track));
     }
 
+    // (the next render begins once the plug-in has come back from that one)
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance.isComingBack(); }));
+
     // Two prepares in a row, the first's channel still to come as the freeze begins: it waits for both, and plays the plug-in.
     {
         SlowGate gate;
@@ -4702,6 +4741,40 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
     EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
     song.run ("transport.playStop");
     CHECK (levelOf (playback.play (0.6), 0, 0.2, 0.5) == doctest::Approx (toneLevel).epsilon (0.002));
+}
+
+TEST_CASE ("A render begun right after another was cancelled names the plug-in that it waits for before it begins")
+{
+    // The plug-in's helper is busy for a while, so that it can't be told yet that it plays live again after the first.
+    SandboxedPlugins sandboxed;
+    SandboxedPlugins::useShortHangLimits (longWait, 100); // named once it has waited as long as a block takes to be a hang
+    TestSong song;
+    const auto track = addToneTrack (song, song.firstTrack, "Tone");
+    auto& instance = getSandboxed (song, addSlow (song, track));
+    waitUntilPrepared (instance);
+    waitUntilQuiet (instance);
+    song.context.getSongSelection().selectOnly (track);
+
+    const SlowGate gate;
+    instance.askState (phazite::HostedPlugin::Ask::all);
+    waitUntilHeld(); // giving its state
+    phazite::test::TestProgressHost host;
+    phazite::toggleFreeze (song.context, host);
+    REQUIRE (host.shown != nullptr);
+    host.shown = nullptr;
+    REQUIRE (instance.isComingBack());
+
+    phazite::toggleFreeze (song.context, host);
+    REQUIRE (host.shown != nullptr);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty() || host.shown->getWait().has_value(); }));
+    REQUIRE (host.finished.isEmpty());
+    CHECK (host.shown->getWait()->plugin == "Test Slow");
+    CHECK_FALSE (instance.isHeld()); // it hasn't begun
+
+    gate.open();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }));
+    CHECK (phazite::isFrozen (song.context, track));
+    CHECK_FALSE (instance.hasCrashed());
 }
 
 #if JUCE_WINDOWS

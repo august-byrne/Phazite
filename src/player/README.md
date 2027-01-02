@@ -93,7 +93,9 @@ Plug-ins hosted in helper processes, the only way Phazite hosts them.
 
 | File | What it holds |
 |---|---|
-| `Export.h`, `internal/Export.h` | Exporting the song, its stems, or both for a share link. |
+| `Export.h`, `internal/Export.h` | Exporting the song, its stems, or both for a share link, or its notes as a MIDI file; or a part of it. |
+| `ExportPart.h`, `internal/ExportScope.h` | What of the song an export takes: all of it, or a part, the loop or a section, as the song has it or as a loop; the parts there are to choose from; and the channels heard there, which its stems are. |
+| `internal/LeftOutPlugins.h` | The plug-ins that an export plays without, each with its track, said in its report. |
 | `internal/Mp3Writer.h` | An MP3 file written with LAME, for an export. |
 | `internal/OpusFile.h` | Opus sound in an MP4 file, one track or several, for a share link: libopus codes it, and the file around it is Phazite's own. |
 | `internal/OpusWriter.h` | The song as such a file, for an export. |

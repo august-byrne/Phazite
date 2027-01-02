@@ -67,11 +67,12 @@ struct RegionState
     std::unique_ptr<Conversion> conversion, spare;
 };
 
-// A cut the transport makes in what plays (a stop, the loop's end): the sound fades out over so many samples before a
-// sample of the song, and is silent from it on, rather than end in a step; none while its length is 0. A region that
-// ends at that sample, or one sample after it (a stretched loop that rounds past the loop's end, which plays on whole
-// into its start again), isn't cut, and plays as it would. A stop's cut plays on only the regions that were playing
-// up to where it starts (continuesOnly): none starts in its fade.
+// A cut the transport makes in what plays (a stop, the loop's end), or a plan that ends before its song does
+// (core/PlanEnd.h): the sound fades out over so many samples before a sample of the song, and is silent from it on, rather
+// than end in a step; none while its length is 0. A region that ends at that sample, or one sample after it (a stretched
+// loop that rounds past the loop's end, which plays on whole into its start again), isn't cut, and plays as it would. A
+// stop's cut plays on only the regions that were playing up to where it starts (continuesOnly): none starts in its
+// fade.
 struct RegionCut
 {
     std::int64_t at = 0;
@@ -92,6 +93,9 @@ struct AudioRegion
     std::int64_t getEnd() const noexcept { return start + length; }
 
     using Cut = RegionCut;
+
+    // Where it is cut wherever the transport makes no cut of its own; not at all while its length is 0.
+    Cut ownCut {};
 
     // Audio thread, or a render's (which reads what it needs first): adds what the region plays from a sample of the song,
     // for so many samples, into two channels (a mono file into both), cut where the transport cuts it. Scratch holds what

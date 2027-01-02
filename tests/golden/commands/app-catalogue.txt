@@ -207,6 +207,7 @@ version.restoreSnapshot | plugin-states
 version.verify
 version.resetToReadable
 project.export | ctrl + shift + R
+clip.exportMidi
 project.cleanUpAudio
 project.importDawProject
 view.commandPalette | ctrl + K

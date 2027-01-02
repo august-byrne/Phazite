@@ -8,6 +8,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/engine/AppInfo.h"
 #include "model/project/ExampleSongs.h"
+#include "model/project/internal/MidiFileWriter.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
@@ -1249,6 +1250,10 @@ void MainWindow::showExport()
 
     const auto range = getExportRange (song);
     const auto seconds = toSeconds (song, range.getEnd()) - toSeconds (song, range.getStart());
+    juce::StringArray noteTracks;
+
+    for (const auto& track : getMidiFileTracks (song, range))
+        noteTracks.add (track.name);
 
     // Or as a share link, where there is a sharing server.
     std::optional<ui::ExportPanel::Share> share;
@@ -1275,7 +1280,7 @@ void MainWindow::showExport()
     auto* panel = new ui::ExportPanel (
         services.settings, defaultFile, seconds, stemNames,
         [&song] (const ExportSettings& settings, const juce::File& file, std::function<void (const ExportReport&)> onFinished)
-        { return startExport (song, file, settings, std::move (onFinished)); }, std::move (share));
+        { return startExport (song, file, settings, std::move (onFinished)); }, std::move (share), getSongParts (song), noteTracks);
     panel->setSize (560, 660);
 
     // Its window closed while it exports (its close button: Escape asks first): the export stops, which a notice says, as the

@@ -282,6 +282,7 @@ namespace
         const auto origin = map.toSamples (time.beatAt (0.0));
         const auto step = 30.0 / time.tempo; // half a beat of the sound, played straight
         const auto first = time.unwarp (0.0), last = time.unwarp (time.fileLength);
+        constexpr auto apart = 1.0e-6; // nearer than this two places are one, and one that near the sound's start is that start
         std::vector<double> times;
 
         for (int each = 1; first + each * step < last; ++each)
@@ -295,9 +296,10 @@ namespace
             if (warp.first > 0.0 && warp.first < time.fileLength)
                 times.push_back (warp.first);
 
+        std::erase_if (times, [] (double at) { return at < apart; });
         times.push_back (time.fileLength);
         std::sort (times.begin(), times.end());
-        times.erase (std::unique (times.begin(), times.end(), [] (double a, double b) { return b - a < 1.0e-6; }), times.end());
+        times.erase (std::unique (times.begin(), times.end(), [] (double a, double b) { return b - a < apart; }), times.end());
 
         std::vector<std::pair<double, double>> timeMap;
 
@@ -544,12 +546,17 @@ juce::File getRenderFileOf (const Song& song, const juce::String& sourceIdentity
     // Written into a stream, which grows by doubling: a String appended to point by point copies the whole key each time,
     // which took a tenth of a second of the message thread at each plan for a clip with thousands of warp markers.
     juce::MemoryOutputStream key;
-    key << sourceIdentity << "|" << juce::String (settings.timeRatio, 9) << "|" << juce::String (settings.semitones, 4) << "|"
+
+    // Each number to so many places that two clips that play a sound alike, as a split clip's halves do, have the same name:
+    // each works them out from its own start, and may be a last digit off the other. So one halfway between two names, as a hit
+    // at a tempo often is and a ratio of two tempos can be, always goes up.
+    const auto toText = [] (double number, int places) { return juce::String (number + 1.0e-3 * std::pow (10.0, -places), places); };
+    key << sourceIdentity << "|" << toText (settings.timeRatio, 9) << "|" << juce::String (settings.semitones, 4) << "|"
         << (settings.reversed ? "backwards" : "forwards") << "|" << renderVersion;
 
-    // Along tempo changes, the whole stretch: two clips under the same changes share it.
+    // Along tempo changes, the whole stretch, to a millionth of a second: two clips under the same changes share it.
     for (const auto& [in, out] : settings.timeMap)
-        key << "|" << juce::String (in, 6) << ":" << juce::String (out, 6);
+        key << "|" << toText (in, 6) << ":" << toText (out, 6);
 
     return song.getCacheFolder().getChildFile (renderFilePrefix + juce::String::toHexString (key.toString().hashCode64()) + ".wav");
 }

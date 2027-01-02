@@ -454,6 +454,8 @@ target_sources(phazite_engine PRIVATE
     src/engine/core/LiveInput.cpp
     src/engine/core/LiveInput.h
     src/engine/core/Plan.h
+    src/engine/core/PlanEnd.cpp
+    src/engine/core/PlanEnd.h
     src/engine/core/PlanSwitch.cpp
     src/engine/core/PlanSwitch.h
     src/engine/core/PlayheadClock.cpp
@@ -852,6 +854,7 @@ target_sources(phazite_model PRIVATE
     src/model/project/DawProjectWriter.cpp
     src/model/project/ExampleSongs.cpp
     src/model/project/ExampleSongs.h
+    src/model/project/MidiFileWriter.cpp
     src/model/project/NewProject.cpp
     src/model/project/NewProject.h
     src/model/project/PlayerMaker.h
@@ -866,6 +869,7 @@ target_sources(phazite_model PRIVATE
     src/model/project/UnusedAudio.h
     src/model/project/internal/DawProject.h
     src/model/project/internal/ExampleSongs.h
+    src/model/project/internal/MidiFileWriter.h
     src/model/project/internal/NewProject.h
     src/model/project/internal/Project.h
     src/model/project/internal/SongLoader.h
@@ -1004,6 +1008,9 @@ target_sources(phazite_player PRIVATE
     src/player/project/DawProjectExport.cpp
     src/player/project/Export.cpp
     src/player/project/Export.h
+    src/player/project/ExportPart.h
+    src/player/project/ExportScope.cpp
+    src/player/project/LeftOutPlugins.cpp
     src/player/project/Mp3Writer.cpp
     src/player/project/OpusFile.cpp
     src/player/project/OpusWriter.cpp
@@ -1014,6 +1021,8 @@ target_sources(phazite_player PRIVATE
     src/player/project/internal/ContextPlayer.h
     src/player/project/internal/DawProjectExport.h
     src/player/project/internal/Export.h
+    src/player/project/internal/ExportScope.h
+    src/player/project/internal/LeftOutPlugins.h
     src/player/project/internal/Mp3Writer.h
     src/player/project/internal/OpusFile.h
     src/player/project/internal/OpusWriter.h
@@ -2469,6 +2478,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/EqEditorTests.cpp
         tests/EqualizerTests.cpp
         tests/ExampleSongTests.cpp
+        tests/ExportPartTests.cpp
+        tests/ExportPartWindowTests.cpp
         tests/ExportTests.cpp
         tests/FactoryPresetTests.cpp
         tests/FastMathTests.cpp
@@ -2516,6 +2527,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/JsonTests.cpp
         tests/KeptComponentsTests.cpp
         tests/KeptTextTests.cpp
+        tests/LeftOutPluginsTests.cpp
         tests/LibraryTests.cpp
         tests/LimiterEditorTests.cpp
         tests/LimiterTests.cpp
@@ -2531,6 +2543,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/M4aFileTests.cpp
         tests/M4aFiles.cpp
         tests/M4aFiles.h
+        tests/MidiExportTests.cpp
+        tests/MidiFileWriterTests.cpp
         tests/MidiLinkTests.cpp
         tests/MidiLinksValueTests.cpp
         tests/MainThreadTests.cpp
@@ -2592,6 +2606,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/PlainFolder.h
         tests/PlanCheck.cpp
         tests/PlanCheck.h
+        tests/PlanEndTests.cpp
         tests/PlanSwitchTests.cpp
         tests/PlaybackConditionTests.cpp
         tests/PlaybackConditions.h

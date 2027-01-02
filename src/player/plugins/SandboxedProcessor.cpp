@@ -465,8 +465,9 @@ void SandboxedProcessor::collect (const devices::ProcessContext& context, std::i
 
 bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexcept
 {
-    // A live block while a render has the plug-in (its channel is for the render's rate): skipped, as while it prepares.
-    if (! forRender && instance.isRendered())
+    // A live block while a render has the plug-in (its channel is for the render's rate): skipped, as while it prepares. So is
+    // one in real time once the render has given it back, until it is told that it plays live.
+    if (! forRender && (instance.isRendered() || (instance.isLiveWanted() && ! context.isRendering)))
     {
         skip (context);
         return false;

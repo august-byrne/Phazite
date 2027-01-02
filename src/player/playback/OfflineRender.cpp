@@ -2,6 +2,7 @@
 #include "internal/OfflineRender.h"
 #include "engine/audio/AudioFile.h"
 #include "engine/core/Engine.h"
+#include "engine/core/PlanEnd.h"
 #include "internal/PlaybackSession.h"
 #include "model/base/Numbers.h"
 #include "player/plugins/internal/SandboxedProcessor.h"
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <set>
 
 #include <PhaziteText/model-project.h>
 #include <PhaziteText/player-playback.h>
@@ -19,9 +21,10 @@ namespace words = ::phazite::text::player::playback;
 
 namespace
 {
-    constexpr float silence = 0.000316f; // -70 dB, under which a tail's block is silent
-    constexpr int partSamples = 8192;    // rendered and written at a time
-    constexpr double makingShare = 0.5;  // of a job's progress, its clips' renders, where it has any to make
+    constexpr float silence = 0.000316f;      // -70 dB, under which a tail's block is silent
+    constexpr int turnAskedMilliseconds = 10; // how often the first turn is asked for while plug-ins are still to come back
+    constexpr int partSamples = 8192;         // rendered and written at a time
+    constexpr double makingShare = 0.5;       // of a job's progress, its clips' renders, where it has any to make
 
     // The longest tail a plan's devices report, in seconds: its plug-ins' (the devices that take their blocks whole), which
     // say theirs as they open, asked on the message thread, where a plug-in is made anew; or Phazite's own devices', which
@@ -61,6 +64,7 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
       setup (std::move (s)),
       rendered (std::move (whenRendered)),
       finished (std::move (whenFinished)),
+      madeAt (sandbox::getNanoseconds()),
       alive (std::make_shared<OfflineRender*> (this))
 {
     JUCE_ASSERT_MESSAGE_THREAD
@@ -115,6 +119,11 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
 void OfflineRender::takeTurn (size_t index, bool rendersMade)
 {
     JUCE_ASSERT_MESSAGE_THREAD
+
+    if (! hasBegun && setup.session != nullptr && setup.session->getPlugins().findComingBack() != nullptr)
+        return;
+
+    hasBegun = true;
     auto& job = jobs[index];
 
     // Those this thread made, told; or those it needs, found now, the song read here alone (known bug 198: a source written
@@ -140,20 +149,34 @@ void OfflineRender::compile (size_t index)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    // The job before let go of, with what its plan played (its player, on this thread), but its plug-ins, which play live
-    // again as this goes (~OfflineRender()).
-    if (index > 0)
+    // The job before let go of, or this one as it was tried already (run()), with what its plan played (its player, on this
+    // thread), but its plug-ins, which play live again as this goes (~OfflineRender()).
+    for (auto i = index > 0 ? index - 1 : index; i <= index; ++i)
     {
-        auto& before = jobs[index - 1];
-        before.plugins.clear();
-        before.heard.clear();
-        before.plan = nullptr;
-        before.player = nullptr;
+        jobs[i].plugins.clear();
+        jobs[i].heard.clear();
+        jobs[i].plan = nullptr;
+        jobs[i].player = nullptr;
     }
 
     auto& compiled = jobs[index];
     compiled.player = setup.makePlayer();
+
+    // A frozen track's file has what follows in the song in its echoes, so only a part at the song's end, whose tails are the
+    // song's own, plays it.
+    if (const auto& part = compiled.job.part; part.has_value() && (part->loops || ! part->endsSong))
+        compiled.player->playFrozenLive();
+
     compiled.plan = compiled.player->compile (setup.sampleRate, setup.blockSize, std::nullopt, compiled.job.of);
+
+    if (const auto& part = compiled.job.part; part.has_value())
+    {
+        if (part->loops)
+            engine::loopPlan (*compiled.plan, part->start, part->end);
+        else if (! part->endsSong)
+            engine::endPlanAt (*compiled.plan, part->end);
+    }
+
     compiled.pluginTailSeconds = getLongestTail (*compiled.plan, true);
 
     for (const auto& strip : compiled.plan->strips)
@@ -182,18 +205,27 @@ void OfflineRender::compile (size_t index)
 bool OfflineRender::waitForTurn (size_t index, bool rendersMade)
 {
     // On the message thread, where a song is read, unless this has gone by then; this thread waits, woken by the turn or by
-    // its end (~OfflineRender()), never ended by force.
-    juce::MessageManager::callAsync (
-        [token = alive, index, rendersMade]
-        {
-            if (auto* render = *token)
+    // its end (~OfflineRender()), never ended by force. The first is asked for until it is taken.
+    while (! threadShouldExit())
+    {
+        juce::MessageManager::callAsync (
+            [token = alive, index, rendersMade]
             {
-                render->takeTurn (index, rendersMade);
-                render->turnTaken.signal();
-            }
-        });
+                if (auto* render = *token)
+                {
+                    render->takeTurn (index, rendersMade);
+                    render->turnTaken.signal();
+                }
+            });
 
-    turnTaken.wait (-1);
+        turnTaken.wait (-1);
+
+        if (hasBegun)
+            break;
+
+        turnTaken.wait (turnAskedMilliseconds);
+    }
+
     return ! threadShouldExit();
 }
 
@@ -212,12 +244,18 @@ std::optional<OfflineRender::Wait> OfflineRender::findWait() const
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    // Its plug-ins' blocks or channels it waits for (each plug-in's clock is an atomic; the jobs change on the message thread
-    // alone, as each is compiled).
     std::optional<Wait> longest;
-
     const auto now = sandbox::getNanoseconds();
 
+    // One that is still to come back from the render before, for which this one hasn't begun (takeTurn()).
+    if (! hasBegun && setup.session != nullptr)
+        if (auto* instance = setup.session->getPlugins().findComingBack())
+            if (const auto seconds = (double) (now - madeAt) * 1.0e-9;
+                seconds * 1000.0 > instance->getRemote().getHelper().getAudioHangMilliseconds())
+                return Wait { instance->getDescription().name, seconds };
+
+    // Its plug-ins' blocks or channels it waits for (each plug-in's clock is an atomic; the jobs change on the message thread
+    // alone, as each is compiled).
     for (const auto& job : jobs)
     {
         for (const auto* plugin : job.plugins)
@@ -257,7 +295,10 @@ OfflineRender::~OfflineRender()
     playedPlugins.clear();
 
     if (setup.session != nullptr)
+    {
+        setup.session->getPlugins().takeBackFrozen();
         setup.session->lendToRender (false);
+    }
 }
 void OfflineRender::setProgress (int job, double ofJob) noexcept
 {
@@ -274,14 +315,16 @@ void OfflineRender::showProgress (int job, double share) noexcept
 void OfflineRender::run()
 {
     auto result = whyNot.isEmpty() ? juce::Result::ok() : juce::Result::fail (whyNot);
+    auto isTriedAgain = false;
+    std::set<const HostedPlugin*> crashed; // the frozen tracks' that a job was played again for
 
-    for (size_t i = 0; i < jobs.size() && result.wasOk() && ! threadShouldExit(); ++i)
+    for (size_t i = 0; i < jobs.size() && result.wasOk() && ! threadShouldExit();)
     {
         playedFrom = 0.0;
 
-        // Its turn (the first's was taken as this was made): the clips' renders it needs made here, then told and it
-        // compiled on the message thread.
-        if (i > 0 && ! waitForTurn (i, false))
+        // Its turn (the first's was taken as this was made, if all plug-ins were back): the clips' renders it needs made here,
+        // then told and it compiled on the message thread.
+        if ((i > 0 || isTriedAgain || ! hasBegun) && ! waitForTurn (i, false))
             break;
 
         if (! jobs[i].toMake.empty())
@@ -296,10 +339,50 @@ void OfflineRender::run()
             break;
 
         result = play (jobs[i], (int) i);
+
+        // A frozen track's plug-in that crashed as it played again (SongPlayer::playFrozenLive()) is one that the song plays
+        // without: the job is played once more, from the track's file, once for each such plug-in. One whose track's file
+        // isn't there either fails it.
+        isTriedAgain = false;
+
+        if (result.failed())
+            for (const auto* plugin : jobs[i].plugins)
+                if (const auto& instance = plugin->getInstance(); instance.isLent() && instance.hasCrashed())
+                    isTriedAgain = crashed.insert (&instance).second || isTriedAgain;
+
+        if (isTriedAgain)
+            result = juce::Result::ok();
+        else
+            ++i;
     }
 
     if (! threadShouldExit() && finished != nullptr)
         finished (result);
+}
+
+OfflineRender::Stretch OfflineRender::findStretch (const Job& job, const engine::TempoMap& tempo) const
+{
+    const auto inSamples = [this] (double seconds) { return roundToWhole<std::int64_t> (std::max (0.0, seconds) * setup.sampleRate); };
+    const auto tail = (std::int64_t) std::llround (job.tailSeconds * setup.sampleRate);
+
+    if (! job.part.has_value())
+    {
+        // From the song's time it starts at: its samples from there are what it counts.
+        const auto first = inSamples (job.startSeconds);
+        return { .firstBeat = tempo.toBeats ((double) first),
+                 .length = std::max<std::int64_t> (0, inSamples (job.endSeconds) - first),
+                 .tail = tail };
+    }
+
+    // Where the engine has the part's ends, a loop's too, to the sample.
+    const auto start = (std::int64_t) std::llround (tempo.toSamples (job.part->start));
+    const auto length = std::max<std::int64_t> (0, (std::int64_t) std::llround (tempo.toSamples (job.part->end)) - start);
+
+    if (! job.part->loops)
+        return { .lead = start, .length = length, .tail = tail };
+
+    const auto rounds = std::max<std::int64_t> (1, (tail + length - 1) / std::max<std::int64_t> (1, length));
+    return { .firstBeat = job.part->start, .lead = rounds * length, .length = length };
 }
 
 juce::Result OfflineRender::play (Compiled& compiled, int index)
@@ -318,15 +401,13 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
     if (writer == nullptr)
         return failed;
 
-    // From the song's time it starts at: its samples from there are what it counts.
-    const auto firstSample = roundToWhole<std::int64_t> (std::max (0.0, job.startSeconds) * setup.sampleRate);
-    const auto firstBeat = compiled.plan->tempo.toBeats ((double) firstSample);
+    const auto stretch = findStretch (job, compiled.plan->tempo);
 
     engine::Engine engine;
     engine.setNumThreads (setup.numThreads, engine::Workers::Use::render);
     engine.prepare (setup.sampleRate, setup.blockSize);
     engine.setPlan (std::move (compiled.plan));
-    engine.locate (firstBeat);
+    engine.locate (stretch.firstBeat);
 
     // The sound files its plan plays, each once (two clips can play one, in two places), and a version's bounce compared:
     // between two parts, when no thread plays (the engine's workers wait for the next part), each lets go of what it read
@@ -363,17 +444,18 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
     engine::LoudnessMeter meter;
     meter.prepare (setup.sampleRate, partSamples);
     juce::AudioBuffer<float> part (2, partSamples);
-    const auto endSample = std::max<std::int64_t> (0, roundToWhole<std::int64_t> (job.endSeconds * setup.sampleRate) - firstSample);
-    const auto lastSample = endSample + (std::int64_t) std::llround (job.tailSeconds * setup.sampleRate);
+    const auto endSample = stretch.length;
+    const auto lastSample = endSample + stretch.tail;
     std::int64_t done = 0;
     engine.beginRender();
 
-    const auto write = [&writer, &meter, &done] (const juce::AudioBuffer<float>& audio, int length)
+    const auto write = [&writer, &meter, &done] (const juce::AudioBuffer<float>& audio, int from, int length)
     {
-        if (! writer->writeFromAudioSampleBuffer (audio, 0, length))
+        if (! writer->writeFromAudioSampleBuffer (audio, from, length))
             return false;
 
-        meter.process (audio.getArrayOfReadPointers(), 2, length);
+        const float* const channels[] { audio.getReadPointer (0, from), audio.getReadPointer (1, from) };
+        meter.process (channels, 2, length);
         done += length;
         return true;
     };
@@ -392,20 +474,26 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
     const auto failedFor = [] (const SandboxedProcessor& plugin)
     { return juce::Result::fail (words::renders::pluginCrashedRendering (plugin.getInstance().getDescription().name)); };
 
-    // The song.
-    while (! threadShouldExit() && done < endSample)
+    // The song: what comes before what is written of it is played all the same, as it may ring on into it, and in the same
+    // blocks as where all of it is written, so that it sounds the same to the sample.
+    const auto songLength = stretch.lead + endSample;
+
+    for (auto played = (std::int64_t) 0; ! threadShouldExit() && played < songLength;)
     {
-        const auto length = (int) std::min<std::int64_t> (partSamples, endSample - done);
+        const auto length = (int) std::min<std::int64_t> (partSamples, songLength - played);
         engine.renderPart (part.getArrayOfWritePointers(), length);
         letGo();
 
         if (const auto* plugin = findFailedPlugin())
             return failedFor (*plugin);
 
-        if (! write (part, length))
+        const auto from = (int) std::clamp<std::int64_t> (stretch.lead - played, 0, length);
+
+        if (from < length && ! write (part, from, length - from))
             return failed;
 
-        setProgress (index, setup.playedShare * (double) done / (double) std::max<std::int64_t> (1, endSample));
+        played += length;
+        setProgress (index, setup.playedShare * (double) played / (double) songLength);
     }
 
     // Then its tails, a block at a time, until they have been silent for as long as the longest tail the devices played
@@ -432,7 +520,7 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
 
         if (part.getMagnitude (0, blockLength) >= silence)
         {
-            if ((numQuiet > 0 && ! write (quiet, numQuiet)) || ! write (part, blockLength))
+            if ((numQuiet > 0 && ! write (quiet, 0, numQuiet)) || ! write (part, 0, blockLength))
                 return failed;
 
             numQuiet = 0;

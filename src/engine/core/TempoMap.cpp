@@ -269,6 +269,26 @@ bool TempoMap::isSteadyBetween (double fromBeat, double toBeat) const noexcept
     return true;
 }
 
+TempoMap TempoMap::heldFrom (double beat) const
+{
+    auto held = *this;
+
+    while (held.segments.size() > 1 && held.segments.back().beat >= beat)
+        held.segments.pop_back();
+
+    while (held.signatures.size() > 1 && held.signatures.back().beat >= beat)
+    {
+        held.signatures.pop_back();
+        held.firstBars.pop_back();
+    }
+
+    // A tempo on its way to another there goes no further.
+    if (const auto last = held.segments.back(); std::abs (last.bpmPerBeat) >= flat && beat > last.beat)
+        held.segments.push_back ({ beat, held.toSamples (beat), held.getTempoAt (beat), 0.0, last.scale, last.signature });
+
+    return held;
+}
+
 bool TempoMap::isSameAs (const TempoMap& other) const noexcept
 {
     const auto same = [] (double a, double b) { return juce::exactlyEqual (a, b); };

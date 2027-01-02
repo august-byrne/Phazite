@@ -25,8 +25,9 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | Export Song to WAV, FLAC or MP3, with Normalize | Built | |
 | Stems | Built | |
 | A link to a page that plays the song, with its stems to switch on and off | Built | [sharing.md](sharing.md); shown once its server is online |
-| Export of a range or of sections | Planned | A range or the loop: roadmap step S5.8; sections have no step |
+| A part of the song exported: its loop or a section, as the song has it or as a loop that repeats without a gap | Built | A range selected in the playlist isn't offered: it is looped first |
 | Audio files opened: WAV, AIFF, FLAC, MP3, M4A, Ogg Vorbis and Opus, and Windows Media on Windows | Built | M4A files in HE-AAC or another rarer coding aren't ([below](#m4a-files-iphones-voice-memos-among-them)) |
+| The song's notes as a MIDI file, whole or a part, and those of selected clips | Built | So far, Phazite's own import takes only a file's first track with notes (roadmap step S5.8) |
 | Freeze Track | Built | |
 | Bounce in Place | Built | |
 | Paste Bounced Audio; a selection of clips bounced to a new track | Declined | 2026-12-04: Consolidate, Bounce in Place and resampling (S5.17) cover it |
@@ -267,7 +268,8 @@ An untitled project, and any project while Auto Save is off, is autosaved into a
 ## Export
 
 **Export Song** (File > Export Song, `project.export`, Ctrl+Shift+R) opens the Export window, whose first choice is
-what it exports: the song, its stems, or a link that plays the song to anyone ([sharing.md](sharing.md)).
+what it exports: the song, its stems, its notes as a MIDI file, or a link that plays the song to anyone
+([sharing.md](sharing.md)).
 
 ### The song
 
@@ -291,7 +293,49 @@ what it exports: the song, its stems, or a link that plays the song to anyone ([
 - **A plug-in that fails, fails the export.** A plug-in that crashes while the song renders fails the render, which
   names the plug-in. Nothing is written without it. One that is only slow is waited for, and named after 5 seconds, until
   the user cancels ([plugin-hosting.md](plugin-hosting.md#renders)). Cancelling does not wait for a plug-in either.
+- **What the song plays without is said.** A plug-in that isn't installed, didn't load, or is off since a crash leaves
+  its instrument silent or its effect out, in an export as in playback. Once the export is done the window names each
+  with its track, in the colour of a warning, where the export would have heard it: not one that is switched off or
+  whose track is frozen, not one where nothing plays, and not on a channel that isn't heard (a muted one is, where it
+  sends before its fader). The master's are named only for the song and a share link, as stems are taken before it.
 - The settings keep the format, sample rate, bit depth, bit rate and loudness choices.
+
+### A part of the song
+
+The window's **Part** list has the whole song, the loop where some bars are looped (whether or not looping is on), and
+each section, with the bars it is in. It opens with the whole song each time: a part is this song's, not a choice for
+the next. The song, its stems and its notes can be of a part, in every format; a share link takes the whole song.
+
+- **As the song has it:** the song is played from its start, unwritten, up to the part. So what rings on into it is
+  there, and a long note, an LFO and a delay line are where they are in the song. Where it ends, everything in the
+  song stops: notes end, pedals come up, and automation and the tempo stay as they are there. An audio clip that plays
+  up to there or past it fades out over the 3 ms before, so that nothing of a hit on the next bar is heard. What rings
+  on then does so as after the song's end, for 10 seconds at most. In 32-bit float the part is, sample for sample,
+  what the song's export has there, but for that fade, for the last 32 samples where automation moves across its end,
+  and for the last milliseconds of what looks ahead, such as a limiter. A part that reaches past the song's end is as
+  long as the song goes on.
+- **As a loop** (the tick box beside the list, which is ticked for the loop): exactly as long as the part is, with no
+  tail. The engine's own loop plays it round, unwritten, for as many whole rounds as 10 seconds take, one at the
+  least, and then once more into the file. So the file's start has what rings on past its end, and it repeats without
+  a gap. An audio clip that was split at one of its ends, as inserting or moving a section splits what crosses it,
+  fades there as one in one piece does. One that begins or ends there by itself, such as a drum loop, plays from its
+  first sample to its last.
+- **Frozen tracks play through their devices again,** as a track's frozen file has in its echoes what the song plays
+  after the part. A track plays its file all the same where one of those devices can't play now (a plug-in is missing,
+  off or crashes, or a sound isn't there), or where its notes change a plug-in's program. Its echoes then stop where
+  the part does. The plug-ins are lent to the export: what their notes make them change of their own, a control or a
+  program, is no change of the song's, and they are as the song has them again when it is done, before the next export
+  begins. What is random in a device is another take each time. Only a part at the song's end plays the files, whose
+  tails are the song's.
+- Its loudness, its true peak and Normalize are of the part alone.
+- Its file is named after the song and it, "*project* (Chorus).wav", each part's its own ("Chorus 2" for the second of
+  that name), and another as a loop, "*project* (Chorus Loop).wav". A name chosen for one stays with it while another
+  is chosen. Making the same one again into its file doesn't ask; another into that file does.
+- Its stems are those of the channels that play there, or may ring on into it, in "*project* (Chorus) Stems". A
+  channel whose last clip ended 10 seconds before the part or longer has none, however long its echoes are. Muted
+  clips don't count.
+- As an MP3, a loop repeats without a gap only in a program that skips the silence an MP3 begins with, as Phazite
+  does. The guide says to save one as a WAV or FLAC.
 
 ### Stems
 
@@ -356,6 +400,31 @@ the encoders in the same order.
 - **Helix** is under RealNetworks' licence, which can't be joined with Phazite's.
 
 Phazite's own files measure as 4.0's in the table. A song of 3:30 takes about 2 seconds to encode.
+
+### MIDI
+
+**MIDI: the notes of each track** in the window's first list writes a Standard MIDI File of the song or a part of it.
+**Export as MIDI File** in a clip's right-click menu (`clip.exportMidi`) writes the notes of the selected clips alone.
+
+- **In it** is a track for each of the song's that is heard and has notes there, in the song's order, under its name.
+  Its notes are as the song plays them: cut to their clips, each pitch of a channel once at a time. With them are the
+  controllers, the pitch bend, the pressures and the program changes recorded with them, each on its channel. A track
+  before these has the tempo, the time signatures and the named sections, as markers.
+- **Not in it** is any sound: no instruments, effects, audio clips or automation. A slide note is left out and a
+  portamento note is a plain one, as MIDI has neither; the window says how many, in the colour of a warning.
+- **Time:** 960 ticks to a quarter note. A tempo that holds is one event. A ramp is as many as it takes for every note
+  to be within about a quarter of a millisecond of where the song has it, each from a 64th of a beat to a whole note
+  long.
+- **A part** begins with what sounds and is set there: a note that sounds on into it starts with it, after the last
+  value of each controller, the bend, the pressures and the program from before, and of each parameter that two
+  controllers choose, a bend's range among them. At its end notes end and pedals come up. It is never a loop.
+- Nothing plays for it, so the song plays on, and the window hides what is a sound's: format, sample rate and
+  loudness. As with a share link, the next export doesn't start with this choice.
+- **The selected clips alone:** from the first one's start to the last one's end, with a track for each of theirs,
+  muted or not, as they were chosen by hand. The file is named after the clip, after their track where several share
+  it, or after the project, and goes into the `Renders` folder beside what is there, never in its place. A notice
+  names it.
+- Imported again, a clip written so holds the same notes and controllers.
 
 ## M4A files, iPhones' voice memos among them
 
@@ -526,7 +595,13 @@ is, or the version selected in the history, into the project's `Renders` folder 
   best free encoder there is (the owner, 2026-12-28). It was chosen by measuring, which is why it isn't the newest LAME.
 - Normalize is one gain and never limits; a mix that can't reach its target is reported, not squashed.
 - Tails end by silence measured against the devices' own tail lengths, with a cap, rather than a fixed length.
-- A plug-in that crashes or hangs fails the render rather than leaving a silent part in the file.
+- A plug-in that crashes or hangs fails the render rather than leaving a silent part in the file. One that was missing
+  before it began doesn't, as the song plays without it then too, but the window says so.
+- A part is exported as the song has it, not started cold at its first bar: a section without the reverb it starts in
+  isn't that section. A loop is another thing, and has its own tick box. The list has what is marked in the playlist
+  already, the loop and the sections, in place of fields for a start and an end.
+- MIDI is one of the things the window exports, not a format beside WAV: it has no rate, depth or loudness to choose.
+  A song's file leaves out what is silent, as its sound does; a clip's has it, as choosing a clip says enough.
 - Freeze is before the fader and is not an undo step; Bounce in Place is an undo step and keeps the original, muted
   and frozen.
 - A render leaves out what it can't hear: a strip that is silenced and feeds nothing heard (no send that sends, no
@@ -540,7 +615,6 @@ is, or the version selected in the history, into the project's `Renders` folder 
 
 - Format versions, upgrades of older projects and the handling of a newer Phazite's projects: Planned, when
   compatibility starts.
-- Export of a chosen range or of sections: Planned.
 - A DAWproject's plug-ins, sends, automation and groups as folders, and clips with more than two warps, imported into
   a new project: Planned, after v1.
 - Warp markers in DAWproject files: Planned, in roadmap step S5.8.
@@ -563,16 +637,22 @@ is, or the version selected in the history, into the project's `Renders` folder 
   closed properly.
 - `src/model/base/Song.h`, `src/model/base/internal/Schema.h`, `src/model/base/internal/SongText.h`: the song, its
   names, and how it is written as text.
-- `src/player/project/Export.h`, `internal/Export.h`: Export Song and stems; `src/ui/shell/ExportPanel.h`.
+- `src/player/project/Export.h`, `internal/Export.h`: Export Song and stems; `ExportPart.h`, `internal/ExportScope.h`:
+  what of the song it takes, and the parts there are; `internal/LeftOutPlugins.h`: what it says it played without;
+  `src/ui/shell/ExportPanel.h`.
 - `src/player/project/internal/Mp3Writer.h`: an MP3 written with LAME (`external/lame/`); `src/model/engine/Mp3File.h`: an
   MP3 read in place.
-- `src/player/playback/internal/OfflineRender.h`: the song played offline, its tails and its plug-ins' failures.
+- `src/model/project/internal/MidiFileWriter.h`: the song's notes, or the selected clips', as a MIDI file.
+- `src/player/playback/internal/OfflineRender.h`: the song or a part of it played offline, its tails and its plug-ins'
+  failures; `src/engine/core/PlanEnd.h`: what it plays made to end where a part ends, or to go round it.
 - `src/player/mixer/Freezing.h`: Freeze Track and Bounce in Place; `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`:
   the tracks that are frozen; `src/model/base/Progress.h`, `src/ui/shell/ProgressPanel.h`: the progress window that the
   renders and the project's waits show in.
 - `src/model/project/UnusedAudio.h`, `src/ui/shell/CleanUpPanel.h`: Clean Up Unused Audio.
 - `src/model/project/internal/DawProject.h`, `src/player/project/internal/DawProjectExport.h`: DAWproject export and
   import.
-- Tests: `tests/ProjectTests.cpp`, `tests/WholeFileTests.cpp`, `tests/ExportTests.cpp`, `tests/Mp3FileTests.cpp`,
-  `tests/FreezeTests.cpp`, `tests/CleanUpTests.cpp`, `tests/DawProjectTests.cpp`, `tests/GoldenFormatTests.cpp`; for
-  files from others, `tests/InconsistentProjectTests.cpp`, `tests/FuzzTests.cpp` and `tests/SongCheck.h`.
+- Tests: `tests/ProjectTests.cpp`, `tests/WholeFileTests.cpp`, `tests/ExportTests.cpp`, `tests/ExportPartTests.cpp`,
+  `tests/ExportPartWindowTests.cpp`, `tests/LeftOutPluginsTests.cpp`, `tests/Mp3FileTests.cpp`,
+  `tests/MidiFileWriterTests.cpp`, `tests/MidiExportTests.cpp`, `tests/FreezeTests.cpp`, `tests/CleanUpTests.cpp`,
+  `tests/DawProjectTests.cpp`, `tests/GoldenFormatTests.cpp`; for files from others,
+  `tests/InconsistentProjectTests.cpp`, `tests/FuzzTests.cpp` and `tests/SongCheck.h`.

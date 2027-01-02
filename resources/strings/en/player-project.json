@@ -6,11 +6,31 @@
     "stopRecording": "Stop recording first.",
     "noClips": "The song has no clips yet, so there is nothing to export.",
     "noStems": "No channel plays anything, so there are no stems to export.",
+    "noNotes": "No track plays any notes, so there is no MIDI file to export.",
     "couldntMakeFolder": "Phazite couldn't make a folder in {{folder}}.",
     "couldntTrashOld": "Phazite couldn't move the old {{folder}} to the recycle bin. Is a file in it open in another app?",
     "couldntNameStems": "Phazite couldn't name the stems' folder {{folder}}.",
     "unnamedStem": "Track",
-    "unnamedStem_note": "The name a stem's file takes from a channel without a name, after its number, and a stem on a share link's page."
+    "unnamedStem_note": "The name a stem's file takes from a channel without a name, after its number, and a stem on a share link's page.",
+    "loop": "Loop",
+    "loop_note": "What a file's name says of it where only the song's loop was exported: \"House Groove (Loop).wav\".",
+    "loopOf": "{{name}} Loop",
+    "loopOf_note": "What a file's name says of it where a section was exported as a loop, {{name}} being the section's: \"House Groove (Chorus Loop).wav\"."
+  },
+  "leftOut_note": "Said after an export that played the song without some of its plug-ins: {{plugins}} lists them, each as on names it, and {{count}} is how many there are.",
+  "leftOut": {
+    "on": "{{plugin}} (on {{where}})",
+    "on_note": "A plug-in with the track it is on, the two it is on, or how many (tracks): \"Serum (on Lead)\".",
+    "tracks_one": "{{count}} track",
+    "tracks_other": "{{count}} tracks",
+    "more_note": "The last of a long list of plug-ins: how many others there are.",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "notInstalled_one": "{{plugins}} isn't installed on this computer, so the song plays without it.",
+    "notInstalled_other": "{{plugins}} aren't installed on this computer, so the song plays without them.",
+    "didntLoad_one": "{{plugins}} didn't load, so the song plays without it.",
+    "didntLoad_other": "{{plugins}} didn't load, so the song plays without them.",
+    "off": "Plug-ins are off after Phazite closed unexpectedly, so the song plays without {{plugins}}."
   },
   "sharing_note": "What the page of a share link shows of the song, and why a song can't have a link, or a link not its stems.",
   "sharing": {

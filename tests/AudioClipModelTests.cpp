@@ -12,6 +12,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/GridSettings.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/SongGesture.h"
@@ -964,6 +965,69 @@ TEST_CASE ("The most of an audio clip's samples a beat plays, where it plays the
     CHECK (phazite::getMostSamplesPerBeat (s.context, s.audio) == doctest::Approx (22050.0).epsilon (0.001));
     phazite::addTempoChange (*s.song, beat (4.0), 60.0);
     CHECK (phazite::getMostSamplesPerBeat (s.context, s.audio) == doctest::Approx (44100.0).epsilon (0.001));
+}
+
+TEST_CASE ("Both halves of a split clip with warp markers play one file, wherever it is split")
+{
+    // So that where a loop ends at the split, the one half plays on from where the other leaves off. Hits a little late, each put on its
+    // sixteenth, as Quantize Audio does: at some tempos one of them falls halfway between two of the places that a file is named by.
+    const phazite::test::TemporaryFolder temp;
+    const auto sound = phazite::test::writeSound (temp.folder.getChildFile ("Tone.wav"), 12.0);
+
+    struct Form
+    {
+        double tempo;
+        bool isReversed;
+    };
+
+    for (const auto& form : { Form { 112.0, false }, Form { 128.0, true }, Form { 120.0, false }, Form { 174.0, true } })
+    {
+        CAPTURE (form.tempo);
+
+        for (int split = 1; split < 16; ++split)
+        {
+            CAPTURE (split);
+            const auto song = phazite::createSong (temp.folder.getChildFile ("Song.phazite"));
+            phazite::setTempo (*song, form.tempo);
+            phazite::ClipID clip;
+
+            {
+                const phazite::UndoStep step (*song, "Clip");
+                auto made = phazite::makeAudioClip (*song, "Clip", sound, beat (0.0), { 0.0, 10.0 });
+                made.track = phazite::ensureTracks (*song, 1)[0];
+                clip = phazite::addClip (*song, made);
+                phazite::setClipFollowsTempo (*song, clip, true);
+                phazite::setClipReversed (*song, clip, form.isReversed);
+                std::vector<double> hits;
+
+                for (int i = 1; i < 60; ++i)
+                    hits.push_back (i * 15.0 / form.tempo + 0.004 * (i % 3));
+
+                const phazite::GridLines sixteenths ({ .level = 7 }, phazite::getBars (phazite::getTempoMapValue (*song)));
+                phazite::quantizeClipAudio (*song, clip, hits, sixteenths, 1.0);
+            }
+
+            const auto after = phazite::splitClips (*song, { clip }, beat (split));
+            REQUIRE (after.size() == 1);
+            CHECK (phazite::getPlayedFile (*song, clip).getFileName() == phazite::getPlayedFile (*song, after[0]).getFileName());
+        }
+    }
+
+    // Nor does a last digit tell two files apart, of the stretch (here of 90.5 BPM at 102.4) or of a place in the sound or in its
+    // render, where that is halfway between two that files are named by.
+    const auto song = phazite::createSong (temp.folder.getChildFile ("Song.phazite"));
+    juce::StringArray names;
+
+    for (const auto digit : { -1, 0, 1 })
+    {
+        const auto moved = [digit] (double place) { return digit == 0 ? place : std::nextafter (place, place + digit); };
+        phazite::stretch::Settings settings;
+        settings.timeRatio = moved (0.8837890625);
+        settings.timeMap = { { moved (0.1234565), moved (0.2345675) }, { 10.0, 11.0 } };
+        names.addIfNotAlreadyThere (phazite::getRenderFileOf (*song, "Tone", settings).getFileName());
+    }
+
+    CHECK (names.size() == 1);
 }
 
 TEST_CASE ("The most samples a beat of an audio clip plays, played backwards, and along a tempo that ramps: its fastest end")

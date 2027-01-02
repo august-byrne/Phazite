@@ -18,7 +18,7 @@ namespace phazite::sandbox
 // have: raised whenever a byte on the wire changes.
 inline constexpr const char* helperProcessID = "PhaziteSandbox";
 inline constexpr const char* helperErrorsID = "PhaziteSandboxErrors";
-inline constexpr std::int32_t protocolVersion = 13;
+inline constexpr std::int32_t protocolVersion = 14;
 
 // Each message's fields are its struct's (Protocol.h).
 enum class MessageType : std::int32_t
@@ -38,13 +38,14 @@ enum class MessageType : std::int32_t
     openEditor,      // the plug-in's editor made, not shown, and its size
     closeEditor,     // the plug-in's editor closed (answered once it has gone)
     scan,            // a plug-in scan of a file (or identifier), which loads the plug-in's code in the helper
+    playLive,        // a render has given the instance back, and it plays live from now on, as the helper tells the plug-in
+                     // (answered once the helper has told all that the plug-in changed itself until then)
 
     // Phazite's notices.
     quit = 50,     // the helper ends
     setParameter,  // a value set by hand
     placeEditor,   // the editor shown in a window of Phazite's, at a place in its pixels (as the screen counts them), or hidden
     setEditorKeys, // the keys Phazite takes over the plug-in's editor, by their codes and places (scan codes)
-    playLive,      // a render has given the instance back, and it plays live from now on (the helper tells the plug-in)
 
     // The helper's notices, numbered from here to the answers (Protocol.h: isHelperNotice()).
     parameterChanged = 70, // the plug-in changed a value itself (its window, a program of its own)

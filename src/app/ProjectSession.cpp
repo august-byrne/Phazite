@@ -9,6 +9,7 @@
 #include "model/project/UnusedAudio.h"
 #include "model/project/internal/DawProject.h"
 #include "model/project/internal/ExampleSongs.h"
+#include "model/project/internal/MidiFileWriter.h"
 #include "model/project/internal/NewProject.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/scripting/AssistantEdits.h"
@@ -254,6 +255,7 @@ ProjectSession::~ProjectSession()
         read->hold = nullptr;
     }
 
+    midiWrites.waitForAll(); // what the user asked for is written, though it is told to no one now
     getSelection().removeChangeListener (this);
     engineContext.removeChangeListener (this);
 
@@ -997,6 +999,39 @@ void ProjectSession::exportSong()
 
     if (project != nullptr && onExport != nullptr)
         onExport();
+}
+
+void ProjectSession::exportSelectedNotes()
+{
+    // The clips that show, those of a version open in the song's place too: nothing of the song changes.
+    if (! canExportSelectedNotes (getSelection()))
+        return;
+
+    // Made now, as the song may change, and written on a thread of its own, as a drive may take its time.
+    midiWrites.add (
+        [this, session = std::weak_ptr<bool> (alive), host = progressHostNow, file = makeFileOfSelectedNotes (getSelection()),
+         folder = getExportFolder()] (const BackgroundJobs::ShouldStop&)
+        {
+            juce::File written;
+            const auto result = writeNewMidiFile (file, folder, written);
+            juce::MessageManager::callAsync (
+                [this, session, host, result, written, differences = describeDifferences (file.made)]
+                {
+                    if (session.expired() || *host == nullptr)
+                        return;
+
+                    const juce::String title (words::commands::clip::exportMidi::name);
+                    (*host)->progressFinished (nullptr, title, result);
+
+                    if (result.failed())
+                        return;
+
+                    (*host)->progressWrote (title, written);
+
+                    if (! differences.isEmpty())
+                        showNotice (title, differences.joinIntoString ("\n"));
+                });
+        });
 }
 
 void ProjectSession::setAutoSave (bool shouldAutoSave)
@@ -1876,6 +1911,14 @@ void ProjectSession::addCommands (CommandRegistry& registry, ProgressHost& host)
                     .synonyms = phazite::splitSynonyms (words::commands::project::exportCommand::synonyms),
                     .perform = [this] { exportSong(); },
                     .isEnabled = [this] { return project != nullptr && canExport (project->getSong()); } });
+
+    registry.add ({ .id = "clip.exportMidi",
+                    .name = words::commands::clip::exportMidi::name,
+                    .category = categories::clip,
+                    .description = words::commands::clip::exportMidi::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::clip::exportMidi::synonyms),
+                    .perform = [this] { exportSelectedNotes(); },
+                    .isEnabled = [this] { return canExportSelectedNotes (getSelection()); } });
 
     registry.add ({ .id = "project.cleanUpAudio",
                     .name = words::commands::project::cleanUpAudio::name,

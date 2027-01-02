@@ -142,7 +142,7 @@ in [performance.md](performance.md); and the speed gates pass.
 |---|---|---|---|
 | S5.1 | L | Stretched, pitched and reversed clips heard at once; then stretch modes and a formant switch | A warp marker dragged is heard on the next play, before any render finishes |
 | S5.6 | M | Arming never reopens the audio device; automation written where it is heard (held live notes end when the track changes: built in S1.1) | Arming a track during playback makes no gap in the sound |
-| S5.8 | M | MIDI import of every track of a file; MIDI export; range and loop export; project templates; warp markers written into and read from DAWproject files | A clip exported as a MIDI file and imported again holds the same notes |
+| S5.8 | M | MIDI import of every track of a file; project templates; warp markers written into and read from DAWproject files (the loop's and a section's export, and MIDI export: built, 2027-01-01) | A song exported as a MIDI file and imported again has a track for each, with the same notes (a clip does: built, 2027-01-01) |
 | S5.9 | M | Devices moved, copied, duplicated and deleted between tracks, by commands and by dragging | A device dragged to another strip keeps its automation and modulation |
 | S5.10 | M | The strip: trim, polarity, mono, pan law, track delay | Each is a parameter with a control, automation and a test |
 | S5.11 | S | Presets carry their own samples: built in S1.16 (a folder of sounds beside the preset); left: that folder swept of what the preset no longer names, and a preset and its sounds moved as one file | A drum kit preset loads on another PC |

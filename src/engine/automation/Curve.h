@@ -11,6 +11,7 @@
 
 #include "devices/core/DeviceInfo.h"
 
+#include <limits>
 #include <vector>
 
 namespace phazite::engine
@@ -49,8 +50,13 @@ public:
     float getPositionAt (double beat) const noexcept;
     float getValueAt (double beat) const noexcept;
 
+    // The same up to a beat, its position from there on as it is just before it, whatever its points do there and after: for
+    // a plan that ends there (core/PlanEnd.h).
+    Curve heldFrom (double beat) const;
+
 private:
     std::vector<CurvePoint> points;
     devices::Travel travel;
+    double lastBeat = std::numeric_limits<double>::infinity(); // the last it moves at (heldFrom())
 };
 } // namespace phazite::engine

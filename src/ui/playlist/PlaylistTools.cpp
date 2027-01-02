@@ -112,6 +112,8 @@ void Playlist::showClipMenu()
     }
 
     menu.addSeparator();
+    addCommandItems (menu, bridge, { "clip.exportMidi" });
+    menu.addSeparator();
     addCommandItems (menu, bridge, { "edit.delete", "edit.deleteAndCloseGap" });
     menu.showMenuAsync (juce::PopupMenu::Options());
 }

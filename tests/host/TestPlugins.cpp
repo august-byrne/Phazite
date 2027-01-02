@@ -128,7 +128,11 @@ namespace
         using juce::AudioProcessor::processBlock;
 
         double getTailLengthSeconds() const override { return 0.0; }
-        bool acceptsMidi() const override { return kind == Kind::synth || kind == Kind::synthWithInput || kind == Kind::midiLog; }
+        bool acceptsMidi() const override
+        {
+            return kind == Kind::synth || kind == Kind::synthWithInput || kind == Kind::midiLog || kind == Kind::telling;
+        }
+
         bool producesMidi() const override { return false; }
         juce::AudioProcessorEditor* createEditor() override { return new juce::GenericAudioProcessorEditor (*this); }
         bool hasEditor() const override { return true; }
@@ -354,6 +358,14 @@ namespace
         }
     };
 
+    // With a file there meanwhile, for a test to see it (TestPlugins::getHangKeeping()).
+    void sleepSeen (int milliseconds)
+    {
+        TestPlugins::getHangKeeping().create();
+        juce::Thread::sleep (milliseconds);
+        TestPlugins::getHangKeeping().deleteFile();
+    }
+
     class TestSynth final : public StandIn
     {
     public:
@@ -421,15 +433,29 @@ namespace
                 playNotes (buffer, done, metadata.samplePosition);
                 done = metadata.samplePosition;
                 const auto message = metadata.getMessage();
+                const auto note = message.getNoteNumber();
+                const auto turnsLevel = note >= 124 && note != 126;
 
-                // Note 127: its own Level to 0.75, in a gesture held while the note is, as a control of its window turns it.
-                if (message.isNoteOn() && message.getNoteNumber() == 127)
+                // Note 127: its own Level to 0.75, in a gesture held while the note is, as a control of its window turns it. Note
+                // 125, which its helper can tell of only once its message thread is free again. And note 124, in a block that it
+                // keeps for long first, and the gesture over at once.
+                if (message.isNoteOn() && turnsLevel)
                 {
+                    if (note == 124)
+                        sleepSeen (250);
+
                     level->beginChangeGesture();
                     level->setValueNotifyingHost (0.75f);
+
+                    if (note == 124)
+                        level->endChangeGesture();
+                    else if (note == 125)
+                        juce::MessageManager::callAsync ([] { sleepSeen (100); });
                 }
-                else if (message.isNoteOff() && message.getNoteNumber() == 127)
+                else if (message.isNoteOff() && turnsLevel && note != 124)
                     level->endChangeGesture();
+                else if (message.isNoteOn() && message.getNoteNumber() == 126) // and its settings changed, as it says
+                    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
                 else if (message.isNoteOn())
                     start (message.getNoteNumber());
                 else if (message.isNoteOff()) // and no controller: all notes off ends none of its notes
@@ -499,8 +525,8 @@ namespace
     class TestCrash final : public StandIn
     {
     public:
-        TestCrash()
-            : StandIn (Kind::crash, stereoEffect())
+        explicit TestCrash (Kind which)
+            : StandIn (which, stereoEffect())
         {
             crash = add ("20", "Crash", 0.0f);
             notNumbers = add ("21", "NaN", 0.0f);
@@ -760,6 +786,9 @@ namespace
 
             for (const auto metadata : midi)
             {
+                if (const auto message = metadata.getMessage(); message.isNoteOn() && message.getNoteNumber() == 127)
+                    setCurrentProgram (1);
+
                 if (kept >= (int) log.size())
                     break;
 
@@ -792,6 +821,31 @@ namespace
         std::array<std::array<juce::uint8, 3>, 4096> log {};
         std::atomic<int> count { 0 };
         std::atomic<int> program { 0 };
+    };
+
+    // Plays nothing, and tells that its settings changed as its Level is set, as a plug-in does that keeps more than its controls.
+    class TestTelling final : public StandIn
+    {
+    public:
+        TestTelling()
+            : StandIn (Kind::telling, BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+        {
+            level = add ("90", "Level", 0.25f);
+            level->whenSet = [this] (float) { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); };
+        }
+
+        using StandIn::processBlock;
+        void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
+        {
+            buffer.clear();
+
+            for (const auto metadata : midi)
+                if (const auto message = metadata.getMessage(); message.isNoteOn() && message.getNoteNumber() == 127)
+                    level->setValueNotifyingHost (0.75f);
+        }
+
+    private:
+        StandInParameter* level = nullptr;
     };
 
     class TestMono final : public StandIn
@@ -928,6 +982,8 @@ namespace
                 return { "Test Synth", "PhaziteTestSynth", 0x7e5751, true };
             case Kind::crash:
                 return { "Test Crash", "PhaziteTestCrash", 0x7e57c1, false };
+            case Kind::crashToo:
+                return { "Test Crash Too", "PhaziteTestCrashToo", 0x7e57c3, false };
             case Kind::hang:
                 return { "Test Hang", "PhaziteTestHang", 0x7e57a1, false };
             case Kind::latency:
@@ -944,6 +1000,8 @@ namespace
                 return { "Test Mono", "PhaziteTestMono", 0x7e5701, false };
             case Kind::midiLog:
                 return { "Test MIDI Log", "PhaziteTestMidiLog", 0x7e5741, true };
+            case Kind::telling:
+                return { "Test Telling", "PhaziteTestTelling", 0x7e57d1, true };
             case Kind::slow:
                 return { "Test Slow", "PhaziteTestSlow", 0x7e5761, false };
             case Kind::slowToo:
@@ -1057,7 +1115,8 @@ std::unique_ptr<juce::AudioPluginInstance> TestPlugins::create (Kind kind, int v
         case Kind::synthWithInput:
             return std::make_unique<TestSynth> (kind);
         case Kind::crash:
-            return std::make_unique<TestCrash>();
+        case Kind::crashToo:
+            return std::make_unique<TestCrash> (kind);
         case Kind::hang:
             return std::make_unique<TestHang>();
         case Kind::latency:
@@ -1073,6 +1132,8 @@ std::unique_ptr<juce::AudioPluginInstance> TestPlugins::create (Kind kind, int v
             return std::make_unique<TestMono>();
         case Kind::midiLog:
             return std::make_unique<TestMidiLog>();
+        case Kind::telling:
+            return std::make_unique<TestTelling>();
         case Kind::slow:
         case Kind::slowToo:
         case Kind::slowSibling:

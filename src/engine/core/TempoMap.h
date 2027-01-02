@@ -77,6 +77,10 @@ public:
     // where it is in both.
     bool isSameAs (const TempoMap&) const noexcept;
 
+    // The same up to a beat, its tempo and its time signature from there on as they are just before it: for a plan that ends
+    // there (PlanEnd.h).
+    TempoMap heldFrom (double beat) const;
+
 private:
     // A stretch of the song with one time signature, over which the tempo is a straight line in beats, flat or not: where
     // it starts, in beats and samples, its tempo there and how much it changes a beat, and how many samples a beat lasts at

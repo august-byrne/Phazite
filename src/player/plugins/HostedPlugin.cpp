@@ -38,6 +38,7 @@ namespace
     constexpr int waitMilliseconds = 50;                       // and a wait for a channel
     constexpr int preparingLookMilliseconds = 10;              // how often the message thread looks at a channel that waits
     constexpr std::int64_t minimumHoldNanoseconds = 1'000'000; // how long preparing tries for the channel at least
+    constexpr int mostTimesGivenBack = 3;                      // the values of a plug-in lent: two that turn each other never end
 } // namespace
 
 HostedPlugin::HostedPlugin (std::unique_ptr<sandbox::RemoteInstance> instance, const juce::PluginDescription& described,
@@ -154,6 +155,7 @@ void HostedPlugin::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> newRe
     preparing.store (false, std::memory_order_release);
     prepareAsked = nullptr; // the helper that went owes its answer for ever
     stopTimer();
+    liveWanted.store (false, std::memory_order_release); // one newly opened plays live
 
     {
         const juce::ScopedLock locked (lock);
@@ -284,15 +286,26 @@ void HostedPlugin::setMovedByEngine (std::span<const int> moved)
 
     // Those moved now after those moved before, which then go: each of them that isn't among those now is set by hand again,
     // which the plug-in is told here too, as no block may be played with it (its track frozen, no sound device open); but one
-    // that a state given set, whose value is still to come, as it comes (handleAsyncUpdate()).
+    // that a state given set, whose value is still to come, as it comes (handleAsyncUpdate()); and those of a plug-in lent as
+    // it is taken back (takeBack()), as the rest of a block that a cancelled render left it on moves them again.
     const auto numBefore = movedByEngine.size();
 
     for (const auto parameter : moved)
         setMovedByEngine (parameter, true);
 
     for (size_t i = 0; i < numBefore; ++i)
-        if (const auto parameter = movedByEngine[i]; ! parameters[(size_t) parameter].isMoved() && knowsValueSetByHand (parameter))
-            setParameterValue (parameter, getParameterValue (parameter));
+    {
+        const auto index = movedByEngine[i];
+        auto& parameter = parameters[(size_t) index];
+
+        if (parameter.isMoved() || ! knowsValueSetByHand (index))
+            continue;
+
+        if (isLent())
+            parameter.turnedLent = true;
+        else
+            setParameterValue (index, parameter.getValue());
+    }
 
     movedByEngine.erase (movedByEngine.begin(), movedByEngine.begin() + (std::ptrdiff_t) numBefore);
 }
@@ -533,18 +546,16 @@ void HostedPlugin::letGoOfRender()
 {
     jassert (isRendered());
 
+    // Before the last one's hold goes: so it is never seen held by none and as if it had been told.
+    liveWanted.store (true, std::memory_order_release);
+
     if (renders.fetch_sub (1, std::memory_order_acq_rel) != 1)
         return;
 
     if (juce::MessageManager::existsAndIsCurrentThread())
-    {
         playLive();
-    }
     else
-    {
-        liveWanted.store (true, std::memory_order_release);
         startTimer (preparingLookMilliseconds);
-    }
 }
 
 double HostedPlugin::getAimedRate() const noexcept
@@ -571,7 +582,7 @@ void HostedPlugin::prepareChannel (double sampleRate, int maximumBlockSize)
 
     if (! isHeld)
     {
-        const auto blockNanoseconds = (std::int64_t) (1.0e9 * std::max (1, maximumBlockSize) / std::max (1.0, sampleRate));
+        const auto blockNanoseconds = (std::int64_t) (1.0e9 * maximumBlockSize / std::max (1.0, sampleRate));
         const auto until = sandbox::getNanoseconds() + std::max (minimumHoldNanoseconds, blockNanoseconds);
 
         while (! isHeld && sandbox::getNanoseconds() < until)
@@ -597,7 +608,7 @@ void HostedPlugin::prepareChannel (double sampleRate, int maximumBlockSize)
 
 void HostedPlugin::prepareHeld()
 {
-    if (isPrepared() && prepareAsked == nullptr)
+    if (isPrepared() && prepareAsked == nullptr && ! isLiveWanted())
     {
         preparing.store (false, std::memory_order_release);
     }
@@ -617,8 +628,10 @@ void HostedPlugin::prepareHeld()
 
 bool HostedPlugin::isPrepared() noexcept
 {
-    return juce::exactlyEqual (channelRate, getAimedRate())
-           && std::max (smallestChannel, getAimedBlockSize()) <= remote->getChannel().getLimits().maxSamples;
+    // One that nothing plays live is as it was, whatever a render prepared it for.
+    return getAimedRate() <= 0.0
+           || (juce::exactlyEqual (channelRate, getAimedRate())
+               && std::max (smallestChannel, getAimedBlockSize()) <= remote->getChannel().getLimits().maxSamples);
 }
 
 void HostedPlugin::prepareNow()
@@ -626,6 +639,8 @@ void HostedPlugin::prepareNow()
     // The channel asked for before, taken in once the helper has answered (or has gone); then, for a rate or a block asked
     // since, another asked for, once the helper has given back the block it keeps. One the helper couldn't make leaves the
     // channel there is.
+    auto isAsAsked = false;
+
     if (prepareAsked != nullptr)
     {
         if (! prepareAsked->reply->isDone() && ! hasCrashed())
@@ -638,15 +653,22 @@ void HostedPlugin::prepareNow()
             channelRate = remote->getSampleRate();
 
         prepareAsked = nullptr;
-
-        if (juce::exactlyEqual (askedRate, getAimedRate()) && std::max (smallestChannel, getAimedBlockSize()) <= askedSamples)
-        {
-            preparing.store (false, std::memory_order_release);
-            return;
-        }
+        isAsAsked = juce::exactlyEqual (askedRate, getAimedRate()) && std::max (smallestChannel, getAimedBlockSize()) <= askedSamples;
     }
 
-    if (isPrepared() || hasCrashed())
+    // Given back by a render, it is told that it plays live; but not while it is still on the last block of one cancelled, in
+    // which it plays offline. Told then, its helper would answer before the plug-in had done all that it does there, and take
+    // back a switch to offline that the block may still wait for, which would never come.
+    if (isLiveWanted())
+    {
+        if (remote->getChannel().isBusy())
+            return;
+
+        liveWanted.store (false, std::memory_order_release);
+        liveAsked = remote->askToPlayLive();
+    }
+
+    if (isAsAsked || isPrepared() || hasCrashed())
     {
         preparing.store (false, std::memory_order_release);
         return;
@@ -670,10 +692,54 @@ void HostedPlugin::playLive()
     if (hasCrashed() || isRendered())
         return;
 
-    remote->playLive();
+    liveWanted.store (true, std::memory_order_release);
+    prepareChannel (getPreparedRate(), getPreparedBlockSize());
+}
 
-    if (getPreparedRate() > 0.0)
-        prepareChannel (getPreparedRate(), getPreparedBlockSize());
+void HostedPlugin::lend()
+{
+    // One that an earlier job of the same render has played goes on as it was lent to that one.
+    timesGivenBack = 0;
+
+    if (! lent.exchange (true, std::memory_order_acq_rel))
+        programAsLent = getProgram();
+}
+
+bool HostedPlugin::isComingBack() const noexcept
+{
+    return isLiveWanted() || (! isRendered() && liveAsked != nullptr && ! liveAsked->isDone());
+}
+
+bool HostedPlugin::hasToldRender() const noexcept
+{
+    return hasCrashed() || (! isRendered() && ! isComingBack());
+}
+
+HostedPlugin::Returned HostedPlugin::takeBack()
+{
+    // What came before its helper's answer first, as that of a plug-in lent.
+    handleUpdateNowIfNeeded();
+    auto anyGiven = false;
+
+    for (size_t i = 0; i < parameters.size(); ++i)
+    {
+        if (! std::exchange (parameters[i].turnedLent, false))
+            continue;
+
+        setParameterValue ((int) i, parameters[i].getValue());
+        anyGiven = true;
+    }
+
+    // The helper answers once more after all that the plug-in says as it takes them.
+    if (anyGiven && ! hasCrashed() && ++timesGivenBack < mostTimesGivenBack)
+    {
+        liveAsked = remote->askToPlayLive();
+        return Returned::stillTelling;
+    }
+
+    // (One that came in its place since, another version of the plug-in, was never lent.)
+    const auto wasLent = lent.exchange (false, std::memory_order_acq_rel);
+    return wasLent && getProgram() != programAsLent ? Returned::onAnotherProgram : Returned::asLent;
 }
 
 bool HostedPlugin::finishPreparing (const std::atomic<bool>* cancelled)
@@ -709,15 +775,16 @@ bool HostedPlugin::finishPreparing (const std::atomic<bool>* cancelled)
 
 void HostedPlugin::timerCallback()
 {
-    if (liveWanted.exchange (false, std::memory_order_acq_rel))
-        playLive();
-
     ++preparingLooks;
+
+    // Given back by a render on another thread.
+    if (isLiveWanted() && ! isPreparing())
+        playLive();
 
     // One whose helper has gone prepares as it is reloaded (replaceRemote()).
     if (! isPreparing() || hasCrashed())
     {
-        stopTimer();
+        stopLooking();
         return;
     }
 
@@ -729,7 +796,7 @@ void HostedPlugin::timerCallback()
 
     if (! isPreparing())
     {
-        stopTimer();
+        stopLooking();
     }
     else if (const auto waited = sandbox::getNanoseconds() - preparingSince;
              (prepareAsked == nullptr && waited > (std::int64_t) remote->getHelper().getAudioHangMilliseconds() * 1'000'000)
@@ -740,6 +807,15 @@ void HostedPlugin::timerCallback()
     }
 
     let();
+}
+
+void HostedPlugin::stopLooking()
+{
+    stopTimer();
+
+    // A render that gave it back on another thread may have started the timer before it was stopped here.
+    if (isLiveWanted())
+        startTimer (preparingLookMilliseconds);
 }
 
 void HostedPlugin::setProgram (int index)
@@ -1189,6 +1265,9 @@ void HostedPlugin::handleAsyncUpdate()
 
         if (! inGesture[(size_t) index] && (told.begun || told.sawBegin))
         {
+            if (isLent())
+                continue; // its notes' doing, in a render
+
             inGesture[(size_t) index] = true;
 
             if (onGesture != nullptr)
@@ -1235,7 +1314,11 @@ void HostedPlugin::handleAsyncUpdate()
         if (cameWithState)
             parameter.comesWithState = false;
 
-        if (! isOlder && ! juce::exactlyEqual (parameter.getValue(), value))
+        if (! isOlder && ! juce::exactlyEqual (parameter.getValue(), value) && isLent() && ! isGiven)
+        {
+            parameter.turnedLent = true;
+        }
+        else if (! isOlder && ! juce::exactlyEqual (parameter.getValue(), value))
         {
             noteStateChange();
             parameter.setValue (value);
@@ -1263,14 +1346,16 @@ void HostedPlugin::handleAsyncUpdate()
     if (newState || newProgramPlayed)
         noteStateChange();
 
-    if (newOwnStateAfter >= stateNumber)
+    const auto isOwnState = newOwnStateAfter >= stateNumber;
+
+    if (isOwnState)
         ++ownChanges;
 
     if (newProgram && onProgramChanged != nullptr)
         onProgramChanged();
 
-    if (newState && onStateChanged != nullptr)
-        onStateChanged (newOwnStateAfter < stateNumber);
+    if (newState && onStateChanged != nullptr && ! (isOwnState && isLent()))
+        onStateChanged (! isOwnState);
 
     // Its helper gone: no change of its own, which would be an unsaved one; the views are told (the plug-in host's).
     if (lost && hasCrashed() && onLost != nullptr)

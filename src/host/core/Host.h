@@ -2,8 +2,9 @@
 // The helper program's side of Phazite: the pipe Phazite made, which it connects to, Phazite's requests, each handled
 // on the helper's message thread (where plug-ins are made, as their formats ask) and answered with the request's
 // number, the instances it hosts with their editors (Editor.h), and what they change themselves, told to Phazite thirty
-// times a second at most (a key Phazite takes over an editor at once); and the plug-in scan, a file at a time. It quits
-// when Phazite asks or the pipe goes (Phazite closed or crashed).
+// times a second at most (a key Phazite takes over an editor at once, and what an instance changed in a render before the
+// answer to its being given back); and the plug-in scan, a file at a time. It quits when Phazite asks or the pipe goes
+// (Phazite closed or crashed).
 #pragma once
 
 #include "Editor.h"
@@ -69,11 +70,11 @@ private:
     sandbox::messages::OpenEditor::Reply openEditor (const sandbox::messages::OpenEditor&);
     sandbox::messages::Done closeEditor (const sandbox::messages::CloseEditor&);
     sandbox::messages::Scan::Reply scan (const sandbox::messages::Scan&);
+    sandbox::messages::Done playLive (const sandbox::messages::PlayLive&);
     void quit (const sandbox::messages::Quit&);
     void setParameter (const sandbox::messages::SetParameter&);
     void placeEditor (const sandbox::messages::PlaceEditor&);
     void setEditorKeys (const sandbox::messages::SetEditorKeys&);
-    void playLive (const sandbox::messages::PlayLive&);
 };
 
 // The helper process ends at once when a plug-in crashes it, rather than with the operating system's dialog. Its CPU

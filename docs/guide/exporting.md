@@ -1,6 +1,6 @@
 ---
 title: Exporting
-description: Exporting the song or its stems, sharing it by a link, and moving songs between DAWs as DAWproject files.
+description: Exporting the song, its stems or its notes, sharing it by a link, and moving songs between DAWs as DAWproject files.
 sidebar:
   order: 11
 ---
@@ -11,18 +11,33 @@ sidebar:
 
 | Setting | Choices |
 |---|---|
-| **Export** | **The song**, **Stems: a file for each channel** or [**Share link: a page that plays it**](#share-link) |
+| **Export** | **The song**, **Stems: a file for each channel**, [**MIDI: the notes of each track**](#midi) or [**Share link: a page that plays it**](#share-link) |
+| **Part** | **The whole song**, or [its loop or one of its sections](#part-of-the-song) |
 | **Format** | **WAV**, **FLAC (lossless, smaller)** or **MP3 (small, for sharing)** |
 | **Sample rate** | 44.1, 48, 88.2 or 96 kHz, for an MP3 44.1 or 48 kHz |
 | **Bit depth** | WAV and FLAC: **16-bit, dithered**, **24-bit** or **32-bit float** (WAV only) |
 | **Bit rate** | MP3: **320 kbps (best sound)**, **256 kbps**, **192 kbps** or **128 kbps (smallest)** |
 | **Loudness** | **Normalize** brings the song to a **Target** and keeps its true peak under a **Ceiling** |
 
-Phazite remembers your choices for the next export.
+Phazite remembers your choices for the next export, but the window always starts with the whole song, and never with **MIDI** or **Share link**.
 
 The export runs from the song's start to the end of its last bar. Echoes and reverb tails then ring out for up to 10 seconds. Muted tracks stay silent.
 
 The file goes into the project's `Renders` folder. If the project isn't saved yet, it goes into `Documents\Phazite\Exports`. **Change...** chooses another place. Phazite asks before it replaces a file.
+
+If a plug-in isn't installed on this computer or didn't load, the song plays without it, and so does the export. The window then names the plug-in and the track it's on. [A plug-in is missing](troubleshooting.md#a-plug-in-is-missing) says what to do.
+
+### Part of the song
+
+**Part** lists the song's [loop](playlist.md#the-loop-and-the-playhead) and its [sections](playlist.md#sections), with the bars they're in. To export any other bars, loop them first.
+
+A part sounds just as it does in the song. What rings on into it from before is there, and nothing that comes after it is. Its own echoes ring out for up to 10 seconds.
+
+Tick **As a Loop** to get a part that repeats without a gap. For the song's loop it's ticked already. The file is then exactly as long as the part, and the echoes from its end are in its start. That's the one to use in another program or a sample collection.
+
+Save a loop as a WAV or FLAC. An MP3 starts with a short silence, which Phazite skips but many programs play.
+
+Each part has a file of its own, such as `House Groove (Drop).wav`, or `House Groove (Drop Loop).wav` as a loop. Stems and MIDI can be of a part too: you get what plays there. A share link always has the whole song.
 
 ### MP3
 
@@ -54,6 +69,26 @@ You get a file for each channel that reaches the master. That's every track outs
 - **Normalize** doesn't apply to stems.
 
 The stems go into a folder named after the project in `Renders`. Their names are numbered in the mixer's order. If you export them again, Phazite asks before it replaces the folder. The old one goes to the recycle bin.
+
+## MIDI
+
+**MIDI: the notes of each track** makes one MIDI file, which other music programs open. It has a track for each of yours that plays notes, with the tempo, the time signatures and the sections. The sustain pedal, the pitch bend and the other controllers recorded with your notes are in it too.
+
+A MIDI file has no sound: the other program plays the notes with its own instruments. Your instruments, effects, audio clips and automation aren't in it. To move a whole song to another DAW, use a [DAWproject](#dawproject) file.
+
+- Muted tracks, clips and notes are left out. So is a track that a solo silences.
+- In a [part of the song](#part-of-the-song), a note that sounds on into it starts where the part does.
+- MIDI files have no slide notes, so those are left out. Portamento notes become plain notes. Phazite tells you when that happens.
+
+The song plays on while you export its notes.
+
+### A clip's notes
+
+Right-click a MIDI clip and choose **Export as MIDI File**. The file goes into the `Renders` folder, named after the clip. It never replaces one that's there: the next is `Riff 2.mid`.
+
+If you select several clips first, they go into one file, with a track for each track they're on. A clip you've muted is written too.
+
+Drop the file into any song to get the notes back. So far, Phazite takes only the first track with notes from a MIDI file with several.
 
 ## Share link
 
@@ -166,7 +201,7 @@ If the file was exported from a version of the open project, it comes back as a 
 
 ## Not yet
 
-- Exporting a range or some of the sections
+- Exporting several sections at once
 - Plug-ins, sends, automation, folders and outputs from DAWproject files
 - Warp markers in DAWproject files
 - An archive of a project with all its files

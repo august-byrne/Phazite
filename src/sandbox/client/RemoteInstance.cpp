@@ -224,9 +224,9 @@ void RemoteInstance::setEditorKeys (bool getsEveryKey, const std::vector<std::pa
     helper.post (messages::SetEditorKeys { id, getsEveryKey, keys, places });
 }
 
-void RemoteInstance::playLive()
+Answer<messages::PlayLive> RemoteInstance::askToPlayLive()
 {
-    helper.post (messages::PlayLive { id });
+    return helper.send (messages::PlayLive { id }, false); // it holds off no hang
 }
 
 void RemoteInstance::setParameter (int index, float value, bool isMoved)

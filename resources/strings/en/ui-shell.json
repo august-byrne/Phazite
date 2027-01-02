@@ -513,15 +513,21 @@
       "loudness": "Loudness",
       "target": "Target",
       "ceiling": "Ceiling",
+      "part": "Part",
+      "part_note": "Beside the list of how much of the song is exported: the whole of it, its loop or one of its sections.",
       "replace": "Replace",
       "stopTheExport": "Stop the export?",
       "whatItHasWritten": "What it has written so far is thrown away; a file that was there stays as it was.",
       "stopExporting": "Stop Exporting",
       "keepExporting": "Keep Exporting",
       "noChannelPlaysAnything": "No channel plays anything yet, so there are no stems to export.",
+      "noChannelPlaysThere": "No channel plays anything in this part of the song, so it has no stems to export.",
+      "noTrackPlaysNotes": "No track plays any notes, so there is no MIDI file to export.",
+      "noTrackPlaysNotesThere": "No track plays any notes in this part of the song, so there is no MIDI file to export.",
       "stopsTheExport": "Stops the export",
       "exportTheStemsInto": "Export the stems into",
-      "exportTheSongAs": "Export the song as"
+      "exportTheSongAs": "Export the song as",
+      "exportTheNotesAs": "Export the notes as"
     },
     "titles": {
       "exportText": "Export",
@@ -530,21 +536,37 @@
       "bitDepth": "Bit depth",
       "bitRate": "Bit rate",
       "loudness": "Loudness",
+      "part": "Part of the song",
+      "asLoop": "As a loop",
       "file": "File",
       "exportProgress": "Export progress"
     },
     "menu": {
       "theSong": "The song",
       "stemsAFileFor": "Stems: a file for each channel",
+      "midiTheNotesOf": "MIDI: the notes of each track",
       "shareLink": "Share link: a page that plays it",
       "wav": "WAV",
       "flacLosslessSmaller": "FLAC (lossless, smaller)",
       "mp3SmallForSharing": "MP3 (small, for sharing)",
-      "normalize": "Normalize"
+      "normalize": "Normalize",
+      "theWholeSong": "The whole song",
+      "asLoop": "As a Loop",
+      "asLoop_note": "A tick box beside the part of the song that is exported: it then repeats without a gap."
+    },
+    "parts_note": "The parts of the song there are to export, in a list and within a sentence: {{section}} is a section's name, {{bar}}, {{first}} and {{last}} are bars' numbers.",
+    "parts": {
+      "loopInBar": "The loop (bar {{bar}})",
+      "loopInBars": "The loop (bars {{first}} to {{last}})",
+      "sectionInBar": "{{section}} (bar {{bar}})",
+      "sectionInBars": "{{section}} (bars {{first}} to {{last}})"
     },
     "tooltips": {
       "theSongsIntegratedLoudness": "The song's integrated loudness (EBU R 128) after normalizing: drag it, scroll, or click it and type",
       "normalizingNeverTakes": "Normalizing never takes the song's true peak above this",
+      "allOrPart": "Exports the whole song, its loop or one of its sections",
+      "partsThereCanBe": "Loop some bars, or give the song sections, to export only those",
+      "repeatsWithoutGap": "Exactly as long as the part is, with what rings on past its end in its start, so that it repeats without a gap",
       "choosesAnotherFileOr": "Chooses another file or folder to export to",
       "showsWhatWasExported": "Shows what was exported"
     },
@@ -553,6 +575,9 @@
       "stemsKeepTheirLevels": "Stems keep their levels, so that together they sound as the mix does without the master's devices: normalizing is for the song.",
       "saveIn": "Save in",
       "exportTheSong": "Export the Song",
+      "exportPart": "Export Part of the Song",
+      "exportMidi": "Export MIDI",
+      "midiHasNoSound": "A MIDI file has the notes and how their controllers move, but no sound: instruments, effects, audio clips and automation aren't in it.",
       "spotifyPlaysSongsAt": "Spotify plays songs at -14 LUFS, and broadcasters use -23 (EBU R 128). Normalizing turns the whole song up or down without limiting it, so the ceiling may keep it quieter than the target.",
       "saveAs": "Save as",
       "exportCancelled": "Export canceled."
@@ -575,23 +600,37 @@
       "file": "It is in {{path}} already. Exporting replaces it.",
       "folder": "It is in {{path}} already. Exporting replaces it, and the old one goes to the recycle bin."
     },
-    "about_note": "What an export makes: {{channels}} is the list of the channels' names, {{length}} the song's length (\"2:45\"), {{count}} how many seconds of tails it may add at most.",
+    "about_note": "What an export makes: {{channels}} is the list of the channels' names, {{length}} the song's or the part's length (\"2:45\"), {{count}} how many seconds of tails it may add at most, {{piece}} the part of the song, as parts names it (\"Chorus (bars 17 to 24)\"), {{tracks}} the list of the names of the tracks that play notes.",
     "about": {
       "stems": "A file for each channel that reaches the master: {{channels}}. Each runs from the song's start to the end of its last bar ({{length}}), then its tails, so that they line up. Muted channels have none.",
       "song_one": "From its start to the end of its last bar ({{length}}), then the tails of notes and effects until they fall silent, {{count}} second at most. Muted tracks stay silent.",
-      "song_other": "From its start to the end of its last bar ({{length}}), then the tails of notes and effects until they fall silent, {{count}} seconds at most. Muted tracks stay silent."
+      "song_other": "From its start to the end of its last bar ({{length}}), then the tails of notes and effects until they fall silent, {{count}} seconds at most. Muted tracks stay silent.",
+      "part_one": "{{piece}} as it sounds in the song ({{length}}), with what rings on into it from before, then the tails of its notes and effects until they fall silent, {{count}} second at most. Nothing after it is heard. Muted tracks stay silent.",
+      "part_other": "{{piece}} as it sounds in the song ({{length}}), with what rings on into it from before, then the tails of its notes and effects until they fall silent, {{count}} seconds at most. Nothing after it is heard. Muted tracks stay silent.",
+      "loop": "{{piece}} as a loop: exactly {{length}}, with what rings on past its end in its start, so that it repeats without a gap. Muted tracks stay silent.",
+      "stemsOfPart": "A file for each channel that plays there: {{channels}}. Each has {{piece}} as it sounds in the song ({{length}}), then its tails, so that they line up. Muted channels have none.",
+      "stemsOfLoop": "A file for each channel that plays there: {{channels}}. Each has {{piece}} as a loop, exactly {{length}}, so that they line up and repeat without a gap. Muted channels have none.",
+      "midi": "The song's notes ({{length}}) in one file for other music programs, with its tempo, its time signatures and its sections. Muted tracks are left out. The file has a track for each of these: {{tracks}}.",
+      "midiOfPart": "The notes of {{piece}}, {{length}} long, in one file for other music programs, with the tempo and the time signature there. Muted tracks are left out. The file has a track for each of these: {{tracks}}."
     },
     "where_note": "Where the export goes: {{file}} is the file's or folder's name, {{folder}} the name of the folder it is in.",
     "where": "{{file}}, in {{folder}}",
-    "status_note": "How the export goes: {{count}} stems, {{file}} the file's or the stems' folder's name, {{why}} why it failed (a sentence), {{length}} how long what was exported is (\"2:45\"), {{loudness}} and {{peak}} what it measured (\"-14.0 LUFS\", \"-1.0 dBTP\"), {{shortfall}} how far under the target it stayed (\"1.5\"), after the sentence {{said}}.",
+    "status_note": "How the export goes: {{count}} stems, {{file}} the file's or the stems' folder's name, {{why}} why it failed (a sentence), {{length}} how long what was exported is (\"2:45\"), {{loudness}} and {{peak}} what it measured (\"-14.0 LUFS\", \"-1.0 dBTP\"), {{shortfall}} how far under the target it stayed (\"1.5\"), after the sentence {{said}}. For a MIDI file {{count}} is how many tracks' notes it has.",
     "status": {
       "exportingStems_one": "Exporting {{count}} stem into {{file}}...",
       "exportingStems_other": "Exporting {{count}} stems into {{file}}...",
       "exportingSong": "Exporting {{file}}...",
       "stemsFailed": "Phazite couldn't export the stems: {{why}}",
       "songFailed": "Phazite couldn't export the song: {{why}}",
+      "midiFailed": "Phazite couldn't export the notes: {{why}}",
       "stemsDone_one": "Exported {{count}} stem into {{file}}, from the song's start ({{length}} with their tails).",
       "stemsDone_other": "Exported {{count}} stems into {{file}}, from the song's start ({{length}} with their tails).",
+      "stemsOfPartDone_one": "Exported {{count}} stem into {{file}} ({{length}} with their tails).",
+      "stemsOfPartDone_other": "Exported {{count}} stems into {{file}} ({{length}} with their tails).",
+      "stemsOfLoopDone_one": "Exported {{count}} stem into {{file}}, exactly {{length}} long.",
+      "stemsOfLoopDone_other": "Exported {{count}} stems into {{file}}, each exactly {{length}} long.",
+      "midiDone_one": "Exported {{file}} with the notes of {{count}} track ({{length}}).",
+      "midiDone_other": "Exported {{file}} with the notes of {{count}} tracks ({{length}}).",
       "songDone": "Exported {{file}}: {{length}}, {{loudness}}, true peak {{peak}}.",
       "songDoneQuiet": "Exported {{file}}: {{length}}, too quiet to measure its loudness.",
       "shortOfTarget": "{{said}} The ceiling kept it {{shortfall}} LU under the target: a limiter at the end of the master's devices can make it louder."

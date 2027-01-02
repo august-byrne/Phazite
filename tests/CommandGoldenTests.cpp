@@ -1187,6 +1187,8 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
         { "project.save", projectFile },
         { "project.autoSave", setting },
         { "project.export", projectFile },
+        { "clip.exportMidi", "writes the notes of the selected clips into a file of their own, and changes nothing of the song "
+                             "(MidiExportTests.cpp)" },
         { "project.cleanUpAudio", "opens the Project view's list of the audio files no version plays, to delete: files, not the song "
                                   "(CleanUpTests.cpp)" },
         { "project.importDawProject",

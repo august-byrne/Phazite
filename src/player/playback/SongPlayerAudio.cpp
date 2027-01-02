@@ -2,17 +2,25 @@
 // What the song player's tracks play from files (SongPlayer.h): the audio clips, each at its place in its file; a frozen
 // track's file; a version's bounce compared with the song; and the files themselves, each opened once and asked about on the
 // disk at most once for a plan. And the inputs that a track hears.
+#include "engine/nodes/NoteSequence.h"
 #include "internal/SongPlayerParts.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Numbers.h"
+#include "model/base/internal/Schema.h"
 #include "model/base/internal/TracksValue.h"
+#include "model/devices/internal/DeviceFiles.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Freeze.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/devices/internal/SamplerInstruments.h"
+#include "player/plugins/internal/PluginInstances.h"
 #include "player/transport/internal/AudioRecorder.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -377,11 +385,61 @@ std::vector<int> SongPlayer::getHeardInput (const TrackValue& trackState, bool i
     return {};
 }
 
+bool SongPlayer::canPlayLive (Compiling& compiling, const TrackValue& trackState)
+{
+    // Of what the freeze holds, each plug-in plays and every sound is there: a sampler's instrument, the other devices' files,
+    // the clips' (a device after those plays as it does on any track). And none of its notes is a program change where a
+    // plug-in is among them: one that the song plays no further than the part's end may be left on another program than the
+    // song leaves it on, which the song holds of it as it was frozen.
+    std::vector<DeviceID> lent;
+
+    for (const auto& device : getDeviceOutline (song, trackState.id))
+    {
+        if (! isFrozenDevice (song, device.id))
+            continue;
+
+        if (device.form == DeviceValue::Form::plugin)
+        {
+            if (plugins == nullptr || plugins->getStatus (device.id) != PluginInstances::Status::playing)
+                return false;
+
+            lent.push_back (device.id);
+        }
+        else if (const auto* value = phazite::findDevice (song, device.id);
+                 value != nullptr && findSamplerInstrument (song, *value) != juce::File()
+                 && findLoadedInstrument (song, getDeviceSound (*value, schema::samplerInstrument), false) == nullptr)
+        {
+            return false;
+        }
+    }
+
+    const auto sounds = getDeviceSoundFiles (song, trackState.id);
+
+    if (! std::all_of (sounds.begin(), sounds.end(), [this] (const DeviceSoundFile& sound)
+                       { return ! isFrozenDevice (song, sound.device) || findProjectFile (song, sound.path).existsAsFile(); })
+        || ! makeAudio (compiling, trackState, true).whole)
+        return false;
+
+    if (const auto played = getNotes (compiling, trackState); played != nullptr && ! lent.empty())
+    {
+        const auto& events = played->getEvents();
+
+        if (std::any_of (events.begin(), events.end(),
+                         [] (const auto& event) { return event.type == devices::NoteEvent::Type::programChange; }))
+            return false;
+    }
+
+    for (const auto id : lent)
+        plugins->lendFrozen (id);
+
+    return true;
+}
+
 bool SongPlayer::addFrozenFile (Compiling& compiling, engine::Plan::Strip& strip, const TrackValue& trackState)
 {
     // Its frozen file (model/mixer/internal/Freeze.h) from the song's start, if it is there (its frozen switch by a look in the
     // switches: Tracks.h).
-    if (! isTrackFrozen (song, trackState.id))
+    if (! isTrackFrozen (song, trackState.id) || (playsFrozenLive && canPlayLive (compiling, trackState)))
         return false;
 
     auto file = getAudioFile (compiling, getFrozenFile (song, trackState.id), true);

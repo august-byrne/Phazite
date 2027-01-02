@@ -84,6 +84,12 @@ public:
     std::unique_ptr<engine::Plan> compile (double sampleRate, int maximumBlockSize, const std::optional<Live>& live,
                                            const std::optional<RenderOf>& of = std::nullopt);
 
+    // In a render of a part of the song, from the next plan on: each frozen track plays through its devices again, in place of
+    // its file, which has what rings on past the part's end and what the song plays there in one; but for one of which not all
+    // can play now as it did when it was frozen (canPlayLive()). Its plug-ins are lent to the render, which gives them back
+    // (PluginInstances::lendFrozen()).
+    void playFrozenLive() noexcept { playsFrozenLive = true; }
+
     // Live, the audio files it plays are read ahead of the audio thread by a reading thread, and what the engine played long
     // ago is let go of after the engine's blocks pass (engine/audio/AudioFile.h); without, as in a render, each is read as it
     // is first needed and kept.
@@ -548,6 +554,8 @@ private:
     bool holdsAudioFrom (TrackID, const std::vector<ClipValue>&) const;
     TrackAudio makeAudio (Compiling&, const TrackValue& trackState, bool askAgain);
     void addAudio (Compiling&, engine::Plan::Strip&, const TrackValue& trackState);
+    bool playsFrozenLive = false;
+    bool canPlayLive (Compiling&, const TrackValue& trackState);
     bool addFrozenFile (Compiling&, engine::Plan::Strip&, const TrackValue& trackState);
 
     // The comparison, and what plays it from plan to plan: made anew for another rate or block size, still hearing what it

@@ -326,8 +326,11 @@ r8brain-free-src and Phazite's devices only.
 ### Offline
 
 Exports, stems, freezes, bounces and consolidations play the song, or a part of it, offline on a thread of their
-own, through the same engine. The result is the same to the last bit however many threads play it. While the open
-song renders, the render has the song's plug-ins and playback stops.
+own, through the same engine. The result is the same to the last bit however many threads play it. While the open song
+renders, the render has the song's plug-ins and playback stops. An export of a part plays the song from its start,
+unwritten, up to the part, and has the plan end where the part does (`engine::endPlanAt()`, `src/engine/core/PlanEnd.h`).
+One of a part as a loop starts at the part and goes round it, written only the last time (`engine::loopPlan()`;
+[projects-saving-export.md](projects-saving-export.md#a-part-of-the-song)).
 
 ### Render-ahead
 

@@ -148,6 +148,10 @@ public:
 
     bool isEmpty() const noexcept { return events.empty(); }
 
+    // The same up to a beat and nothing from there on: the notes that sound there end there, and the pedals held there come
+    // up, which would hold them on. For a plan that ends there (core/PlanEnd.h).
+    NoteSequence endedAt (double beat) const;
+
     // How many bytes it holds, its events and its indexes (what a long take with dense pressure costs).
     std::size_t getBytes() const noexcept;
 

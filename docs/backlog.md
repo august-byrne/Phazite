@@ -156,7 +156,7 @@ and nothing is listed in both.
 
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
-| MIDI import of every track of a file, and MIDI export | `src/model/arrangement/Import.cpp` | M | 5 | model-arrangement 2, model-arrangement 11, product-gaps 11 |
+| MIDI import of every track of a file (roadmap step S5.8) | `src/model/arrangement/Import.cpp` | M | 5 | model-arrangement 2, model-arrangement 11, product-gaps 11 |
 | WAV files that don't say how long they are, as a program writes them that hands them on as it makes them (FFmpeg into a pipe) or that crashed: JUCE's reader finds nothing in them, and the notice says that Phazite can't read them. Put their header right in the project's copy, as a take's is that a crash cut short (`mendWavFile()`) | `src/model/arrangement/Import.cpp` | S | — | exports and M4A files, 2027-01-01 |
 | Warp markers written into and read from DAWproject files (roadmap step S5.8) | `src/model/project/DawProjectWriter.cpp`, `src/model/project/DawProjectReader.cpp` | (M) | 5 | recording audit |
 | Linked tracks: a folder's switch that makes a move, a trim, a split or a deletion of one track's clip happen to the clips at the same place on its other tracks, as one undo step, for takes recorded on several microphones (roadmap step S7.10) | `src/model/arrangement/Tracks.cpp` | L | 7 | comparison with another DAW, 2026-11-17 |
@@ -325,7 +325,7 @@ Stage 2 put the docs in order: pages that say what is, with the history in `arch
 |---|---|---|---|---|
 | The checks by hand: recording through an ASIO® interface, a MIDI keyboard, a DAWproject opened in another DAW | `docs/hand-checks.md` | — | 3 | product-gaps 7, docs 2 |
 | MIDI learn, what is left: a link that picks the control up where it is rather than jumping, a range for a link, relative encoders, 14-bit controllers and NRPN, pads and notes as switches, links kept for every project, Escape to cancel learning, and Delete on a row of the Project view's MIDI Links | `src/model/midi/MidiLinks.cpp` | M | 7 | roadmap step S5.4 |
-| Export of a range or the loop, and templates to start a project from | `src/player/project/Export.h` | M | 5 | product-gaps 11 |
+| Templates to start a project from (roadmap step S5.8) | `src/model/project/NewProject.h` | M | 5 | product-gaps 11 |
 | Presets heard in the browser before they go into the song: an instrument's preset plays a short phrase that fits its kind, an effect's plays on a loop, both rendered beside the song and never through it (roadmap step S5.18) | `src/ui/browser/Browser.cpp` | M | 5 | comparison with another DAW, 2026-11-17 |
 | Note effects that play as notes come in (an arpeggiator, chords, a scale), and MIDI from plug-ins | `src/devices/core/DeviceInfo.h` | L | 7 | product-gaps 2 |
 | MIDI output, clock out, and a MIDI input for each track, which can be another track's notes, so that two instruments play one part | `src/player/engine/AudioIO.cpp` | L | 7 | product-gaps 1; comparison with another DAW, 2026-11-17 |

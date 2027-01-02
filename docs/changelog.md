@@ -15,6 +15,20 @@ The full text of every step, as it was written when it was built, is in the
 
 Worked on away from the owner's PC, and asked for by the owner.
 
+- **The loop or one section exported alone** (**Part** in the Export window; roadmap step S5.8), the song's sound or its
+  stems, in every format. It sounds as it does in the song, with what rings on into it from before and nothing of what
+  comes after. Or as a loop: exactly as long as it is, its end's echoes in its start, so that it repeats without a gap
+  ([projects-saving-export.md](design/projects-saving-export.md#a-part-of-the-song)).
+- **The song's notes as a MIDI file** (**MIDI** in the Export window; roadmap step S5.8), whole or a part of it: a track
+  for each that plays notes, with their controllers, the tempo, the time signatures and the sections, for other music
+  programs. **Export as MIDI File** in a clip's right-click menu writes the selected clips' notes alone, which come back
+  the same when they are imported ([projects-saving-export.md](design/projects-saving-export.md#midi)).
+- **An export says what it was made without.** Where a plug-in isn't installed, didn't load or is off since a crash, the
+  Export window names it and its track, for a share link too. Until now the file was without it and nothing said so.
+- **Canceling an export, or beginning another right after it, leaves its plug-ins whole.** One that was busy as a canceled
+  export began, with a large preset for instance, waited forever, was taken for hung and ended, and was silent until it
+  was reloaded. And one that was still busy at an export's end was prepared anew in the middle of the next
+  ([plugin-hosting.md](design/plugin-hosting.md#renders)).
 - **M4A files open on Windows and Linux,** an iPhone's voice memos among them: dropped into the song, in the browser, in
   a sampler, a reverb and an amp's cabinet. In AAC and Apple Lossless, from where the recording begins, by two decoders
   of Phazite's own ([projects-saving-export.md](design/projects-saving-export.md#m4a-files-iphones-voice-memos-among-them)).

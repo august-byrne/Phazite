@@ -152,6 +152,8 @@ void Host::handle (const juce::MemoryBlock& message)
             return answer (reader, &Host::closeEditor);
         case MessageType::scan:
             return answer (reader, &Host::scan);
+        case MessageType::playLive:
+            return answer (reader, &Host::playLive);
         case MessageType::quit:
             return take (reader, &Host::quit);
         case MessageType::setParameter:
@@ -160,8 +162,6 @@ void Host::handle (const juce::MemoryBlock& message)
             return take (reader, &Host::placeEditor);
         case MessageType::setEditorKeys:
             return take (reader, &Host::setEditorKeys);
-        case MessageType::playLive:
-            return take (reader, &Host::playLive);
 
         // The helper's own notices, and answers: none come to it.
         case MessageType::parameterChanged:
@@ -346,6 +346,18 @@ messages::Scan::Reply Host::scan (const messages::Scan& asked)
     return reply;
 }
 
+messages::Done Host::playLive (const messages::PlayLive& asked)
+{
+    // What it changed in the render's blocks is told before the answer, rather than at the next tick after it.
+    if (auto* instance = findInstance (asked.instance))
+    {
+        instance->playLive();
+        instance->takeNotices ([this] (const juce::MemoryBlock& notice) { send (notice); });
+    }
+
+    return {};
+}
+
 void Host::quit (const messages::Quit&)
 {
     juce::JUCEApplicationBase::quit();
@@ -373,11 +385,5 @@ void Host::setEditorKeys (const messages::SetEditorKeys& told)
 
     if (const auto found = editors.find (told.instance); found != editors.end())
         found->second->setKeys (told.getsEveryKey, std::move (keys), told.places);
-}
-
-void Host::playLive (const messages::PlayLive& told)
-{
-    if (auto* instance = findInstance (told.instance))
-        instance->playLive();
 }
 } // namespace phazite::host

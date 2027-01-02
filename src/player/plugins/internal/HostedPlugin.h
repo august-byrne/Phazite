@@ -125,22 +125,50 @@ public:
     // lets go of as it goes (letGoOfRender(), any thread). While any render holds it, its channel is for the renders' rate
     // (two at once play at one rate), and a live prepare meanwhile (a live plan made again) only keeps the live rate. As the
     // last lets go, the plug-in is told that it plays live again, now rather than as the first live block comes, which the
-    // switch would make late (a post: nothing waits for the helper), and its channel prepared for the live rate and block
-    // (the engine skips its live blocks until it has come): on the message thread, at once there, else at the timer's next
-    // look. Whether a render holds it.
+    // switch would make late (nothing waits for the helper), and its channel prepared for the live rate and block: once the
+    // helper has given back the block that a cancelled render left it on, which is the render's to its end (isPreparing()).
+    // The engine skips its live blocks until then. On the message thread, at once there, else at the timer's next look.
+    // Whether a render holds it; and whether none does, and its helper, if it hasn't gone, is still to be told that it plays
+    // live (any thread).
     void prepareToRender (double sampleRate, int maximumBlockSize, bool takesHold);
     void letGoOfRender();
     bool isRendered() const noexcept { return renders.load (std::memory_order_acquire) > 0; }
+    bool isLiveWanted() const noexcept { return liveWanted.load (std::memory_order_acquire) && ! isRendered() && ! hasCrashed(); }
 
-    // No render holds it (message thread): the plug-in told now that it plays live, and its channel prepared for the live
-    // rate and block if it isn't (what the last render's letting go does; nothing while a render holds it).
+    // No render holds it (message thread): the plug-in told that it plays live, and its channel prepared for the live rate
+    // and block if it isn't (what the last render's letting go does; nothing while a render holds it). Whether its helper is
+    // still to answer that it does.
     void playLive();
+    bool isComingBack() const noexcept;
+
+    // Lent to a render that plays a frozen track again (PluginInstances::lendFrozen()), until it is taken back: what it does
+    // to itself meanwhile, a control or a program that its notes turned, its settings changed, is none of the song's. So
+    // Phazite keeps the values it has of it, and tells none of it. Message thread, but isLent() any.
+    //
+    // Taken back once it has told all that it did in the render (hasToldRender(): no render holds it, and its helper has
+    // answered that it plays live again, with what it changed told before), it is given the values that it turned, or that
+    // the render moved, as Phazite has them. What it does as it takes them, another control turned or its settings changed,
+    // is none of the song's either: it is still lent until it has told that too, and is taken back once more then. Back at
+    // last, it is as it was lent, or on another program, which may have changed more of its settings than it told: whoever
+    // has it back gives it the song's again, with the program.
+    enum class Returned
+    {
+        stillTelling,
+        asLent,
+        onAnotherProgram
+    };
+
+    void lend();
+    bool isLent() const noexcept { return lent.load (std::memory_order_acquire); }
+    bool hasToldRender() const noexcept;
+    Returned takeBack();
 
     // Whether its channel for the rate and the longest block it was last prepared for is still to come (any thread): asked of
     // the helper without waiting, once the helper has given back the block it kept then, if it kept one, and once a render
     // that holds the channel (waiting for the plug-in, as long as it takes) has let go of it, if prepared meanwhile (the
-    // message thread's timer finishes it then). The engine skips its blocks meanwhile, and a render (the channel held, the
-    // block back) waits for the channel itself (finishPreparing()).
+    // message thread's timer finishes it then); or whether the helper is still to be told that it plays live again, which
+    // waits for its block the same way (letGoOfRender()). The engine skips its blocks meanwhile, and a render (the channel
+    // held, the block back) waits for the channel itself (finishPreparing()).
     // The message thread looks a hundred times a second, and ends its helper once the block has been kept as long as a hang
     // takes, or the channel hasn't come in a minute. Nothing waits for the plug-in so (known bug 166: the message thread
     // waited for the helper, behind whatever else it did): cancelling a render that it keeps a block of doesn't wait for
@@ -409,6 +437,7 @@ private:
         // (setState()); what its helper had been given as it was last set by hand (RemoteInstance::countGiven()); and whether
         // its value stays Phazite's through a reload (getValuesKept()), as it does for one the engine moves too.
         bool setWhileGone = false, comesWithState = false;
+        bool turnedLent = false; // while it is lent, by itself or by the render: it gets Phazite's back (takeBack())
         std::int64_t setNumber = 0;
         bool isKept() const noexcept { return setWhileGone || (isMoved() && ! comesWithState); }
     };
@@ -426,9 +455,13 @@ private:
     std::atomic<int> preparedBlockSize { 0 };
     std::atomic<double> renderRate { 0.0 }; // the renders', while one holds it (prepareToRender())
     std::atomic<int> renderBlockSize { 0 };
-    std::atomic<int> renders { 0 };         // the renders' processors that hold it
-    std::atomic<bool> liveWanted { false }; // let go of by the last render off the message thread: played live at the timer's look
-    double getAimedRate() const noexcept;   // what its channel is to be for: the renders' while one holds it, else the live
+    std::atomic<int> renders { 0 };   // the renders' processors that hold it
+    std::atomic<bool> lent { false }; // isLent()
+    int programAsLent = 0;
+    int timesGivenBack = 0;                                 // how often takeBack() has given it its values, in this loan
+    sandbox::Answer<sandbox::messages::PlayLive> liveAsked; // its helper's answer that it plays live again (message thread)
+    std::atomic<bool> liveWanted { false };                 // given back by a render, and its helper not told yet (isLiveWanted())
+    double getAimedRate() const noexcept;                   // what its channel is to be for: the renders' while one holds it, else the live
     int getAimedBlockSize() const noexcept;
     double channelRate = 0.0;
     std::atomic<bool> preparing { false };
@@ -542,6 +575,7 @@ private:
 
     bool isPrepared() noexcept;                                    // its channel for the rate and block asked (held)
     void prepareNow();                                             // its channel asked for them, or taken in once it has come (held)
+    void stopLooking();                                            // the timer stopped, unless a render gave it back meanwhile
     void prepareChannel (double sampleRate, int maximumBlockSize); // for what it aims at, held for a block's length at most
     void prepareHeld();                                            // prepareToPlay()'s, with the channel held
 

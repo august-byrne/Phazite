@@ -325,6 +325,9 @@ void AudioRegion::want (std::int64_t songSample, double engineRate) const
 void AudioRegion::play (float* const* channels, std::int64_t songSample, int numSamples, double engineRate, bool isRender,
                         juce::AudioBuffer<float>& scratch, Cut cut) const noexcept
 {
+    if (cut.length == 0)
+        cut = ownCut;
+
     // The part of the stretch it plays in: up to a cut, if it is cut.
     const auto isCut = cut.length > 0 && getEnd() > cut.at + 1;
     const auto from = std::max (songSample, start), to = std::min ({ songSample + numSamples, getEnd(), isCut ? cut.at : getEnd() });

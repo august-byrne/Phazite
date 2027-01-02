@@ -141,8 +141,9 @@ public:
     Answer<messages::CloseEditor> askToCloseEditor();
     void setEditorKeys (bool getsEveryKey, const std::vector<std::pair<int, int>>& keys, const std::vector<std::pair<int, int>>& places);
 
-    // Told that a render has given it back: it plays live from now on (Phazite doesn't wait for it).
-    void playLive();
+    // Told that a render has given it back: it plays live from now on. Phazite waits for nothing; the answer comes once the
+    // helper has told all that the plug-in changed itself until then.
+    Answer<messages::PlayLive> askToPlayLive();
 
     // A value set by hand, from 0 to 1 (Phazite doesn't wait for it), which the plug-in isn't given of a parameter that
     // Phazite's engine moves (isMoved), whose values go with the blocks; and how many states, programs and values set by hand

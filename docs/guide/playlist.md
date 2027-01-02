@@ -157,8 +157,9 @@ Cut and Paste back onto the same track) takes the automation under them along, i
 
 A clip's right-click menu has **Cut**, **Copy** and **Paste**; **Split**, **Duplicate**, **Duplicate as Alias**, **Make
 Unique** and **Consolidate**; **Mute** and **Quantize**; for audio clips **Fade Shape**, **Reverse**, **Follow Tempo**,
-**Quantize Audio**, **Normalize**, **Convert to MIDI...** and **Detect Chords** ([Audio clips](audio-clips.md)); **Take**, for a clip recorded round a loop; and
-**Delete** and **Delete and Close Gap**.
+**Quantize Audio**, **Normalize**, **Convert to MIDI...** and **Detect Chords** ([Audio clips](audio-clips.md));
+**Take**, for a clip recorded round a loop; for MIDI clips **Export as MIDI File**
+([Exporting](exporting.md#a-clips-notes)); and **Delete** and **Delete and Close Gap**.
 
 ## Folders and buses, and tracks that take in others
 

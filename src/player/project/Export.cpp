@@ -2,17 +2,17 @@
 #include "Export.h"
 #include "engine/nodes/LoudnessMeter.h"
 #include "internal/Export.h"
+#include "internal/LeftOutPlugins.h"
 #include "internal/Mp3Writer.h"
 #include "internal/OpusWriter.h"
 #include "internal/SharedSong.h"
 #include "internal/SharedStems.h"
-#include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/BackgroundJobs.h"
 #include "model/base/WholeFile.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
-#include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/SoundLoops.h"
+#include "model/project/internal/MidiFileWriter.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 #include "player/devices/internal/SamplerInstruments.h"
@@ -144,18 +144,55 @@ namespace
             return juce::Result::fail (isRecording (song) ? juce::String (words::exports::stopRecording)
                                                           : juce::String (words::exports::noClips));
 
-        if (settings.stems && getStemChannels (song).empty())
+        if (settings.part.has_value()
+            && (settings.part->range.isEmpty() || settings.part->range.getStart() < BeatPosition()
+                || settings.part->range.getStart() >= getSongEnd (song)))
+            return juce::Result::fail (words::exports::badSettings);
+
+        if (settings.stems && getStemChannels (song, settings.part).empty())
             return juce::Result::fail (words::exports::noStems);
+
+        if (settings.format == ExportSettings::Format::midi && getMidiFileTracks (song, getExportRange (song, settings.part)).empty())
+            return juce::Result::fail (words::exports::noNotes);
 
         return juce::Result::ok();
     }
 
-    // Whether a channel has something to play: its clips, or those of a channel whose sound comes into it, however many steps
-    // on (SoundLoops.h: a bus's tracks, what plays into it or sends to it, the drum sampler's whose pad it plays).
-    bool hasSomethingToPlay (const Song& song, TrackID channel)
+    // How long what an export covers is, before its tails.
+    double getExportSeconds (const Song& song, const ExportSettings& settings)
     {
-        const auto feeding = getTracksFeeding (song, channel);
-        return std::any_of (feeding.begin(), feeding.end(), [&song] (TrackID from) { return hasClips (song, from); });
+        const auto range = getExportRange (song, settings.part);
+        return toSeconds (song, range.getEnd()) - toSeconds (song, range.getStart());
+    }
+
+    // What an export renders into a file of floats: what it covers of the song through the master, or of a channel alone.
+    OfflineRender::Job makeJob (const Song& song, const ExportSettings& settings, const juce::File& floats,
+                                const std::optional<TrackID>& channel = std::nullopt)
+    {
+        const auto range = getExportRange (song, settings.part);
+        OfflineRender::Job job { .file = floats, .endSeconds = toSeconds (song, range.getEnd()), .tailSeconds = tailSeconds };
+
+        if (channel.has_value())
+            job.of = SongPlayer::RenderOf { (std::int64_t) channel->getRaw() };
+
+        if (settings.part.has_value())
+            job.part = OfflineRender::Part { .start = range.getStart().inBeats(),
+                                             .end = range.getEnd().inBeats(),
+                                             .endsSong = range.getEnd() >= getSongEnd (song),
+                                             .loops = settings.part->loops };
+
+        return job;
+    }
+
+    // The plug-ins it plays without, as they are once its render has begun (the song's session's, or the render's own; none
+    // are told of where it has neither).
+    juce::StringArray describeLeftOut (const Song& song, const ExportSettings& settings, PluginInstances* own = nullptr)
+    {
+        auto* session = findSession (song);
+        auto* plugins = session != nullptr ? &session->getPlugins() : own;
+        const auto throughMaster = ! settings.stems || settings.format == ExportSettings::Format::opus;
+        return plugins != nullptr ? describeLeftOutPlugins (song, *plugins, getHeardRange (song, settings.part), throughMaster)
+                                  : juce::StringArray();
     }
 
     // Reports on the message thread, unless the export that asked has gone by then: its owner, alive while this is
@@ -311,7 +348,10 @@ bool isValid (const ExportSettings& settings)
     const auto& target = settings.loudnessTarget;
 
     if (settings.format == ExportSettings::Format::opus)
-        return juce::approximatelyEqual (settings.sampleRate, opusSampleRate) && ! target.has_value();
+        return juce::approximatelyEqual (settings.sampleRate, opusSampleRate) && ! target.has_value() && ! settings.part.has_value();
+
+    if (settings.format == ExportSettings::Format::midi)
+        return ! settings.stems && ! target.has_value() && ! (settings.part.has_value() && settings.part->loops);
 
     const auto isMp3 = settings.format == ExportSettings::Format::mp3;
     const auto rateIsOffered = std::any_of (std::begin (exportSampleRates), std::end (exportSampleRates),
@@ -338,6 +378,8 @@ juce::String getFileSuffix (ExportSettings::Format format)
             return ".mp3";
         case ExportSettings::Format::opus:
             return ".mp4";
+        case ExportSettings::Format::midi:
+            return ".mid";
         case ExportSettings::Format::wav:
             break;
     }
@@ -356,6 +398,11 @@ juce::File getStemsFile (const juce::File& songFile)
     return folder.getSiblingFile (folder.getFileName() + getFileSuffix (ExportSettings::Format::opus));
 }
 
+juce::File getPartFile (const juce::File& songFile, const juce::String& partName)
+{
+    return songFile.getSiblingFile (songFile.getFileNameWithoutExtension() + " (" + partName + ")" + songFile.getFileExtension());
+}
+
 double getLoudnessShortfall (const ExportSettings& settings, const ExportReport& report)
 {
     if (! settings.loudnessTarget.has_value() || report.result.failed() || report.integratedLufs <= -100.0)
@@ -365,34 +412,9 @@ double getLoudnessShortfall (const ExportSettings& settings, const ExportReport&
     return shortfall > loudnessTolerance ? shortfall : 0.0;
 }
 
-BeatRange getExportRange (const Song& song)
-{
-    return { BeatPosition(), getSongEnd (song) };
-}
-
 bool canExport (const Song& song)
 {
     return getSongEnd (song) > BeatPosition() && ! isRecording (song);
-}
-
-std::vector<TrackID> getStemChannels (const Song& song)
-{
-    std::vector<TrackID> stems;
-
-    for (const auto track : getTrackIDs (song))
-    {
-        const auto isPlayed = ! isTrackMuted (song, track, true) && ! isSilencedBySolo (song, track);
-
-        // Each channel that plays into the master (not into a bus or a track, nor nowhere: TracksValue.h, playsIntoMaster()),
-        // with what comes into it.
-        const auto& tracks = getTracksValue (song);
-        const auto* value = tracks.tracks.find (track.getRaw());
-
-        if (value != nullptr && playsIntoMaster (tracks, *value) && isPlayed && hasSomethingToPlay (song, track))
-            stems.push_back (track);
-    }
-
-    return stems;
 }
 
 juce::String getStemFileName (int index, const juce::String& channelName, const juce::String& suffix)
@@ -403,7 +425,7 @@ juce::String getStemFileName (int index, const juce::String& channelName, const 
 }
 
 //==============================================================================
-// An export in progress: the song's, or its stems'.
+// An export in progress: the song's, its stems' or its notes'.
 struct SongExport::Impl
 {
     virtual ~Impl() = default;
@@ -473,8 +495,7 @@ namespace
         void start (Song& song, const ExportSettings& settings)
         {
             // Played into floats, written into the file, and measured on the render thread before the message thread hears.
-            const auto end = toSeconds (song, getExportRange (song).getEnd());
-            std::vector<OfflineRender::Job> jobs { { floats.getFile(), end, tailSeconds, std::nullopt } };
+            std::vector<OfflineRender::Job> jobs { makeJob (song, settings, floats.getFile()) };
             std::vector<juce::File> played;
 
             if (settings.stems)
@@ -485,7 +506,7 @@ namespace
                 {
                     stemFloats.push_back (std::make_unique<juce::TemporaryFile> (floats.getFile()));
                     played.push_back (stemFloats.back()->getFile());
-                    jobs.push_back ({ played.back(), end, tailSeconds, SongPlayer::RenderOf { (std::int64_t) channel.getRaw() } });
+                    jobs.push_back (makeJob (song, settings, played.back(), channel));
                 }
             }
 
@@ -524,6 +545,7 @@ namespace
                     report->file = target;
                     deliverTo (weakAlive, *report);
                 });
+            leftOut = describeLeftOut (song, settings, ownPlugins.get());
         }
 
         ~SongRender() override
@@ -546,6 +568,7 @@ namespace
             if (renderer != nullptr)
                 report.notices = renderer->getNotices();
 
+            report.notices.addArray (leftOut);
             renderer = nullptr; // the project plays its plug-ins again
 
             // The song with its stems, or neither.
@@ -574,6 +597,7 @@ namespace
         std::optional<juce::TemporaryFile> stemsFile;                                 // the same two of its stems, where it has them
         std::vector<std::unique_ptr<juce::TemporaryFile>> stemFloats;
         std::atomic<float> stemsWritten { 0.0f }; // how much of their file, from 0 to 1
+        juce::StringArray leftOut;                // the plug-ins it plays without
         const std::function<void (const ExportReport&)> onFinished;
         std::shared_ptr<SongRender*> alive;                 // what the render thread's report holds on to
         std::unique_ptr<OwnInstrumentLoads> ownInstruments; // a song no session plays: what it loads, which goes after the render
@@ -596,7 +620,7 @@ namespace
     {
         StemsRender (Song& song, const juce::File& f, const ExportSettings& settings, std::function<void (const ExportReport&)> callback)
             : folder (f),
-              seconds (toSeconds (song, getExportRange (song).getEnd())),
+              seconds (getExportSeconds (song, settings)),
               onFinished (std::move (callback)),
               alive (std::make_shared<StemsRender*> (this))
         {
@@ -634,17 +658,14 @@ namespace
 
         void start (Song& song, const ExportSettings& settings)
         {
-            const auto channels = getStemChannels (song);
-            const auto end = toSeconds (song, getExportRange (song).getEnd());
+            const auto channels = getStemChannels (song, settings.part);
             std::vector<OfflineRender::Job> jobs;
             std::vector<juce::File> files;
 
             for (int i = 0; i < (int) channels.size(); ++i)
             {
                 const auto fileName = getStemFileName (i, getTrackName (song, channels[(size_t) i]), getFileSuffix (settings.format));
-                const auto channel = (std::int64_t) channels[(size_t) i].getRaw();
-                jobs.push_back (
-                    { temporaryFolder.getChildFile (fileName + ".floats.wav"), end, tailSeconds, SongPlayer::RenderOf { channel } });
+                jobs.push_back (makeJob (song, settings, temporaryFolder.getChildFile (fileName + ".floats.wav"), channels[(size_t) i]));
                 files.push_back (temporaryFolder.getChildFile (fileName));
                 stems.add (folder.getChildFile (fileName));
             }
@@ -666,6 +687,7 @@ namespace
                     report.result = result;
                     deliverTo (weakAlive, report);
                 });
+            leftOut = describeLeftOut (song, settings);
         }
 
         ~StemsRender() override
@@ -687,6 +709,7 @@ namespace
             if (renderer != nullptr)
                 report.notices = renderer->getNotices();
 
+            report.notices.addArray (leftOut);
             renderer = nullptr; // the project plays its plug-ins again
 
             if (report.result.wasOk())
@@ -713,10 +736,76 @@ namespace
         const std::function<void (const ExportReport&)> onFinished;
         std::shared_ptr<StemsRender*> alive; // what a report on its way holds on to
         juce::Array<juce::File> stems;
+        juce::StringArray leftOut;                          // the plug-ins they play without
         std::unique_ptr<OwnInstrumentLoads> ownInstruments; // a song no session plays: what it loads, which goes after the render
         std::unique_ptr<OfflineRender> renderer;
 
         JUCE_DECLARE_NON_COPYABLE (StemsRender)
+    };
+
+    //==============================================================================
+    // The song's notes, in a MIDI file: made of them at once, and written next to the chosen file on a thread of its own, as a
+    // drive may take its time; it takes that file's place once it is complete.
+    struct NotesExport final : SongExport::Impl
+    {
+        NotesExport (const Song& song, const juce::File& file, const ExportSettings& settings,
+                     std::function<void (const ExportReport&)> callback)
+            : temporary (file),
+              onFinished (std::move (callback)),
+              alive (std::make_shared<NotesExport*> (this))
+        {
+            JUCE_ASSERT_MESSAGE_THREAD
+
+            if (const auto check = checkExport (song, settings); check.failed())
+            {
+                deliverTo (std::weak_ptr<NotesExport*> (alive), { check, file });
+                return;
+            }
+
+            const auto range = getExportRange (song, settings.part);
+            const auto tracks = getMidiFileTracks (song, range);
+            const auto made = makeMidiFile (song, file.getFileNameWithoutExtension(), tracks, range);
+            ExportReport report { .file = file, .seconds = getExportSeconds (song, settings) };
+            report.notices = describeDifferences (made);
+            report.noteTracks = (int) tracks.size();
+
+            writer.add (
+                [weakAlive = std::weak_ptr<NotesExport*> (alive), report, bytes = made.bytes,
+                 written = temporary.getFile()] (const BackgroundJobs::ShouldStop&)
+                {
+                    auto done = report;
+                    written.getParentDirectory().createDirectory();
+
+                    if (writeWholeFile (written, bytes.getData(), bytes.getSize()).failed())
+                        done.result = juce::Result::fail (writing::couldntWrite (report.file.getFileName()));
+
+                    deliverTo (weakAlive, done);
+                });
+        }
+
+        ~NotesExport() override { alive = nullptr; } // no report from here on
+
+        float getProgress() const override { return 0.0f; } // over before there is any to show
+        std::optional<RenderWait> getWait() const override { return std::nullopt; }
+
+        void finish (const ExportReport& written)
+        {
+            auto report = written;
+
+            if (report.result.wasOk() && ! temporary.overwriteTargetFileWithTemporary())
+                report.result = juce::Result::fail (writing::couldntReplace (report.file.getFileName()));
+
+            if (const auto callback = onFinished; callback != nullptr)
+                callback (report); // last: it may delete this
+        }
+
+        juce::TemporaryFile temporary; // what is written, until it replaces the chosen file; deleted if it never does
+        const std::function<void (const ExportReport&)> onFinished;
+        std::shared_ptr<NotesExport*> alive; // what the writer's report holds on to
+        // not user text: a thread's name
+        BackgroundJobs writer { "Phazite MIDI export", 1, juce::Thread::Priority::normal }; // goes first, once its job is done
+
+        JUCE_DECLARE_NON_COPYABLE (NotesExport)
     };
 } // namespace
 
@@ -728,6 +817,9 @@ std::unique_ptr<SongExport> startExport (Song& song, const juce::File& file, con
     [[maybe_unused]] const auto own = Trial::putBackShowing (song);
     jassert (own);
 
+    if (settings.format == ExportSettings::Format::midi)
+        return std::make_unique<SongExport> (std::make_unique<NotesExport> (song, file, settings, std::move (onFinished)));
+
     if (settings.stems && settings.format != ExportSettings::Format::opus)
         return std::make_unique<SongExport> (std::make_unique<StemsRender> (song, file, settings, std::move (onFinished)));
 
@@ -737,7 +829,7 @@ std::unique_ptr<SongExport> startExport (Song& song, const juce::File& file, con
 std::unique_ptr<SongExport> startBackgroundExport (Song& song, PluginHost& plugins, const juce::File& file, const ExportSettings& settings,
                                                    std::function<void (const ExportReport&)> onFinished)
 {
-    jassert (findSession (song) == nullptr && ! settings.stems);
+    jassert (findSession (song) == nullptr && ! settings.stems && settings.format != ExportSettings::Format::midi);
     return std::make_unique<SongExport> (std::make_unique<SongRender> (song, file, settings, std::move (onFinished), &plugins));
 }
 

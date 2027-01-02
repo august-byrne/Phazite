@@ -25,7 +25,7 @@ struct SharedSong
         TrackColourKey colour = TrackColourKey::skyBlue;
     };
 
-    // One of the stems that an export of them has (internal/Export.h: getStemChannels()).
+    // One of the stems that an export of them has (internal/ExportScope.h: getStemChannels()).
     struct Stem
     {
         juce::String name {}; // its track's, and its own among them: of two "Bass" the second is "Bass 2"

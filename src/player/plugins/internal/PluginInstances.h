@@ -202,6 +202,21 @@ public:
     // (HostedPlugin::joinLate()), the render's.
     void forgetJoinsLate();
 
+    // A plug-in of a frozen track lent to a render that plays it again (SongPlayer::playFrozenLive()), while the song plays
+    // its track's file: what it does to itself from then on, a control or a program that its notes turned, is no change of
+    // the song's, which holds it as it was frozen (HostedPlugin::lend()); and it isn't asked for its state, nor does a store
+    // write what it has. As the render ends, takeBackFrozen(): nothing moves it any more. But its helper tells what it did
+    // on the render's last notes a moment later, so the loan ends only once it has (endLoans()): then it is as the song holds
+    // it again (HostedPlugin::takeBack()), with the song's state where it had left its program. A wait for the states waits
+    // for that too.
+    void lendFrozen (DeviceID);
+    void takeBackFrozen();
+
+    // One that is on its way back from a render, if any is: still to answer that it plays live again, or, lent to it, to be as
+    // the song holds it. The next render begins only once none is. Otherwise it would play one as the last render left it, and
+    // one told in the middle of it that it plays live would be prepared anew there.
+    HostedPlugin* findComingBack() const;
+
 private:
     struct Opening; // a plug-in opening in the background
 
@@ -218,7 +233,17 @@ private:
         bool reloadedFromSong = false;             // that reload opened it from the song's state, not its own (reload())
         std::optional<juce::MemoryBlock> ownState; // its own last state, kept aside as it was reloaded
         juce::MemoryBlock songStateTried;          // the song's, which that reload opened it from
-        bool isGivenOnce = false;                  // its settings were given last by endGivingOnce()
+        bool isGivenOnce = false;                  // its settings were given last by endGivingOnce() or endLoans()
+
+        // lendFrozen(): lent to a render, or given back by it and still to tell what it did there.
+        enum class Loan
+        {
+            none,
+            lent,
+            returning
+        };
+
+        Loan loan = Loan::none;
     };
 
     Song& song;
@@ -242,6 +267,7 @@ private:
     void replaceInstance (DeviceID, Entry&, PluginHost::Opened&); // a crashed one's, by one of what opened (another version)
     void setUp (HostedPlugin&, DeviceID, const juce::MemoryBlock& openedFrom, int openedProgram);
     void listen (DeviceID, HostedPlugin&);
+    bool isOnLoan (DeviceID) const; // to a render, or still to tell what it did there
     void store (const std::vector<DeviceID>&);
     // What it keeps, as it last gave it, into the song, by the device's ID (with the plug-in's identity as the song names it).
     void write (DeviceID, const PluginIdentity&, HostedPlugin&);
@@ -291,11 +317,12 @@ private:
     // (askStates()) and the timer's (known bug 261: an older answer that came between the first look's ask and its look was
     // taken for the wait's, which went on with the state from before the change).
     bool askAgainIfOlder (DeviceID, HostedPlugin&);
+    void endLoans(); // of those that a render gave back and that have told all by now (lendFrozen()): at each of the timer's looks
     // What the song changed of a plug-in (a preset loaded into it, an Undo, a version applied, a value set by hand), given to
     // its instance from the store as it is handed: its program if it differs, its state, then the values set by hand
     // (takeFromSong()); a value set by hand, or the value an Undo of a first one gives back (takeValueFromSong()). Its own
     // writes, inside storing, aside.
-    void takeFromSong (DeviceID, const DeviceStore&, bool once = false); // once: at the end of beginGivingOnce()'s hold
+    void takeFromSong (DeviceID, const DeviceStore&, bool once = false); // once: as beginGivingOnce()'s hold or a loan ends
     void takeValueFromSong (DeviceID, const juce::String& parameter, float value);
     void deviceStoreChanged (const std::vector<SongValues::DeviceStoreChange>&, const DeviceStore& now) override;
 

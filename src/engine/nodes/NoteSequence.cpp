@@ -11,6 +11,8 @@ namespace
 {
     using Type = devices::NoteEvent::Type;
 
+    constexpr int holdPedals[] { 64, 66, 69 }; // the controllers that hold notes whose keys came up: sustain, sostenuto, hold 2
+
     // At the same beat: notes end first, then controllers change (the channel's pressure too, and a bank select), then the
     // program, then notes start, then a note's pressure (after its start) and what sounds slides.
     int getOrder (Type type)
@@ -189,6 +191,59 @@ std::optional<std::size_t> NoteSequence::findControl (Type type, int number, int
         return first + pressurePlace;
 
     return std::nullopt;
+}
+
+NoteSequence NoteSequence::endedAt (double beat) const
+{
+    std::vector<Note> kept;
+    std::vector<Control> controls;
+
+    for (const auto& note : notes)
+    {
+        if (note.start >= beat)
+            break;
+
+        kept.push_back (note);
+        kept.back().end = std::min (note.end, beat);
+    }
+
+    for (const auto& event : events)
+    {
+        if (event.beat >= beat)
+            break;
+
+        switch (event.type)
+        {
+            case Type::noteOn:
+            case Type::portamentoOn:
+            case Type::noteOff:
+            case Type::allNotesOff:
+                break;
+            case Type::slide: // as fast as it was, though the notes it glides let go before it is there
+                kept.push_back ({ event.beat, event.beat + (double) event.value, event.number, 0.0f, true });
+                break;
+            case Type::pitchBend:
+            case Type::controller:
+            case Type::aftertouch:
+            case Type::channelPressure:
+            case Type::programChange:
+                controls.push_back ({ event.beat, event.type, event.number, event.value, event.channel });
+                break;
+        }
+    }
+
+    forEachControlAt (beat, beat,
+                      [&controls, beat] (const ControlAt& control)
+                      {
+                          const auto holdsNotes =
+                              control.type == Type::controller
+                              && std::find (std::begin (holdPedals), std::end (holdPedals), control.number) != std::end (holdPedals);
+
+                          if (holdsNotes && control.held && control.value > 0.0f)
+                              controls.push_back ({ beat, Type::controller, control.number, 0.0f, control.channel });
+                      });
+
+    return { std::move (kept), std::move (controls) };
 }
 
 std::size_t NoteSequence::getBytes() const noexcept

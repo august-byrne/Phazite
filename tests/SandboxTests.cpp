@@ -349,11 +349,11 @@ TEST_CASE ("Each control message has a struct of its own, and reads back as it w
             case MessageType::openEditor:
             case MessageType::closeEditor:
             case MessageType::scan:
+            case MessageType::playLive:
             case MessageType::quit:
             case MessageType::setParameter:
             case MessageType::placeEditor:
             case MessageType::setEditorKeys:
-            case MessageType::playLive:
             case MessageType::parameterChanged:
             case MessageType::gesture:
             case MessageType::latencyChanged:
@@ -493,7 +493,7 @@ TEST_CASE ("A helper asked what Phazite never asks refuses or ignores each reque
     constexpr std::int64_t nowhere = -7;
     asking.post (messages::SetEditorKeys { nowhere, false, { { -1, least }, { most, most } }, { { least, -1 } } });
     asking.post (messages::PlaceEditor { nowhere, 0, least, least, -1, most });
-    asking.post (messages::PlayLive { nowhere });
+    CHECK (asking.request (messages::PlayLive { nowhere }, wait).has_value());
     asking.post (messages::CloseInstance { nowhere });
     const auto state = asking.request (messages::GetState { nowhere }, wait);
     REQUIRE (state.has_value());

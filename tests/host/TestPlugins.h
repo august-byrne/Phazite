@@ -21,7 +21,10 @@ struct TestPlugins
                         // and it waits as it is set to one while the program gate is shut (getProgramGate()), as a plug-in
                         // whose programs load samples
         synth,          // a sine for each note held, at its Level ("10"), until the note ends or the synth is reset; note 127
-                        // turns its Level to 0.75 itself, in a gesture held while the note is (as a control of its window would).
+                        // turns its Level to 0.75 itself, in a gesture held while the note is (as a control of its window would),
+                        // note 125 does so too and then holds its helper's message thread for a tenth of a second, as one that
+                        // works there, note 124 keeps its block for a quarter of a second first (both leave a file meanwhile:
+                        // getHangKeeping()), and note 126 tells the host that its settings changed.
                         // It takes no controller, all notes off included, as a VST3 that maps none gets none from JUCE's host;
                         // the keys' pressure turns its notes down, the channel's all of them and a note's (aftertouch) its own: by
                         // half at full pressure, by nothing at none. Given a state whose Level a value of 1 follows, it waits
@@ -34,6 +37,7 @@ struct TestPlugins
                         // NaN; its Nonsense ("22"), set, tells the host the Wild is NaN (from 0.5 up) or an infinity (below),
                         // then that its Told ("24") is the value it was set to; and two parameters whose IDs, 201 characters
                         // long, differ only in their last
+        crashToo,       // the same in a file, so a helper, of its own
         hang,           // an effect that plays nothing back while its Hang ("30") is on: it loops for ever; and its Stall ("31")
                         // stops the thread that turns it on for ever (the helper's message thread, set by hand)
         latency,        // delays its sound by 64 samples, or 128 while its Latency ("40") is on, and says so; its Meter ("41"),
@@ -50,7 +54,10 @@ struct TestPlugins
                         // takes from a state as its own window would set it
         midiLog,        // an instrument that plays nothing and keeps, as its state, the MIDI messages it was given since it was last
                         // reset (as playback starts and jumps), up to 4096 of them (TestPlugins::readMidiLog()); it has two
-                        // programs, One and Two, and its Pick ("70"), set, picks one as its own window would (from 0.5 Two)
+                        // programs, One and Two, and its Pick ("70"), set, picks one as its own window would (from 0.5 Two), as
+                        // note 127 picks Two (a sampler's key switch)
+        telling,        // an instrument that plays nothing and tells the host that its settings changed each time its Level ("90")
+                        // is set, whoever sets it; note 127 turns it to 0.75 itself
         slow,           // an effect that passes its sound at its Level ("60"), and waits while a slow gate is shut
         slowToo,        // (getSlowGate()): as it is made, as its state is taken, as it makes its editor and as its Level's text
                         // is written or read, or as it goes; the second in a file of its own,
@@ -59,9 +66,10 @@ struct TestPlugins
                         // host, from a state with a second value of 1 after it
     };
 
-    static constexpr Kind kinds[] = { Kind::effect,    Kind::synth,        Kind::crash,       Kind::hang,           Kind::latency,
-                                      Kind::sidechain, Kind::crashLoading, Kind::playhead,    Kind::synthWithInput, Kind::mono,
-                                      Kind::slow,      Kind::slowToo,      Kind::slowSibling, Kind::midiLog };
+    static constexpr Kind kinds[] = { Kind::effect,         Kind::synth,     Kind::crash,        Kind::hang,
+                                      Kind::latency,        Kind::sidechain, Kind::crashLoading, Kind::playhead,
+                                      Kind::synthWithInput, Kind::mono,      Kind::slow,         Kind::slowToo,
+                                      Kind::slowSibling,    Kind::midiLog,   Kind::telling,      Kind::crashToo };
 
     // While this file is there, the slow stand-ins wait, in their helpers: as one is made and as its state is taken, or (the
     // closing gate's) as it goes. In the temporary folder, which the helpers share with the tests' process. And the file each
@@ -73,7 +81,8 @@ struct TestPlugins
     static juce::File getSlowWaiting (Kind);
     static juce::File getSlowHeld (Kind);
 
-    // The file the hanging stand-in leaves while it keeps a block (its Hang on), for a test to see it has begun to keep one.
+    // The file the hanging stand-in leaves while it keeps a block (its Hang on), for a test to see it has begun to keep one; and
+    // the synth, while it keeps one (note 124) or holds its helper's message thread (note 125).
     static juce::File getHangKeeping();
 
     // While the state gate is there, the synth given a state that asks it to wait waits (on the helper's message thread), and

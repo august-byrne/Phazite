@@ -59,6 +59,15 @@
     "couldntReplace": "Phazite couldn't replace {{file}}. Is it open in another app?",
     "cancelled": "Canceled."
   },
+  "midiFile_note": "How a MIDI file made of the song's notes differs from the song, a sentence each, told once it is written. A slide note plays nothing itself but glides the notes sounding to its pitch; a portamento note glides in from the note before it. {{count}} is how many there are.",
+  "midiFile": {
+    "slides_one": "A slide note was left out: MIDI files have no notes like it.",
+    "slides_other": "{{count}} slide notes were left out: MIDI files have no notes like them.",
+    "portamento_one": "A portamento note was written as a plain note: MIDI files have no notes like it.",
+    "portamento_other": "{{count}} portamento notes were written as plain notes: MIDI files have no notes like them.",
+    "unnamed": "Notes",
+    "unnamed_note": "The name of a MIDI file made of a clip's notes, where the clip's own name has no letter that a file's may have."
+  },
   "dawProject_note": "A DAWproject's export and import: what an export leaves out, written into the file's comment ({{what}} is the list, joined by semicolons; {{where}} a track's name or \"the master\"; {{device}} and {{plugin}} a device's name; {{file}} a file's name), why one can't be written or read, and what an import doesn't take, each after the track it is of ({{track}}).",
   "dawProject": {
     "leftOut": "Left out: {{what}}.",

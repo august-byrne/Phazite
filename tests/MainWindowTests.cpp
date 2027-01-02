@@ -40,8 +40,10 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/arrangement/internal/AudioWork.h"
+#include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/internal/Selection.h"
 #include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
@@ -54,6 +56,7 @@
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TransportModel.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
@@ -1524,6 +1527,79 @@ TEST_CASE ("Escape while the song exports asks before it stops; the window close
     REQUIRE (notices.getNumNotices() == before + 1);
     CHECK (notices.getTitle (before) == "Export canceled");
     CHECK_FALSE (notices.isProblem (before));
+}
+
+TEST_CASE ("The Export window offers the open song's loop and sections, as they are when it opens, and exports them")
+{
+    MainScreen screen;
+    screen.addNotes();
+    auto& song = *phazite::findSong (screen.session.getContext());
+
+    const auto getParts = [] (phazite::ui::ExportPanel& panel)
+    {
+        juce::StringArray parts;
+
+        for (int i = 0; i < panel.getPartBox().getNumItems(); ++i)
+            parts.add (panel.getPartBox().getItemText (i));
+
+        return parts;
+    };
+
+    auto* dialog = openDialog (screen, "project.export");
+    auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    CHECK (getParts (*panel) == juce::StringArray { "The whole song" });
+    closeDialog (screen, dialog);
+
+    phazite::insertSection (song, phazite::test::at (0.0), { .name = "Intro", .length = phazite::test::lasting (4.0) });
+    phazite::loopBeatRange (song, 1.0, 3.0);
+    dialog = openDialog (screen, "project.export");
+    panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    CHECK (getParts (*panel) == juce::StringArray { "The whole song", "The loop (bar 1)", "Intro (bar 1)" });
+    panel->getPartBox().setSelectedId (2, juce::sendNotificationSync);
+    const auto file = panel->getFile();
+    CHECK (file.getFileName().endsWith (" (Loop).wav"));
+    panel->getExportButton().onClick();
+    REQUIRE (panel->isExporting());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! panel->isExporting(); }));
+    CHECK (panel->getStatus().startsWith ("Exported " + file.getFileName() + ": 0:01, "));
+    CHECK (file.existsAsFile());
+    closeDialog (screen, dialog);
+}
+
+TEST_CASE ("The Export window writes the open song's notes as a MIDI file, and a notice says where a clip's own file went")
+{
+    MainScreen screen;
+    screen.addNotes();
+
+    auto* dialog = openDialog (screen, "project.export");
+    auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    panel->getWhatBox().setSelectedId (4, juce::sendNotificationSync);
+    const auto file = panel->getFile();
+    CHECK (file.hasFileExtension ("mid"));
+    REQUIRE (panel->getExportButton().isEnabled()); // the song has a track with notes
+    panel->getExportButton().onClick();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! panel->isExporting(); }));
+    CHECK (panel->getStatus() == "Exported " + file.getFileName() + " with the notes of 1 track (0:02).");
+    CHECK (file.existsAsFile());
+    closeDialog (screen, dialog);
+
+    // The clip alone, by its command.
+    auto& song = *phazite::findSong (screen.session.getContext());
+    const auto clips = phazite::getClips (song, phazite::getAllPlaylistTracks (screen.session.getContext()).back());
+    REQUIRE (clips.size() == 1);
+    screen.session.getSelection().selectOnly (clips.front());
+    auto& notices = screen.window->getShell().getNotices();
+    const auto before = notices.getNumNotices();
+    REQUIRE (screen.registry.invoke ("clip.exportMidi"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return notices.getNumNotices() > before; }));
+    const auto written = screen.session.getExportFolder().getChildFile ("Notes.mid");
+    CHECK (notices.getTitle (before) == "Export as MIDI File");
+    CHECK (notices.getText (before) == "Phazite wrote Notes.mid into " + written.getParentDirectory().getFullPathName() + ".");
+    CHECK_FALSE (notices.isProblem (before));
+    CHECK (written.existsAsFile());
 }
 
 TEST_CASE ("The Export window shares the open project's song under its name and its version's, and opens the list of those shared")

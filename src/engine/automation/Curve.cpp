@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace phazite::engine
@@ -38,6 +39,8 @@ Curve::Curve (std::vector<CurvePoint> p, devices::Travel t)
 
 float Curve::getPositionAt (double beat) const noexcept
 {
+    beat = std::min (beat, lastBeat);
+
     // The first point after the beat: at a point, the line from it plays; at a jump, the line from its second point.
     const auto next = std::upper_bound (points.begin(), points.end(), beat, [] (double b, const CurvePoint& p) { return b < p.beat; });
 
@@ -62,5 +65,12 @@ float Curve::getValueAt (double beat) const noexcept
 {
     // Kept to the travel: a float's rounding can take a line a hair past its end.
     return travel.fromPosition (getPositionAt (beat));
+}
+
+Curve Curve::heldFrom (double beat) const
+{
+    auto held = *this;
+    held.lastBeat = std::min (lastBeat, std::nextafter (beat, -std::numeric_limits<double>::infinity()));
+    return held;
 }
 } // namespace phazite::engine

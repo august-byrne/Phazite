@@ -11,17 +11,24 @@
 // message thread, where the job is compiled then. With the project's plug-ins, which it has alone while it lives
 // (PlaybackSession::lendToRender(): none, and nothing rendered, saying that playback is busy, while a block of the song
 // stalls past a render's wait); deleting it, on the
-// message thread, cancels what is left, waits for its thread and gives them back. A plug-in that had crashed before a job
-// starts, or whose helper goes as it plays (a crash, or ended for a hang: SandboxedProcessor.h), fails the job, which says
-// so, naming it: nothing is written without it (one switched off isn't heard, and fails nothing). One that keeps a block
-// is waited for as long as it takes (it may only be slow: known bug 42), and named, once that is as long as a hang takes
-// live, for the render's window (findWait()), whose Cancel the user then has. Its
-// plug-ins are told that they play offline while it renders them (each block of a render says so, and the helper sets
-// them so: host/core/Instance.h), and live again as it gives them back, finished or cancelled
-// (HostedPlugin::letGoOfRender()). Cancelling doesn't wait for a plug-in either. Between two parts of a job, the sound files
-// its plan plays let go of what they read before the part just played and not in it, so that a render holds what it plays
-// now, not all it has played: those longer than a short file whose format reads a place again the same, to the last bit
-// (WAV, AIFF, FLAC, Ogg Vorbis); others are kept whole (engine/audio/AudioFile.h: letGoOfUnread()).
+// message thread, cancels what is left, waits for its thread and gives them back. Its first job's turn comes only once
+// every plug-in that the render before gave back is as the song has it again (PluginInstances::findComingBack()), which
+// takes a moment. A plug-in that had crashed before a job starts, or whose helper goes as it plays (a crash, or ended
+// for a hang: SandboxedProcessor.h), fails the job, which says so, naming it: nothing is written without it (one
+// switched off isn't heard, and fails nothing; and a frozen track whose plug-in goes as a part plays it again plays its
+// file, for which the job begins anew, once for each such plug-in). One that keeps a block is waited for as long as it
+// takes (it may only be slow: known bug 42), and named, once that is as long as a hang takes live, for the render's
+// window (findWait()), whose Cancel the user then has. Its plug-ins are told that they play offline while it renders
+// them (each block of a render says so, and the helper sets them so: host/core/Instance.h), and live again as it gives
+// them back, finished or cancelled (HostedPlugin::letGoOfRender()). Cancelling doesn't wait for a plug-in either.
+// Between two parts of a job, the sound files its plan plays let go of what they read before the part just played and
+// not in it, so that a render holds what it plays now, not all it has played: those longer than a short file whose
+// format reads a place again the same, to the last bit (WAV, AIFF, FLAC, Ogg Vorbis); others are kept whole
+// (engine/audio/AudioFile.h: letGoOfUnread()).
+//
+// Or a part of the song alone (Job::part): as the song has it there, which plays from the song's start, its samples written
+// from the part's first on, so that what rings on into it is heard; or as a loop, which goes round until what rings on past
+// its end is in its start, and is written once.
 #pragma once
 
 #include "SongPlayer.h"
@@ -30,6 +37,7 @@
 #include "model/base/Progress.h"
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -43,13 +51,28 @@ class SandboxedProcessor;
 class OfflineRender final : private juce::Thread
 {
 public:
+    // A part of the song, in beats.
+    struct Part
+    {
+        double start = 0.0, end = 0.0;
+
+        // Written as the song has it, the samples the song has there and then its tails: nothing that comes after it in the
+        // song is heard (engine/core/PlanEnd.h), but for a part that goes to the song's end, whose tails are the song's own.
+        bool endsSong = false;
+
+        // Or as a loop: exactly as long as it is, without tails, as it sounds once it has gone round, for a job's tailSeconds
+        // at least and once at the least.
+        bool loops = false;
+    };
+
     struct Job
     {
         juce::File file {};                        // where its floats go
         double endSeconds = 0.0;                   // the song's time it plays to, before its tails
         double tailSeconds = 0.0;                  // and on, for as long as its tails sound, at most
-        std::optional<SongPlayer::RenderOf> of {}; // the song through the master, or a part of it
+        std::optional<SongPlayer::RenderOf> of {}; // the song through the master, or what one of its channels plays
         double startSeconds = 0.0;                 // the song's time it plays from
+        std::optional<Part> part {};               // in the place of the song from startSeconds to endSeconds
     };
 
     // On the render thread: what comes of a job's file once it is written, with what was measured of it (an export writes
@@ -91,8 +114,9 @@ public:
     bool isCancelled() const noexcept { return threadShouldExit(); }
     void setProgress (int job, double ofJob) noexcept;
 
-    // The plug-in it has waited for the longest, for a block or a channel for its rate, if that is longer than a hang takes
-    // live (its helper's audio hang limit), and for how long (message thread): what its window says it waits for.
+    // The plug-in it has waited for the longest, for a block or a channel for its rate, or to begin once it has come back from
+    // the render before, if that is longer than a hang takes live (its helper's audio hang limit), and for how long (message
+    // thread): what its window says it waits for.
     using Wait = RenderWait;
     std::optional<Wait> findWait() const;
 
@@ -118,6 +142,8 @@ private:
     std::vector<Compiled> jobs; // made whole as this is, each compiled in its turn
     std::atomic<float> progress { 0.0f };
     double playedFrom = 0.0;   // this thread's: the share of the job under way its clips' renders took, which its playing follows
+    bool hasBegun = false;     // the first turn taken (by the message thread, for which this one waits)
+    const std::int64_t madeAt; // on the plug-ins' clock (sandbox::getNanoseconds())
     juce::String whyNot;       // a plug-in of the session's still loading as it began, or playback busy, which fails it at its start
     juce::StringArray notices; // getNotices()
 
@@ -128,7 +154,8 @@ private:
     juce::WaitableEvent turnTaken;
 
     // A job's turn, on the message thread: the clips' renders it needs found, and it compiled if it needs none; or, once this
-    // thread has made them, they told and it compiled.
+    // thread has made them, they told and it compiled. Nothing yet while plug-ins are still to come back from the render before
+    // (hasBegun).
     void takeTurn (size_t index, bool rendersMade);
     void compile (size_t index);                        // message thread
     bool waitForTurn (size_t index, bool rendersMade);  // this thread: whether the render goes on
@@ -136,6 +163,16 @@ private:
     void showProgress (int job, double share) noexcept; // this thread: so much of a job's whole share done
     void run() override;
     juce::Result play (Compiled&, int index);
+
+    // What a job plays, from a beat of the song on, in samples: first so many that aren't written, as what they play rings on
+    // into those after them; those written; and the longest tail after them.
+    struct Stretch
+    {
+        double firstBeat = 0.0;
+        std::int64_t lead = 0, length = 0, tail = 0;
+    };
+
+    Stretch findStretch (const Job&, const engine::TempoMap&) const;
 
     JUCE_DECLARE_NON_COPYABLE (OfflineRender)
 };

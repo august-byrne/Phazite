@@ -139,6 +139,7 @@ public:
     void saveProject();         // asks where first if the project is untitled
     void saveProjectAs();       // a copy under a new name, which then stays open; the first save if untitled
     void exportSong();          // through onExport
+    void exportSelectedNotes(); // the selected MIDI clips', as a MIDI file where exports go, which a notice names
     void cleanUpAudio();        // through onCleanUpAudio
 
     // Import DAWproject... (model/project/internal/DawProject.h): a file chooser, then the file chosen. One exported from a
@@ -349,8 +350,9 @@ private:
     int workShownAfter = 1000;
     std::unique_ptr<ProjectContext::WorkHold> holdForWork (const juce::String& title, ProjectContext::Cancel, ProjectContext::Progress);
     std::shared_ptr<bool> alive = std::make_shared<bool> (true); // this session's life, which what comes a message later checks
-    BackgroundJobs copyReads { "Phazite copies", 1, juce::Thread::Priority::normal }; // readCopiesThenOffer()'s
-    std::weak_ptr<void> copiesReading;                                                // the one under way, if one is
+    BackgroundJobs copyReads { "Phazite copies", 1, juce::Thread::Priority::normal };       // readCopiesThenOffer()'s
+    std::weak_ptr<void> copiesReading;                                                      // the one under way, if one is
+    BackgroundJobs midiWrites { "Phazite MIDI export", 1, juce::Thread::Priority::normal }; // exportSelectedNotes()'s
     void showError (const juce::String& title, const juce::String& message);
     void showNotice (const juce::String& title, const juce::String& message);
 

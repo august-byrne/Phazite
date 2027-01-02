@@ -7,17 +7,24 @@
 #include "PaintCheck.h"
 #include "SharingStandIn.h"
 #include "TestClips.h"
+#include "TestDeviceValues.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestLabels.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/AudioClips.h"
+#include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
+#include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
+#include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Tempo.h"
 #include "player/project/SharedSong.h"
 #include "player/project/internal/Export.h"
+#include "player/project/internal/ExportScope.h"
 #include "player/project/internal/SharedSong.h"
 #include "services/Download.h"
 #include "services/Settings.h"
@@ -27,6 +34,7 @@
 #include "ui/shell/ShareForm.h"
 #include "ui/shell/SharedSongsPanel.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
 #include <functional>
@@ -203,7 +211,8 @@ struct ShareWindow
                                      else
                                          then (true);
                                  },
-                                 .keepsVersion = keepsVersion });
+                                 .keepsVersion = keepsVersion },
+            phazite::getSongParts (*song));
         window.emplace (*panel, 560, 660);
         mouse.emplace (*panel);
         form().copyText = [this] (const juce::String& text) { copied.add (text); };
@@ -319,8 +328,8 @@ struct SongsWindow
 TEST_CASE ("The Export window speaks of a share link only where there is a sharing server")
 {
     ShareWindow w;
-    CHECK (w.panel->getWhatBox().getNumItems() == 3);
-    CHECK (w.panel->getWhatBox().getItemText (2) == "Share link: a page that plays it");
+    CHECK (w.panel->getWhatBox().getNumItems() == 4);
+    CHECK (w.panel->getWhatBox().getItemText (3) == "Share link: a page that plays it");
     CHECK (w.panel->isSharing());
 
     // Its own part in the place of a file's choices, whole and apart from the rest.
@@ -353,7 +362,7 @@ TEST_CASE ("The Export window speaks of a share link only where there is a shari
 
     // Without a server there is no word of it.
     ExportPanel without { w.settings, w.file, 4.0, {}, {} };
-    CHECK (without.getWhatBox().getNumItems() == 2);
+    CHECK (without.getWhatBox().getNumItems() == 3);
     CHECK (without.getShareForm() == nullptr);
 }
 
@@ -474,6 +483,80 @@ TEST_CASE ("The Export window shares the song as a link, which it copies, shows 
     w.service.waitForList();
     CHECK_FALSE (form.getLinkField().isVisible());
     CHECK (w.panel->getStatus() == why);
+}
+
+TEST_CASE ("A share link takes the whole song, whatever part of it is chosen for a file")
+{
+    ShareWindow w;
+    phazite::insertSection (*w.song, phazite::test::at (4.0), { .name = "Chorus", .length = phazite::test::lasting (4.0) });
+    phazite::loopBeatRange (*w.song, 0.0, 4.0);
+    w.open();
+    auto& what = w.panel->getWhatBox();
+    CHECK_FALSE (w.panel->getPartBox().isVisible());
+    CHECK_FALSE (w.panel->getLoopBox().isVisible());
+
+    // The song's loop, for a file: a link knows nothing of it.
+    what.setSelectedId (theSongID, juce::sendNotificationSync);
+    CHECK (w.panel->getPartBox().isVisible());
+    w.panel->getPartBox().setSelectedId (2, juce::sendNotificationSync);
+    REQUIRE (w.panel->getSettings().part.has_value());
+    CHECK (w.panel->getLoopBox().isVisible());
+    what.setSelectedId (linkID, juce::sendNotificationSync);
+    CHECK (w.panel->getPart() == nullptr);
+    CHECK_FALSE (w.panel->getSettings().part.has_value());
+    CHECK_FALSE (w.panel->getPartBox().isVisible());
+    CHECK_FALSE (w.panel->getLoopBox().isVisible());
+    phazite::test::checkChildrenApart (*w.panel);
+
+    // All of it: four seconds, in its two bars.
+    w.clickShare();
+    w.waitUntilDone();
+    const auto made = w.service.server.getRequests ("POST");
+    REQUIRE (made.size() == 1);
+    CHECK (phazite::writeJson (*made[0].readBody().find ("bars")) == "[0.0,2.0,4.0]");
+    CHECK (made[0].readBody().find ("seconds")->asNumber().value_or (0.0) >= 4.0);
+
+    // And for a file it is the loop still.
+    what.setSelectedId (theSongID, juce::sendNotificationSync);
+    CHECK (w.panel->getPartBox().getSelectedId() == 2);
+    REQUIRE (w.panel->getSettings().part.has_value());
+    CHECK (w.panel->getSettings().part->loops);
+}
+
+TEST_CASE ("A song shared without one of its plug-ins says so beside its link, in a colour that stands out")
+{
+    const phazite::test::AppFontLook look; // whose letters' widths decide what fits
+    ShareWindow w;
+    phazite::ProjectContext context { phazite::test::getEngineContext() }; // which plays it, and looks for its plug-ins
+    phazite::setSong (context, w.song.get());
+    const juce::ScopeGuard after { [&context] { phazite::setSong (context, nullptr); } };
+    const auto track = phazite::getTrackIDs (*w.song)[0];
+    phazite::setTrackName (*w.song, track, "Lead");
+
+    {
+        juce::PluginDescription plugin;
+        plugin.name = "Serum";
+        plugin.manufacturerName = "Elsewhere";
+        plugin.pluginFormatName = "VST3";
+        plugin.fileOrIdentifier = "C:/Plugins/Serum.vst3";
+        plugin.uniqueId = 1234;
+        const phazite::UndoStep step (*w.song, "Add Plug-in");
+        REQUIRE (phazite::test::addPluginDevice (*w.song, track, plugin).isValid());
+    }
+
+    w.clickShare();
+    w.waitUntilDone();
+    const auto ends = juce::Time (w.service.server.now) + juce::RelativeTime::days (30.0);
+    CHECK (w.panel->getStatus()
+           == "The link is copied, ready to paste. It ends on " + phazite::ui::describeDay (ends)
+                  + ".\nSerum (on Lead) isn't installed on this computer, so the song plays without it.");
+    CHECK (w.panel->getStatusLabel().findColour (juce::Label::textColourId) == phazite::ui::getPalette (*w.panel).warning);
+    CHECK (phazite::test::showsWhole (w.panel->getStatusLabel()));
+
+    // It goes with its link.
+    w.service.sharing.stopSharing ("link-1");
+    w.service.waitForList();
+    CHECK (w.panel->getStatus().isEmpty());
 }
 
 TEST_CASE ("A click on Share takes the song's version, named as the mix is, and then makes the sound in the same turn")

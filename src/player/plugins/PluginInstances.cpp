@@ -520,10 +520,12 @@ void PluginInstances::timerCallback()
         }
     }
 
-    // The answers that came; then those that said they changed and are quiet since asked unasked, so that a store, which
-    // doesn't wait, finds their own states (known bug 166). Looked at again while any is asked, or may be.
+    // Those that a render gave back, once they have told what they did there; the answers that came; then those that said they
+    // changed and are quiet since asked unasked, so that a store, which doesn't wait, finds their own states (known bug 166).
+    // Looked at again while any is asked, or may be, or is still to come back.
+    endLoans();
     takeAnswers();
-    auto statesIn = true, anyUnasked = false;
+    auto statesIn = true, anyUnasked = false, anyReturning = false;
 
     for (auto& [id, entry] : entries)
     {
@@ -531,11 +533,19 @@ void PluginInstances::timerCallback()
             continue;
 
         pruneReports (id, *entry.instance);
+        const auto waitedFor = ! waitingForStates.empty() && wantedStates.contains (id);
+
+        if (entry.loan != Entry::Loan::none)
+        {
+            const auto isReturning = entry.loan == Entry::Loan::returning;
+            anyReturning = anyReturning || isReturning;
+            statesIn = statesIn && ! (waitedFor && isReturning);
+            continue;
+        }
 
         // At once while a save waits: one it waits for whose answer is older than its changes as the save asked is asked
         // again, once (askAgainIfOlder()). The save waits for its own asks alone (known bug 166: one asked unasked meanwhile
         // held it off).
-        const auto waitedFor = ! waitingForStates.empty() && wantedStates.contains (id);
         const auto askedAgain = waitedFor && askAgainIfOlder (id, *entry.instance);
 
         if (! askedAgain && entry.instance->shouldBeAsked())
@@ -545,7 +555,7 @@ void PluginInstances::timerCallback()
         anyUnasked = anyUnasked || entry.instance->isAskingState() || entry.instance->isStateUnasked();
     }
 
-    if (! anyOpening && ! anyUnasked && answering.empty() && (waitingForStates.empty() || statesIn))
+    if (! anyOpening && ! anyUnasked && ! anyReturning && answering.empty() && (waitingForStates.empty() || statesIn))
         stopTimer();
 
     if (anyOpened)
@@ -591,7 +601,17 @@ bool PluginInstances::askStates (HostedPlugin::Ask which)
 
     for (auto& [id, entry] : entries)
     {
-        if (entry.instance != nullptr)
+        if (entry.instance != nullptr && entry.loan != Entry::Loan::none)
+        {
+            // The song holds one that a render has as it was frozen. One that the render gave back is waited for until it has
+            // told what it did there, and asked then, if it did anything (endLoans(), timerCallback()).
+            if (entry.loan == Entry::Loan::returning)
+            {
+                wantedStates.try_emplace (id, Wanted { entry.instance->countStateChanges(), false });
+                statesIn = false;
+            }
+        }
+        else if (entry.instance != nullptr)
         {
             // An answer to an earlier ask taken in first, so that this one asks again (a store's or one asked unasked, which
             // may be older than the plug-in's changes since); one still to come is asked again, once, when it is in, if the
@@ -660,7 +680,8 @@ juce::StringArray PluginInstances::getAsked() const
     juce::StringArray names;
 
     for (const auto& [id, entry] : entries)
-        if (entry.instance != nullptr && entry.instance->isAskingState())
+        if (entry.instance != nullptr
+            && (entry.instance->isAskingState() || (entry.loan == Entry::Loan::returning && wantedStates.contains (id))))
             names.addIfNotAlreadyThere (findName (song, id));
 
     return names;
@@ -749,6 +770,93 @@ void PluginInstances::listen (DeviceID id, HostedPlugin& instance)
     // Asked for its state once it is quiet after a change, whoever made it.
     instance.onStateMayChange = [this] { lookSoon(); };
     lookSoon(); // one opened from no state of the song's is asked for its own
+}
+
+bool PluginInstances::isOnLoan (DeviceID id) const
+{
+    const auto found = entries.find (id);
+    return found != entries.end() && found->second.loan != Entry::Loan::none;
+}
+
+void PluginInstances::lendFrozen (DeviceID id)
+{
+    if (const auto found = entries.find (id); found != entries.end() && found->second.instance != nullptr)
+    {
+        found->second.loan = Entry::Loan::lent;
+        found->second.instance->lend();
+    }
+}
+
+void PluginInstances::takeBackFrozen()
+{
+    for (auto& [id, entry] : entries)
+    {
+        if (entry.loan != Entry::Loan::lent)
+            continue;
+
+        // What automation or modulation moved goes back to its value set by hand now: nothing moves it any more.
+        if (entry.instance != nullptr)
+            entry.instance->setMovedByEngine (std::span<const int>());
+
+        entry.loan = Entry::Loan::returning;
+        lookSoon();
+    }
+}
+
+HostedPlugin* PluginInstances::findComingBack() const
+{
+    for (const auto& [id, entry] : entries)
+        if (entry.instance != nullptr && (entry.loan == Entry::Loan::returning || entry.instance->isComingBack()))
+            return entry.instance.get();
+
+    return nullptr;
+}
+
+void PluginInstances::endLoans()
+{
+    // Found first: one that is given the song's state again is looked for among the entries.
+    std::vector<DeviceID> back;
+
+    for (const auto& [id, entry] : entries)
+        if (entry.loan == Entry::Loan::returning && (entry.instance == nullptr || entry.instance->hasToldRender()))
+            back.push_back (id);
+
+    for (const auto id : back)
+    {
+        auto& entry = entries.at (id);
+        const auto returned = entry.instance != nullptr ? entry.instance->takeBack() : HostedPlugin::Returned::asLent;
+
+        // Given its values, and still to tell what that did.
+        if (returned == HostedPlugin::Returned::stillTelling)
+            continue;
+
+        entry.loan = Entry::Loan::none;
+
+        if (entry.instance == nullptr)
+            continue;
+
+        // One that isn't on its program any more is given the song's settings again, as a version's are given: what it says of
+        // them as it takes them is no change, as the song has them. Where the song has only its program yet, as it was frozen,
+        // it is asked for the settings that it has on that, for the next save.
+        if (returned == HostedPlugin::Returned::onAnotherProgram)
+        {
+            takeFromSong (id, song.getValues()->deviceStore.get(), true);
+
+            if (getPluginStateBytes (song, id).get().isEmpty())
+                entry.instance->askState (HostedPlugin::Ask::all, true);
+        }
+
+        // A state it was asked for before this may be one from the middle of the render: whatever waits for it, or is to write
+        // it, waits for the one it has now.
+        const auto changes = entry.instance->countStateChanges();
+
+        for (auto& waiting : answering)
+            if (waiting.id == id && waiting.instance == entry.instance)
+                waiting.changes = changes;
+
+        if (const auto wanted = wantedStates.find (id); wanted != wantedStates.end())
+            wanted->second.changes = changes;
+    }
 }
 
 void PluginInstances::sync()
@@ -949,7 +1057,8 @@ void PluginInstances::store (const std::vector<DeviceID>& ids)
     // and has the later answer written (takeAnswers()).
     for (const auto id : ids)
     {
-        if (const auto found = entries.find (id); found != entries.end() && found->second.instance != nullptr)
+        if (const auto found = entries.find (id);
+            found != entries.end() && found->second.instance != nullptr && found->second.loan == Entry::Loan::none)
         {
             const auto identity = findIdentity (song, id);
 
@@ -991,7 +1100,8 @@ void PluginInstances::takeAnswers()
 
     for (auto& waiting : std::exchange (answering, {}))
     {
-        if (! waiting.instance->takeAskedState())
+        // That of one lent to a render, from before it, is written once it is as the song holds it again (endLoans()).
+        if (isOnLoan (waiting.id) || ! waiting.instance->takeAskedState())
         {
             answering.push_back (std::move (waiting));
             continue;
@@ -1289,8 +1399,8 @@ void PluginInstances::deviceStoreChanged (const std::vector<SongValues::DeviceSt
 
 void PluginInstances::noteReport (DeviceID id, const HostedPlugin& instance, bool isGiven)
 {
-    // An unsaved change, counted by the song: but for what it tells of the settings it was given as a version was shown, or
-    // Now came back, which the song has.
+    // An unsaved change, counted by the song: but for what it tells of the settings it was given as a version was shown, as
+    // Now came back or as a render gave it back, which the song has.
     if (const auto found = entries.find (id); isGiven && found != entries.end() && found->second.isGivenOnce)
         song.markDeviceReported (id.getRaw());
     else

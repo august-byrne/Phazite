@@ -401,6 +401,19 @@ namespace messages
         };
     };
 
+    struct PlayLive
+    {
+        static constexpr MessageType type = MessageType::playLive;
+        using Reply = Done;
+        std::int64_t instance = 0;
+
+        template <typename Self, typename Fields>
+        static void fields (Self& self, Fields& f)
+        {
+            f (self.instance);
+        }
+    };
+
     //==============================================================================
     // The helper's answer to a request that didn't read whole, under its number, in place of its reply.
     struct Refused
@@ -470,18 +483,6 @@ namespace messages
         static void fields (Self& self, Fields& f)
         {
             f (self.instance, self.getsEveryKey, self.keys, self.places);
-        }
-    };
-
-    struct PlayLive
-    {
-        static constexpr MessageType type = MessageType::playLive;
-        std::int64_t instance = 0;
-
-        template <typename Self, typename Fields>
-        static void fields (Self& self, Fields& f)
-        {
-            f (self.instance);
         }
     };
 
@@ -620,8 +621,8 @@ struct MessageList
 using AllMessages =
     MessageList<messages::Hello, messages::Heartbeat, messages::OpenInstance, messages::CloseInstance, messages::PrepareInstance,
                 messages::GetState, messages::SetState, messages::ParameterText, messages::ParameterValue, messages::Stats,
-                messages::SetProgram, messages::OpenEditor, messages::CloseEditor, messages::Scan, messages::Refused, messages::Quit,
-                messages::SetParameter, messages::PlaceEditor, messages::SetEditorKeys, messages::PlayLive, messages::ParameterChanged,
+                messages::SetProgram, messages::OpenEditor, messages::CloseEditor, messages::Scan, messages::PlayLive, messages::Refused,
+                messages::Quit, messages::SetParameter, messages::PlaceEditor, messages::SetEditorKeys, messages::ParameterChanged,
                 messages::Gesture, messages::LatencyChanged, messages::StateChanged, messages::ParametersChanged, messages::EditorResized,
                 messages::EditorKey, messages::ProgramPlayed>;
 

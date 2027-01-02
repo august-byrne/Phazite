@@ -182,6 +182,11 @@
         "name": "Detect Chords",
         "description": "Listens to the selected audio clip on this computer, and writes its chords into the chord lane over the clip, in place of those there.",
         "synonyms": "chord recognition, find chords, harmony, key, analyze, analyse, chord lane"
+      },
+      "exportMidi": {
+        "name": "Export as MIDI File",
+        "description": "Writes the notes of the selected MIDI clips to a MIDI file in the project's Renders folder, with a track for each track they are on.",
+        "synonyms": "midi, mid, notes, save, export, other program"
       }
     },
     "help": {
@@ -244,8 +249,8 @@
       },
       "exportCommand": {
         "name": "Export Song",
-        "description": "Renders the song to a WAV, FLAC or MP3 file, or its stems to a file for each channel, in the project's Renders folder unless you choose another, and normalizes the song's loudness if you ask.",
-        "synonyms": "render, bounce, mixdown, wav, flac, mp3, audio file, loudness, lufs, stems, multitrack, share"
+        "description": "Exports the song, its loop or one of its sections as a WAV, FLAC or MP3 file, as stems (a file for each channel) or as a MIDI file of its notes, in the project's Renders folder unless you choose another, and normalizes the song's loudness if you ask.",
+        "synonyms": "render, bounce, mixdown, wav, flac, mp3, audio file, loudness, lufs, stems, multitrack, midi, mid, loop, section, share"
       },
       "sharedSongs": {
         "name": "Shared Songs...",

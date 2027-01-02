@@ -22,7 +22,9 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303, 304, 307, 308 and 315 to 317.
+  271, 284, 285, 288, 289, 302, 303, 304, 307, 308, 315 to 317 and 322.
+- **Found as exports of a part were made, 2027-01-01, each small:** 320 (a click that a loop around a section often has)
+  and 321 (a faint tick, measured in a test).
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -454,6 +456,35 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   folders above it, with their curves and their modulation, beside its volume in the engine's channel, and only for the
   folders that no channel its sound goes on into (`findOutput()`) is in too. With tests in `tests/EnginePlaybackTests.cpp`
   of each case here.
+
+- **320. Looping clicks where an audio clip is split at the loop's start or end** (2027-01-01, found by reading, as
+  exports of a part were made, whose loops did the same). Inserting, moving or duplicating a section splits every clip
+  that crosses its edges, so a loop set around a section often has such a split at its ends. Each time round the sound
+  jumps there from one place in the recording to another, within one sample, where a clip that isn't split fades out
+  over 3 ms and in over 40 samples. Why: the engine cuts only what goes on past the loop's end and fades in only what it
+  comes into the middle of (`src/engine/audio/AudioRegion.cpp`, `play()`; `EngineStrips.cpp`, `playStrips()`), and the
+  half that ends at the loop's end plays to its last sample, as the one that begins at its start plays from its first.
+  To fix: as exports do it, lengthen the one and begin the other a sample earlier where the same recording goes on
+  (`engine::loopPlan()`, `src/engine/core/PlanEnd.cpp`), in each plan that the player hands the engine with the loop on
+  (`PlaybackSession`, where it sets the plan's loop), so that turning the loop on, off or elsewhere compiles one.
+- **321. A clip split in two ticks faintly at the split where its recording is at another rate than the song plays at**
+  (2027-01-01, measured as the exports of a part were tested). With a tone recorded at 44.1 kHz and the song at 48 kHz,
+  the 120 samples after the split (2.5 ms) are off by up to 4 % of its height; at the recording's own rate a split
+  changes nothing, to the last bit. It is so in playback and in exports, and wherever a clip begins in the middle of a
+  recording. Why: the second half's resampler starts with its first sample, as if silence had been before it
+  (`RegionState::Conversion::restart()` and `warm()`, `src/engine/audio/AudioRegion.cpp`), where the recording goes on.
+  To fix: start it earlier in the recording, by as many samples as its filter reaches back and as come to a whole number
+  of the engine's (147 of a file at 44.1 kHz are 160 at 48 kHz), and drop what it gives before the clip begins. What a
+  block may take to warm one up (`AudioRegion::prepare()`) grows by that.
+- **322. A track just frozen can play live again at the next save, where its notes change a plug-in's program near its
+  end** (2027-01-01, found by reading, as the same was mended for exports of a part). Why: a plug-in's helper tells what
+  the plug-in changed of its own thirty times a second, in which time a render plays several seconds of the song.
+  `RenderOfTrack::finish()` (`src/player/mixer/Freezing.cpp`) takes the file as soon as the render has gone, and
+  `freezeFromFile()` (`src/model/mixer/Freeze.cpp`) stores the program that Phazite was told last. The one that the last
+  notes chose comes a moment later, the next save stores it, and what keeps the frozen tracks takes it for a change made
+  since. To fix: as an export waits before it takes its plug-ins back, let `finish()` go on only once each of the
+  track's plug-ins has told all that it did in the render (`HostedPlugin::hasToldRender()`), and test it with a plug-in
+  that changes its program on the track's last note.
 
 ## Notes and clips
 
