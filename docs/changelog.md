@@ -44,8 +44,9 @@ Worked on away from the owner's PC, and asked for by the owner.
   track selected it went onto the master, and nothing said so ([browser.md](design/browser.md#the-plug-in-picker)).
 - **Tests that failed in some runs,** wrong in the test alone: the fuzzer's expected a pack for an instrument of
   Phazite's own (known bug 311), the count of Select All's work took in the look at the clip renders' folder, where that
-  ended late (312), and two of a recording that a crash cuts off found in what the crash left the autosave that a slow
-  machine has the time to write.
+  ended late (312), two of a recording that a crash cuts off found in what the crash left the autosave that a slow
+  machine has the time to write, and in one of two plug-ins that take long over their settings the first, done late,
+  took away the file by which the second one tells that it has begun.
 
 ## Features with AI, from 2027-01-01
 

@@ -6068,6 +6068,10 @@ TEST_CASE ("A plug-in isn't taken for hung by a cancelled render's block that wa
         CHECK_FALSE (instance.hasCrashed());
         CHECK (phazite::test::TestPlugins::getStateSetting().existsAsFile()); // still setting it
         CHECK (instance.isPreparing());
+
+        // Its wait over before the next begins: that is another helper's, whose file this one would take away.
+        gate.open();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([] { return ! phazite::test::TestPlugins::getStateSetting().existsAsFile(); }));
     }
 }
 

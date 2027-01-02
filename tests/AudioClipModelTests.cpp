@@ -972,7 +972,10 @@ TEST_CASE ("Both halves of a split clip with warp markers play one file, whereve
     // So that where a loop ends at the split, the one half plays on from where the other leaves off. Hits a little late, each put on its
     // sixteenth, as Quantize Audio does: at some tempos one of them falls halfway between two of the places that a file is named by.
     const phazite::test::TemporaryFolder temp;
-    const auto sound = phazite::test::writeSound (temp.folder.getChildFile ("Tone.wav"), 12.0);
+
+    // By a name that no other test gives a file: the folder has the path that the one of the test before had, and the disk is asked
+    // about a path once a second (getFileIdentity()), so another's would be taken for this one until that second is over.
+    const auto sound = phazite::test::writeSound (temp.folder.getChildFile ("Hits to split.wav"), 12.0);
 
     struct Form
     {
