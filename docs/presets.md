@@ -254,7 +254,7 @@ Chorus I and Chorus II play the Juno-60's two modes (one voice a side, its delay
 | Mixing | Vocal Polish | a voice | evens out its chest, its words and its breath apart, and lifts the breath |
 | Sidechain | Low Duck | a bass under a kick | ducks only the lows, so that the bass keeps its growl |
 
-Low Duck waits for a track: choose the kick's under Sidechain. At each hit, what is under 150 Hz plays 11 dB down, and is back after 0.2 to 0.3 s. It hears only 60 to 100 Hz of that track, where a kick is loud and a snare hardly is. A Multiband still as it came ducks what is under its own 120 Hz the same way once you choose a track for it.
+Low Duck waits for a track: choose the kick's under Sidechain. At each hit, what is under 150 Hz plays 11 dB down, and is back after 0.2 to 0.3 s. It hears only 60 to 100 Hz of that track, where a kick is loud and a snare hardly is; a low tom can duck it too. A Multiband still as it came ducks what is under its own 120 Hz the same way once you choose a track for it.
 
 ### Reverb
 

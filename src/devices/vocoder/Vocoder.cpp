@@ -127,7 +127,10 @@ namespace
     constexpr float followedToRms = 1.05f;          // a voice's band's level as followed (at the first attack and release)
                                                     // to its RMS, about: measured with pink noise
     constexpr float carrierSeconds = 0.02f;         // over how long a carrier's level in a band is averaged
-    constexpr float comesIn = 8.0f;                 // 18 dB over its average: a carrier coming in, not its wave's peak
+
+    // A carrier comes in where it is so many times as loud (12 dB) as the loudest it has been until so many seconds ago, which
+    // is remembered for longer than a low note's cycle: its wave's own peaks are none louder than the last cycle's.
+    constexpr float comesIn = 4.0f, justNowSeconds = 0.005f, rememberedSeconds = 0.04f;
 
     // How a voice that carries itself is read (followShape()).
     constexpr float highestPitch = 1500.0f;                    // hertz: over a high soprano's highest note
@@ -220,14 +223,17 @@ void Vocoder::prepare (double newSampleRate, int)
         follower->setTimes (carrierSeconds, carrierSeconds);
     }
 
+    justNow = std::max (1, juce::roundToInt (justNowSeconds * sampleRate));
+    carrierUntilNow.prepare (justNow);
+    loudestBefore.prepare (sampleRate);
+    loudestBefore.setTimes (0.0f, rememberedSeconds);
+
     for (auto& band : bandsInUse)
     {
         for (auto* follower : { &band.follower, &band.carrierFollower, &band.pitchFollower })
             follower->prepare (sampleRate);
     }
 
-    made = false; // the bands are made at the first block
-    numBands = 0;
     reset();
 }
 
@@ -252,21 +258,21 @@ void Vocoder::reset()
     consonantHighPass.reset();
     highLevel.reset();
     wholeLevel.reset();
-    carrierLevel.reset();
-    carrierMean.reset();
-    carrierHeard.reset();
+    forgetCarrier();
     buzz.setPhase (0.0f);
     noise.setSeed (noiseSeed);
     fade = 1.0f;
-    pendingBands = 0;
+    pendingBands = numBands = 0;
+    made = false; // the bands are made at the next block
 }
 
 void Vocoder::makeBands (std::span<const float> values, int count)
 {
-    const auto fresh = count != numBands;
+    const auto next = getCarrier (values);
+    const auto fresh = count != numBands || next != playing;
     numBands = count;
     const auto sectionQ = getSectionQ (values);
-    const auto carriesItself = getCarrier (values) == Carrier::voice;
+    const auto carriesItself = next == Carrier::voice;
 
     for (int k = 0; k < numBands; ++k)
     {
@@ -292,10 +298,6 @@ void Vocoder::makeBands (std::span<const float> values, int count)
         // long Release holds that.
         band.pitchFollower.setTimes (rise, std::clamp (reachSeconds, shortest, fall));
 
-        // It comes in anew where it takes over from another carrier: the gains it had are those of when it last played.
-        if (! carriesItself)
-            band.turned = band.turnedStep = 0.0f;
-
         // Brightness tilts the bands by up to 3 dB an octave around 1 kHz.
         band.gain = (float) std::pow (carrierHertz / 1000.0, 0.5 * (double) values[brightness]);
         band.pan = k % 2 == 0 ? -1.0f : 1.0f;
@@ -320,6 +322,12 @@ void Vocoder::makeBands (std::span<const float> values, int count)
     if (fresh)
         startCarrierAverages();
 
+    // How loud the last carrier was says nothing of the next.
+    if (next != playing)
+        forgetCarrier();
+
+    playing = next;
+
     // A band's share of pink noise (its RMS, of the whole's): its noise-equivalent width, pi f / (4 Q) for its two sections,
     // of the octaves of e that pink noise spreads its power over.
     bandFloor = (float) ((carriesItself ? mostRaisedItself : mostRaised)
@@ -339,6 +347,14 @@ void Vocoder::startCarrierAverages()
 
     carrierMean.reset();
     carrierHeard.reset();
+}
+
+void Vocoder::forgetCarrier()
+{
+    startCarrierAverages();
+    carrierLevel.reset();
+    carrierUntilNow.reset();
+    loudestBefore.reset();
 }
 
 // A voice's shape around a band, where it listens or where it plays: the loudest level of the bands within half the space
@@ -411,6 +427,14 @@ void Vocoder::followShape (float floor, int samples)
     }
 }
 
+// Whether the voice, as it is followed, has been quieter than any band plays.
+bool Vocoder::isSilent() const
+{
+    const auto inUse = std::span (bandsInUse).first ((size_t) numBands);
+    return wholeLevel.getValue() < closed
+           && std::all_of (inUse.begin(), inUse.end(), [] (const Band& band) { return band.follower.getValue() * followedToRms < closed; });
+}
+
 float Vocoder::getCarrierSample (Carrier kind, float voice, const ProcessContext& block, int sample)
 {
     switch (kind)
@@ -442,7 +466,8 @@ Played Vocoder::process (const ProcessContext& block)
     if (numChannels <= 0)
         return { .tailSeconds = getTailSeconds() };
 
-    // The bands, made again when what they depend on changes; when their number changes, the sound fades out first.
+    // The bands, made again when what they depend on changes. When their number changes, or the carrier, they begin anew, once the
+    // sound has faded out: at once where there is none, so that a change made while the voice rests isn't heard on its next word.
     decltype (madeFrom) wanted;
 
     for (size_t i = 0; i < wanted.size(); ++i)
@@ -451,22 +476,20 @@ Played Vocoder::process (const ProcessContext& block)
     if (! made || std::memcmp (wanted.data(), madeFrom.data(), sizeof (wanted)) != 0)
     {
         const auto count = getNumBands (values);
-        const auto countChanges = numBands > 0 && count != numBands;
+        const auto fadesFirst = (count != numBands || getCarrier (values) != playing) && ! isSilent();
         madeFrom = wanted;
         made = true;
 
         // A change back before the fade is over cancels the one waiting.
-        pendingBands = countChanges ? count : 0;
+        pendingBands = fadesFirst ? count : 0;
 
-        if (! countChanges)
+        if (! fadesFirst)
             makeBands (values, count);
     }
 
-    const auto kind = getCarrier (values);
     const auto unvoicedAmount = values[unvoiced];
     const auto widthAmount = values[stereo];
     const auto outputGain = dsp::decibelsToGain (values[output]);
-    const auto carriesItself = kind == Carrier::voice;
     buzz.setFrequency (getBuzzHertz (values), sampleRate);
     grid.startBlock (block.isPlaying, block.songSample);
 
@@ -476,7 +499,7 @@ Played Vocoder::process (const ProcessContext& block)
 
     for (int i = 0; i < block.numSamples; ++i)
     {
-        // A change in the number of bands: out, the new bands, and in again.
+        // Out, the new bands or the new carrier, and in again.
         if (pendingBands > 0)
         {
             fade -= fadeStep;
@@ -501,14 +524,20 @@ Played Vocoder::process (const ProcessContext& block)
         const auto consonant = whole > closed ? std::clamp ((high / whole - 0.3f) / 0.3f, 0.0f, 1.0f) : 0.0f;
         loudestConsonant = std::max (loudestConsonant, consonant);
 
-        auto carrierSample = getCarrierSample (kind, voice, block, i);
+        const auto carriesItself = playing == Carrier::voice;
+        auto carrierSample = getCarrierSample (playing, voice, block, i);
         const auto carrierNow = std::abs (carrierSample);
 
-        if (! carriesItself && carrierNow * carrierHeard.getValue() > comesIn * carrierMean.getValue())
-            startCarrierAverages();
+        carrierUntilNow.push (carrierNow);
 
-        // An average that has had some of its time only is of that much. (All but a ten-thousandth of it is all.)
-        if (carrierHeard.process (1.0f) > 0.9999f)
+        if (carrierNow > comesIn * loudestBefore.process (carrierUntilNow.read (justNow)) && ! carriesItself)
+        {
+            startCarrierAverages();
+            loudestBefore.reset (carrierNow);
+        }
+
+        // An average that has had some of its time only is of that much. (All but a thousandth of it is all.)
+        if (carrierHeard.process (1.0f) > 0.999f)
             carrierHeard.reset (1.0f);
 
         const auto heard = carrierHeard.getValue();
@@ -534,13 +563,16 @@ Played Vocoder::process (const ProcessContext& block)
                 band.sung = band.pitchFollower.process (std::abs (voiced)) * followedToRms;
         }
 
-        if (carriesItself)
+        // The steps go on with any carrier, so that the voice's begin where the song is, wherever in a block it takes over.
+        if (grid.startsStep())
         {
-            if (grid.startsStep())
-                followShape (floor, grid.startStep());
+            const auto samples = grid.startStep();
 
-            grid.advance (1);
+            if (carriesItself)
+                followShape (floor, samples);
         }
+
+        grid.advance (1);
 
         auto sumLeft = 0.0f, sumRight = 0.0f;
 

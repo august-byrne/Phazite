@@ -160,7 +160,12 @@ constexpr Exception exceptions[] = {
       "Its all-pass stages turn the phase of what passes, which is its effect: the lows come out a sample or two late.",
       "Motion (Phaser)" },
     { "phaziteVocoder", Rule::latency, anything,
-      "What comes out is its carrier, a buzz at first, shaped by what came in, not what came in." },
+      "What comes out is its carrier, a buzz at first, shaped by what came in, not what came in.", "Vocoder" },
+    { "phaziteVocoder", Rule::latency, anything,
+      "What comes out is what came in through a bank of filters, each of which rings as long as its band is narrow: as the whole, "
+      "0.5 to 0.9 ms late (40 to 46 samples at 44.1 to 96 kHz), and turned in phase from band to band, so that no delay would line "
+      "the two up.",
+      "Vocoder (Voice)" },
     { "phaziteTime", Rule::latency, anything,
       "What comes out is what came in played slower (a loop at half speed, as it is made), not what came in later: it has no "
       "latency, which tests/TimeTests.cpp holds it to (each loop starts with what comes in at its start).",

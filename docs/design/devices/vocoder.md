@@ -15,7 +15,7 @@ Range and the Response.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Carrier | Buzz, Noise, Voice, Track | Buzz | What speaks. Buzz is a bright saw; Noise a whisper; Voice the voice itself, which the Formant makes larger or smaller; Track the sound of the track picked as the device's sidechain. |
+| Carrier | Buzz, Noise, Voice, Track | Buzz | What speaks. Buzz is a bright saw; Noise a whisper; Voice the voice itself, which the Formant makes larger or smaller; Track the sound of the track picked as the device's sidechain. A change fades the sound out and in again over 10 ms each way. |
 | Pitch | -24 to +24 semitones | 0 | The buzz's pitch, from C3. Automating it plays a tune. |
 
 ### Voice
@@ -62,9 +62,10 @@ The carrier is evened out band by band: each band is divided by the loudest of t
 neighbours, so that a lone harmonic isn't raised in the bands around it. That level is an average over 20 ms, never
 taken as less than a floor: 12 dB under what the band would hold of pink noise as loud as the carrier has been lately.
 So a band the carrier hardly reaches, and the carrier's tail, stay down, the vocoder is about as loud as the voice
-whatever the carrier, and it is silent when the carrier is. Where the carrier comes in, 18 dB or more over its average,
-as it starts or after a rest, its averages begin anew, of what it plays from there: with the rest in them, a synth's
-chord came in by up to 24 dB louder than it went on.
+whatever the carrier, and it is silent when the carrier is. Where the carrier comes in, as it starts or after a rest of
+60 to 80 ms, its averages begin anew, of what it plays from there: with the rest in them, a synth's chord came in by up
+to 24 dB louder than it went on. It comes in where it is 12 dB over the loudest it has been until 5 ms before, which is
+remembered for longer than a low note's cycle, so that the peaks of a thin pulse wave don't count.
 
 A voice that carries itself is evened out by its own shape, so that the Formant moves that shape and leaves its pitch and
 its level. Each band's gain is the voice's shape where the band listens over its shape where it plays, worked out every

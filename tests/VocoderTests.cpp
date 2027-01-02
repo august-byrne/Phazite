@@ -11,6 +11,8 @@
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
+#include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -192,6 +194,34 @@ std::vector<float> makeVowel (double pitch, int numSamples)
     }
 
     return voice;
+}
+
+// A pulse wave without an offset, high for a share of each cycle (at the least for one sample).
+std::vector<float> makePulse (double hertz, double share, int numSamples)
+{
+    const auto period = rate / hertz, high = std::max (1.0, share * period);
+    std::vector<float> sound ((size_t) numSamples);
+
+    for (size_t i = 0; i < sound.size(); ++i)
+        sound[i] = (float) (0.8 * ((std::fmod ((double) i, period) < high ? 1.0 : 0.0) - high / period));
+
+    return sound;
+}
+
+// A chord of four saws.
+std::vector<float> makeChord (int numSamples, float level = 0.2f)
+{
+    std::vector<float> chord ((size_t) numSamples);
+
+    for (const auto hertz : { 130.81, 155.56, 196.0, 261.63 })
+    {
+        const auto note = makeSaw (hertz, numSamples, level);
+
+        for (size_t i = 0; i < chord.size(); ++i)
+            chord[i] += note[i];
+    }
+
+    return chord;
 }
 
 // A sound as it goes in, the same on both sides.
@@ -391,22 +421,35 @@ TEST_CASE ("The vocoder is about as loud as the voice, with any carrier")
     CHECK (std::abs (rmsDecibels (play (values, voice, &quietSaw), 0, 48000, 96000) + 18.0) < 4.0);
     const auto tone = makeSine (1000.0, 96000);
     CHECK (rmsDecibels (play (values, voice, &tone), 0, 48000, 96000) < -18.0);
+
+    // And a pulse wave as thin as a synth's gets: each of its cycles is a peak far over its average, and none of them the
+    // carrier coming in, which would play it 3 to 9 dB quieter.
+    for (const auto& [hertz, share] :
+         std::initializer_list<std::pair<double, double>> { { 110.0, 0.05 }, { 55.0, 0.08 }, { 32.7, 0.05 }, { 32.7, 0.0 } })
+    {
+        CAPTURE (hertz);
+        CAPTURE (share);
+        const auto pulse = makePulse (hertz, share, 96000);
+        const auto level = rmsDecibels (play (values, voice, &pulse), 0, 48000, 96000);
+        CAPTURE (level);
+        CHECK (std::abs (level + 18.0) < 3.0);
+    }
 }
 
 TEST_CASE ("The vocoder's carrier comes in no louder than it goes on: as it starts, and after a rest")
 {
-    // A voice that speaks all along, and a saw as the track's sound: from the start, from a second on, and with a quarter of a
+    // A voice that speaks all along, and a chord as the track's sound: from the start, from a second on, and with a quarter of a
     // second's rest before that. A carrier evened out as if its first milliseconds were as quiet as the rest before them came in
     // by up to 24 dB over what followed (2027-01-02).
     const auto voice = makePinkNoise (96000, -18.0f);
-    const auto saw = makeSaw (110.0, 96000);
-    auto late = saw, rested = saw;
+    const auto chord = makeChord (96000);
+    auto late = chord, rested = chord;
     std::fill (late.begin(), late.begin() + 48000, 0.0f);
     std::fill (rested.begin() + 36000, rested.begin() + 48000, 0.0f);
 
     struct Case
     {
-        const char* name;
+        std::string name;
         Vocoder::Carrier carrier;
         const std::vector<float>* key;
         int start;
@@ -414,7 +457,7 @@ TEST_CASE ("The vocoder's carrier comes in no louder than it goes on: as it star
 
     for (const auto& [name, carrier, key, start] :
          { Case { "the buzz", Vocoder::Carrier::buzz, nullptr, 0 }, Case { "the noise", Vocoder::Carrier::noise, nullptr, 0 },
-           Case { "a track from the start", Vocoder::Carrier::track, &saw, 0 },
+           Case { "a track from the start", Vocoder::Carrier::track, &chord, 0 },
            Case { "a track from a second on", Vocoder::Carrier::track, &late, 48000 },
            Case { "a track after a rest", Vocoder::Carrier::track, &rested, 48000 } })
     {
@@ -504,7 +547,7 @@ TEST_CASE ("The vocoder plays a voice that carries itself as it came, as loud in
     }
 }
 
-TEST_CASE ("The vocoder plays a voice that carries itself as loud right after a leap, and as it comes back from another carrier")
+TEST_CASE ("The vocoder plays a voice that carries itself as loud right after a leap")
 {
     auto values = getDefaults();
     setCarrier (values, Vocoder::Carrier::voice);
@@ -532,24 +575,159 @@ TEST_CASE ("The vocoder plays a voice that carries itself as loud right after a 
             }
         }
     }
+}
 
-    // Back from the buzz, ten times: the peak of its first 5 ms, beside the loudest of the 50 ms after them.
-    values[Vocoder::release] = 15.0f;
-    values[Vocoder::formant] = 5.0f;
-    const auto voice = makeVowel (130.0, 10 * 9600);
-    Vocoder vocoder;
-    vocoder.prepare (rate, blockSize);
-    const auto out = play (vocoder, values, voice, nullptr, [&values] (int block)
-                           { setCarrier (values, block % 20 < 10 ? Vocoder::Carrier::buzz : Vocoder::Carrier::voice); });
-    auto first = 0.0f, later = 0.0f;
-
-    for (int back = 4800; back < out.getNumSamples(); back += 9600)
+TEST_CASE ("The vocoder's carriers take over from each other without a crack, and as loud as they go on")
+{
+    // To a voice that carries itself, ten times, from the buzz and from a track that plays nothing: the peak of the first 20 ms,
+    // in which the one fades out and the other in, beside the loudest of the 50 ms after them. At the defaults, as Formant Down
+    // and Up set the vocoder, and as loading one of them does, which changes the number of bands at once with the carrier.
+    struct Case
     {
-        first = std::max (first, out.getMagnitude (0, back, 240));
-        later = std::max (later, out.getMagnitude (0, back + 240, 2400));
+        std::string name;
+        float bandsBefore, bands, formant, release;
+    };
+
+    const auto vowel = makeVowel (130.0, 10 * 9600), noise = makePinkNoise (10 * 9600, -18.0f);
+
+    for (const auto& [name, bandsBefore, bands, formant, release] :
+         { Case { "the defaults", 2.0f, 2.0f, 0.0f, 20.0f }, Case { "Formant Up", 5.0f, 5.0f, 5.0f, 15.0f },
+           Case { "Formant Down", 5.0f, 5.0f, -5.0f, 15.0f }, Case { "a long Release", 5.0f, 5.0f, 5.0f, 200.0f },
+           Case { "Formant Up, loaded", 2.0f, 5.0f, 5.0f, 15.0f } })
+    {
+        for (const auto before : { Vocoder::Carrier::buzz, Vocoder::Carrier::track })
+        {
+            for (const auto* voice : { &vowel, &noise })
+            {
+                CAPTURE (name);
+                CAPTURE ((int) before);
+                CAPTURE ((voice == &vowel));
+                auto values = getDefaults();
+                values[Vocoder::bandWidth] = 0.7f;
+                values[Vocoder::release] = release;
+                Vocoder vocoder;
+                vocoder.prepare (rate, blockSize);
+                const auto out = play (vocoder, values, *voice, nullptr,
+                                       [&] (int block)
+                                       {
+                                           const auto isVoice = block % 20 >= 10;
+                                           setCarrier (values, isVoice ? Vocoder::Carrier::voice : before);
+                                           values[Vocoder::bands] = isVoice ? bands : bandsBefore;
+                                           values[Vocoder::formant] = isVoice ? formant : 0.0f;
+                                       });
+                auto first = 0.0f, later = 0.0f;
+
+                for (int back = 4800; back < out.getNumSamples(); back += 9600)
+                {
+                    first = std::max (first, out.getMagnitude (0, back, 960));
+                    later = std::max (later, out.getMagnitude (0, back + 960, 2400));
+                }
+
+                CAPTURE (first);
+                CAPTURE (later);
+                MESSAGE (name << ", from " << (int) before << ", " << std::string (voice == &vowel ? "a vowel" : "noise") << ": "
+                              << first / later);
+                CHECK (first < 1.5f * later);
+            }
+        }
     }
 
-    CHECK (first < 1.4f * later);
+    // To a soft track, from the buzz, which is louder: as loud at once as a second later.
+    const auto voice = makePinkNoise (192000, -18.0f);
+    const auto chord = makeChord (192000, 0.04f);
+    auto values = getDefaults();
+    Vocoder vocoder;
+    vocoder.prepare (rate, blockSize);
+    const auto out = play (vocoder, values, voice, &chord,
+                           [&values] (int block) { setCarrier (values, block < 100 ? Vocoder::Carrier::buzz : Vocoder::Carrier::track); });
+    const auto goesOn = rmsDecibels (out, 0, 144000, 192000), atOnce = rmsDecibels (out, 0, 48960, 52800);
+    CAPTURE (goesOn);
+    CAPTURE (atOnce);
+    CHECK (std::abs (atOnce - goesOn) < 3.0);
+}
+
+TEST_CASE ("The vocoder changes its carrier in the song at the same place however the samples are cut into blocks")
+{
+    // From the buzz to the voice, as Formant Up sets it, in the middle of a step of its control grid: in blocks of 512 and of 333.
+    const auto voice = makeVowel (130.0, 24000);
+
+    for (const auto change : { 3003, 3008, 5001 })
+    {
+        CAPTURE (change);
+        const auto playIn = [&] (int length)
+        {
+            auto values = getDefaults();
+            values[Vocoder::bands] = 5.0f;
+            values[Vocoder::bandWidth] = 0.7f;
+            values[Vocoder::formant] = 5.0f;
+            values[Vocoder::release] = 15.0f;
+            Vocoder vocoder;
+            vocoder.prepare (rate, 512);
+            auto out = toBothSides (voice);
+
+            for (int start = 0; start < out.getNumSamples();)
+            {
+                setCarrier (values, start < change ? Vocoder::Carrier::buzz : Vocoder::Carrier::voice);
+                const auto end = std::min (start + length, start < change ? change : out.getNumSamples());
+                float* channels[] = { out.getWritePointer (0, start), out.getWritePointer (1, start) };
+                devices::ProcessContext block;
+                block.channels = channels;
+                block.numChannels = 2;
+                block.numSamples = end - start;
+                block.parameters = values;
+                block.isPlaying = true;
+                block.songSample = start;
+                vocoder.process (block);
+                start = end;
+            }
+
+            return out;
+        };
+
+        const auto first = playIn (512), second = playIn (333);
+
+        for (int channel = 0; channel < 2; ++channel)
+            CHECK (std::memcmp (first.getReadPointer (channel), second.getReadPointer (channel), sizeof (float) * 24000) == 0);
+    }
+}
+
+TEST_CASE ("The vocoder's next word is all in a carrier or a number of bands chosen while the voice rested")
+{
+    // Two words with a rest between them, and a change in the rest, or with the second word's first block, as a vocoder gets it
+    // that its runner lets sleep through the rest: the second word is as loud from its first milliseconds.
+    auto words = makeVowel (130.0, 24000);
+    words.resize (48000);
+    const auto word = makeVowel (130.0, 24000);
+    words.insert (words.end(), word.begin(), word.end());
+
+    for (const auto& [parameter, to] :
+         std::initializer_list<std::pair<Vocoder::Parameter, float>> { { Vocoder::carrier, (float) Vocoder::Carrier::voice },
+                                                                       { Vocoder::carrier, (float) Vocoder::Carrier::noise },
+                                                                       { Vocoder::bands, 5.0f } })
+    {
+        CAPTURE ((int) parameter);
+        CAPTURE (to);
+        const auto playWithChangeAt = [&, index = (size_t) parameter, after = to] (int change)
+        {
+            auto values = getDefaults();
+            Vocoder vocoder;
+            vocoder.prepare (rate, blockSize);
+            return play (vocoder, values, words, nullptr,
+                         [&] (int block)
+                         {
+                             if (block == change)
+                                 values[index] = after;
+                         });
+        };
+        const auto inTheRest = playWithChangeAt (80), onTheWord = playWithChangeAt (100);
+
+        for (const auto from : { 48000, 48480, 48960 })
+        {
+            CAPTURE (from);
+            CHECK (std::abs (rmsDecibels (onTheWord, 0, from, from + 480) - rmsDecibels (inTheRest, 0, from, from + 480))
+                   < 2.0); // another stretch of noise: 1.4
+        }
+    }
 }
 
 TEST_CASE ("The vocoder moves the formants of a voice that carries itself, and leaves its pitch and its level")
@@ -638,7 +816,7 @@ TEST_CASE ("The vocoder's Stereo sends its bands left and right in turn, its mon
     CHECK (rmsDecibels (narrow, 0, 0, 48000) == doctest::Approx (rmsDecibels (narrow, 1, 0, 48000)));
 }
 
-TEST_CASE ("The vocoder renders the same each time, and changes its bands while it plays without a jump")
+TEST_CASE ("The vocoder renders the same each time, and changes its bands or its carrier while it plays without a jump")
 {
     auto values = getDefaults();
     setCarrier (values, Vocoder::Carrier::noise);
@@ -648,25 +826,33 @@ TEST_CASE ("The vocoder renders the same each time, and changes its bands while 
     for (int channel = 0; channel < 2; ++channel)
         CHECK (std::memcmp (first.getReadPointer (channel), second.getReadPointer (channel), sizeof (float) * 48000) == 0);
 
-    // From 16 bands to 40, a quarter of a second in: it fades out and in, and stays finite.
-    Vocoder vocoder;
-    vocoder.prepare (rate, blockSize);
-    const auto changed = play (vocoder, values, voice, nullptr,
-                               [&values] (int block)
-                               {
-                                   if (block == 25)
-                                       values[Vocoder::bands] = 5.0f;
-                               });
+    // From 16 bands to 40, and from the noise to the buzz, a quarter of a second in: it fades out and in, and stays finite.
+    for (const auto& [parameter, to, lastBand] :
+         std::initializer_list<std::tuple<Vocoder::Parameter, float, int>> { { Vocoder::bands, 5.0f, 39 },
+                                                                             { Vocoder::carrier, (float) Vocoder::Carrier::buzz, 15 } })
+    {
+        CAPTURE ((int) parameter);
+        auto turned = values;
+        Vocoder vocoder;
+        vocoder.prepare (rate, blockSize);
+        const auto changed = play (vocoder, turned, voice, nullptr,
+                                   [&, index = (size_t) parameter, after = to] (int block)
+                                   {
+                                       if (block == 25)
+                                           turned[index] = after;
+                                   });
 
-    for (int i = 0; i < 48000; ++i)
-        REQUIRE (std::isfinite (changed.getSample (0, i)));
+        for (int i = 0; i < 48000; ++i)
+            REQUIRE (std::isfinite (changed.getSample (0, i)));
 
-    CHECK (std::abs (changed.getSample (0, 12000 + (int) (0.01 * rate) - 1)) < 0.05f); // faded out as the bands change
-    CHECK (rmsDecibels (changed, 0, 36000, 48000) > -30.0);                            // and back
-    CHECK (vocoder.getBandLevel (39).get() > 0.0f);
+        CHECK (std::abs (changed.getSample (0, 12000 + (int) (0.01 * rate) - 1)) < 0.05f); // faded out as it changes
+        CHECK (rmsDecibels (changed, 0, 36000, 48000) > -30.0);                            // and back
+        CHECK (vocoder.getBandLevel (lastBand).get() > 0.0f);
+    }
 }
 
-TEST_CASE ("The vocoder keeps its bands when their number changes and changes back before the fade is over")
+TEST_CASE ("The vocoder keeps its bands and its carrier when they change and change back before the fade is over, and takes a change "
+           "that a reset cuts off")
 {
     auto values = getDefaults();
     Vocoder vocoder;
@@ -674,10 +860,23 @@ TEST_CASE ("The vocoder keeps its bands when their number changes and changes ba
     const auto voice = makePinkNoise (48000, -12.0f);
     juce::AudioBuffer<float> buffer (2, 100);
 
-    // Blocks of 100 samples: 16 bands, 40 for one block (the fade, 480 samples, still going), then 16 again.
+    // Blocks of 100 samples: 16 bands and the buzz; 40, or a track that plays nothing, for one block (the fade, 480 samples,
+    // still going); then as before. And at the end 40 bands, with a reset after the change's first block.
     for (int block = 0; block < 400; ++block)
     {
-        values[Vocoder::bands] = block == 100 ? 5.0f : 2.0f;
+        values[Vocoder::bands] = block == 100 || block >= 380 ? 5.0f : 2.0f;
+        setCarrier (values, block == 200 ? Vocoder::Carrier::track : Vocoder::Carrier::buzz);
+
+        if (block == 380)
+        {
+            CHECK (vocoder.getBandLevel (15).get() > 0.0f);
+            CHECK (vocoder.getBandLevel (16).get() == doctest::Approx (0.0f));
+            CHECK (buffer.getRMSLevel (0, 0, 100) > 0.01f);
+        }
+        else if (block == 381)
+        {
+            vocoder.reset();
+        }
 
         for (int channel = 0; channel < 2; ++channel)
             buffer.copyFrom (channel, 0, voice.data() + (block % 400) * 100, 100);
@@ -691,6 +890,5 @@ TEST_CASE ("The vocoder keeps its bands when their number changes and changes ba
         vocoder.process (context);
     }
 
-    CHECK (vocoder.getBandLevel (15).get() > 0.0f);
-    CHECK (vocoder.getBandLevel (16).get() == doctest::Approx (0.0f));
+    CHECK (vocoder.getBandLevel (39).get() > 0.0f);
 }

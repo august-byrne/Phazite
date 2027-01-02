@@ -137,7 +137,8 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 - **The Vocoder's Formant makes a voice larger or smaller,** with the Voice as its carrier, and each note stays as loud
   as it was sung. Before, it hardly moved the voice's formants, and its highs came out 4 to 6 dB too loud.
 - **A synth's chord comes in through the Vocoder without a crack.** After a rest, its first 2 ms played up to 24 dB too
-  loud if someone sang, and a voice's first consonant up to 11 dB, if the song began with it.
+  loud if someone sang, and a voice's first consonant up to 11 dB, if the song began with it. Another carrier comes in
+  without one too: the change fades out and in, where the Voice cracked after a silent track.
 - **Motion's flanger keeps more of its level as Feedback is turned up.** Music falls by 4 to 5 dB at full, where it fell
   by 12 to 13.
 - **A bass's lows are back before the next kick.** Choosing a kick's track under a new Multiband's Sidechain ducks them

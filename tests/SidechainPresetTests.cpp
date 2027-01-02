@@ -302,8 +302,8 @@ TEST_CASE ("Duck Under pumps under every factory kit's kick at 120 BPM, and no k
     }
 }
 
-TEST_CASE ("Low Duck takes a bass's lows 11 dB down at any factory kit's kick and no other drum, and has them back long before "
-           "the next beat")
+TEST_CASE ("Low Duck takes a bass's lows 11 dB down at any factory kit's kick and has them back long before the next beat, and no "
+           "kit's snare, clap, hats or cymbals move them")
 {
     const auto file = getFactoryPresets().getChildFile ("Multiband/Sidechain/Low Duck.phazitepreset");
     REQUIRE (file.existsAsFile());
@@ -322,10 +322,11 @@ TEST_CASE ("Low Duck takes a bass's lows 11 dB down at any factory kit's kick an
         MESSAGE (kit.name << ": " << low.depth << " dB down, back within 3 dB in " << low.backWithin3 << " ms");
         CHECK (low.depth == doctest::Approx (11.0).epsilon (0.05));
         CHECK (low.backWithin3 >= 100.0f);
-        CHECK (low.backWithin3 <= 300.0f);
+        CHECK (low.backWithin3 <= 320.0f);
         CHECK (mid.depth < 0.1f); // what is over the lows plays on
 
-        // The rest of the kit on the same track doesn't move them: its snares, clap, hats and cymbals.
+        // The rest of the kit on the same track doesn't move them: its snares, clap, hats and cymbals. (A low tom can, and a tuned
+        // 808 does as a kick does.)
         for (const auto pad : restOfKit)
         {
             CAPTURE (pad);

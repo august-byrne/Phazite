@@ -22,6 +22,7 @@
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/ControlGrid.h"
+#include "devices/dsp/DelayLine.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/Filters.h"
 #include "devices/dsp/Oscillators.h"
@@ -125,7 +126,7 @@ private:
     std::array<float, std::size (shapingParameters)> madeFrom {};
     bool made = false;
 
-    // When the number of bands changes: the sound fades out, the bands change, and it fades in again.
+    // When the number of bands changes, or the carrier: the sound fades out, the bands begin anew, and it fades in again.
     float fade = 1.0f, fadeStep = 0.01f;
     int pendingBands = 0;
 
@@ -136,9 +137,12 @@ private:
     dsp::LevelFollower highLevel, wholeLevel, carrierLevel;
     float bandFloor = 0.0f; // the least level a band is evened out from, of the carrier's
 
-    // The carrier's level, averaged as its bands' are, and how much of an average's time it has had since the carrier came in
-    // (1: all of it).
-    dsp::LevelFollower carrierMean, carrierHeard;
+    // The carrier it plays. Its level, averaged as its bands' are, and how much of an average's time it has had since the carrier
+    // came in (1: all of it). And what tells it coming in: its last few milliseconds, and the loudest it was before them.
+    Carrier playing = Carrier::buzz;
+    dsp::LevelFollower carrierMean, carrierHeard, loudestBefore;
+    dsp::DelayLine carrierUntilNow;
+    int justNow = 1; // samples
 
     // For a voice that carries itself: the steps its bands' gains are worked out on, and half the space between its harmonics,
     // in hertz.
@@ -155,6 +159,8 @@ private:
     static Carrier getCarrier (std::span<const float> parameters);
     void makeBands (std::span<const float> parameters, int count);
     void startCarrierAverages();
+    void forgetCarrier();
+    bool isSilent() const;
     void followShape (float floor, int samples);
     float getShape (int band, float Band::* centre, float Band::* level) const;
     float getCarrierSample (Carrier, float voice, const ProcessContext&, int sample);
