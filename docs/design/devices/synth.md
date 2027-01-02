@@ -8,8 +8,8 @@ and noise, unison, one resonant filter, three envelopes, two LFOs and eight modu
 note on its own. It follows Serum's layout with fewer parts. Its first table, Basic Shapes, holds a classic subtractive
 synth's sine, triangle, saw and square, and Pulse Width its pulses, so it plays an analog poly synth's sounds as well:
 the filter's envelope is Envelope 2 on the cutoff, a pitch envelope Envelope 3 on the pitch, and the filter's velocity, a
-vibrato the mod wheel brings in and an analog voice's drift are slots of the matrix (see "Modulation" below). Forty-nine of its presets recreate a
-subtractive synth's classic sounds ([presets.md](../../presets.md)).
+vibrato the mod wheel brings in and an analog voice's drift are slots of the matrix (see "Modulation" below). Its presets
+bring the classic synths' sounds ([presets.md](../../presets.md#the-classic-sounds)).
 
 ## Parameters
 
@@ -567,9 +567,9 @@ Ten minutes, on a track of its own, in a `windows-profile` build. Hand checks E5
 | A held chord, C3 E3 G3, then one note at a time | A new Synth, at its defaults | Each note opens and settles (Envelope 2 on the cutoff) with no click at its start or its end |
 | A sine held at B5 (about 1 kHz): the test tone | Basic Shapes at Position 0; LFO 1 at 20 Hz (Sync off) in a slot on Level at 100 %, then on Pitch | A tremolo, then a vibrato, with no buzz under the note (-87 and -95 dB in `tests/SynthTests.cpp`) |
 | A saw from A6 up to C8 | Basic Shapes, Position 67 %, unison 1 | The high notes clean, no whistle that moves against the melody (over 90 dB under in `tests/AntialiasingTests.cpp`) |
-| A line of sixteenths in C2 | `Synth/Bass/Acid Line`; turn Resonance up to 100 %, then switch Character between Clean and Driven on a held note | The squelch turns into a scream without a jump in level; the switch has no dip and no ping |
+| A line of sixteenths in C2 | `Synth/Bass/Acid Bass`; turn Resonance up to 100 %, then switch Character between Clean and Driven on a held note | The squelch turns into a scream without a jump in level; the switch has no dip and no ping |
 | A slow melody over two octaves | `Synth/Lead/Singing Filter` | The filter's sung pitch is right on every key (within a fifth of a cent from C2 to C7, the page's Filter Character) and its vibrato fades in |
-| Held notes at C5, then C7 | `Synth/Lead/Sync Sweep` at Quality 1x, then 2x, then 4x | The whistles that move against the sweep fall at each step; at C7 4x, whether what is left (about 60 dB under) matters to you: the page's weakest place |
+| Held notes at C5, then C7 | `Synth/Lead/Sync Lead` at Quality 1x, then 2x, then 4x | The whistles that move against the sweep fall at each step; at C7 4x, whether what is left (about 60 dB under) matters to you: the page's weakest place |
 | Detached notes, then overlapping ones | Voices Mono, Glide 150 ms, Glide Mode Legato; then slot 1 Mod Wheel on Mod 2 Amount at 50 %, slot 2 LFO 1 on Pitch at 0 % | Detached notes jump, overlapping ones slide; the mod wheel brings a vibrato in, nothing at the wheel's bottom |
 | A held chord of four voices | A new Synth with Unison Voices 4; switch Quality from 1x to 4x while it holds | The chord stops in a short fade without a click, and a key pressed just after plays (the Limits' cut of sounding notes) |
 

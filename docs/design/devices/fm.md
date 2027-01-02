@@ -253,7 +253,7 @@ Ten minutes, on a track of its own. Stage 6 changed nothing in the FM synth, so 
 | A held low note, C2 | Algorithm Stack, Op 4 Feedback at +50 %, then -50 %, then +100 % | +50 % a saw's brightness, -50 % hollower (odd harmonics), +100 % rough toward noise, without a jump in level |
 | A melody from C6 to C8 | `FM/Mallets/Bell`, then Timbre at 200 % | Bright bells with no tone that moves against the melody (the operators run at twice the rate, always); yours to judge at 200 % |
 | A bass line with overlapping notes | `FM/Bass/FM Bass`, Voices Mono, Glide 80 ms | Overlapping notes slide without the attack starting again; detached ones strike |
-| Kicks at four velocities | `FM/Percussion/FM Kick` | Each hit's pitch drop is the same every time (Phase Reset), louder with velocity |
+| A log drum at four velocities | `FM/Percussion/Log Drum` | Each hit's pitch drop is the same every time (Phase Reset), louder with velocity |
 | A held note at C4: the test tone | Algorithm Four Carriers, Op 1 alone; LFO On, Target Level, Rate 20 Hz, Depth 100 % | Whether a buzz or roughness sits under the tremolo: the LFO moves the level in steps of 16 samples, the Limits' weakest place (the Synth's stepping measured -47 dB under its note before S6.7) |
 | A held low note, C2 | Two Pairs; Op 2 Ratio 1 and Fine 0.01 | A slow wobble of a few hertz under the note (known bug 136, up to 0.083 of the note's level): whether you hear it at all |
 

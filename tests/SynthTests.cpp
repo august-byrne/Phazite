@@ -3030,10 +3030,10 @@ double measureZipper (Moved moved, Synth::Quality quality = Synth::Quality::once
 
 TEST_CASE ("A synth note with nothing moving plays bit for bit what it played before its modulation glided")
 {
-    // Three presets, the defaults, a warped patch and two other filters, each held still, played as a chord held for half a
-    // second and let go: the same samples as the synth played before what its modulation moves, its filter and its sub's
+    // Two presets, the defaults, a sine alone, a warped patch and two other filters, each held still, played as a chord held for
+    // half a second and let go: the same samples as the synth played before what its modulation moves, its filter and its sub's
     // pitch went in straight lines across each control step, as hashes of them taken then. A line from a value to itself
-    // adds nothing, bit for bit. Clean Sub's hash was taken before the oscillators' lines; the others' (their filters held
+    // adds nothing, bit for bit. The sine's hash was taken before the oscillators' lines; the others' (their filters held
     // still: in the defaults, Hypersaw Lead and Chord Stab, Envelope 2 opens the cutoff) before the filter's and the sub's,
     // from code that played anything still as the code before the oscillators' lines did. Taken with MSVC: another
     // compiler's maths library rounds its sines and powers its own way, so the hashes are this one's.
@@ -3072,9 +3072,22 @@ TEST_CASE ("A synth note with nothing moving plays bit for bit what it played be
     bandPass[Synth::filterSlope] = 0.0f; // 12 dB
     bandPass[Synth::resonance] = 0.5f;
 
+    // One oscillator's sine with no filter, one note at a time.
+    auto sine = still (getDefaults());
+    sine[Synth::osc1Position] = 0.0f;
+    sine[Synth::osc1Level] = 0.9f;
+    sine[Synth::filterOn] = 0.0f;
+    sine[Synth::env1Attack] = 2.0f;
+    sine[Synth::env1Decay] = 300.0f;
+    sine[Synth::env1Sustain] = 1.0f;
+    sine[Synth::env1Release] = 60.0f;
+    sine[Synth::voiceMode] = 1.0f; // mono
+    sine[Synth::velocity] = 0.25f;
+    sine[Synth::level] = -6.0f;
+
     const Patch patches[] = {
         { "defaults", still (getDefaults()), 16800395846176970661ull },
-        { "Clean Sub", readSynthPreset ("Bass/Clean Sub.phazitepreset"), 9052229557940170989ull },
+        { "sine", sine, 9052229557940170989ull },
         { "Hypersaw Lead", still (readSynthPreset ("Lead/Hypersaw Lead.phazitepreset")), 10207463208611763461ull },
         { "Chord Stab", still (readSynthPreset ("Pluck/Chord Stab.phazitepreset")), 856507992685815535ull },
         { "warped", still (warped), 6477364409459061684ull },
