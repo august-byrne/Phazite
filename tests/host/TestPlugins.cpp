@@ -366,6 +366,17 @@ namespace
         TestPlugins::getHangKeeping().deleteFile();
     }
 
+    // The same while a gate is shut.
+    void waitSeen (const juce::File& gate)
+    {
+        TestPlugins::getHangKeeping().create();
+
+        while (gate.existsAsFile())
+            juce::Thread::sleep (1);
+
+        TestPlugins::getHangKeeping().deleteFile();
+    }
+
     class TestSynth final : public StandIn
     {
     public:
@@ -438,11 +449,11 @@ namespace
 
                 // Note 127: its own Level to 0.75, in a gesture held while the note is, as a control of its window turns it. Note
                 // 125, which its helper can tell of only once its message thread is free again. And note 124, in a block that it
-                // keeps for long first, and the gesture over at once.
+                // keeps while the block gate is shut first, and the gesture over at once.
                 if (message.isNoteOn() && turnsLevel)
                 {
                     if (note == 124)
-                        sleepSeen (250);
+                        waitSeen (TestPlugins::getBlockGate());
 
                     level->beginChangeGesture();
                     level->setValueNotifyingHost (0.75f);
@@ -1157,6 +1168,11 @@ juce::File TestPlugins::getSlowGate (bool closing)
 juce::File TestPlugins::getHangKeeping()
 {
     return getSlowGate().getSiblingFile ("PhaziteTestHangKeeping");
+}
+
+juce::File TestPlugins::getBlockGate()
+{
+    return getSlowGate().getSiblingFile ("PhaziteTestBlockGate");
 }
 
 juce::File TestPlugins::getStateGate()

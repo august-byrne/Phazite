@@ -798,6 +798,12 @@ void HostedPlugin::timerCallback()
     {
         stopLooking();
     }
+    else if (prepareAsked == nullptr && remote->getHelper().isHoldingOffHang())
+    {
+        // The block that a cancelled render left it on waits for settings that its helper still gives, to it or to another
+        // plug-in there, which have a time of their own (keepGiven()): its clock starts once they are given.
+        preparingSince = sandbox::getNanoseconds();
+    }
     else if (const auto waited = sandbox::getNanoseconds() - preparingSince;
              (prepareAsked == nullptr && waited > (std::int64_t) remote->getHelper().getAudioHangMilliseconds() * 1'000'000)
              || (prepareAsked != nullptr && waited > (std::int64_t) prepareMilliseconds.load() * 1'000'000))
@@ -862,6 +868,7 @@ void HostedPlugin::setState (const juce::MemoryBlock& state)
     {
         parameter.setWhileGone = false;
         parameter.comesWithState = sets && (hasCrashed() || parameter.isMoved());
+        parameter.turnedLent = parameter.turnedLent && ! sets; // what a render turned before it is set by it too
     }
 
     // Without waiting for the helper (known bug 166): what is asked of it after this, it answers after it. A state may leave
@@ -1316,7 +1323,8 @@ void HostedPlugin::handleAsyncUpdate()
 
         if (! isOlder && ! juce::exactlyEqual (parameter.getValue(), value) && isLent() && ! isGiven)
         {
-            parameter.turnedLent = true;
+            // Given Phazite's value back as the loan ends (takeBack()), unless a state given since has set it already.
+            parameter.turnedLent = parameter.turnedLent || after >= stateNumber;
         }
         else if (! isOlder && ! juce::exactlyEqual (parameter.getValue(), value))
         {

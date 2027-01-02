@@ -23,8 +23,8 @@ struct TestPlugins
         synth,          // a sine for each note held, at its Level ("10"), until the note ends or the synth is reset; note 127
                         // turns its Level to 0.75 itself, in a gesture held while the note is (as a control of its window would),
                         // note 125 does so too and then holds its helper's message thread for a tenth of a second, as one that
-                        // works there, note 124 keeps its block for a quarter of a second first (both leave a file meanwhile:
-                        // getHangKeeping()), and note 126 tells the host that its settings changed.
+                        // works there, note 124 keeps its block first while the block gate is shut (getBlockGate(); both leave a
+                        // file meanwhile: getHangKeeping()), and note 126 tells the host that its settings changed.
                         // It takes no controller, all notes off included, as a VST3 that maps none gets none from JUCE's host;
                         // the keys' pressure turns its notes down, the channel's all of them and a note's (aftertouch) its own: by
                         // half at full pressure, by nothing at none. Given a state whose Level a value of 1 follows, it waits
@@ -84,6 +84,9 @@ struct TestPlugins
     // The file the hanging stand-in leaves while it keeps a block (its Hang on), for a test to see it has begun to keep one; and
     // the synth, while it keeps one (note 124) or holds its helper's message thread (note 125).
     static juce::File getHangKeeping();
+
+    // While the block gate is there, the synth keeps the block that note 124 begins in.
+    static juce::File getBlockGate();
 
     // While the state gate is there, the synth given a state that asks it to wait waits (on the helper's message thread), and
     // leaves its setting file meanwhile, for a test to see it has begun.

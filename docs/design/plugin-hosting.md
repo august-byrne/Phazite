@@ -272,10 +272,12 @@ names the plug-in ("*name* crashed while Phazite rendered. Reload the plug-in, t
 crashed before fails it at its start ("*name* has crashed. Reload the plug-in, then render again."), unless it is
 switched off, as it isn't heard then. Nothing is written. Cancelling a render does not wait for a plug-in, not even
 one to be prepared for the engine's rate again while it keeps the render's block: its channel waits for the block (the
-engine skips its blocks meanwhile), and a plug-in that keeps it as long as a hang takes is ended. A render prepares a
-plug-in for its own rate, kept apart from the rate it plays at live: one prepared for live playback while renders hold
-it keeps their rate to the end of the last, and is prepared for the live rate as the last of them lets go of it. A
-crashed plug-in keeps the rate it plays at live, never a render's, which its reload opens it at.
+engine skips its blocks meanwhile), and a plug-in that keeps it as long as a hang takes is ended. Where the block waits
+for settings that the helper still gives, to this plug-in or to another one in it, that time begins once they are
+given. A render prepares a plug-in for its own rate, kept apart from the rate it plays at live: one prepared for live
+playback while renders hold it keeps their rate to the end of the last, and is prepared for the live rate as the last
+of them lets go of it. A crashed plug-in keeps the rate it plays at live, never a render's, which its reload opens it
+at.
 
 While the open song renders, the render has the song's plug-ins, and playback stops. A song rendered beside the open
 one (an older version's bounce) gets plug-in instances of its own.

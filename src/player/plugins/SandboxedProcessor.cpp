@@ -465,6 +465,14 @@ void SandboxedProcessor::collect (const devices::ProcessContext& context, std::i
 
 bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexcept
 {
+    // Once its render is cancelled, no block that is left, nor anything of one kept for the plug-in's next: each would wait a
+    // little for a block that the plug-in keeps (waitInRender()), and Phazite's window for the render to go.
+    if (forRender && renderCancelled.load (std::memory_order_acquire))
+    {
+        silence (context);
+        return false;
+    }
+
     // A live block while a render has the plug-in (its channel is for the render's rate): skipped, as while it prepares. So is
     // one in real time once the render has given it back, until it is told that it plays live.
     if (! forRender && (instance.isRendered() || (instance.isLiveWanted() && ! context.isRendering)))

@@ -124,6 +124,10 @@ public:
     void reportHung() noexcept { hung.store (true, std::memory_order_relaxed); }
     bool wasEndedForHanging() const noexcept { return endedForHanging.load(); }
 
+    // Whether a request that may take long holds the message thread's hang off now (a plug-in of its takes its settings),
+    // behind which everything else waits that the message thread is to do. It takes a lock: no audio thread asks.
+    bool isHoldingOffHang();
+
     // What the helper tells unasked (on the pipe's thread), and its loss (a crash, or kill()), once (on the watching
     // thread): set before start().
     std::function<void (const HelperNotice&)> onNotice;

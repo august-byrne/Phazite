@@ -2000,6 +2000,40 @@ TEST_CASE ("A plug-in that a render gives back on another thread plays its next 
     CHECK_FALSE (played.getHeard().offline);
 }
 
+TEST_CASE ("A cancelled render hands its plug-in none of the blocks that are left, and keeps nothing of them for the next")
+{
+    // Each would wait a little for a block that the plug-in keeps, and Phazite's window for the render to go.
+    SandboxedPlugins sandboxed;
+    Played played (phazite::test::TestPlugins::Kind::effect);
+    const auto gain = played.instance->findParameter (effectGain);
+    juce::AudioBuffer<float> audio (2, 256);
+
+    const auto play = [&] (std::span<const phazite::devices::ParameterChange> changes)
+    {
+        for (int side = 0; side < 2; ++side)
+            juce::FloatVectorOperations::fill (audio.getWritePointer (side), 0.5f, 256);
+
+        played.play (audio, 0, true, {}, changes);
+        return audio.getSample (0, 255);
+    };
+
+    auto render = std::make_unique<phazite::SandboxedProcessor> (played.instance, true);
+    render->prepare (48000.0, 256);
+    std::swap (played.processor, render);
+    REQUIRE (play ({}) == doctest::Approx (0.5f));
+    const auto blocks = played.instance->countHandOvers();
+    played.processor->cancelRender();
+    played.instance->setMovedByEngine (gain, true); // in the render as in the song
+    const phazite::devices::ParameterChange moved[] = { { gain, 0, 0.2f } };
+    play (moved);
+    CHECK (play (moved) == 0.0f);
+    CHECK (played.instance->countHandOvers() == blocks);
+
+    std::swap (played.processor, render);
+    render.reset();
+    CHECK (play ({}) == doctest::Approx (0.5f));
+}
+
 TEST_CASE ("A plug-in that crashed in a render at another rate is reloaded at the rate it plays at")
 {
     // The audit of 2026-11-13: a crashed plug-in kept the rate it was prepared at before it crashed, which its reload
@@ -4755,9 +4789,12 @@ TEST_CASE ("A render begun right after another was cancelled names the plug-in t
     waitUntilQuiet (instance);
     song.context.getSongSelection().selectOnly (track);
 
+    // (Its channel for another rate is still to come, so that the first render can't hand it a block yet, which it would keep for
+    // as long as the gate is shut: a hang.)
     const SlowGate gate;
     instance.askState (phazite::HostedPlugin::Ask::all);
     waitUntilHeld(); // giving its state
+    instance.prepareToPlay (juce::exactlyEqual (instance.getPreparedRate(), 96000.0) ? 48000.0 : 96000.0, 512);
     phazite::test::TestProgressHost host;
     phazite::toggleFreeze (song.context, host);
     REQUIRE (host.shown != nullptr);
@@ -5993,6 +6030,80 @@ TEST_CASE ("A plug-in whose state takes longer to set than a hang is silent mean
     CHECK (synth.play ({}, true) == 0.0f);
     CHECK (synth.play ({ { Type::noteOn, 0, 72, 0.8f } }, true) == doctest::Approx (0.5f).epsilon (0.05));
     CHECK_FALSE (synth.instance->hasCrashed());
+}
+
+TEST_CASE ("A plug-in isn't taken for hung by a cancelled render's block that waits for settings longer than a hang takes")
+{
+    // Settings that it takes itself, or another plug-in in its helper, for whose message thread the block waits too, to be
+    // told that the plug-in plays offline; and the plug-in's channel waits for the block.
+    SandboxedPlugins sandboxed;
+    constexpr int hang = 100; // milliseconds
+    SandboxedPlugins::useShortHangLimits (longWait, hang);
+
+    for (const auto takesThemItself : { true, false })
+    {
+        CAPTURE (takesThemItself);
+        PlayedSynth synth, other;
+        auto& instance = *synth.instance;
+        REQUIRE (&instance.getRemote().getHelper() == &other.instance->getRemote().getHelper());
+        StateGate gate;
+        (takesThemItself ? synth : other).giveSlowState (0.5f);
+
+        // A render's block, on a thread of its own as a render's is; cancelled once the helper has it.
+        auto render = std::make_unique<phazite::SandboxedProcessor> (synth.instance, true);
+        render->prepare (48000.0, 256);
+        std::swap (synth.processor, render);
+        const auto blocks = instance.countHandOvers();
+        std::thread thread ([&synth] { synth.play ({}, true); });
+        const auto isHanded = phazite::test::dispatchMessagesUntil ([&] { return instance.countHandOvers() > blocks; });
+        synth.processor->cancelRender();
+        thread.join();
+        std::swap (synth.processor, render);
+        render.reset();
+        REQUIRE (isHanded);
+
+        const auto from = juce::Time::getMillisecondCounterHiRes();
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&] { return instance.hasCrashed() || juce::Time::getMillisecondCounterHiRes() - from >= 5.0 * hang; }));
+        CHECK_FALSE (instance.hasCrashed());
+        CHECK (phazite::test::TestPlugins::getStateSetting().existsAsFile()); // still setting it
+        CHECK (instance.isPreparing());
+    }
+}
+
+TEST_CASE ("What a render turned in a plug-in lent to it isn't given back over settings that the plug-in was given since")
+{
+    // The synth turns its Level itself as it plays for an export. It is given a preset as it comes back, which it takes for so long
+    // that the loan ends meanwhile; and the synth had told of its Level by then, or tells of it after.
+    using Type = phazite::devices::NoteEvent::Type;
+    SandboxedPlugins sandboxed;
+
+    for (const auto hasTold : { true, false })
+    {
+        CAPTURE (hasTold);
+        PlayedSynth synth;
+        auto& instance = *synth.instance;
+        instance.lend();
+        synth.play ({ { Type::noteOn, 0, 127, 0.8f } }, true); // its Level to 0.75
+
+        if (hasTold)
+        {
+            const auto told = instance.getRemote().askToPlayLive(); // answered once it has told that
+            REQUIRE (phazite::test::dispatchMessagesUntil ([&told] { return told->isDone(); }));
+            phazite::test::dispatchPendingMessages();
+        }
+
+        StateGate gate;
+        instance.playLive();
+        synth.giveSlowState (0.6f);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.hasToldRender(); }));
+        CHECK (instance.takeBack() == phazite::HostedPlugin::Returned::asLent);
+
+        gate.open();
+        const auto state = instance.getRemote().getState (longWait);
+        REQUIRE (state.has_value());
+        CHECK (juce::MemoryInputStream (*state, false).readFloat() == doctest::Approx (0.6f));
+    }
 }
 
 TEST_CASE ("States set in a fraction of a block each, as presets auditioned while the song plays are, leave nearly every block played")

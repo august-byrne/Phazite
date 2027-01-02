@@ -289,11 +289,11 @@ void exportMeanwhile (phazite::Song& song, const juce::File& file, const ExportP
     REQUIRE_MESSAGE (report->result.wasOk(), report->result.getErrorMessage().toStdString());
 }
 
-// Begins to export a part of a song, and cancels it once what it waits for has come.
-void exportAndCancel (phazite::Song& song, const juce::File& file, const ExportPart& part, const std::function<bool()>& isThere)
+// Begins an export of a song, and cancels it once what it waits for has come.
+void exportAndCancel (phazite::Song& song, const juce::File& file, const ExportSettings& settings, const std::function<bool()>& isThere)
 {
     auto hasEnded = false;
-    auto running = phazite::startExport (song, file, asFloats (part), [&hasEnded] (const ExportReport&) { hasEnded = true; });
+    auto running = phazite::startExport (song, file, settings, [&hasEnded] (const ExportReport&) { hasEnded = true; });
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return hasEnded || isThere(); }));
     REQUIRE_FALSE (hasEnded);
     running.reset();
@@ -842,9 +842,11 @@ TEST_CASE ("What a frozen track's plug-in does on a part's last note stays out o
 
 TEST_CASE ("A part's export canceled while a frozen track's plug-in still plays leaves the plug-in as the song has it")
 {
-    // Its note keeps the export's block for a quarter of a second, and turns its Level then, after the export has gone;
-    // automation of the Level, where there is any, goes on in what is left of that block.
+    // Its note keeps the export's block until the export has gone, and turns its Level then; automation of the Level, where
+    // there is any, goes on in what is left of that block.
     const phazite::test::SandboxedPlugins sandboxed;
+    const auto gate = phazite::test::TestPlugins::getBlockGate();
+    const juce::ScopeGuard opened { [&gate] { gate.deleteFile(); } };
     const auto keepsBlock = [] { return phazite::test::TestPlugins::getHangKeeping().existsAsFile(); };
     phazite::test::TestPlugins::getHangKeeping().deleteFile();
 
@@ -873,7 +875,9 @@ TEST_CASE ("A part's export canceled while a frozen track's plug-in still plays 
         for (int i = 0; i < 3; ++i)
         {
             const auto changes = instance.countStateChanges();
-            exportAndCancel (model, folder.folder.getChildFile ("Part.wav"), ExportPart { { at (0.0), at (8.0) } }, keepsBlock);
+            REQUIRE (gate.create());
+            exportAndCancel (model, folder.folder.getChildFile ("Part.wav"), asFloats (ExportPart { { at (0.0), at (8.0) } }), keepsBlock);
+            gate.deleteFile();
             waitUntilGivenBack (song);
             REQUIRE_FALSE (instance.hasCrashed());
             CHECK (instance.countStateChanges() > changes); // it did it, and told it
@@ -887,11 +891,13 @@ TEST_CASE ("A part's export canceled while a frozen track's plug-in still plays 
 
 TEST_CASE ("An export canceled while its first block waits for a plug-in to be told that it plays offline gets the block back")
 {
-    // The helper is busy with settings that take long, so that it tells the plug-in only after the export has gone.
+    // The helper is busy with settings until the export has gone, and can tell the plug-in only then.
     const phazite::test::SandboxedPlugins sandboxed;
+    const auto gate = phazite::test::TestPlugins::getStateGate();
+    const juce::ScopeGuard opened { [&gate] { gate.deleteFile(); } };
     juce::MemoryOutputStream settings;
 
-    for (const auto value : { 0.25f, 3.0f, 300.0f }) // its Level, and that it takes them in so many milliseconds
+    for (const auto value : { 0.25f, 1.0f }) // its Level, and that it waits at the gate as it takes them
         settings.writeFloat (value);
 
     for (const auto isFrozen : { false, true })
@@ -914,13 +920,20 @@ TEST_CASE ("An export canceled while its first block waits for a plug-in to be t
             REQUIRE (phazite::isTrackFrozen (model, track));
         }
 
+        // At the plug-in's own rate: for another its channel would be made anew first, behind the settings, and no block be handed
+        // over before that.
         auto& instance = getInstance (model, synth);
+        auto atItsRate = asFloats (part);
+        atItsRate.sampleRate = instance.getRemote().getSampleRate();
 
         for (int i = 0; i < 3; ++i)
         {
             const auto blocks = instance.countHandOvers();
+            REQUIRE (gate.create());
             const auto taken = instance.getRemote().askToSetState (settings.getMemoryBlock());
-            exportAndCancel (model, folder.folder.getChildFile ("Part.wav"), part, [&] { return instance.countHandOvers() > blocks; });
+            exportAndCancel (model, folder.folder.getChildFile ("Part.wav"), atItsRate, [&] { return instance.countHandOvers() > blocks; });
+            CHECK_FALSE (taken->isDone());
+            gate.deleteFile();
             REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance.isComingBack() && ! instance.isPreparing(); }));
             waitUntilGivenBack (song);
             REQUIRE_FALSE (instance.hasCrashed());
@@ -949,7 +962,6 @@ TEST_CASE ("An export begun right after another plays once each plug-in is back 
         const phazite::test::TemporaryFolder folder;
         auto& model = *phazite::findSong (song.context);
         song.setTempo (120.0);
-        phazite::test::addTestDevice (model, phazite::TrackID(), phazite::test::TestHook::typeID);
         const auto track = song.firstTrack;
         song.setInstrument (track, "PhaziteTestSynth");
         const auto clip = song.addMidiClip (track, 0.0, 16.0);
@@ -966,25 +978,15 @@ TEST_CASE ("An export begun right after another plays once each plug-in is back 
 
         const auto first = play (model, folder.folder.getChildFile ("First.wav"), part);
 
-        // One canceled before it has begun, and then the second one, whose first block sees whether the helper is still held.
+        // One canceled before it has begun, then the second one, and one more once the synth has come back from that.
         phazite::startExport (model, folder.folder.getChildFile ("Second.wav"), asFloats (part), [] (const ExportReport&) {}).reset();
-        std::atomic<bool> isFirstBlock { true }, isHeld { false };
-        phazite::test::TestHook::onBlock = [&]
-        {
-            if (isFirstBlock.exchange (false))
-                isHeld = phazite::test::TestPlugins::getHangKeeping().existsAsFile();
-        };
-        const juce::ScopeGuard unhooked { [] { phazite::test::TestHook::onBlock = nullptr; } };
         const auto second = play (model, folder.folder.getChildFile ("Second.wav"), part);
-        CHECK_FALSE (isFirstBlock.load());
-        CHECK_FALSE (isHeld.load());
-        REQUIRE (second.getNumSamples() == first.getNumSamples());
+        waitUntilGivenBack (song);
+        const auto third = play (model, folder.folder.getChildFile ("Third.wav"), part);
         CHECK (first.getMagnitude (0, 24000) == heardAt (0.25));
-
-        if (isFrozen)
-            CHECK (countDifferent (second, 0, first, 0, first.getNumSamples()) == 0);
-        else
-            CHECK (second.getMagnitude (0, 24000) == heardAt (0.75));
+        CHECK (third.getMagnitude (0, 24000) == heardAt (isFrozen ? 0.25 : 0.75));
+        REQUIRE (second.getNumSamples() == third.getNumSamples());
+        CHECK (countDifferent (second, 0, third, 0, third.getNumSamples()) == 0);
     }
 }
 

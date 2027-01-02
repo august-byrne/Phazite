@@ -25,9 +25,10 @@ Worked on away from the owner's PC, and asked for by the owner.
   the same when they are imported ([projects-saving-export.md](design/projects-saving-export.md#midi)).
 - **An export says what it was made without.** Where a plug-in isn't installed, didn't load or is off since a crash, the
   Export window names it and its track, for a share link too. Until now the file was without it and nothing said so.
-- **Canceling an export, or beginning another right after it, leaves its plug-ins whole.** One that was busy as a canceled
-  export began, with a large preset for instance, waited forever, was taken for hung and ended, and was silent until it
-  was reloaded. And one that was still busy at an export's end was prepared anew in the middle of the next
+- **Canceling an export, or beginning another right after it, leaves its plug-ins whole.** One that was busy as a
+  canceled export began, with a large preset for instance, was taken for hung and ended, and was silent until it was
+  reloaded. And one that was still busy at an export's end was prepared anew in the middle of the next. Cancel also
+  answers at once now: with a plug-in that was busy, Phazite stood still for a second or two
   ([plugin-hosting.md](design/plugin-hosting.md#renders)).
 - **M4A files open on Windows and Linux,** an iPhone's voice memos among them: dropped into the song, in the browser, in
   a sampler, a reverb and an amp's cabinet. In AAC and Apple Lossless, from where the recording begins, by two decoders

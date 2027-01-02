@@ -4,7 +4,7 @@
 // song's start (or a time in it) to an end, and on until its tails are over (under -70 dB for as long as the longest tail
 // its devices report, a block at least: a delay is silent between its echoes; so many seconds at most, the silence at the
 // end left out), into a WAV file of 32-bit floats, measured as it goes (EBU R128). What each plays is compiled on the
-// message thread as its turn comes (the first as this is made), from the song as it is then (the windows renders run under
+// message thread as its turn comes (the first as this begins), from the song as it is then (the windows renders run under
 // are modal, so the song doesn't change meanwhile), once the clips' renders it plays are made (stretched, pitched or reversed
 // clips', which the engine plays as silence until they are: ClipRenders.h): those not there yet are found on the message
 // thread as its turn comes, made on this thread, under its cancel and with a share of its progress, and told on the
@@ -122,8 +122,9 @@ public:
 
 private:
     // A job, compiled as its turn comes, on the message thread (known bug 125: an export of stems compiled a player and a
-    // plan for each stem before the first started, and held them all): the first as this is made, each other as the one
-    // before it has played, which this thread waits for; and let go of as the next is compiled.
+    // plan for each stem before the first started, and held them all): the first as this is made, or once every plug-in is
+    // back from the render before (takeTurn()), each other as the one before it has played, which this thread waits for; and
+    // let go of as the next is compiled.
     struct Compiled
     {
         Job job;

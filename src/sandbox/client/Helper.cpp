@@ -286,6 +286,12 @@ void Helper::finish (Reply& reply, const juce::MemoryBlock& message)
     reply.answered.signal();
 }
 
+bool Helper::isHoldingOffHang()
+{
+    const juce::ScopedLock held (lock);
+    return isWaiting (juce::Time::getMillisecondCounterHiRes());
+}
+
 bool Helper::isWaiting (double now)
 {
     return std::any_of (waiting.begin(), waiting.end(),
