@@ -371,10 +371,12 @@ struct AudioClipOn
         phazite::setClipFollowsTempo (song.context, clip, false); // at its own speed: nothing to render
         phazite::fadeClipTo (song.context, clip, true, beats (26.0));
         song.song->getHistory().clear();
-        editor.showClip (clip);
 
-        // Its hits found, and its waveform's levels read, its file let go.
+        // Its hits found before it is shown, so that every frame has them (the editor looks for those still to come a few times a
+        // second, which could be between two of the frames); then its waveform's levels read, its file let go.
         REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getTransients (song.context, clip).has_value(); }));
+        REQUIRE (phazite::getTransients (song.context, clip)->size() == 5);
+        editor.showClip (clip);
         REQUIRE (phazite::test::dispatchMessagesUntil (
             [&]
             {

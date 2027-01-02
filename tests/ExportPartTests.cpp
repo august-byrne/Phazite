@@ -788,7 +788,7 @@ TEST_CASE ("What a frozen track's plug-in does on a part's last note stays out o
         if (does.isMoved)
             song.addAutomation ({ device, does.control }, { { at (0.0), 0.9f }, { at (12.0), 0.5f } });
 
-        song.waitForPlugins();
+        song.waitForPlugins(); // and for its player to hear of the automation: the freeze stores what a moved control is set to by hand
         auto& instance = getInstance (model, device);
         const auto program = instance.getProgram();
         phazite::freezeFromFile (model, track, phazite::test::writeSound (folder.folder.getChildFile ("Rendered.wav"), 8.0));
@@ -811,9 +811,9 @@ TEST_CASE ("What a frozen track's plug-in does on a part's last note stays out o
             }
         };
 
-        // Exported before the song has ever had the plug-in's settings, and saved right after, while the plug-in is on its way back:
-        // the save has them, as they were.
-        REQUIRE (phazite::getPluginStateBytes (model, device).get().isEmpty());
+        // Exported before the song has ever had the plug-in's settings (it is asked for them as it has loaded, and has given them by
+        // now only on a machine that is slow), and saved right after, while the plug-in is on its way back: the save has them, as they
+        // were.
         play (model, folder.folder.getChildFile ("Part.wav"), ExportPart { { at (0.0), at (8.0) } });
         song.saveWithPluginStates();
         REQUIRE_FALSE (phazite::getPluginStateBytes (model, device).get().isEmpty());

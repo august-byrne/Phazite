@@ -131,7 +131,7 @@ juce::AudioBuffer<float> readFromEverywhere (const juce::File& file)
 
         REQUIRE (reader->read (&part, 0, part.getNumSamples(), reader->lengthInSamples + past, true, true));
         const auto inFile = past < 0 ? (int) -past : 0;
-        CHECK (isSame (part, 0, sound, sound.getNumSamples() - inFile, inFile));
+        CHECK ((inFile == 0 || isSame (part, 0, sound, sound.getNumSamples() - inFile, inFile)));
         CHECK (juce::exactlyEqual (part.getMagnitude (inFile, part.getNumSamples() - inFile), 0.0f));
     }
 

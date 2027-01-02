@@ -124,7 +124,7 @@ public:
     void reportHung() noexcept { hung.store (true, std::memory_order_relaxed); }
     bool wasEndedForHanging() const noexcept { return endedForHanging.load(); }
 
-    // Whether a request that may take long holds the message thread's hang off now (a plug-in of its takes its settings),
+    // Whether a request that may take long holds the message thread's hang off now (one of its plug-ins takes its settings),
     // behind which everything else waits that the message thread is to do. It takes a lock: no audio thread asks.
     bool isHoldingOffHang();
 
