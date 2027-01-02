@@ -454,9 +454,9 @@ namespace
     }
 } // namespace
 
-Totals runRounds (const juce::String& name, int ownRounds, const Round& round)
+Totals runRounds (const juce::String& name, int ownRounds, const Round& round, Shape shape)
 {
-    return runRoundsExpecting (readersAssertions, name, ownRounds, round);
+    return runRoundsExpecting (shape == Shape::json ? jsonReadersAssertions : readersAssertions, name, ownRounds, round);
 }
 
 namespace
@@ -513,12 +513,14 @@ Totals run (const juce::String& name, const std::vector<juce::MemoryBlock>& seed
         CHECK (problem.empty());
     }
 
-    return runRoundsExpecting (shape == Shape::json ? jsonReadersAssertions : readersAssertions, name, ownRounds,
-                               [&] (Mutator& mutator, juce::MemoryBlock& fed)
-                               {
-                                   const auto& input = seeds[(size_t) mutator.random.nextInt ((int) seeds.size())];
-                                   fed = mutator.mutate (input, shape);
-                                   return read (fed);
-                               });
+    return runRounds (
+        name, ownRounds,
+        [&] (Mutator& mutator, juce::MemoryBlock& fed)
+        {
+            const auto& input = seeds[(size_t) mutator.random.nextInt ((int) seeds.size())];
+            fed = mutator.mutate (input, shape);
+            return read (fed);
+        },
+        shape);
 }
 } // namespace phazite::test::fuzz

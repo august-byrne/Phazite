@@ -375,10 +375,16 @@ jobs:
   # built whole, which CI's Clang job does already, it took most of an hour where the compiler cache had little of it, and
   # clang-tidy then ran past this job's limit (three runs of December 2026).
   clang-tidy:
-    name: clang-tidy (every file)
+    name: clang-tidy (every file, ${{ matrix.part }})
     if: ${{ !github.event.inputs.only || github.event.inputs.only == 'clang-tidy' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 150 # 60 to 125 minutes of clang-tidy, by the runner
+    # Two jobs, each with every second file: all of them in one took 78 to 140 minutes, by the runner, and more than its
+    # limit of 150 on 2027-01-02.
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -399,6 +405,8 @@ jobs:
         run: cmake --build --preset linux-clang --target phazite_data phazite_drum_data phazite_design_tokens phazite_text_headers phazite_test_text_headers
 
       - name: clang-tidy
+        env:
+          PART: ${{ matrix.part }}
         run: |
           echo "::add-matcher::.github/problem-matchers/gcc.json"
           CLANG_TIDY=clang-tidy-18 sh tools/clang-tidy.sh build/linux-clang

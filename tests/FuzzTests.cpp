@@ -3062,24 +3062,26 @@ TEST_CASE ("Fuzz: what a take wrote down before a crash, and its sound files, co
     CHECK (tracks == 2);
     CHECK (problems == std::string());
 
-    fuzz::runRounds ("takes cut off", 300,
-                     [&] (fuzz::Mutator& mutator, juce::MemoryBlock& fed) -> std::string
-                     {
-                         // Mostly the journal: as its lines say other things, or as bytes. Else the sound's first ones.
-                         const auto what = mutator.random.nextInt (8);
+    fuzz::runRounds (
+        "takes cut off", 300,
+        [&] (fuzz::Mutator& mutator, juce::MemoryBlock& fed) -> std::string
+        {
+            // Mostly the journal: as its lines say other things, or as bytes. Else the sound's first ones.
+            const auto what = mutator.random.nextInt (8);
 
-                         if (what > 0)
-                         {
-                             fed = mutator.mutate (journal, what > 2 ? fuzz::Shape::json : fuzz::Shape::bytes);
-                             return recover (fed, sound).second;
-                         }
+            if (what > 0)
+            {
+                fed = mutator.mutate (journal, what > 2 ? fuzz::Shape::json : fuzz::Shape::bytes);
+                return recover (fed, sound).second;
+            }
 
-                         juce::MemoryBlock header (sound.getData(), 200);
-                         fed = mutator.mutateBytes (header);
-                         auto whole = fed;
-                         whole.append (juce::addBytesToPointer (sound.getData(), 200), sound.getSize() - 200);
-                         return recover (journal, whole).second;
-                     });
+            juce::MemoryBlock header (sound.getData(), 200);
+            fed = mutator.mutateBytes (header);
+            auto whole = fed;
+            whole.append (juce::addBytesToPointer (sound.getData(), 200), sound.getSize() - 200);
+            return recover (journal, whole).second;
+        },
+        fuzz::Shape::json);
 
     // The header alone: what is put right is its two lengths and a byte at the end, once.
     TemporaryFolder temporary;

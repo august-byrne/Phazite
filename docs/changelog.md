@@ -29,6 +29,13 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
   mix in the left panel, each with its tracks and its bars: clipping, loudness against where the song is headed, what
   goes in mono, a kick and a bass that cancel each other, parts that crowd each other. **Show Me** goes to the place.
 
+## The nightly run, 2027-01-02
+
+- **Its clang-tidy is two jobs,** each with half of the files. In one it was cut off at its limit of 150 minutes, on a
+  slow runner.
+- **Its fuzzer allows for an assertion of JUCE's JSON reader** in the case that damages a recording's journal too. Debug
+  builds raise it for a value without a name, and it harms nothing.
+
 ## The song's folder, 2027-01-01
 
 - **The song's layer is `src/song/`,** no longer `src/model/`, with its library, `phazite_song`, its texts
