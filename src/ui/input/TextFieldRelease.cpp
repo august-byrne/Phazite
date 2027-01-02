@@ -37,8 +37,9 @@ void TextFieldRelease::mouseDown (const juce::MouseEvent& e)
 
     // While a menu, a call-out or a dialog is up: only a press in the one the field is in lets it go (its menu's items,
     // over it, are the field's; a press outside its dialog does nothing).
+    // The window's hold on its input is none of these: a press under it does nothing, and a value half typed stays as it is.
     if (auto* modal = juce::Component::getCurrentlyModalComponent())
-        if (modal->isParentOf (focused) == pressed->isCurrentlyBlockedByAnotherModalComponent())
+        if ((isHold != nullptr && isHold (modal)) || modal->isParentOf (focused) == pressed->isCurrentlyBlockedByAnotherModalComponent())
             return;
 
     if (focusedField != nullptr)

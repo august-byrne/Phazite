@@ -1173,6 +1173,32 @@ TEST_CASE ("Local History is this computer's list of snapshots, oldest first, a 
     CHECK (store.readSnapshots() == snapshots);
 }
 
+TEST_CASE ("A snapshot in Local History with a time no clock gave is passed over")
+{
+    // Known bug 307: a time past the year 3000 reached the Versions view, where writing its day ended Phazite on Windows.
+    TemporaryFolder temporary;
+    const juce::int64 now = 1'800'000'000'000; // in 2027
+    phazite::VersionStore store (getVersionsFolder (temporary), thisComputer);
+
+    const std::vector<phazite::Snapshot> snapshots { { now - 1000, "main", "aaaa", "auto" } };
+    REQUIRE (store.writeSnapshots (snapshots));
+
+    const auto file = store.getLocalFolder().getChildFile ("history");
+    REQUIRE (file.appendText ("32503680000000 main bbbb auto\n" // the year 3000
+                              "9223372036854775807 main cccc auto\n"
+                              "-1 main dddd auto\n",
+                              false, false, nullptr));
+
+    {
+        const VersionsTime clock (now);
+        CHECK (store.readSnapshots() == snapshots);
+    }
+
+    // With the computer's clock set back to 2014, as a flat battery leaves it, the snapshots from before are still there.
+    const VersionsTime setBack (1'400'000'000'000);
+    CHECK (store.readSnapshots() == snapshots);
+}
+
 TEST_CASE ("A join copies every piece of the packs it rewrites from a copy it read, never trusting one elsewhere it didn't")
 {
     // A join whose delete another program stopped leaves its old pack A = {x} beside the joined J = {x, z}; x is damaged in

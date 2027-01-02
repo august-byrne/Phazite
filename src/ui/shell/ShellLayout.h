@@ -191,6 +191,8 @@ private:
     void endDividerDrag();
     void resetPanelSize (Panel); // to the size it starts at: a double-click on its divider
 
+    int sharedWidth = 0; // what the side panels and the centre had between them as they were last laid out (layOut())
+
     void placePanelButtons();
     void updateCards(); // where the panels' cards are, after they moved
 

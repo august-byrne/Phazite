@@ -38,6 +38,31 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
 - **Its fuzzer allows for an assertion of JUCE's JSON reader** in the case that damages a recording's journal too. Debug
   builds raise it for a value without a name, and it harms nothing.
 
+## The known bugs' round of 2027-01-02
+
+The owner asked for the known bugs that are easy to fix and need no answer of theirs. A line names the bug's number in
+[known-bugs.md](known-bugs.md).
+
+- **313 Ctrl+K pressed twice opened the command search twice:** the second press goes to the search that is open and
+  selects its text.
+- **317 Quit while Clean Up deletes files didn't quit:** the deletion stops after the file it is at, and Phazite quits.
+- **256 A side panel dragged to its widest made the other one narrower:** the divider stops where the song view is at its
+  narrowest.
+- **253 A press elsewhere while work held the window entered a half-typed value:** it does nothing, as any other press
+  then.
+- **289 A tool's key did nothing after the Delete Tool took an automation lane's last point:** the tool changes at
+  once.
+- **271 A sound file written again in the moment it was dropped on the Reverb played as it was before:** the Reverb, and
+  the Amp with its capture and cabinet, read the project's own copy of the file.
+- **304 A version saved while another was open could name knobs nobody turned:** a plug-in tells what its knobs are at
+  before it answers for its settings. Pressing A/B twice at once can still do it.
+- **315 A project file whose name begins with "~" had its autosave and backups written elsewhere on Linux and macOS:** they
+  go into the project's `Backups`, and a sound file named so into its `Audio` folder.
+- **307 A Local History entry with a time past the year 3000 ended Phazite on Windows:** such an entry, which only a
+  damaged file can hold, is passed over.
+- **296 Notes and clips moved together past a million beats piled up on one beat:** they keep their distances.
+- **311 A fuzz test expected no instrument of Phazite's own to be found in a pack's name,** and failed when it drew one.
+
 ## Tests that failed by chance, 2027-01-02
 
 - **Known bug 290, a folder's read a test holds:** three of the browser's tests could begin to hold the reads of a folder

@@ -313,7 +313,7 @@ PanelLayout PanelLayout::withDividerDragged (const DividerDrag& drag, int distan
             // As far as the window has room beside the other side panel and the centre at its least.
             const auto other = isLeft ? Panel::inspector : Panel::left;
             const auto otherWidth = takesRoom (other) ? room.otherSideWidth + Shell::dividerSize : 0;
-            const auto spare = room.windowWidth - otherWidth - Shell::dividerSize - Shell::minimumCentreWidth;
+            const auto spare = room.sharedWidth - otherWidth - Shell::dividerSize - Shell::minimumCentreWidth;
             const auto most = juce::jlimit (least, isLeft ? Shell::maximumLeftPanelWidth : Shell::maximumInspectorWidth, spare);
             width = juce::jlimit (least, most, wanted);
         }

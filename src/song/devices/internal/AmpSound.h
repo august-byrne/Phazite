@@ -29,8 +29,8 @@ juce::String getCabinetName (const Song&, DeviceID);
 
 // Puts a capture on the amp, as one undo step named after it ("Put Plexi on the Amp"): the project plays its own copy. Returns
 // false, changing nothing, for a file that isn't a capture the Amp plays (devices/amp/CaptureFile.h). The first reads the
-// file here; the second takes it as decodeCapture() read it (DeviceHandle::setAmpFile(), in the background), and keeps it
-// for the engine as the project's copy's, so that it isn't read again.
+// file here; the second takes it as decodeCapture() read its copy (DeviceHandle::setAmpFile(), in the background), and keeps
+// it for the engine as the project's copy's, so that it isn't read again.
 bool setCaptureFile (Song&, DeviceID, const juce::File&);
 bool setCaptureFile (Song&, DeviceID, const juce::File&, std::shared_ptr<const devices::amp::Capture>);
 

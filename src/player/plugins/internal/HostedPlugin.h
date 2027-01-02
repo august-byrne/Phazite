@@ -265,11 +265,12 @@ public:
     // changed, or its window open since: a plug-in needn't say what its window changes), whether or not it answered when
     // last asked (Auto Save); or of one that said it changed (a value or a program set, its settings said to have changed)
     // and answered when last asked (a store, or asked unasked: shouldBeAsked()). Not again while an answer is still to come,
-    // nor of one whose helper has gone; and an answer still to come is
-    // given up as it is given a state, which that answer would be older than. takeAskedState() takes the answer in once it
-    // has come (the state it last had from then on), waiting for it until a time
-    // (juce::Time::getMillisecondCounterHiRes(); none for 0), and gives it up once the state's time limit has passed since
-    // it was asked (the state it had before stays), or with giveUp: true once no answer is still to come.
+    // nor of one whose helper has gone; and an answer still to come is given up as it is given a state, which that answer
+    // would be older than. takeAskedState() takes the answer in once it has come, and once what the plug-in told before it
+    // (the values those settings hold: known bug 304) was taken in, which the message loop's next turn does; the state it
+    // last had from then on. It waits for it until a time (juce::Time::getMillisecondCounterHiRes(); none for 0), then taking
+    // the answer at once, and gives it up once the state's time limit has passed since it was asked (the state it had before
+    // stays), or with giveUp: true once no answer is still to come.
     enum class Ask
     {
         all,

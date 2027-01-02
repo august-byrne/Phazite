@@ -377,11 +377,11 @@ namespace
             // Named, and dated, by when this version was saved.
             const auto saved = file.getLastModificationTime();
             const auto stem = getBackupStem (file, saved);
-            auto copy = backups.getChildFile (stem + Project::fileExtension);
+            auto copy = getFileIn (backups, stem + Project::fileExtension);
             int number = 1;
 
             while (copy.exists())
-                copy = backups.getChildFile (stem + "_" + juce::String (++number) + Project::fileExtension);
+                copy = getFileIn (backups, stem + "_" + juce::String (++number) + Project::fileExtension);
 
             if (copyWholeFile (file, copy, nullptr).failed())
                 return BackupOutcome::failed;
@@ -795,7 +795,8 @@ bool Project::hasNewerAutosave (const juce::File& projectFile)
 
 juce::File Project::getAutosaveFile (const juce::File& projectFile)
 {
-    return projectFile.getSiblingFile ("Backups").getChildFile (projectFile.getFileNameWithoutExtension() + " (autosave)" + fileExtension);
+    // not user text: a file's name
+    return getFileIn (projectFile.getSiblingFile ("Backups"), projectFile.getFileNameWithoutExtension() + " (autosave)" + fileExtension);
 }
 
 namespace
@@ -832,7 +833,7 @@ juce::File Project::getNewTakeJournalFile (const juce::File& projectFile)
         projectFile.getFileNameWithoutExtension() + takeJournalMark + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S");
 
     for (int number = 1;; ++number)
-        if (const auto file = folder.getChildFile ((number == 1 ? name : name + " " + juce::String (number)) + takeJournalEnd);
+        if (const auto file = getFileIn (folder, (number == 1 ? name : name + " " + juce::String (number)) + takeJournalEnd);
             ! file.exists())
             return file;
 }
@@ -1540,7 +1541,7 @@ juce::Result Project::finishMoveTo (const juce::File& copy, const juce::File& fo
     {
         // A sound the save brought in, as it kept what was tried first (Swap), stays with the song, which names it now.
         for (const auto& sound : getAudioFolder().findChildFiles (juce::File::findFiles, false))
-            if (const auto kept = oldAudioFolder.getChildFile (sound.getFileName()); ! kept.exists() && oldAudioFolder.createDirectory())
+            if (const auto kept = getFileIn (oldAudioFolder, sound.getFileName()); ! kept.exists() && oldAudioFolder.createDirectory())
                 sound.copyFileTo (kept);
 
         setFile (oldFile);

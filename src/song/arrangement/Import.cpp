@@ -318,7 +318,7 @@ namespace
         juce::String source;
         juce::int64 size = 0, modified = 0;
         juce::File copy;
-        juce::int64 copyModified = 0; // a copy written again since, with other audio of the same size, isn't this one
+        juce::int64 copySize = 0, copyModified = 0; // a copy written again since, with other audio of the same size, isn't this one
     };
 
     // These three never go: a read given up and stuck in the system as Phazite quits may return as the process ends, and
@@ -366,19 +366,30 @@ namespace
         for (const auto& each : getBrought())
             if (each.source == file.getFullPathName() && each.size == size && each.modified == modified
                 && getReservedNames().count (each.copy.getFullPathName()) == 0 && each.copy.getParentDirectory() == audioFolder
-                && each.copy.getSize() == size && each.copy.getLastModificationTime().toMilliseconds() == each.copyModified)
+                && each.copy.getSize() == each.copySize && each.copy.getLastModificationTime().toMilliseconds() == each.copyModified)
                 return each.copy;
 
         return std::nullopt;
     }
 
-    void noteBrought (const juce::File& file, const juce::File& copy)
+    // A file's size and when it was last written.
+    struct FileStamp
+    {
+        juce::int64 size = 0, modified = 0;
+    };
+
+    FileStamp makeStamp (const juce::File& file)
+    {
+        return { file.getSize(), file.getLastModificationTime().toMilliseconds() };
+    }
+
+    void noteBrought (const juce::File& file, const juce::File& copy, FileStamp stamp)
     {
         const std::scoped_lock held (getCopyLock());
         auto& brought = getBrought();
         std::erase_if (brought, [&] (const Brought& each) { return each.source == file.getFullPathName() || each.copy == copy; });
-        brought.push_back ({ file.getFullPathName(), file.getSize(), file.getLastModificationTime().toMilliseconds(), copy,
-                             copy.getLastModificationTime().toMilliseconds() });
+        brought.push_back (
+            { file.getFullPathName(), stamp.size, stamp.modified, copy, copy.getSize(), copy.getLastModificationTime().toMilliseconds() });
 
         if (brought.size() > mostBrought)
             brought.erase (brought.begin());
@@ -393,10 +404,10 @@ namespace
         if (! audioFolder.createDirectory())
             return {};
 
-        auto target = audioFolder.getChildFile (file.getFileName());
+        auto target = getFileIn (audioFolder, file.getFileName());
 
         if (target.exists())
-            target = audioFolder.getNonexistentChildFile (file.getFileNameWithoutExtension(), file.getFileExtension(), false);
+            target = getNewFileIn (audioFolder, file.getFileNameWithoutExtension(), file.getFileExtension());
 
         if (! target.create().wasOk())
             return {};
@@ -426,8 +437,7 @@ namespace
             };
         };
 
-        if (const auto same = audioFolder.getChildFile (file.getFileName());
-            same.existsAsFile() && same.getSize() > 0 && ! isReserved (same))
+        if (const auto same = getFileIn (audioFolder, file.getFileName()); same.existsAsFile() && same.getSize() > 0 && ! isReserved (same))
         {
             const auto identical = isSameContent (same, file, shouldStop, half (0.0f));
 
@@ -530,7 +540,7 @@ juce::File copyIntoProject (Song& song, const juce::File& file)
         releaseName (copy.file); // kept
 
     if (copy.brought)
-        noteBrought (file, copy.file);
+        noteBrought (file, copy.file, makeStamp (file));
 
     return copy.file;
 }
@@ -597,7 +607,7 @@ namespace
             releaseName (imported.copy);
 
         if (imported.brought)
-            noteBrought (imported.file, imported.copy);
+            noteBrought (imported.file, imported.copy, makeStamp (imported.file));
     }
 } // namespace
 
@@ -885,8 +895,11 @@ namespace
 
         void read (const BackgroundJobs::ShouldStop& shouldStop, std::atomic<float>& progress) override
         {
+            juce::Array<juce::File> inProject;
+
             for (int i = 0; i < bring.files.size(); ++i)
             {
+                const auto asCopied = makeStamp (bring.files[i]);
                 const auto share = [&progress, i, count = bring.files.size()] (float fraction)
                 { progress = ((float) i + juce::jlimit (0.0f, 1.0f, fraction)) / (float) count; };
 
@@ -898,15 +911,17 @@ namespace
                 if (copy->written && ! copies.add (copy->file))
                     return; // given up: the copy is deleted
 
+                inProject.add (copy->file);
+
                 if (copy->brought)
-                    brought.emplace_back (bring.files[i], copy->file);
+                    brought.push_back ({ bring.files[i], copy->file, asCopied });
             }
 
             if (shouldStop())
                 return;
 
             if (bring.prepare != nullptr)
-                bring.prepare();
+                bring.prepare (inProject);
 
             done = true;
         }
@@ -919,10 +934,16 @@ namespace
             {
                 const auto made = copies.take();
 
-                for (const auto& [file, copy] : brought)
-                    noteBrought (file, copy);
+                for (const auto& each : brought)
+                    noteBrought (each.file, each.copy, makeStamp (each.file));
 
-                if (bring.apply())
+                const auto applied = bring.apply();
+
+                // From now on the copy is the file as it was copied: one written again since comes in anew the next time.
+                for (const auto& each : brought)
+                    noteBrought (each.file, each.copy, each.asCopied);
+
+                if (applied)
                 {
                     bring.otherwise = nullptr;
                     return;
@@ -957,7 +978,15 @@ namespace
         FilesToBring bring;
         const juce::File projectFile;
         CopiesMade copies;
-        std::vector<std::pair<juce::File, juce::File>> brought; // each file with its copy, as read
+
+        // Each file with its copy, and how the file was as its copy began.
+        struct BroughtFile
+        {
+            juce::File file, copy;
+            FileStamp asCopied;
+        };
+
+        std::vector<BroughtFile> brought;
         bool done = false;
     };
 } // namespace
@@ -988,7 +1017,7 @@ bool bringFilesIntoProject (const Song& song, FilesToBring bring)
     if (! needsCopy || work == nullptr)
     {
         if (bring.prepare != nullptr)
-            bring.prepare();
+            bring.prepare (bring.files);
 
         return bring.apply();
     }

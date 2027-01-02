@@ -23,6 +23,7 @@
 #include "song/project/internal/Project.h"
 #include "song/project/internal/ProjectContext.h"
 #include "song/project/internal/UnsavedProjects.h"
+#include "ui/input/TextFieldRelease.h"
 
 #include <cstdint>
 #include <optional>
@@ -991,6 +992,19 @@ TEST_CASE ("The window's hold takes the keys but not from a field being typed in
     CHECK (field.getText() == juce::String ("-12"));
     CHECK (field.hasKeyboardFocus (true));
     passed.clear();
+
+    // Known bug 253: nor does a press elsewhere, which the hold blocks, take the keys from it, which would commit what is
+    // half typed (-12 of -12.5) in the middle of the work.
+    {
+        phazite::ui::TextFieldRelease release; // as the window's shell has one, told of the hold as the app tells it
+        release.setHold (&phazite::InputHold::isHold);
+        phazite::test::Mouse mouse (content);
+        mouse.click (first.getBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+        CHECK (field.hasKeyboardFocus (true));
+        CHECK (lost.count == 0);
+    }
+
     hold.releaseInput();
     CHECK (field.hasKeyboardFocus (true));
     CHECK (lost.count == 0);

@@ -621,6 +621,31 @@ TEST_CASE ("Dragging over empty lane space selects the points in the rectangle, 
     CHECK (screen.getBeats() == std::vector { 2.0 });
 }
 
+TEST_CASE ("A tool is picked at once after the Delete Tool takes a lane's last point, and the lane with it")
+{
+    // Known bug 289: a lane that shows for its automation alone goes under the mouse, whose release then reaches nobody, and
+    // the tool picked next waited for it.
+    using phazite::ui::Tool;
+    LaneScreen screen;
+    const juce::String title ("Automation of Pan");
+    const auto pan = phazite::getPan (screen.context, screen.trackID (1)).getRef();
+    phazite::addAutomationPoint (screen.context, pan, { BeatPosition::fromBeats (4.0), 0.5f });
+    phazite::test::dispatchPendingMessages();
+    const juce::Component::SafePointer<juce::Component> lane (&screen.lane (title));
+
+    screen.playlist.setTool (Tool::erase);
+    phazite::test::Mouse mouse (screen.playlist); // the lane is gone as the button comes up
+    mouse.press (screen.playlist.getLocalPoint (lane.getComponent(), screen.at (4.0, 0.5f, title)));
+    CHECK (phazite::getAutomationPoints (screen.context, pan).empty());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (lane == nullptr);
+    mouse.release();
+    mouse.pause();
+
+    screen.playlist.setTool (Tool::smart);
+    CHECK (screen.playlist.getTool() == Tool::smart);
+}
+
 TEST_CASE (
     "A double-click on a lane's header collapses it to a thin row, as a collapsed track's lanes are, and on the master's row its lanes")
 {

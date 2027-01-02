@@ -148,6 +148,33 @@ TEST_CASE ("A file is copied whole, a piece at a time, with its time of change; 
     CHECK (getFileNames (temp.folder) == juce::StringArray { "Bounce.wav", "Copy.wav" });
 }
 
+TEST_CASE ("A file named after another is in its folder whatever its name begins with, and a whole file written there stays there")
+{
+    // Known bug 315: on Linux and macOS a name that begins with "~" is a user's home folder to getChildFile(), whichever
+    // folder it is asked of. (On Windows it never was: there this says that the names are joined as they were.)
+    TemporaryFolder temp;
+    const auto folder = temp.folder.getFullPathName() + juce::File::getSeparatorString();
+
+    for (const juce::String name : { "~Song", "~", ".Song", "..Song", "Song", "Song (2)" })
+    {
+        CAPTURE (name);
+        const auto file = phazite::getFileIn (temp.folder, name + ".wav");
+        CHECK (file.getFullPathName() == folder + name + ".wav");
+        CHECK (phazite::getNewFileIn (temp.folder, name, ".wav") == file); // none there yet
+        CHECK (phazite::getTemporaryFileBeside (file).getFullPathName().startsWith (folder + name + "_temp"));
+
+        REQUIRE (phazite::writeWholeFile (file, "whole", 5).wasOk());
+        CHECK (file.loadFileAsString() == "whole");
+        CHECK (getFileNames (temp.folder) == juce::StringArray { name + ".wav" });
+
+        const auto another = phazite::getNewFileIn (temp.folder, name, ".wav");
+        CHECK (another != file);
+        CHECK (another.getParentDirectory() == temp.folder);
+        CHECK_FALSE (another.exists());
+        REQUIRE (file.deleteFile());
+    }
+}
+
 TEST_CASE ("A path as a song holds it names a file under the user's home folder from there, ~/, and reads it back there")
 {
     // People post their projects in public, and a full path under the home folder names the user ("C:\Users\<name>\...").

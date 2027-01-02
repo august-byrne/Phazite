@@ -1061,7 +1061,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
     // Into a temporary file next to it, which takes its place once complete, and goes if it never does.
     const auto failed = juce::Result::fail (words::writing::couldntWrite (file.getFileName()));
     file.getParentDirectory().createDirectory();
-    juce::TemporaryFile temporary (file);
+    juce::TemporaryFile temporary (file, getTemporaryFileBeside (file));
 
     {
         juce::FileOutputStream out (temporary.getFile());

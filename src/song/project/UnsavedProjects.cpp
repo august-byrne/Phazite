@@ -59,7 +59,7 @@ namespace
     constexpr const char* discardedMarker = "Discarded"; // not user text: a file's name
 
     // Whether a file in a project's Audio folder is no audio to recover: empty (a name kept for a copy that never came) or a
-    // copy's temporary file (juce::TemporaryFile's "<name>_temp<hex>", which writeWholeFile() writes into and a quit left).
+    // copy's temporary file (getTemporaryFileBeside()'s "<name>_temp<hex>", which writeWholeFile() writes into and a quit left).
     bool isLeftOverOfACopy (const juce::File& file)
     {
         const auto name = file.getFileNameWithoutExtension();

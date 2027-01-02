@@ -52,7 +52,8 @@ namespace phazite
 // | Quit                   | work holds the window (a song read from | The work is cancelled first (cancelWork(): a first save's or    |
 // |                        | the versions, an audio file's, a first  | Save As's copy stops, and its save calls back as not saved, the |
 // |                        | save's or Save As's copy, a damaged     | close that asked for it as not closed; a damaged project's      |
-// |                        | file's copies)                          | copies read stops, offering nothing), then the close begins.    |
+// |                        | file's copies, Clean Up's deletion)     | copies read stops, offering nothing), then the close begins,    |
+// |                        |                                         | once all of it has let go of the window (afterWorkHold()).      |
 // | Quit                   | a save or a close waits for the states, | A close begins beside it (the rows above).                      |
 // |                        | its window not shown yet                |                                                                 |
 // | A command (the gate)   | a save or a close waits for the states  | Waits too, holding the window; each goes on as the states are   |

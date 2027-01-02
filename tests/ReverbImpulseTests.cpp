@@ -19,6 +19,7 @@
 #include "devices/reverb/Reverb.h"
 #include "player/devices/PlayedDevice.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "song/arrangement/internal/AudioWork.h"
 #include "song/base/internal/Schema.h"
 #include "song/commands/internal/Undo.h"
 #include "song/devices/DeviceHandle.h"
@@ -977,6 +978,47 @@ TEST_CASE ("A sound file dropped on the reverb is read once, in the background: 
     CHECK (after.onMessageThread - before.onMessageThread == 0);
     CHECK (phazite::getImpulseSound (song, screen.reverb) == screen.getPlayed().getSound());
     CHECK (phazite::countImpulseDecodes().all == after.all);
+}
+
+TEST_CASE ("A sound file written again as it is dropped on the reverb plays as its project's copy holds it, and comes in anew the "
+           "next time")
+{
+    // Known bug 271: what was decoded was the file, and it was kept under the name of a copy made at another moment.
+    ReverbScreen screen;
+    auto& song = screen.getSong();
+    const auto room = writeRoom (screen.temp.folder.getChildFile ("Rooms/Vault.wav"), 1.0, 2);
+    const auto copy = song.getFile().getSiblingFile ("Audio").getChildFile ("Vault.wav");
+    const auto handle = phazite::makeDeviceHandle (song, screen.reverb);
+
+    // Another program's render over it, once the copy is in and before the work goes on.
+    auto& work = phazite::getAudioWork (screen.song.context);
+    std::atomic<bool> writtenAgain { false };
+    work.setOnReadStep (
+        [&writtenAgain, room, copy, size = room.getSize()] (int, const phazite::BackgroundJobs::ShouldStop&)
+        {
+            if (copy.getSize() == size && ! writtenAgain.exchange (true))
+            {
+                writeRoom (room, 2.0, 1);
+                room.setLastModificationTime (room.getLastModificationTime() + juce::RelativeTime::seconds (2.0)); // a later one
+            }
+        });
+    const juce::ScopeGuard noStep { [&work] { work.setOnReadStep (nullptr); } };
+    REQUIRE (handle.setImpulseFile (room));
+    phazite::test::waitForAudioWork();
+    REQUIRE (writtenAgain.load());
+
+    const auto played = screen.getPlayed().getSound();
+    REQUIRE (played != nullptr);
+    CHECK (phazite::findProjectFile (song, screen.getSoundFile()) == copy);
+    CHECK (phazite::decodeImpulseSound (copy)->audio.getNumChannels() == 2);
+    CHECK (played->audio.getNumChannels() == 2);
+
+    // Dropped again, it is the file as it is now, in a copy of its own.
+    REQUIRE (handle.setImpulseFile (room));
+    phazite::test::waitForAudioWork();
+    CHECK (phazite::findProjectFile (song, screen.getSoundFile()) != copy);
+    REQUIRE (screen.getPlayed().getSound() != nullptr);
+    CHECK (screen.getPlayed().getSound()->audio.getNumChannels() == 1);
 }
 
 TEST_CASE ("A reverb's sound is saved with its project and opened with it; its preset carries it to another track; a missing "

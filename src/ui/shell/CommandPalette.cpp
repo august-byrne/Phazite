@@ -40,10 +40,23 @@ CommandPalette::CommandPalette (CommandBridge& bridge)
 
 void CommandPalette::show (CommandBridge& bridge, juce::Component& anchor)
 {
+    auto* topLevel = anchor.getTopLevelComponent();
+
+    // One search at a time: shown already, it takes the keys again, what was typed selected to type over. One that was
+    // dismissed is hidden before it is deleted, and is none.
+    for (auto* child : topLevel->getChildren())
+        if (const auto* open = dynamic_cast<juce::CallOutBox*> (child); open != nullptr && open->isVisible())
+            for (auto* content : open->getChildren())
+                if (auto* shown = dynamic_cast<CommandPalette*> (content))
+                {
+                    shown->searchField.grabKeyboardFocus();
+                    shown->searchField.selectAll();
+                    return;
+                }
+
     auto palette = std::make_unique<CommandPalette> (bridge);
     auto* searchField = &palette->searchField;
 
-    auto* topLevel = anchor.getTopLevelComponent();
     auto& box =
         juce::CallOutBox::launchAsynchronously (std::move (palette), topLevel->getLocalArea (&anchor, anchor.getLocalBounds()), topLevel);
     box.setArrowSize (0.0f); // a list that hangs from what opened it, as VS Code's quick input, without an arrow

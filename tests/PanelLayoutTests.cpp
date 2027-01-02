@@ -221,8 +221,8 @@ TEST_CASE ("A side panel's divider sizes it within its least, its most and the w
     // No wider than its most.
     CHECK (layout.withDividerDragged (left, 1000, room).leftWidth == maximumLeftPanelWidth);
 
-    // No wider than leaves the inspector as it shows and the centre at its least, each beyond a divider; the room is the
-    // window's alone without the inspector.
+    // No wider than leaves the inspector as it shows and the centre at its least, each beyond a divider; the room is theirs
+    // alone without the inspector.
     const DividerRoom narrow { 800, inspectorWidth, 0 };
     CHECK (layout.withDividerDragged (left, 1000, narrow).leftWidth
            == 800 - (inspectorWidth + dividerSize) - dividerSize - minimumCentreWidth);

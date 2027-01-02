@@ -571,6 +571,8 @@ private:
     EditorView editorView;
     TimelineGrid timelineGrid { keptSong.getTempoMap(), editorView };
     ToolChoice toolChoice;
+    juce::Component::SafePointer<juce::Component> pressedOn; // what the mouse went down on, in the editor or its tool row
+    void forgetLostPress();
     PlayheadFollow playheadFollow;
     TimelineScrolls handScrolls;
     ZoomHistory zoomHistory;

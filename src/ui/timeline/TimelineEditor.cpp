@@ -1137,6 +1137,7 @@ struct TimelineEditor::UseListener : public juce::MouseListener
     void mouseDown (const juce::MouseEvent& e) override
     {
         editor.toolChoice.mouseWentDown();
+        editor.pressedOn = e.eventComponent;
         editor.loopAtPress = getLoopState (editor.timelineContext); // which no press changes before it is a drag or a click
         editor.holdsTimeline = editor.timelineParts.holds (e.eventComponent);
 
@@ -1813,6 +1814,8 @@ int TimelineEditor::takeWheelSteps (float wheelDelta, double stepsPerNotch, doub
 
 bool TimelineEditor::keyPressed (const juce::KeyPress& key)
 {
+    forgetLostPress();
+
     if (key != juce::KeyPress::escapeKey || ! toolChoice.isMouseDown())
         return false;
 
@@ -2064,8 +2067,28 @@ void TimelineEditor::showGridMenu()
 }
 
 //==============================================================================
+void TimelineEditor::forgetLostPress()
+{
+    // What the mouse went down on left the editor under it (a lane that showed for its automation alone, as the Delete Tool
+    // took its last point): JUCE tells its release to no one, and the press is over here.
+    if (! toolChoice.isMouseDown())
+        return;
+
+    if (const auto* pressed = pressedOn.getComponent();
+        pressed != nullptr && (pressed == this || isParentOf (pressed) || pressed == &toolRow || toolRow.isParentOf (pressed)))
+        return;
+
+    holdsTimeline = false;
+    letGoOfHeldDrag();
+
+    if (const auto back = toolChoice.mouseWentUp())
+        setTool (*back);
+}
+
 void TimelineEditor::setTool (Tool newTool)
 {
+    forgetLostPress();
+
     if (! canUseTool (newTool) || usesSmartToolFor (newTool))
         newTool = Tool::smart;
 
@@ -2089,12 +2112,15 @@ void TimelineEditor::applyTool (Tool chosen)
 
 void TimelineEditor::pressTool (Tool newTool)
 {
+    forgetLostPress();
     toolChoice.keyPressed();
     setTool (newTool);
 }
 
 void TimelineEditor::releaseTool()
 {
+    forgetLostPress();
+
     if (const auto back = toolChoice.keyReleased())
         setTool (*back);
 }
@@ -2209,6 +2235,8 @@ void TimelineEditor::timerCallback()
 
 void TimelineEditor::followPlayhead()
 {
+    forgetLostPress();
+
     // Playback started: the view follows again, if a scroll paused it.
     const auto playing = isPlaying (timelineContext);
     playheadFollow.notePlaying (playing);

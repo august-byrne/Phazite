@@ -55,9 +55,9 @@ bool isNotePlayed (const Song&, const NoteRef&);
 bool canPlayNoteAt (const Song&, ClipID, BeatPosition start);
 
 // The latest a note of a clip can start and still play: the shortest note before where the clip can grow to, the start of
-// the next clip on its track. None while nothing keeps the clip from growing to hold the note.
+// the next clip on its track, or the longest a clip can be (Schema.h: clipLength). None for a clip that isn't a MIDI clip.
 std::optional<BeatPosition> getLatestNoteStart (const Song&, ClipID);
-std::optional<BeatPosition> getLatestNoteStart (const Song&, const ClipValue&); // of a MIDI clip of the song's, as read now
+BeatPosition getLatestNoteStart (const Song&, const ClipValue&); // of a MIDI clip of the song's, as read now
 
 //==============================================================================
 // The selected notes still there that play (getClipNotesPlayed()), of the clips the piano roll shows (Selection:
@@ -179,7 +179,7 @@ void deleteAllControlValues (Song&, const std::vector<ClipID>&, const ControlLan
 
 // Moves a note to a song beat and a pitch. It can't go to before its clip's start (one that starts before it already,
 // which a split or a trim cut, goes no earlier than it is); the clip grows to hold it, as addNote() says, and where the
-// clip can't grow it goes no later than getLatestNoteStart() (nor than it is, if it is later already): a move never
+// clip can't grow any more it goes no later than getLatestNoteStart() (nor than it is, if it is later already): a move never
 // takes a note that plays to where its clip doesn't play it.
 void moveNote (Song&, const NoteRef&, BeatPosition start, int pitch);
 

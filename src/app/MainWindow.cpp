@@ -14,6 +14,7 @@
 #include "song/arrangement/SongSelection.h"
 #include "song/arrangement/internal/AudioWork.h"
 #include "song/arrangement/internal/Tracks.h"
+#include "song/base/WholeFile.h"
 #include "song/engine/AppInfo.h"
 #include "song/project/ExampleSongs.h"
 #include "song/project/internal/ProjectContext.h"
@@ -292,7 +293,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
             return shortcutKeys.keyPressed (key, nullptr);
         },
         [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); });
-    s.getContext().setInputHolder (&s.getInputHold()); // which the audio files' work and the versions' holds take
+    shell->getTextFieldRelease().setHold (&InputHold::isHold); // under which a press takes the keys from no field
+    s.getContext().setInputHolder (&s.getInputHold());         // which the audio files' work and the versions' holds take
 
     session.dialogParent = this;
     session.setAutoSave (services.settings.get (Settings::autoSave)); // File > Auto Save, as the settings keep it
@@ -1241,7 +1243,7 @@ void MainWindow::showExport()
     // The song goes into the project's Renders folder (or, while it is untitled, Documents/Phazite/Exports), named after
     // the project, unless the user chooses another file; its stems into a folder next to it.
     auto& song = project->getSong();
-    const auto defaultFile = session.getExportFolder().getChildFile (project->getFile().getFileNameWithoutExtension() + ".wav");
+    const auto defaultFile = getFileIn (session.getExportFolder(), project->getFile().getFileNameWithoutExtension() + ".wav");
     juce::StringArray stemNames;
 
     for (const auto channel : getStemChannels (song))
@@ -1318,6 +1320,12 @@ void MainWindow::showCleanUp()
 
     auto* panel = new ui::CleanUpPanel (session.getContext());
     cleanUpWindow = launch (panel, panel->getTitle());
+}
+
+void MainWindow::closeCleanUp()
+{
+    if (auto* window = cleanUpWindow.getComponent())
+        window->exitModalState (0); // which deletes it
 }
 
 void MainWindow::runProgress (std::unique_ptr<ProgressItem> item)

@@ -903,6 +903,11 @@ bool HostedPlugin::takeAskedState (double waitUntil, bool giveUp)
     if (const auto now = devices::Clock::getMilliseconds(); ! stateAsked->isDone() && waitUntil > now)
         stateAsked->wait ((int) std::ceil (waitUntil - now));
 
+    // What the helper told before it answered (the values these settings hold) comes at the next turn of the message loop, and
+    // the answer is taken in after it.
+    if (stateAsked->isDone() && isUpdatePending() && ! giveUp && waitUntil <= 0.0)
+        return false;
+
     if (stateAsked->isDone())
     {
         // As it was when it was asked: changed since, it is asked again at the next save; and so is one whose window is open,
@@ -940,7 +945,7 @@ void HostedPlugin::takeAskedStateIfIn()
     // Or given up on once its time has passed, if it was asked unasked (while it waits, the helper isn't taken for hung:
     // sandbox/client/Helper.h); what else asked for it (Auto Save, a save, a store) gives it up itself.
     if (stateAsked != nullptr
-        && (stateAsked->isDone()
+        && ((stateAsked->isDone() && ! isUpdatePending())
             || (stateAskedUnasked && devices::Clock::getMilliseconds() - stateAskedSince >= (double) stateMilliseconds.load())))
         takeAskedState (0.0, true);
 }

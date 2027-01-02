@@ -104,9 +104,12 @@ std::unique_ptr<AudioWork::Job> makeImportJob (const Song&, const juce::StringAr
 struct FilesToBring
 {
     juce::Array<juce::File> files {};
-    juce::String title {};              // as the progress window says it: "Copying Kick.wav"
-    juce::String problem {};            // what the user is told when the change doesn't take them
-    std::function<void()> prepare {};   // on the work's thread, after the copies: what else the change reads (a sampler's root key)
+    juce::String title {};   // as the progress window says it: "Copying Kick.wav"
+    juce::String problem {}; // what the user is told when the change doesn't take them
+    // On the work's thread, after the copies: what else the change reads (a sampler's root key, a reverb's sound), given each
+    // file as the project has it by then: its copy, which a file another program writes again meanwhile no longer is; or the
+    // file itself, where the change makes the copy.
+    std::function<void (const juce::Array<juce::File>&)> prepare {};
     std::function<bool()> apply {};     // the change: false if it couldn't be made (its device went meanwhile): nothing changes
     std::function<void()> otherwise {}; // instead, if it is cancelled or another project opens (a Swap's trial put back)
     bool forTheOpenTrial = false;       // it finishes the Swap's trial open now

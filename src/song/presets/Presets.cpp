@@ -838,14 +838,14 @@ namespace
         if (! folder.createDirectory())
             return {};
 
-        auto target = folder.getChildFile (source.getFileName());
+        auto target = getFileIn (folder, source.getFileName());
 
         if (target.existsAsFile())
         {
             if (haveSameBytes (source, target))
                 return target;
 
-            target = folder.getNonexistentChildFile (source.getFileNameWithoutExtension(), source.getFileExtension(), false);
+            target = getNewFileIn (folder, source.getFileNameWithoutExtension(), source.getFileExtension());
         }
 
         if (! source.copyFileTo (target))
@@ -927,7 +927,7 @@ namespace
                     {
                         const auto fileName = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
 
-                        if (const auto kept = folder.getChildFile (fileName); fileName.isNotEmpty() && kept.existsAsFile())
+                        if (const auto kept = getFileIn (folder, fileName); fileName.isNotEmpty() && kept.existsAsFile())
                             named.addIfNotAlreadyThere (kept);
 
                         if (path.isNotEmpty())

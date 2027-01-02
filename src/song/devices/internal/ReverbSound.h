@@ -24,8 +24,8 @@ juce::String getImpulseName (const Song&, DeviceID);
 // in its Audio folder (song/arrangement/internal/Import.h); its Mode set to Impulse and its Source to Sound, and its Decay
 // made long enough for the sound to play whole (a third longer than it, as its fade takes the Decay's last quarter: up to
 // the Decay's longest), the rest as it was. Returns false, changing nothing, for a file that isn't a sound Phazite can read.
-// The first reads the file here; the second takes it as decodeImpulseSound() read it (DeviceHandle::setImpulseFile(), in
-// the background), and keeps it for the engine as the project's copy's sound, so that it isn't read again.
+// The first reads the file here; the second takes it as decodeImpulseSound() read its copy (DeviceHandle::setImpulseFile(),
+// in the background), and keeps it for the engine as the project's copy's sound, so that it isn't read again.
 bool setImpulseFile (Song&, DeviceID, const juce::File&);
 bool setImpulseFile (Song&, DeviceID, const juce::File&, std::shared_ptr<const devices::impulse::Sound>);
 

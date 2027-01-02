@@ -88,7 +88,7 @@ void PianoRoll::NoteGrid::Gesture::NoteDrag::setDraggedNotes (const std::vector<
                                   n.length,
                                   n.pitch,
                                   clip != shownClips.end() ? clip->range.getStart() : BeatPosition(),
-                                  clip != shownClips.end() ? clip->latestNoteStart : std::nullopt };
+                                  clip != shownClips.end() ? std::optional (clip->latestNoteStart) : std::nullopt };
         originals.push_back (original);
 
         if (n.getRef() == note)

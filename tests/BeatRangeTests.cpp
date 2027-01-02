@@ -5,7 +5,8 @@
 // (keepDistanceDescribed()), the distances inside it kept: a clip moved, resized, nudged, duplicated and pasted past the
 // end; a MIDI and an audio clip's start trimmed and split past it, what the clip plays staying where it was; a section; a
 // tempo change, and two of a kind pushed onto the last beat, one kept; a chord; an automation point dragged; a note placed
-// in a clip that ends there. Each one named undo step, exact (UndoCheck.h), and the song's state read back from its own
+// in a clip that ends there; the starts of several clips and of several notes typed past it. Each one named undo step, exact
+// (UndoCheck.h), and the song's state read back from its own
 // file's form the state (SongCheck.h).
 // Before, a beat past the range was held and saved where it was made, and opened at the last beat (known bug 247).
 #include "SongCheck.h"
@@ -13,6 +14,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
+#include "song/arrangement/AudioClipModel.h"
 #include "song/arrangement/internal/AudioClips.h"
 #include "song/arrangement/internal/Clipboard.h"
 #include "song/arrangement/internal/Clips.h"
@@ -22,6 +24,7 @@
 #include "song/base/internal/Selection.h"
 #include "song/chords/internal/Chords.h"
 #include "song/commands/internal/Undo.h"
+#include "song/notes/NotesModel.h"
 #include "song/notes/internal/Notes.h"
 #include "song/project/internal/ProjectContext.h"
 #include "song/transport/internal/Playhead.h"
@@ -309,6 +312,48 @@ TEST_CASE ("A note placed past a clip that ends at the song's last beat is held 
     REQUIRE (data.has_value());
     CHECK (data->start.inBeats() == near (lastBeat + 2.0));
     CHECK (phazite::getClipRange (song, clip).getEnd().inBeats() >= lastBeat + 3.0);
+    checkSong (song);
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("Starts typed past the song's last beat for several clips or notes, or changed by more than they can go, leave them as "
+           "far apart as they were")
+{
+    // Known bug 296: each went as far as it could alone, and all of them lay on one beat.
+    TestSong s;
+    auto& song = songOf (s);
+    const auto a = s.addMidiClip (s.firstTrack, 0.0, 4.0);
+    const auto b = s.addMidiClip (s.firstTrack, 12.0, 4.0);
+    UndoCheck undo (s.context);
+
+    undo.check ("Move Clips", [&] { phazite::setClipsTo (s.context, { a, b }, phazite::ClipProperty::start, 1.2e6); });
+    CHECK (startOf (song, b) == near (lastBeat));
+    CHECK (startOf (song, a) == near (lastBeat - 12.0));
+    undo.check ("Move Clips", [&] { phazite::changeClips (s.context, { a, b }, phazite::ClipProperty::start, -3.0e6); });
+    CHECK (startOf (song, a) == near (0.0));
+    CHECK (startOf (song, b) == near (12.0));
+    undo.check ("Move Clips", [&] { phazite::changeClips (s.context, { a, b }, phazite::ClipProperty::start, 3.0e6); });
+    CHECK (startOf (song, a) == near (lastBeat - 12.0));
+    undo.check ("Move Clips", [&] { phazite::setClipsTo (s.context, { a, b }, phazite::ClipProperty::start, 4.0); });
+    CHECK (startOf (song, a) == near (4.0));
+    CHECK (startOf (song, b) == near (16.0));
+
+    // Notes, in the later clip, which nothing after it keeps from growing: as far as the longest it can be plays the last.
+    std::vector<phazite::NoteRef> notes;
+    undo.check ("Add Notes", inStep (song, "Add Notes",
+                                     [&]
+                                     {
+                                         for (const auto beat : { 16.0, 18.0 })
+                                             notes.push_back (phazite::addNote (song, b, 60, at (beat), lasting (1.0), 100));
+                                     }));
+    const auto noteStart = [&] (size_t i) { return phazite::getNoteData (song, notes[i])->start.inBeats(); };
+    const auto latest = phazite::getLatestNoteStart (song, b);
+    REQUIRE (latest.has_value());
+    undo.check ("Move Notes", [&] { phazite::setNotesTo (s.context, notes, phazite::NoteProperty::start, 1.2e6); });
+    CHECK (noteStart (1) == near (latest->inBeats()));
+    CHECK (noteStart (0) == near (latest->inBeats() - 2.0));
+    CHECK (phazite::isNotePlayed (song, notes[1]));
+
     checkSong (song);
     undo.walkBackAndForth();
 }

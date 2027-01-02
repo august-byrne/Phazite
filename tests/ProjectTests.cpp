@@ -755,6 +755,35 @@ TEST_CASE ("An autosave survives a crash and can be restored")
     CHECK (phazite::test::getKeptOutsideHistory (openProject (file)->getSong()) == 2);
 }
 
+TEST_CASE ("A project file renamed to begin with ~ keeps its autosave, its backups and its takes' files in its own Backups")
+{
+    // Known bug 315: on Linux and macOS they were written into the folder Phazite was started in, which other projects share.
+    TemporaryFolder temp;
+    auto project = createProject (temp.folder, "Song");
+    const auto file = project->getFile();
+    const auto backups = file.getSiblingFile ("Backups");
+    const auto renamed = phazite::getFileIn (file.getParentDirectory(), "~Song.phazite");
+    project = nullptr;
+    REQUIRE (file.moveFileTo (renamed));
+    REQUIRE (backups.deleteRecursively());
+
+    project = openProject (renamed);
+    REQUIRE (project != nullptr);
+    phazite::test::setKeptOutsideHistory (project->getSong(), 1);
+    REQUIRE (project->save().wasOk());
+    phazite::test::setKeptOutsideHistory (project->getSong(), 2);
+    REQUIRE (project->autosave().wasOk());
+
+    const auto autosave = phazite::Project::getAutosaveFile (renamed);
+    CHECK (autosave.getParentDirectory() == backups);
+    CHECK (autosave.getFileName() == "~Song (autosave).phazite");
+    CHECK (autosave.existsAsFile());
+    CHECK (phazite::Project::hasNewerAutosave (renamed));
+    CHECK (getBackups (*project).size() == 1);
+    CHECK (phazite::Project::getNewTakeJournalFile (renamed).getParentDirectory() == backups);
+    CHECK (backups.getNumberOfChildFiles (juce::File::findFiles, "~Song*") == 2);
+}
+
 TEST_CASE ("A restored autosave, or a backup opened in the project's place, is unsaved as closing checks it, until it is saved")
 {
     TemporaryFolder temp;

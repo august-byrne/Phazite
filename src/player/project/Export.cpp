@@ -347,13 +347,14 @@ juce::String getFileSuffix (ExportSettings::Format format)
 
 juce::File getStemsFolder (const juce::File& songFile)
 {
-    return songFile.getSiblingFile (songFile.getFileNameWithoutExtension() + " Stems");
+    // not user text: a folder's name
+    return getFileIn (songFile.getParentDirectory(), songFile.getFileNameWithoutExtension() + " Stems");
 }
 
 juce::File getStemsFile (const juce::File& songFile)
 {
     const auto folder = getStemsFolder (songFile);
-    return folder.getSiblingFile (folder.getFileName() + getFileSuffix (ExportSettings::Format::opus));
+    return getFileIn (folder.getParentDirectory(), folder.getFileName() + getFileSuffix (ExportSettings::Format::opus));
 }
 
 double getLoudnessShortfall (const ExportSettings& settings, const ExportReport& report)
@@ -611,7 +612,8 @@ namespace
             if (isSongPlaying (song))
                 stopAndReturn (song);
 
-            temporaryFolder = folder.getSiblingFile (folder.getFileName() + " (exporting)").getNonexistentSibling (false);
+            // not user text: a folder's name
+            temporaryFolder = getNewFileIn (folder.getParentDirectory(), folder.getFileName() + " (exporting)", {});
 
             if (! temporaryFolder.createDirectory())
             {

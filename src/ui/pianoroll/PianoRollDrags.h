@@ -53,9 +53,9 @@ struct PianoRoll::NoteGrid::Gesture::NoteDrag : public GridDrag
         // split or a trim cut), which then stays where it is rather than being pulled to the clip's start.
         BeatDuration getRoomBefore() const noexcept { return BeatDuration::min (BeatDuration(), clipStart - start); }
 
-        // And how far on, where the next clip on the track keeps its clip from growing to hold it: to where its clip still
-        // plays it, so that a drag can't leave it in its clip unplayed, where the piano roll wouldn't show it. None while
-        // its clip can grow.
+        // And how far on: to where its clip, grown as far as it can, still plays it, so that a drag can't leave it in its
+        // clip unplayed, where the piano roll wouldn't show it, nor bring the notes dragged with it closer together. None
+        // for a note whose clip isn't shown.
         std::optional<BeatDuration> getRoomAfter() const noexcept
         {
             return latestStart.has_value() ? std::optional (BeatDuration::max (BeatDuration(), *latestStart - start)) : std::nullopt;

@@ -606,6 +606,46 @@ TEST_CASE ("A divider dragged far enough closes its panel, as VS Code's sashes d
     CHECK (editor.getHeight() == editorHeight);
 }
 
+TEST_CASE ("A side panel dragged to its widest leaves the other side panel as it was, and is stored no wider than it shows")
+{
+    // Known bug 256: the drag's room counted the activity bar and the window's margins, and both panels were then trimmed.
+    using phazite::ui::Panel;
+    Screen screen;
+    screen.session.openAtStartup();
+    screen.shell.setSize (phazite::ui::Shell::minimumCentreWidth + 620, screen.shell.getHeight()); // less room than their most
+    phazite::test::dispatchPendingMessages();
+    auto& browser = screen.shell.getPanel (Panel::left);
+    auto& inspector = screen.shell.getPanel (Panel::inspector);
+    phazite::test::Mouse mouse (screen.shell);
+
+    const auto dragBy = [&] (const char* title, int distance)
+    {
+        auto* divider = phazite::test::findComponentWithTitle (screen.shell, title);
+        REQUIRE (divider != nullptr);
+        const auto from = divider->getBounds().getCentre();
+        mouse.press (from);
+        mouse.dragTo (from.translated (distance > 0 ? 1 : -1, 0));
+        mouse.dragTo (from.translated (distance, 0));
+        mouse.release();
+        mouse.pause();
+    };
+
+    const auto inspectorWidth = inspector.getWidth(), browserWidth = browser.getWidth();
+    dragBy ("Left panel's edge", 300);
+    CHECK (browser.getWidth() > browserWidth);
+    CHECK (browser.getWidth() < phazite::ui::Shell::maximumLeftPanelWidth);
+    CHECK (inspector.getWidth() == inspectorWidth);
+    CHECK (screen.shell.getPanelLayout().leftWidth == browser.getWidth());
+
+    // The inspector's edge the same, the left panel narrow again.
+    dragBy ("Left panel's edge", browserWidth - browser.getWidth());
+    REQUIRE (browser.getWidth() == browserWidth);
+    dragBy ("Inspector's edge", -300);
+    CHECK (inspector.getWidth() > inspectorWidth);
+    CHECK (browser.getWidth() == browserWidth);
+    CHECK (screen.shell.getPanelLayout().inspectorWidth == inspector.getWidth());
+}
+
 TEST_CASE ("The panels are cards, as VS Code's Modern UI's: apart on the window's frame, the activity bar one with the left panel")
 {
     using phazite::ui::Panel, phazite::ui::Shell::cardGap;

@@ -254,7 +254,16 @@ messages::PrepareInstance::Reply Host::prepareInstance (const messages::PrepareI
 messages::GetState::Reply Host::getState (const messages::GetState& asked)
 {
     auto* instance = findInstance (asked.instance);
-    return { sandbox::Bytes (instance != nullptr ? instance->getState() : juce::MemoryBlock()) }; // its own, moved in
+
+    if (instance == nullptr)
+        return {};
+
+    // What it changed and waits for the next tick is told before the answer, so that whoever takes the answer knows the
+    // values its settings hold (known bug 304: a version saved as the plug-in was given other settings held the values from
+    // before them).
+    messages::GetState::Reply reply { sandbox::Bytes (instance->getState()) }; // its own, moved in
+    instance->takeNotices ([this] (const juce::MemoryBlock& notice) { send (notice); });
+    return reply;
 }
 
 messages::Done Host::setState (const messages::SetState& asked)

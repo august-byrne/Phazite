@@ -12,8 +12,10 @@
 #include "services/Library.h"
 #include "song/arrangement/internal/AudioWork.h"
 #include "song/base/BackgroundJobs.h"
+#include "song/base/MainThread.h"
 #include "song/base/Progress.h"
 #include "song/base/RealPath.h"
+#include "song/base/WholeFile.h"
 #include "song/engine/AudioFiles.h"
 #include "song/project/ExampleSongs.h"
 #include "song/project/UnusedAudio.h"
@@ -147,6 +149,7 @@ namespace
         juce::String title;
         std::function<void (const juce::String& why)> cancel; // why: none for the user's Cancel
         std::function<float()> progress;                      // from 0 to 1, below 0 while it isn't known; none for none
+        std::function<void()> ended;                          // told as the hold goes, while the session lives
     };
 
     // A wait's work cancelled through a copy of its cancel, which may let go of the work's hold (WorkShown), which lets go of
@@ -203,6 +206,9 @@ namespace
             // deletes its window, or takes it out of the queue.
             if (auto* host = *progressHost; wait->shown != nullptr && host != nullptr)
                 host->progressFinished (wait->shown, wait->title, juce::Result::ok());
+
+            if (wait->ended != nullptr)
+                wait->ended();
         }
 
         std::shared_ptr<ProgressHost*> progressHost;
@@ -516,7 +522,7 @@ juce::String ProjectSession::suggestName (const juce::File& folder, const juce::
 {
     auto suggested = name;
 
-    for (int n = 2; folder.getChildFile (suggested).exists(); ++n)
+    for (int n = 2; getFileIn (folder, suggested).exists(); ++n)
         suggested = name + " " + juce::String (n);
 
     return suggested;
@@ -659,7 +665,7 @@ void ProjectSession::saveProjectAs()
     const auto parentFolder = project->getFolder().getParentDirectory();
     // not user text: the copy's folder's and file's name, which its save keeps (a name saved never goes through a shown text)
     const auto copyName = project->getFile().getFileNameWithoutExtension() + " copy";
-    const auto suggested = parentFolder.getChildFile (suggestName (parentFolder, copyName));
+    const auto suggested = getFileIn (parentFolder, suggestName (parentFolder, copyName));
 
     const auto savingAs = state.begin (Doing::savingAs, context.getProjectNumber());
     chooseWhereToSave (suggested,
@@ -792,7 +798,7 @@ void ProjectSession::saveThen (std::function<void (bool saved)> callback)
     if (isUntitled())
     {
         const auto name = project->getFile().getFileNameWithoutExtension();
-        chooseWhereToSave (projectsFolder.getChildFile (suggestName (projectsFolder, name)),
+        chooseWhereToSave (getFileIn (projectsFolder, suggestName (projectsFolder, name)),
                            [this, callback, asking = SessionState::move (saving, Waiting::answer)] (const juce::File& chosen)
                            {
                                if (chosen == juce::File())
@@ -1285,7 +1291,7 @@ void ProjectSession::saveCopyThenClose (const Ticket& closing, std::function<voi
     }
 
     // Next to the projects at first, as the drive the project was on may be the one gone.
-    chooseWhereToSave (projectsFolder.getChildFile (suggestName (projectsFolder, project->getFile().getFileNameWithoutExtension())),
+    chooseWhereToSave (getFileIn (projectsFolder, suggestName (projectsFolder, project->getFile().getFileNameWithoutExtension())),
                        [this, callback, asking = SessionState::move (closing, Waiting::answer)] (const juce::File& chosen)
                        {
                            if (chosen == juce::File() || project == nullptr)
@@ -1769,6 +1775,11 @@ std::unique_ptr<ProjectContext::WorkHold> ProjectSession::holdForWork (const juc
     wait->title = title;
     wait->cancel = std::move (cancel);
     wait->progress = std::move (progress);
+    wait->ended = [this, session = std::weak_ptr<bool> (alive)]
+    {
+        if (! session.expired())
+            workHoldEnded();
+    };
     auto hold = std::make_unique<WorkShown> (progressHostNow, wait);
     std::erase_if (workWaits, [] (const std::weak_ptr<void>& w) { return w.expired(); });
     workWaits.push_back (wait);
@@ -1780,6 +1791,29 @@ std::unique_ptr<ProjectContext::WorkHold> ProjectSession::holdForWork (const juc
                                          progressHost->runProgress (std::make_unique<WaitForWork> (wait));
                                  });
     return hold;
+}
+
+void ProjectSession::afterWorkHold (std::function<void()> then)
+{
+    if (context.isHoldingForWork())
+        afterWork = std::move (then);
+    else
+        then();
+}
+
+void ProjectSession::workHoldEnded()
+{
+    if (afterWork == nullptr)
+        return;
+
+    // A message later: the context counts the hold, and keeps the window's input, until this call has returned. Where another
+    // still holds the window, its own end comes here.
+    runOnMainThread (
+        [this, session = std::weak_ptr<bool> (alive)]
+        {
+            if (! session.expired() && afterWork != nullptr && ! context.isHoldingForWork())
+                std::exchange (afterWork, nullptr)();
+        });
 }
 
 void ProjectSession::afterPluginStatesGate (std::function<void()> then)

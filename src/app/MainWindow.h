@@ -96,6 +96,10 @@ public:
     // by the next run, or by this one if that goes on.
     void dropCrashQuestion();
 
+    // Clean Up's window, if it is open, closed: by a quit that has stopped the deletion it asked for, which goes on with no
+    // question of its own left to answer.
+    void closeCleanUp();
+
     // Which part of Phazite a component is in, for those numbers (ui/shell/UsageWatch.h): of this window, of a device's, or
     // of a dialog; none for a menu or what is between the panels.
     std::optional<UsageNumbers::Part> findPart (const juce::Component&) const;

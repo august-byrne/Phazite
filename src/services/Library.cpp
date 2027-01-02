@@ -312,7 +312,7 @@ namespace
         WalkedFolder walked;
         walked.id = folder.getFileIdentifier();
         const auto isLink = parent == nullptr || folder.isSymbolicLink();
-        walked.path = isLink ? getRealPath (folder) : parent->path.getChildFile (folder.getFileName());
+        walked.path = isLink ? getRealPath (folder) : getFileIn (parent->path, folder.getFileName());
 
 #if JUCE_WINDOWS
         if (! isLink)

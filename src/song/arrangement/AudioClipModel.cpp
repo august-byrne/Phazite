@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <limits>
 #include <optional>
 
 namespace phazite
@@ -696,13 +695,14 @@ namespace
         return property == ClipProperty::gain ? audio->gain : audio->pitch;
     }
 
-    // Each clip that has the property given the value worked out for it from its own and the earliest start, as one step.
+    // Each clip that has the property given the value worked out for it from its own, as one step; the starts all moved by
+    // one distance instead, worked out from the earliest, as far as the earliest and the latest can go (known bug 296).
     void setEachClip (ProjectContext& context, const std::vector<ClipID>& ids, ClipProperty property,
-                      const std::function<double (double earliest, double own)>& valueOf)
+                      const std::function<double (double own)>& valueOf)
     {
         auto* song = findSong (context);
         std::vector<std::pair<ClipInfo, double>> clips;
-        auto earliest = std::numeric_limits<double>::max();
+        std::optional<BeatRange> starts; // from the earliest to the latest
 
         for (const auto id : ids)
         {
@@ -710,8 +710,11 @@ namespace
             {
                 if (const auto own = getProperty (context, *clip, property))
                 {
+                    const auto start = clip->range.getStart();
                     clips.emplace_back (*clip, *own);
-                    earliest = std::min (earliest, clip->range.getStart().inBeats());
+                    starts = starts.has_value()
+                                 ? BeatRange (BeatPosition::min (starts->getStart(), start), BeatPosition::max (starts->getEnd(), start))
+                                 : BeatRange (start, start);
                 }
             }
         }
@@ -720,15 +723,20 @@ namespace
             return;
 
         const UndoStep step (*song, getUndoName (property));
+        const auto earliest = starts->getStart();
+        const auto distance =
+            property == ClipProperty::start
+                ? keepClipsMoveInSong (BeatPosition::fromBeats (valueOf (earliest.inBeats())) - earliest, earliest, starts->getEnd())
+                : BeatDuration();
 
         for (const auto& [clip, own] : clips)
         {
-            const auto value = valueOf (earliest, own);
+            const auto value = property == ClipProperty::start ? own : valueOf (own);
 
             switch (property)
             {
                 case ClipProperty::start:
-                    moveClip (context, clip.id, BeatPosition::fromBeats (std::max (0.0, value)), clip.track);
+                    moveClip (context, clip.id, clip.range.getStart() + distance, clip.track);
                     break;
                 case ClipProperty::length:
                     trimClipEnd (context, clip.id, clip.range.getStart() + BeatDuration::fromBeats (value)); // as short as a trim makes it
@@ -753,9 +761,7 @@ void changeClips (ProjectContext& context, const std::vector<ClipID>& ids, ClipP
     if (! std::isfinite (amount)) // typed: what is no finite number changes nothing (known bug 148)
         return;
 
-    // Moved together, as far as the earliest can go.
-    setEachClip (context, ids, property, [property, amount] (double earliest, double own)
-                 { return own + (property == ClipProperty::start ? std::max (-earliest, amount) : amount); });
+    setEachClip (context, ids, property, [amount] (double own) { return own + amount; });
 }
 
 void setClipsTo (ProjectContext& context, const std::vector<ClipID>& ids, ClipProperty property, double value)
@@ -763,7 +769,6 @@ void setClipsTo (ProjectContext& context, const std::vector<ClipID>& ids, ClipPr
     if (! std::isfinite (value)) // typed: what is no finite number changes nothing (known bug 148)
         return;
 
-    setEachClip (context, ids, property, [property, value] (double earliest, double own)
-                 { return property == ClipProperty::start ? own + value - earliest : value; });
+    setEachClip (context, ids, property, [value] (double) { return value; });
 }
 } // namespace phazite

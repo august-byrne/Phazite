@@ -11,31 +11,30 @@ to 170 from the tests of stage 2 and the rest of stage 1, those from 171 to 190 
 fixed (2026-11-15 and 16), and those from 191 on since. Each fix has a line in the [changelog](changelog.md), under
 "The known bugs". Rounds on 2026-11-19 and 2026-12-09 fixed what mattered to a user and could be fixed without the
 owner; the second fixed 191, 212, 220, 221, 223, 235, 254, 255, 265, 266, 268, 272 to 274 and 276 to 279, and found
-that 280 was not a bug. What stays, each entry saying why:
+that 280 was not a bug. A round on 2027-01-02 fixed the easy ones: 253, 256, 271, 289, 296, 307, 311, 313, 315, 317 and
+most of 304. What stays, each entry saying why:
 
 - **Waits for the owner:** 137, 197, 238, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
   nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259, 275 and 310.
 - **A test that crashed twice, here and on CI, its cause not found:** 298.
-- **Tests that failed in some nightly runs:** 311, where the test expects the wrong thing, and 312, seen once, its cause
-  not found.
+- **A test that failed in one nightly run, its cause not found:** 312.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
-  that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303, 304, 307, 308 and 315 to 317.
+  that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 260, 270, 284, 285,
+  288, 302, 303, 304 (what is left of it), 308, 316 and 327.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
   where a take goes when its track was removed is a choice of design).
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
-- **Found by reading, only past the length a song can have:** 296.
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
 - **Found by a review, seen in a test, and rare in use:** 309 (2026-12-30) and 325 (2027-01-02).
 - **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
-- **Seen as something else was tried, and harmless** (2026-12-31): 313 and 314.
+- **Seen as something else was tried, and harmless** (2026-12-31): 314.
 - **Found by reading as new features were reviewed, seen in a test, and older than them** (2027-01-01): 318 and 319.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
@@ -172,8 +171,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   nothing is offered while a saved file can't be read, and the file is named ("Backup 3 can't be read: keep or remove
   it first"); or the user says that file doesn't count. The owner's choice.
 
-
-
 - **288. A DAWproject read back can take a track for another where neither has a name of its own** (2026-12-23, found by
   reading). Where the other program gave the tracks ids of its own, `Reader::take()` (`src/song/project/DawProjectReader.cpp`)
   matches them by name. A track without a name is called by its instrument's preset, so a preset loaded since the export
@@ -182,15 +179,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   renamed since the export always did the same. An Undo puts all of it back, and an import against the version it was
   exported from is safe. To fix it: match what a name leaves by the tracks' order and what they hold, or write a name of
   each track's own that both files keep.
-- **315. A project file renamed to begin with "~" has its autosave and backups written elsewhere on Linux and macOS**
-  (2026-12-31, found by reading). There `juce::File::getChildFile()` takes a name that begins with "~" for the path of a
-  user's home folder, whatever folder it is asked of. Phazite gives no file such a name (`makeUsableFileName()`,
-  `src/song/base/WholeFile.h`), but a user can rename `Song.phazite` to `~Song.phazite`. Its autosave
-  (`Project::getAutosaveFile()`), its backups and what its takes write down for a crash
-  (`Project::getNewTakeJournalFile()`, all in `src/song/project/Project.cpp`) then go into the folder Phazite was
-  started in, not into the project's `Backups`, where another project of that name finds them too. To fix it: make a
-  file of a folder and a name in one function of the model's, which joins the two as text, and use it wherever the name
-  comes from a file's; with a test of a project renamed so.
 
 ## Versions
 
@@ -337,23 +325,14 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   to plan, and its file is let go of after that, as a deleted one's goes only then. The fade around a jump comes after
   the comparison, over whichever of the two is heard. With tests in `tests/VersionsHearingTests.cpp` of the largest step
   and the quietest block across each.
-- **304. A version saved while another is open can hold the other's knob values** (2026-12-25, found by reading as Back
-  to Now was mended; older than that). Save Version goes back to Now first, which gives each plug-in Now's settings. The
-  plug-in tells what they set its knobs to some hundredths of a second later, and until then Phazite's copies are the
-  open version's. The version saved can take those (`VersionHistory::readPluginParameters()`) beside Now's settings. It
-  sounds right, but its line in the History names knobs that weren't turned, and so does the list of changes after it
-  until the next version. The project's save before it asks each plug-in for its settings, but the helper answers at
-  once and tells the values at its next tick, 33 ms at most later (`src/host/core/Host.cpp`). To fix: the helper tells
-  what waits for its tick before it answers for a plug-in's settings. With a test in `tests/VersionsOpenTests.cpp` that
-  saves a version while one that holds a plug-in differently is open, and reads the knobs it holds. A/B pressed twice
-  within a third of a second leaves the open version's knobs in the list of changes in the same way, until the next Back
-  to Now.
-- **307. A Local History entry whose time is past the year 3000 ends Phazite on Windows** (2026-12-29, found by reading
-  JUCE's dates; not seen, and only a damaged `history` file can hold such a time). Restoring the entry, or looking at it,
-  names its time (`describeSnapshotTime()`, `src/song/versions/VersionsModel.cpp`), and Windows' calendar has no day for
-  it ([juce-workarounds.md](juce-workarounds.md), W103). To fix: `VersionStore::readSnapshotsIn()` passes over a time later
-  than ten years past the clock, as `settleStampFloor()` does. With a test in `tests/VersionStoreTests.cpp` that reads a
-  history with such a line.
+- **304. A/B pressed twice within a third of a second can leave the open version's knobs in the list of changes**
+  (2026-12-25, found by reading as Back to Now was mended; older than that). Back to Now gives each plug-in Now's
+  settings, and the plug-in tells what they set its knobs to at its helper's next tick, 33 ms at most later
+  (`src/host/core/Host.cpp`). A version opened again before that puts away Phazite's copies as they are, the version's
+  own, so the list names knobs that weren't turned, until the next Back to Now. What plays is right. A version saved
+  doesn't hold them any more (2027-01-02): a plug-in tells what waits before it answers for its settings. To fix: the
+  copies put away as a version opens wait for that answer too. With a test in `tests/VersionsOpenTests.cpp` that presses
+  A/B twice with the plug-in's tick held.
 - **318. A sound swapped onto a pad goes on being named outside the project when a version is opened before the swap is
   kept** (2027-01-01, found by reading, then seen in a test). Swap a sound of the browser's folders onto a drum pad, leave
   the swap open, and open a version from the command search (the Versions view closes the swap first). The sound stays on
@@ -385,13 +364,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   Mix is raised within the loop or the stop that was playing as it rested: that loop then holds silence where the
   export, which never rests, plays its sound. To fix: the runner tells a device how many samples it rested (a row of
   the [backlog](backlog.md)), and Time passes exactly those as silence.
-- **271. A sound file rewritten in the moment it is dropped on the Reverb plays as it was before** (2026-12-07, found
-  in the Impulse space's review; read, not reproduced). A drop decodes the file in the background, then copies it
-  into the project and keeps the decoded sound under the copy's name, size and time
-  (`src/song/devices/ReverbSound.cpp`, `setImpulseFile()`): a file another program rewrites between the decode and
-  the copy leaves the earlier sound playing under the later copy until the project is opened again. To fix: take the
-  source's size and time as the decode begins and keep the decoded sound only if they are the same when the copy is
-  made; otherwise let the engine read the copy.
 - **282. Three devices' editors cut controls at a third of the dock** (2026-12-09, found by the test of every editor's
   pages and tabs as known bug 273 was fixed; older than it). At 184 px, a third of the default dock: the Compressor's
   Look-Ahead in Compress and two of Duck's values (its header's second row takes their room); the EQ's Dynamic switch,
@@ -464,6 +436,13 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   track's either: a short sound counts as up to 1.3 dB quieter than it is. To fix: share out what a bus plays while
   nothing comes in among the sounds that came in last, as it does the sides that a reverb makes, and run Check Mix on the
   example songs again (`mix-check-songs` in `tests/ExampleSongTests.cpp`).
+- **327. A preset whose file was renamed to begin with "~" loses its sounds once it is saved over** (2027-01-02, found by
+  a review of bug 315's fix, by reading). Phazite gives no preset such a name, but a user can rename its file outside
+  Phazite. Saved over, it names its sounds within `~Lead Sounds`, the folder beside it, and as it is read, a path that
+  begins with "~" is taken for one from a home folder and cut to the file's name (`src/song/presets/Presets.cpp`), which
+  isn't there. On Linux and macOS the folder itself is made elsewhere too (`getSoundsFolder()`). To fix: the folder's
+  name is made with `makeUsableFileName()` ("_Lead Sounds"), wherever it is asked for. With a test in
+  `tests/PresetTests.cpp` that saves over a preset renamed so, and loads it.
 
 ## Notes and clips
 
@@ -474,13 +453,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   take's file. To fix: keep the take where the track can't take it (a new track in its place, as a take whose track
   was given notes gets one), or keep the file and offer it in the Project view; with a test that removes the track
   mid-take.
-- **296. Starts typed past a million beats pile up** (2026-12-25, found by reading as pitches typed for several notes were
-  made to go together). A bar past the song's last beat typed in the inspector for several notes or clips (bar 300000 in
-  4/4) moves each to where it may go alone, the last beat, so that all of them start on it. A drag of clips can't: it goes
-  only as far as the last of them may (`keepDistanceDescribed()`, `src/song/base/internal/SongText.h`). A drag of notes
-  can. To fix: limit the distance the same way in `nudgeNotes()` (`src/song/notes/Notes.cpp`), in the notes' drag
-  (`src/ui/pianoroll/PianoRollDrags.cpp`), and in `changeClips()` and `setClipsTo()`
-  (`src/song/arrangement/AudioClipModel.cpp`). Rare: a song of a million beats lasts 139 hours at 120 BPM.
 
 ## The window
 
@@ -504,22 +476,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   (`setMenuBarComponent()` puts it beside the content), and the tempo-stretch panel, which
   `TopBar::showTempoStretch()` adds to the main window itself, in front of the card's backdrop. A press on Phazite's own
   caption or its buttons closes the card, as they are under its backdrop (`AppShell::getWindowControlAt()`).
-- **253. A press during a hold commits a half-typed value**: with a value being typed into a field (a `TypedField` over a
-  knob), a hold begins before Enter (a save or a command waiting for plug-ins' states, an audio file's work), and a click
-  anywhere in Phazite then takes the keys from the field, which commits what was typed so far; the hold promises that
-  the field keeps its edit. JUCE hands a blocked press to the desktop's mouse listeners, `TextFieldRelease::mouseDown()`
-  hears it, and its check of the modal component passes only a field inside that component, which the hold's speck
-  never holds. To fix: `TextFieldRelease` does nothing for a blocked press while the modal component is the input's
-  hold (a predicate the app gives it, as `InputHold` is the app's), with a test beside "The window's hold takes the
-  keys but not from a field being typed in" in `tests/AudioWorkTests.cpp`.
-- **256. A side panel dragged to its widest is stored wider than it can show.** Drag the left panel's divider (or the
-  inspector's) as far as it goes with both side panels showing: the other side panel narrows a little, and the width
-  saved for the dragged one is more than it shows. The drag's room is measured against the whole window's width, the
-  activity bar and the margins included (`DividerRoom::windowWidth`, filled from the shell's width in
-  `ShellLayout::dragDivider()`), so `PanelLayout::getSideWidths()` then trims both side panels to keep the centre at its
-  least. To fix: give `PanelLayout::withDividerDragged()` the width `AppShell::resized()` leaves for the side panels
-  and the centre (after the activity bar, the margins and the cards' gaps), with a test that a panel dragged to its
-  limit leaves the other side panel's width as it was.
 
 - **309. Settings that can't be saved are lost without a word** (2026-12-30, found by the review of the usage numbers).
   What is changed in Settings while their file can't be written (a full disk, a folder on a network drive that is away)
@@ -567,14 +523,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   and the pack records read, a walk's and a listing's, are kept in a static never destroyed (`getPackRecordsRead()`), as
   the listings' jobs left behind are (`getListingsLeftBehind()`).
 
-- **289. A tool's key does nothing until the next click after the Delete Tool takes an automation lane's last point**
-  (2026-12-24, found by reading, in the review of Shrink Other Tracks). A lane that shows for its automation alone
-  goes with its last point, while the mouse is still down on it, so the release never reaches the editor
-  (`TimelineEditor::UseListener`) and `ToolChoice` takes the mouse to be down still: a tool picked then waits for a
-  release that has come already, and the next click deletes too. To fix it: where `ToolChoice` says so in
-  `TimelineEditor::setTool()` and neither the editor nor its tool row has the mouse down (`isMouseButtonDown (true)`,
-  as `scrollHeldDrag()` asks), tell it first that the mouse went up; with a test that deletes a recorded lane's last
-  point and picks a tool.
 - **308. On Linux, keys over a plug-in's window: a held Space can start and stop the song at each of its repeats, and the
   computer keyboard plays nothing** (2026-12-30, found by reading, as held keys were mended). The plug-in's helper has the
   window, so it hears the keys and hands them back (`SandboxedEditor::runKey()`, `src/app/SandboxedEditor.cpp`), and
@@ -591,11 +539,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   button would get it, nor later. Taking it away for about a millisecond, at a moment up to 6 ms after it came, didn't do
   that in 60 openings of the About window. To find it: log both, and what has the keyboard, in a loop that opens the
   question while a song is exported.
-- **313. Ctrl+K pressed twice opens the command search twice,** one over the other (2026-12-31, seen as the window's title bar
-  was tried on Linux; the code is every system's). Escape closes one, then the other. The search's own keys don't hold the
-  shortcut back, and `CommandPalette::show()` (`src/ui/shell/CommandPalette.cpp`) opens a box without looking for one that is
-  open. To fix: with one open, `show()` gives it the keys, its text selected, and opens no other. With a test in
-  `tests/CommandPaletteTests.cpp`.
 - **314. On Linux a scan for plug-ins shows its progress before it begins** (2026-12-31, seen as the window's title bar was
   tried): "Scanning for plug-ins..." shows while the box that asks which folders to scan still waits for its answer. It is
   under that box with most window managers, over it with GNOME's, and on sway the box that asks is behind the window of the
@@ -605,14 +548,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   Linux shows a window that was hidden (`LinuxComponentPeer::toFront()`, `juce_Windowing_linux.cpp`). To fix: as a scan is
   asked for, from the command and from the list's own menu, `PluginList` (`src/app/MainWindow.cpp`) hides the window of each
   box that JUCE itself takes for hidden (a JUCE workaround); or a scan has boxes of Phazite's own.
-- **317. Quit asked while Clean Up deletes files stops the deletion and doesn't quit** (2027-01-01, found by reading, by
-  the review of Convert to MIDI). It has to be asked again. Only once the deletion's progress shows, a second after it
-  began. Why: `systemRequestedQuit()` (`src/app/Main.cpp`) cancels the work that holds the window, and takes a window
-  that is still open for a question to answer first; Clean Up lets go of its hold, and so of its progress window, only as
-  its thread says that it has stopped, after the file it is at (`UnusedAudioFinder::deleteUnused()`,
-  `src/song/project/UnusedAudio.cpp`). To fix: a quit that finds cancelled work still holding the window goes on once
-  the hold has gone, as one asked during a wait for the plug-ins' settings does (`afterPluginStatesGate()`), with a test
-  that quits in the middle of a deletion.
 
 ## Tests
 
@@ -670,14 +605,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   of an instrument at once. To find it: read the crash report the test program writes since that day
   (`tests/CrashReport.h`: the stack of the thread that crashed, its registers, and where the other threads were). CI's
   `windows-debug` crashed so in 1 of its 21 runs before, so one before long should name the place.
-
-- **311. The fuzzer can fail on a pack's name that is right** (2026-12-26 to 29, CI's nightly on three commits, each time
-  in round 1081 of "pack names" in `tests/FuzzTests.cpp`). The round made `pack:Phazite/Soft/Grand Piano.sfz` of a name.
-  The test expects a pack in every name in the pack's form, but one whose pack is "Phazite" is an instrument of Phazite's
-  own, for which `findInstrumentPack()` gives none on purpose (`src/song/devices/SamplerInstrumentModel.h`). Since
-  9f992a0 the fuzzer damages its inputs in another order, and none of the nightly's rounds makes such a name now; a new
-  input or another order can bring it back. To fix it: where `isOwnInstrumentPath()` takes the name, let the test expect
-  no pack, and that a file it names is inside `getOwnInstrumentsFolder()`.
 
 - **312. Select All's looks at the clips were once counted 2,001 too high** (2026-12-29, CI's nightly `windows-asan` on
   2796091: `tests/PerformanceGateTests.cpp`, "Performance gate: Select All on a song of 200 tracks...": 4,001 looks at

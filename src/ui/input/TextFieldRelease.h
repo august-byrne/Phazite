@@ -9,10 +9,13 @@
 // A press in a menu or a call-out over the field (its own menu's Cut, Copy and Paste) is the field's, as is one on the
 // scroll bar of a view that the field is in, with which the user looks at what they write about; and one outside the dialog
 // a field is in changes nothing, as the dialog ignores it. A field whose window went behind another app's keeps its
-// selection: the keys come back to it with the window. JUCE workaround W21 (docs/juce-workarounds.md).
+// selection: the keys come back to it with the window. And a press while the window takes no input (work holds it) changes
+// nothing, a field's edit included: the app says what holds it (setHold()). JUCE workaround W21 (docs/juce-workarounds.md).
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
 
 namespace phazite::ui
 {
@@ -23,7 +26,12 @@ public:
     TextFieldRelease(); // hears every press and every move of the keys in the app, until it goes
     ~TextFieldRelease() override;
 
+    // Whether a modal component is the window's hold on its input, under which a press lets no field go (the app's InputHold);
+    // none, where nothing holds it.
+    void setHold (std::function<bool (const juce::Component*)> isHoldToUse) { isHold = std::move (isHoldToUse); }
+
 private:
+    std::function<bool (const juce::Component*)> isHold;
     juce::Component::SafePointer<juce::TextEditor> field; // the field that has the keys, or had them last
 
     void mouseDown (const juce::MouseEvent&) override;

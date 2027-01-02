@@ -5,6 +5,7 @@
 #include "song/arrangement/internal/Clips.h"
 #include "song/arrangement/internal/Import.h"
 #include "song/arrangement/internal/Tracks.h"
+#include "song/base/WholeFile.h"
 #include "song/base/internal/Schema.h"
 #include "song/base/internal/WholeState.h"
 #include "song/commands/internal/Undo.h"
@@ -117,6 +118,17 @@ TEST_CASE ("Imported audio is copied into the project once, and keeps working af
 
     // A file in the project already isn't copied again.
     CHECK (phazite::copyIntoProject (song, otherCopy) == otherCopy);
+
+    // One whose name begins with "~" goes into the project too, as does another of that name: on Linux and macOS such a name
+    // is a user's home folder to juce::File (known bug 315).
+    const auto tilde = phazite::getFileIn (outside, "~Snare.wav");
+    writeWav (tilde, 2000);
+    CHECK (phazite::copyIntoProject (song, tilde) == phazite::getFileIn (project->getAudioFolder(), "~Snare.wav"));
+    const auto otherTilde = phazite::getFileIn (temp.folder, "~Snare.wav");
+    writeWav (otherTilde, 1000);
+    const auto tildeCopy = phazite::copyIntoProject (song, otherTilde);
+    CHECK (tildeCopy.getParentDirectory() == project->getAudioFolder());
+    CHECK (tildeCopy.getFileName() != juce::String ("~Snare.wav"));
 
     REQUIRE (project->save().wasOk());
     const auto file = project->getFile();

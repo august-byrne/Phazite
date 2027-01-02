@@ -194,12 +194,40 @@ WholeFileHook::~WholeFileHook()
     hookInForce = nullptr;
 }
 
+namespace
+{
+    // A name as a step from a folder, which is no full path whatever it starts with: juce::File takes the "./" off again.
+    juce::String asStep (const juce::String& name)
+    {
+        jassert (! name.containsChar ('/'));
+        return "./" + name;
+    }
+} // namespace
+
+juce::File getFileIn (const juce::File& folder, const juce::String& name)
+{
+    return folder.getChildFile (asStep (name));
+}
+
+juce::File getNewFileIn (const juce::File& folder, const juce::String& stem, const juce::String& extension)
+{
+    return folder.getNonexistentChildFile (asStep (stem), extension, false);
+}
+
+juce::File getTemporaryFileBeside (const juce::File& file)
+{
+    return getNewFileIn (file.getParentDirectory(),
+                         file.getFileNameWithoutExtension() + "_temp"
+                             + juce::String::toHexString (juce::Random::getSystemRandom().nextInt()),
+                         file.getFileExtension());
+}
+
 juce::Result writeWholeFile (const juce::File& file, const std::function<bool (juce::OutputStream&)>& write)
 {
     jassert (! isInHeldFolder (file)); // a first save copies its folder (holdFolder())
 
     // Beside the file, so that taking its place is a rename on the same drive; deleted as this returns, unless it did.
-    const juce::TemporaryFile temporary (file);
+    const juce::TemporaryFile temporary (file, getTemporaryFileBeside (file));
     juce::int64 size = 0;
 
     {

@@ -684,8 +684,8 @@ void ShellLayout::dragDivider (Panel panel, int distance)
 {
     // The rules are the layout's (PanelLayout::withDividerDragged()); the window gives the room as it is now.
     const auto other = panel == Panel::left ? Panel::inspector : Panel::left;
-    const auto next = panels.withDividerDragged (dividerDrag, distance,
-                                                 { parts.shell.getWidth(), getPanel (other).getWidth(), parts.centre.getHeight() });
+    const auto next =
+        panels.withDividerDragged (dividerDrag, distance, { sharedWidth, getPanel (other).getWidth(), parts.centre.getHeight() });
     const auto closedOrOpened = ! next.showsSamePanels (panels);
     panels = next;
 
@@ -717,7 +717,8 @@ void ShellLayout::layOut (juce::Rectangle<int> area)
 {
     // The side panels at the widths they keep, as far as the window has room, and the centre between them. A panel in its
     // own window is that window's to lay out.
-    const auto sides = panels.getSideWidths (area.getWidth());
+    sharedWidth = area.getWidth();
+    const auto sides = panels.getSideWidths (sharedWidth);
     const auto centreDocked = takesRoom (Panel::song) || takesRoom (Panel::editor);
 
     if (panels.takesRoom (Panel::left))

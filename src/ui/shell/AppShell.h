@@ -83,6 +83,7 @@ public:
     // The bars along the top and the bottom. The window gives the title bar its menus and, where it is the window's own, the
     // window's buttons, and asks it what its frame does where.
     TitleBar& getTitleBar() noexcept { return titleBar; }
+    TextFieldRelease& getTextFieldRelease() noexcept { return textFieldRelease; }
     StatusBar& getStatusBar() noexcept { return statusBar; }
     ActivityBar& getActivityBar() noexcept { return activityBar; } // whose settings' icon the window marks for an update
     juce::Component::WindowControlKind getWindowControlAt (juce::Point<int>) const;

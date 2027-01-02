@@ -43,6 +43,15 @@ bool moveFileOver (const juce::File& from, const juce::File& to);
 juce::Result copyWholeFile (const juce::File& from, const juce::File& to, const std::function<bool()>& shouldStop,
                             std::atomic<juce::int64>* copied = nullptr);
 
+// The file of a name in a folder, and one of a stem and an extension that isn't there yet, with a number after the stem where
+// one is (juce::File::getNonexistentChildFile(), without brackets): for a name taken from another file's. getChildFile()
+// takes a name that is a full path for that path, and on Linux and macOS one that starts with "~" counts as one (a user's
+// home folder), which any file there can be named. And the file that a whole file is written into before it takes another's
+// place (writeWholeFile()), beside it, for a juce::TemporaryFile.
+juce::File getFileIn (const juce::File& folder, const juce::String& name);
+juce::File getNewFileIn (const juce::File& folder, const juce::String& stem, const juce::String& extension);
+juce::File getTemporaryFileBeside (const juce::File& file);
+
 // For tests: while one is set, called on the copying thread each time a copy (above) is about to try a file again that
 // couldn't be opened, read or written, with how many tries it made, so that a test can let go of a file it holds after a
 // few; and, while the other is set, after each piece it wrote, with what says whether to stop, so that a test can stop a

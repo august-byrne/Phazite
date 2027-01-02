@@ -499,13 +499,15 @@ namespace
     }
 
     // The latest a note of a clip can start and still play: the shortest note before where the clip can grow to, the next
-    // clip on its track (growToHold()). None while nothing keeps the clip from growing to hold the note.
-    std::optional<BeatPosition> findLatestStart (Rooms& rooms, const ClipValue& clip)
+    // clip on its track (growToHold()), or as long as a clip can be; and no later than a note can be in its clip (Schema.h:
+    // clipLength, noteStart).
+    BeatPosition findLatestStart (Rooms& rooms, const ClipValue& clip)
     {
         if (const auto roomEnd = rooms.findEnd (clip))
             return BeatPosition::max (*roomEnd, getClipRange (clip).getEnd()) - getMinimumNoteLength();
 
-        return std::nullopt;
+        const auto most = BeatDuration::fromBeats (schema::maxBeats);
+        return BeatPosition::min (clip.start + most - getMinimumNoteLength(), getContentStart (clip) + most);
     }
 
     // Where an edit puts a note's start, kept where its clip plays the note: no earlier than getEarliestStart() and no later
@@ -513,9 +515,7 @@ namespace
     // clip without playing, where no editor would show it.
     BeatPosition keepPlayed (Rooms& rooms, const ClipValue& clip, BeatPosition startNow, BeatPosition wanted)
     {
-        if (const auto latest = findLatestStart (rooms, clip))
-            wanted = BeatPosition::min (wanted, BeatPosition::max (startNow, *latest));
-
+        wanted = BeatPosition::min (wanted, BeatPosition::max (startNow, findLatestStart (rooms, clip)));
         return BeatPosition::max (wanted, getEarliestStart (clip, startNow));
     }
 
@@ -537,10 +537,10 @@ namespace
 std::optional<BeatPosition> getLatestNoteStart (const Song& song, ClipID clip)
 {
     const auto value = findMidiClip (song, clip);
-    return value.has_value() ? getLatestNoteStart (song, *value) : std::nullopt;
+    return value.has_value() ? std::optional (getLatestNoteStart (song, *value)) : std::nullopt;
 }
 
-std::optional<BeatPosition> getLatestNoteStart (const Song& song, const ClipValue& clip)
+BeatPosition getLatestNoteStart (const Song& song, const ClipValue& clip)
 {
     Rooms rooms (song);
     return findLatestStart (rooms, clip);
@@ -1642,8 +1642,7 @@ std::vector<NoteRef> replaceNotes (Song& song, const std::vector<NoteRef>& old, 
             earliest = getEarliestStart (*clip, oldStart->second);
 
         if (replacesOne && clip != nullptr)
-            if (const auto latestPlayed = findLatestStart (rooms, *clip))
-                latest = BeatPosition::max (oldStart->second, *latestPlayed);
+            latest = BeatPosition::max (oldStart->second, findLatestStart (rooms, *clip));
 
         if (const auto note = addNoteTo (song, edit, rooms, data.clip, data.id, data.pitch, data.start, data.length, getValuesKept (data),
                                          earliest, latest);

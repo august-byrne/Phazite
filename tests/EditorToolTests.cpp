@@ -1790,6 +1790,40 @@ TEST_CASE ("Clips dragged together past the song's last beat go as far as the la
     undo.walkBackAndForth();
 }
 
+TEST_CASE ("Notes dragged together past the latest beat their clip can play go as far as the last can, as far apart as they were")
+{
+    // Known bug 296: where no next clip stops them, a clip plays a note up to the longest it can be (a million beats), and a
+    // drag past that left every note there.
+    constexpr double lastBeat = phazite::schema::maxBeats;
+    PianoRollScreen screen;
+    phazite::trimClipEnd (screen.context, screen.clip, beatAt (lastBeat));
+    phazite::test::dispatchPendingMessages();
+    screen.pianoRoll.zoomTo ({ beatAt (lastBeat - 40.0), beatAt (lastBeat + 40.0) });
+    const auto first = screen.addNote (lastBeat - 30.0, 0, 4.0), second = screen.addNote (lastBeat - 10.0, 0, 4.0);
+    screen.getSong().getHistory().clear();
+    screen.selection().selectNotes ({ first, second });
+    phazite::test::dispatchPendingMessages();
+    Mouse mouse (*screen.notes);
+    UndoCheck undo (screen.getSong());
+
+    undo.check ("forty beats on, past the end",
+                [&]
+                {
+                    mouse.press (screen.middleOf (first));
+                    mouse.dragTo (screen.middleOf (first).translated (screen.widthOf (5.0), 0));
+                    mouse.dragTo (screen.middleOf (first).translated (screen.widthOf (40.0), 0));
+                    mouse.release();
+                    mouse.pause();
+                });
+    phazite::test::deliverChanges();
+
+    const auto start = screen.get (second).start.inBeats();
+    CHECK (start > lastBeat - 1.0);
+    CHECK (start < lastBeat);
+    CHECK (screen.get (first).start.inBeats() == doctest::Approx (start - 20.0).epsilon (1.0e-12));
+    undo.walkBackAndForth();
+}
+
 TEST_CASE ("An automation point dragged to the playlist's right edge and held there scrolls the view, the point at the beat under "
            "the pointer; Escape puts the point back and leaves the view where it went")
 {

@@ -118,6 +118,50 @@ TEST_CASE ("The command palette's arrow keys move through what it lists, the sea
     CHECK (screen.list->getSelectedRow() == 0); // the first
 }
 
+TEST_CASE ("The command palette asked for while it shows takes the keys again, its text selected, and no second one opens")
+{
+    // Known bug 313: each press of Ctrl+K opened one more, over the last.
+    Commands commands;
+    phazite::ui::CommandBridge bridge { commands.registry };
+    juce::Component content, anchor;
+    content.addAndMakeVisible (anchor);
+    anchor.setBounds (200, 10, 300, 24);
+    const phazite::test::TestWindow window (content, 800, 600);
+    const auto getShown = [&]
+    {
+        std::vector<juce::CallOutBox*> shown;
+
+        for (auto* box : phazite::test::findAll<juce::CallOutBox> (*content.getTopLevelComponent()))
+            if (box->isVisible())
+                shown.push_back (box);
+
+        return shown;
+    };
+
+    // No message runs while it is to stay open: JUCE's call-out goes by itself once it finds the program behind another, as a
+    // test's is.
+    phazite::ui::CommandPalette::show (bridge, anchor);
+    REQUIRE (getShown().size() == 1);
+    auto* box = getShown()[0];
+    auto* field = dynamic_cast<juce::TextEditor*> (phazite::test::findComponentWithTitle (*box, "Search commands"));
+    REQUIRE (field != nullptr);
+    field->setText ("redo");
+
+    phazite::ui::CommandPalette::show (bridge, anchor);
+    REQUIRE (getShown().size() == 1);
+    CHECK (getShown()[0] == box);
+    CHECK (field->hasKeyboardFocus (true));
+    CHECK (field->getHighlightedText() == juce::String ("redo"));
+
+    // Dismissed, it is gone for the next: one opens anew.
+    box->dismiss();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&getShown] { return getShown().empty(); }));
+    phazite::ui::CommandPalette::show (bridge, anchor);
+    REQUIRE (getShown().size() == 1);
+    getShown()[0]->dismiss();
+    CHECK (phazite::test::dispatchMessagesUntil ([&getShown] { return getShown().empty(); }));
+}
+
 TEST_CASE ("A click on a row of the command palette runs that row's command")
 {
     PaletteScreen screen;

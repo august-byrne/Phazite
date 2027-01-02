@@ -301,7 +301,7 @@ bool DeviceHandle::setSampleFile (const juce::File& file, std::optional<devices:
     return bringFilesIntoProject (*song, { .files = { file },
                                            .title = words::copies::copying (file.getFileName()),
                                            .problem = words::copies::notOnSampler (file.getFileName()),
-                                           .prepare = [file, settings] { *settings = readSampleSettings (file); },
+                                           .prepare = [file, settings] (const auto&) { *settings = readSampleSettings (file); },
                                            .apply =
                                                [weak = impl->song, id = impl->id, file, settings, leaveInstrumentFor]
                                            {
@@ -391,12 +391,12 @@ bool DeviceHandle::setImpulseFile (const juce::File& file) const
         return false;
 
     // Read and copied into the project in the background, the reverb given it once both are done, as the sampler's sound
-    // is; what was read is kept as the copy's, which the engine then plays without reading it again.
+    // is; what was read, of the copy, is kept as its sound, which the engine then plays without reading it again.
     auto sound = std::make_shared<std::shared_ptr<const devices::impulse::Sound>>();
     return bringFilesIntoProject (*song, { .files = { file },
                                            .title = words::copies::copying (file.getFileName()),
                                            .problem = words::copies::notOnReverb (file.getFileName()),
-                                           .prepare = [file, sound] { *sound = decodeImpulseSound (file); },
+                                           .prepare = [sound] (const auto& files) { *sound = decodeImpulseSound (files[0]); },
                                            .apply =
                                                [weak = impl->song, id = impl->id, file, sound]
                                            {
@@ -449,7 +449,7 @@ bool DeviceHandle::setAmpFile (const juce::File& file) const
         return bringFilesIntoProject (*song, { .files = { file },
                                                .title = words::copies::copying (file.getFileName()),
                                                .problem = words::copies::captureNotOnAmp (file.getFileName()),
-                                               .prepare = [file, read] { *read = decodeCapture (file); },
+                                               .prepare = [read] (const auto& files) { *read = decodeCapture (files[0]); },
                                                .apply =
                                                    [weak = impl->song, id = impl->id, file, read]
                                                {
@@ -462,7 +462,7 @@ bool DeviceHandle::setAmpFile (const juce::File& file) const
     return bringFilesIntoProject (*song, { .files = { file },
                                            .title = words::copies::copying (file.getFileName()),
                                            .problem = words::copies::cabinetNotOnAmp (file.getFileName()),
-                                           .prepare = [file, sound] { *sound = decodeImpulseSound (file); },
+                                           .prepare = [sound] (const auto& files) { *sound = decodeImpulseSound (files[0]); },
                                            .apply =
                                                [weak = impl->song, id = impl->id, file, sound]
                                            {

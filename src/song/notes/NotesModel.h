@@ -33,9 +33,10 @@ struct NoteClip
     BeatPosition contentStart {}; // where its notes count from: bar 1 while the piano roll shows it
     TrackColourKey colour {};     // its notes' colour: its track's, as the playlist shows it
 
-    // The latest a note of it can start and still play, where the next clip on its track keeps it from growing to hold
-    // the note; none while it can grow. The edits keep a note that plays no later (Notes.h: moveNote()), and a drag does too.
-    std::optional<BeatPosition> latestNoteStart {};
+    // The latest a note of it can start and still play: before the next clip on its track, which keeps it from growing to
+    // hold the note, or the longest a clip can be. The edits keep a note that plays no later (Notes.h: moveNote()), and a
+    // drag does too.
+    BeatPosition latestNoteStart {};
 };
 
 // The MIDI clips among these that are still in the song, in the order given.

@@ -210,6 +210,10 @@ public:
     // every kind by this one call, as Phazite quits or the computer's session ends: the song and the branch as they were,
     // said so, and the close goes on to its question.
     void cancelWork();
+
+    // What to do once no such work holds the window any more (at once if none does; the last asked for while one does): what
+    // was cancelled may hold it until its thread says that it stopped (Clean Up's deletion, after the file it is at).
+    void afterWorkHold (std::function<void()>);
     bool cancelHeldWork(); // Escape while the window holds, before a progress window shows: true if it cancelled any
 
     // The host of the renders' and the waits' windows (addCommands()') going: the work cancelled first (cancelWork()), and no
@@ -346,6 +350,8 @@ private:
                           const Ticket&);
     void importUnpacked (const juce::File&, std::shared_ptr<DawProjectFile>, UnpackedAudio, const juce::File& staging);
     std::vector<std::weak_ptr<void>> workWaits; // its waits, while they live
+    std::function<void()> afterWork;            // what waits for none of them to hold the window (afterWorkHold())
+    void workHoldEnded();
     int workShownAfter = 1000;
     std::unique_ptr<ProjectContext::WorkHold> holdForWork (const juce::String& title, ProjectContext::Cancel, ProjectContext::Progress);
     std::shared_ptr<bool> alive = std::make_shared<bool> (true); // this session's life, which what comes a message later checks

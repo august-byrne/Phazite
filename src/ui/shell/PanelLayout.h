@@ -160,11 +160,12 @@ struct DividerDrag
     int sizeAtStart = 0;
 };
 
-// The room a divider's drag has, in pixels: the window's width and the other side panel's as it shows (0 where it takes no
-// room), for a side panel's; the centre's height, for the editor dock's (none: the drag changes nothing).
+// The room a divider's drag has, in pixels: the width that the side panels and the centre share (getSideWidths()'s: the
+// window's without the activity bar and the margins) and the other side panel's as it shows (0 where it takes no room), for a
+// side panel's; the centre's height, for the editor dock's (none: the drag changes nothing).
 struct DividerRoom
 {
-    int windowWidth = 0, otherSideWidth = 0, centreHeight = 0;
+    int sharedWidth = 0, otherSideWidth = 0, centreHeight = 0;
 };
 
 // The name a panel goes by in the settings ("leftPanel", "song", "editor", "inspector"); its commands' IDs ("view." and

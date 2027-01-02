@@ -54,6 +54,7 @@
 #include "song/notes/NotesModel.h"
 #include "song/project/NewProject.h"
 #include "song/project/ProjectContents.h"
+#include "song/project/UnusedAudio.h"
 #include "song/project/internal/ProjectContext.h"
 #include "song/transport/TransportModel.h"
 #include "song/transport/internal/Playhead.h"
@@ -63,6 +64,7 @@
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/CataloguePage.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/ModalCard.h"
 #include "ui/components/WindowFrame.h"
 #include "ui/components/WindowServices.h"
 #include "ui/devices/DeviceWindowContent.h"
@@ -73,6 +75,7 @@
 #include "ui/playlist/Playlist.h"
 #include "ui/project/ProjectView.h"
 #include "ui/shell/AudioToMidiPanel.h"
+#include "ui/shell/CleanUpPanel.h"
 #include "ui/shell/CrashReportPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/GenreGuidePanel.h"
@@ -281,11 +284,30 @@ struct MainScreen
         return open;
     }
 
-    // What quitting does in the app (Main.cpp: systemRequestedQuit()): the question after a crash goes, the session asks about
-    // unsaved changes, then Phazite quits, the window going first.
+    // What quitting does in the app (Main.cpp: systemRequestedQuit()): the work that holds the window is cancelled, and waited
+    // for while it still holds it, the question after a crash goes, the session asks about unsaved changes, then Phazite
+    // quits, the window going first.
     void quit()
     {
+        session.cancelWork();
         window->dropCrashQuestion();
+
+        if (session.getContext().isHoldingForWork())
+        {
+            session.afterWorkHold (
+                [this]
+                {
+                    window->closeCleanUp();
+                    quit();
+                });
+            return;
+        }
+
+        // A dialog waits to be answered first (Main.cpp: isDialogShowing()).
+        if (const auto* modal = juce::Component::getCurrentlyModalComponent();
+            dialogsHoldUpQuit && modal != nullptr && ! phazite::ui::isModalCard (modal) && ! session.isHoldingInput (modal))
+            return;
+
         session.closeThen (
             [this] (bool closed)
             {
@@ -347,7 +369,8 @@ struct MainScreen
     phazite::ProjectSession::UnsavedChanges answerToSave = phazite::ProjectSession::UnsavedChanges::cancel;
     int askedToSave = 0;
     bool quitting = false;
-    bool isInFront = true; // of the screen's other programs
+    bool dialogsHoldUpQuit = false; // as in the app; off for the tests in which the window goes with its dialogs open
+    bool isInFront = true;          // of the screen's other programs
 };
 
 // The windows on the desktop that stand beside the main one with a panel of a kind: none until it is asked for, then the one.
@@ -3586,6 +3609,66 @@ TEST_CASE ("A read of the versions and audio work, one after the other: each win
     CHECK (phazite::getCurrentBranch (context)->id == idea);
     CHECK (phazite::getClips (context, track).empty());
     work.setShowAfter (phazite::AudioWork::showAfterMilliseconds);
+}
+
+TEST_CASE ("A quit while Clean Up deletes files stops the deletion, and goes on once the file it is at has gone")
+{
+    // Known bug 317: the deletion holds the window until its thread has stopped, and its progress window was taken for a
+    // dialog to answer first, so that the quit came to nothing; and so would be Clean Up's own window under it.
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    screen.session.setWorkShownAfter (0);
+    screen.dialogsHoldUpQuit = true;
+    screen.addNotes();
+    REQUIRE (screen.registry.invoke ("project.save")); // Clean Up Unused Audio is for a project with a folder of its own
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    const auto audio = screen.session.getProject()->getAudioFolder();
+    phazite::test::writeSound (audio.getChildFile ("Take 1.wav"), 0.2);
+    phazite::test::writeSound (audio.getChildFile ("Take 2.wav"), 0.2);
+
+    REQUIRE (screen.registry.invoke ("project.cleanUpAudio"));
+    dispatchPendingMessages();
+    const juce::Component::SafePointer<juce::DialogWindow> cleanUp (screen.getOpenDialogs().getLast());
+    REQUIRE (cleanUp != nullptr);
+    auto* panel = dynamic_cast<phazite::ui::CleanUpPanel*> (cleanUp->getContentComponent());
+    REQUIRE (panel != nullptr);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([panel] { return ! panel->isLooking() && panel->getDeleteButton().isEnabled(); }));
+
+    // The first file's deletion held, as a recycle bin's move that takes long; the file deleted here, so that the test puts
+    // nothing into this computer's recycle bin.
+    const auto going = std::make_shared<juce::WaitableEvent> (true);
+    const auto reached = std::make_shared<std::atomic<int>> (0);
+    phazite::UnusedAudioFinder::beforeDeletingForTests = [going, reached] (const juce::File& file)
+    {
+        ++*reached;
+        going->wait();
+        file.deleteFile();
+    };
+    const juce::ScopeGuard letGo { [going]
+                                   {
+                                       going->signal();
+                                       phazite::UnusedAudioFinder::beforeDeletingForTests = nullptr;
+                                   } };
+
+    panel->getDeleteButton().triggerClick();
+    const auto* title = "Deleting unused audio";
+    REQUIRE (
+        phazite::test::dispatchMessagesUntil ([&screen, reached, title] { return reached->load() == 1 && isShowing (screen, title); }));
+
+    // Asked twice, as a user would who sees nothing happen: one close, once the deletion has let go of the window.
+    screen.quit();
+    screen.quit();
+    dispatchPendingMessages();
+    CHECK_FALSE (screen.quitting);
+    CHECK (context.isHoldingForWork());
+
+    going->signal();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return screen.quitting; }));
+    CHECK (cleanUp == nullptr);
+    CHECK_FALSE (context.isHoldingForWork());
+    CHECK_FALSE (isShowing (screen, title));
+    CHECK (reached->load() == 1);
 }
 
 TEST_CASE ("A quit while a clip is listened to stops it at once, and its progress window with it")

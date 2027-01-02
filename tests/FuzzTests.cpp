@@ -2193,6 +2193,7 @@ TEST_CASE ("Fuzz: a sound pack's record gives folders of its instruments and pro
         bytesOf ("pack:Phazite Grand Piano/Keys/Soft/Grand Piano.sfz"),
         bytesOf ("pack:Phazite Grand Piano/../Grand Piano.sfz"),
         bytesOf ("pack:/Grand Piano.sfz"),
+        bytesOf ("pack:Phazite/Nylon Guitar.phaziteinstrument"), // one of Phazite's own, which is in no pack
         bytesOf ("Instruments/Grand/Grand.sfz"),
     };
 
@@ -2212,6 +2213,19 @@ TEST_CASE ("Fuzz: a sound pack's record gives folders of its instruments and pro
 
                        if (phazite::isInPackForm (path) && named != juce::File())
                            return "a name the judge refuses names a file: " + path.toStdString();
+
+                       return {};
+                   }
+
+                   if (phazite::isOwnInstrumentPath (path))
+                   {
+                       if (phazite::findInstrumentPack (path).isNotEmpty())
+                           return "a pack that a computer may be without in the name of one of Phazite's own instruments: "
+                                  + path.toStdString();
+
+                       if (named != juce::File() && ! named.isAChildOf (phazite::getOwnInstrumentsFolder()))
+                           return "the name of one of Phazite's own instruments names a file outside their folder: "
+                                  + named.getFullPathName().toStdString();
 
                        return {};
                    }

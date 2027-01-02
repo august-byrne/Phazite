@@ -1083,9 +1083,17 @@ std::vector<Snapshot> VersionStore::readSnapshotsIn (const juce::File& localFold
 {
     std::vector<Snapshot> snapshots;
 
+    // A time that no clock gave (a damaged line, another program's) is passed over: one before 1970, or past the end of 2999,
+    // for whose day Windows' calendar may have no answer, and writing it would end Phazite. By no clock of this computer's: one
+    // set years back would pass over every snapshot, and the next one taken writes the list as it was read. Not where every
+    // line counts, whatever its time (Clean Up Unused Audio's look at what anything could bring back). JUCE workaround W103
+    // (docs/juce-workarounds.md).
+    constexpr juce::int64 latest = 32'503'679'999'000;
+
     for (const auto& line : readLogText (localFolder.getChildFile ("history")).lines)
         if (const auto parts = juce::StringArray::fromTokens (line, " ", {}); parts.size() >= 4)
-            snapshots.push_back ({ parts[0].getLargeIntValue(), parts[1], parts[2], parts.joinIntoString (" ", 3) });
+            if (const auto time = parts[0].getLargeIntValue(); thinAt == 0 || (time >= 0 && time <= latest))
+                snapshots.push_back ({ time, parts[1], parts[2], parts.joinIntoString (" ", 3) });
 
     std::stable_sort (snapshots.begin(), snapshots.end(), [] (const auto& a, const auto& b) { return a.time < b.time; });
 

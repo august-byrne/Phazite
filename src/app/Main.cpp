@@ -385,7 +385,8 @@ public:
 
         dropCrashQuestion();
 
-        if (! session->isClosing() && ! isDialogShowing())
+        // The progress window of cancelled work that holds the window still is no dialog to answer: the quit waits for it.
+        if (! session->isClosing() && (session->getContext().isHoldingForWork() || ! isDialogShowing()))
             systemRequestedQuit();
     }
 
@@ -414,6 +415,21 @@ public:
             session->cancelWork();
 
         dropCrashQuestion();
+
+        // What was cancelled may hold the window, behind its progress window, until its thread has stopped (Clean Up, after
+        // the file it is deleting): the quit goes on then, and Clean Up's window, which only says what went, goes with it.
+        if (session != nullptr && session->getContext().isHoldingForWork())
+        {
+            session->afterWorkHold (
+                [this]
+                {
+                    if (mainWindow != nullptr)
+                        mainWindow->closeCleanUp();
+
+                    systemRequestedQuit();
+                });
+            return;
+        }
 
         if (isDialogShowing())
         {
