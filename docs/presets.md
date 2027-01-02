@@ -8,7 +8,7 @@ The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.ph
 |---|---|---|
 | Synth | 127 | Bass, Brass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings, Winds |
 | FM | 37 | Bass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck |
-| Sampler | 32 | Bass, Brass, FX, Guitar, Keys, Lead, Mallets, Pad, Pluck, Strings, Winds |
+| Sampler | 35 | Bass, Brass, FX, Guitar, Keys, Lead, Mallets, Pad, Pluck, Strings, Winds |
 | Drum Sampler | 10 kits | Acoustic, House, Lo-Fi, 808, 909, Trap, Rhythm Box, Percussion, Synthwave, Dark Synthwave |
 
 | Effect | Presets | Kinds |
@@ -603,15 +603,18 @@ Their settings follow published recipes where there are any: Attack Magazine's (
 
 ## Real instruments
 
-Twenty presets of the Sampler play a real instrument that comes with Phazite as measurements, no recording and no download ([the sampler's page](design/devices/sampler.md#instruments-made-of-measurements)).
+Twenty-three real instruments come with Phazite as measurements, no recording and no download ([the sampler's page](design/devices/sampler.md#instruments-made-of-measurements)), each as a preset of the Sampler.
 
-**Plucked and struck:** Nylon Guitar (Guitar), Piano and Harpsichord (Keys), Upright Bass (Bass), Harp (Strings), and Vibraphone, Marimba, Xylophone, Glockenspiel and Kalimba (Mallets). Five took the place of FM presets: Vibraphone, Marimba, Kalimba and Harpsichord, and Nylon Guitar that of Nylon Pluck. A sound classifier (AudioSet's labels) took the FM Vibraphone for a synthesizer, Nylon Pluck for a harpsichord, and heard no instrument it knew in the FM Marimba and Kalimba. It is as sure of the new ones as of the recordings they are measured from (in brackets): a harp 0.91 (0.93), a double bass 0.77 (0.80), a piano 0.69 (0.67), a vibraphone 0.67 (0.52), a guitar 0.63 (0.62), a marimba or xylophone 0.33 (0.34). Only the harpsichord is still short of its recording, 0.54 (0.72); the FM one was at 0.02.
+**Plucked and struck:** Nylon Guitar, Acoustic Guitar (with steel strings) and Electric Guitar (Guitar), Piano and Harpsichord (Keys), Upright Bass and Electric Bass (Bass), Harp (Strings), and Vibraphone, Marimba, Xylophone, Glockenspiel and Kalimba (Mallets). Five took the place of FM presets: Vibraphone, Marimba, Kalimba and Harpsichord, and Nylon Guitar that of Nylon Pluck. A sound classifier (AudioSet's labels) took the FM Vibraphone for a synthesizer, Nylon Pluck for a harpsichord, and heard no instrument it knew in the FM Marimba and Kalimba. It is as sure of the new ones as of the recordings they are measured from (in brackets): a harp 0.91 (0.93), a double bass 0.77 (0.80), a piano 0.69 (0.67), a vibraphone 0.67 (0.52), a guitar 0.63 (0.62), a marimba or xylophone 0.33 (0.34). Of these only the harpsichord is short of its recording, 0.54 (0.72); the FM one was at 0.02.
+
+The Acoustic and the Electric Guitar and the Electric Bass came on 2027-01-02, measured from the recordings of two of Phazite's own packs, Phazite Guitars and Phazite Basses. In chords the classifier is as sure of a guitar as in the recordings: 0.77 (0.74) for the acoustic one and 0.79 (0.72) for the electric one. In a single line it is less sure, in the recordings too: 0.17 (0.16) and 0.51 (0.59). The Electric Bass is short of its recording: a bass guitar at 0.58 (0.73). The electric guitar was recorded without an amplifier. The clean one it has is Phazite's own, put on its recordings in the pack.
 
 **Bowed and blown,** which hold for as long as the key: String Section (Strings); Flute, Clarinet, Oboe and Tenor Saxophone (Winds); Trumpet, French Horn, Trombone and Brass Section (Brass); Pipe Organ (Keys). They took the place of the FM synth's String Section, Warm Strings, Flute and Brass, which were heard as a synthesizer, a clarinet and a keyboard. The same classifier hears a trumpet 0.92 (its recording 0.90, the FM Brass 0.08), a flute 0.91 (0.94, the FM Flute 0.13), a saxophone 0.86 (0.76), a clarinet 0.72 (0.47), a French horn 0.63 (0.75), a violin in the strings 0.61 (0.57, the FM String Section 0.01), an organ 0.57 (0.64), and a trombone 0.15 (0.08, a brass instrument 0.53 against 0.55). It knows no oboe; two models of how alike two sounds are put it at 0.95 of its recording. The brass section is four players made of the trumpet and, under B flat 3, the trombone: a trumpet 0.91 (0.90).
 
 - **Velocity** picks the layer (one to three, from soft to hard) and sets the level as its square. The Flute, the Pipe Organ and the Harpsichord have one. The Kalimba, measured at one strength, opens a low-pass with it too (Filter Velocity 35 %), as a softer thumb sounds duller.
+- **Some recorded notes are left out,** as they stood out from the notes around them: ten of the electric guitar's hard ones, which swell by 2 to 4 dB after the pick where their neighbours hold; the acoustic guitar's E5, damped at once where it is picked softly, so that it came 6.6 dB louder from velocity 69 to 70; and the harp's hard C5, which dies away so fast that a harder key played 5 dB softer. A test holds every key of every instrument within 5 dB of the key beside it, and from one layer to the next.
 - **The Vibraphone's motor** is its LFO: 5 Hz on the level, 15 % deep.
-- **A key let go** damps the note as the instrument does: a guitar's in 0.13 s, a piano's in 0.25 s, a vibraphone's and a harpsichord's in 0.5 s. A harp's, a marimba's and the other mallets' ring on for 1 to 2 s; a flute's and an oboe's stop in 0.15 s, the other winds', the brass's and the strings' in 0.3 s, the organ's in 0.45 s, as the room they were recorded in lets them go.
+- **A key let go** damps the note as the instrument does: a guitar's and the electric bass's in 0.12 to 0.13 s, a piano's in 0.25 s, a vibraphone's and a harpsichord's in 0.5 s. A harp's, a marimba's and the other mallets' ring on for 1 to 2 s; a flute's and an oboe's stop in 0.15 s, the other winds', the brass's and the strings' in 0.3 s, the organ's in 0.45 s, as the room they were recorded in lets them go.
 - **Piano or Grand Piano?** Piano is there at once. Grand Piano is a download of 73 MB, with four layers, the sustain pedal's resonance and every note's own colour.
 
 ## Grand Piano
@@ -650,7 +653,7 @@ build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe -
 
 ## What is left
 
-- **What the genres need and no synth stands for:** electric basses, steel-string and clean electric guitars, a muted trumpet, and kits for dembow, salsa, samba, amapiano and Rio funk, to be measured from recordings as the instruments and the kits here are.
+- **What the genres need and no synth stands for:** a muted trumpet, and kits for dembow, salsa, samba, amapiano and Rio funk, to be measured from recordings as the instruments and the kits here are.
 - **Track presets that come with Phazite** (an instrument with its effects and macros, as Live's racks and Logic's patches are), for the sounds whose effects are part of them: the Juno pads with their chorus, the string machine with its ensemble.
 - **An arpeggiator,** for the arps and sequences other libraries have.
 - **More ways of playing the strings:** plucked (pizzicato), short (spiccato) and trembling (tremolo). Plucked by a whole section, they don't come out as one string's partials do: heard as nothing it knew, at 0.84 of the recording (2026-12-25).

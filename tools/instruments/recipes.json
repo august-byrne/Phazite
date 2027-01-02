@@ -49,6 +49,82 @@
       ]
     },
     {
+      "name": "Acoustic Guitar",
+      "source": "Measured from Phazite Guitars 1 (the steel-string guitar Meta Steel Guitar, by Meta), which is in the public domain (CC0 1.0).",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "zip": "https://github.com/august-byrne/phazite-sounds/releases/download/guitars-v1/Phazite-Guitars-1.zip",
+          "pattern": "Samples/Steel/(?P<dynamic>P|MF|F) (?!E5 )(?P<note>[A-G]#?\\d) 1\\.flac$"
+        }
+      ],
+      "low": 40,
+      "high": 84,
+      "every": 3,
+      "partials": 48,
+      "ring": 0.8,
+      "seconds": 4,
+      "release": 0.13,
+      "spread": 0.1,
+      "layers": [
+        {
+          "dynamic": "P",
+          "velocities": [
+            1,
+            69
+          ]
+        },
+        {
+          "dynamic": "MF",
+          "velocities": [
+            70,
+            105
+          ]
+        },
+        {
+          "dynamic": "F",
+          "velocities": [
+            106,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Electric Guitar",
+      "source": "Measured from Phazite Guitars 1 (the clean electric guitar of Black And Green Guitars, by Drogomir Smolken, recorded by Brian Wood), which is in the public domain (CC0 1.0).",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "zip": "https://github.com/august-byrne/phazite-sounds/releases/download/guitars-v1/Phazite-Guitars-1.zip",
+          "pattern": "Samples/Clean/(?!F (?:D#4|F4|F#4|G4|A#4|B4|C5|D5|D#5|E5) )(?P<dynamic>MF|F) (?P<note>[A-G]#?\\d) 1\\.flac$"
+        }
+      ],
+      "low": 40,
+      "high": 86,
+      "every": 3,
+      "partials": 48,
+      "seconds": 4,
+      "release": 0.12,
+      "spread": 0.0,
+      "layers": [
+        {
+          "dynamic": "MF",
+          "velocities": [
+            1,
+            95
+          ]
+        },
+        {
+          "dynamic": "F",
+          "velocities": [
+            96,
+            127
+          ]
+        }
+      ]
+    },
+    {
       "name": "Piano",
       "source": "Measured from the University of Iowa's Musical Instrument Samples (a grand piano), which may be used in any project, without restrictions.",
       "kind": "plucked",
@@ -130,6 +206,47 @@
         }
       ],
       "ring": 0.9
+    },
+    {
+      "name": "Electric Bass",
+      "source": "Measured from Phazite Basses 1 (the black bass of Black And Blue Basses, by Drogomir Smolken), which is in the public domain (CC0 1.0).",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "zip": "https://github.com/august-byrne/phazite-sounds/releases/download/basses-v1/Phazite-Basses-1.zip",
+          "pattern": "Samples/Electric/(?P<dynamic>P|MF|F) (?P<note>[A-G]#?\\d) 4\\.flac$"
+        }
+      ],
+      "low": 23,
+      "high": 64,
+      "every": 3,
+      "partials": 64,
+      "seconds": 3.5,
+      "release": 0.12,
+      "spread": 0.0,
+      "layers": [
+        {
+          "dynamic": "P",
+          "velocities": [
+            1,
+            54
+          ]
+        },
+        {
+          "dynamic": "MF",
+          "velocities": [
+            55,
+            100
+          ]
+        },
+        {
+          "dynamic": "F",
+          "velocities": [
+            101,
+            127
+          ]
+        }
+      ]
     },
     {
       "name": "Vibraphone",
@@ -270,7 +387,7 @@
       "recordings": [
         {
           "archive": "https://freepats.zenvoid.org/OrchestralStrings/ConcertHarp/ConcertHarp-SFZ+FLAC-20200702.tar.gz",
-          "pattern": "/(?P<note>[A-G]b?\\d)_(?P<dynamic>mf|f)1\\.flac",
+          "pattern": "/(?!C5_f1)(?P<note>[A-G]b?\\d)_(?P<dynamic>mf|f)1\\.flac",
           "as": {
             "mf": "mf",
             "f": "ff"

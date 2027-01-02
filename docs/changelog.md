@@ -144,6 +144,10 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 - **A bass's lows are back before the next kick.** Choosing a kick's track under a new Multiband's Sidechain ducks them
   by 11 dB for 0.2 to 0.3 s, as the preset Low Duck does, and a snare on that track leaves them alone. Before, they went
   18 to 21 dB down, and under an 808 they stayed 12 dB down.
+- **Two more guitars and an electric bass, with no download** (2027-01-02): an acoustic guitar with steel strings, a
+  clean electric guitar and an electric bass, measured and kept as numbers like the other real instruments, 0.4 MB for
+  the three. Twenty-three instruments come with Phazite now. And the Harp's B4 to D5 no longer play softer for a harder
+  key.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 

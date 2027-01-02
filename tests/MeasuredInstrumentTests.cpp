@@ -2,12 +2,14 @@
 // Phazite's own instruments, kept as measurements of real ones (devices/sampler/MeasuredInstrument.h) in files beside the app
 // (song/devices/MeasuredInstrumentFile.h): each file that comes with Phazite is read, and a damaged one refused; a note made
 // of its numbers has the pitches, the levels and the noise they say, at a rate that holds them, and is the same every time;
-// its regions play every key at every velocity; and a song names one as a pack's, on every computer. How a note is held is
-// tests/HeldNoteTests.cpp's, and that a sampler loads and plays an instrument tests/SamplerInstrumentModelTests.cpp's.
+// its regions play every key at every velocity, without a jump in loudness; and a song names one as a pack's, on every
+// computer. How a note is held is tests/HeldNoteTests.cpp's, and that a sampler loads and plays an instrument
+// tests/SamplerInstrumentModelTests.cpp's.
 #include "TestHelpers.h"
 #include "TestPacks.h"
 #include "devices/sampler/MeasuredInstrument.h"
 #include "devices/sampler/SampleAnalysis.h"
+#include "engine/nodes/LoudnessMeter.h"
 #include "song/devices/MeasuredInstrumentFile.h"
 #include "song/devices/SamplerInstrumentModel.h"
 #include "song/devices/internal/InstrumentPaths.h"
@@ -61,6 +63,32 @@ double getLevel (const Made& note, double from, double to)
 {
     const auto start = (int) (from * note.rate), length = (int) ((to - from) * note.rate);
     return juce::Decibels::gainToDecibels ((double) note.audio.getRMSLevel (0, start, length), -200.0);
+}
+
+// A note's loudest 400 ms in its first second and a half, in LUFS.
+double getLoudness (const Made& note)
+{
+    const auto length = (int) (0.1 * note.rate), numChannels = note.audio.getNumChannels();
+    phazite::engine::LoudnessMeter meter;
+    meter.prepare (note.rate, length);
+    juce::AudioBuffer<float> start (numChannels, 15 * length);
+    start.clear();
+
+    for (int channel = 0; channel < numChannels; ++channel)
+        start.copyFrom (channel, 0, note.audio, channel, 0, std::min (start.getNumSamples(), note.audio.getNumSamples()));
+
+    auto loudest = -200.0;
+
+    for (int from = 0; from < start.getNumSamples(); from += length)
+    {
+        const float* sides[] = { start.getReadPointer (0, from), start.getReadPointer (numChannels - 1, from) };
+        meter.process (sides, 2, length);
+
+        if (const auto momentary = meter.getReadings().momentary)
+            loudest = std::max (loudest, (double) *momentary);
+    }
+
+    return loudest;
 }
 
 // How much of a note's power lies between two frequencies, from 0 to 1.
@@ -147,6 +175,54 @@ TEST_CASE ("Each of Phazite's own instruments is read, and plays every key at ev
             CHECK (note.audio.getMagnitude (0, note.audio.getNumSamples()) < 3.0f);
             CHECK (std::abs (getLevel (note, from, std::min (from + (isHeld ? 1.0 : 0.05), note.getSeconds())) + 12.0) < 6.0);
         }
+    }
+}
+
+TEST_CASE ("No key of Phazite's own instruments jumps in loudness from the key beside it, or where a harder key plays another layer")
+{
+    // The loudest 400 ms of each note as the loudness meter hears them, but for what velocity does to the level. An acoustic
+    // guitar's E5 that was damped where it was plucked softly played 6.6 dB louder from velocity 69 to 70 (2027-01-02).
+    for (const auto& file : getOwnFiles())
+    {
+        CAPTURE (file.getFileName().toStdString());
+        const auto measured = phazite::readMeasuredInstrument (file.loadFileAsString().toStdString());
+        REQUIRE (measured.has_value());
+        const auto instrument = devices::makeInstrument (*measured);
+        REQUIRE (instrument != nullptr);
+        std::vector<double> loudness;
+
+        for (const auto& region : instrument->getRegions())
+            loudness.push_back (getLoudness (getNote (*instrument, (size_t) region.source)));
+
+        const auto findRegion = [&] (int key, int velocity)
+        {
+            for (const auto index : instrument->getRegionsOn (key, devices::SamplerInstrument::Trigger::keyDown))
+                if (instrument->getRegions()[index].lowVelocity <= velocity && velocity <= instrument->getRegions()[index].highVelocity)
+                    return (size_t) index;
+
+            FAIL ("no note");
+            return (size_t) 0;
+        };
+        auto mostBetweenKeys = 0.0, mostBetweenLayers = 0.0;
+
+        for (const auto& layer : measured->layers)
+        {
+            for (int key = layer.notes.front().key; key < layer.notes.back().key; ++key)
+            {
+                CAPTURE (key);
+                CAPTURE (layer.highVelocity);
+                const auto here = loudness[findRegion (key, layer.highVelocity)];
+                const auto toNextKey = loudness[findRegion (key + 1, layer.highVelocity)] - here;
+                const auto toNextLayer = layer.highVelocity < 127 ? loudness[findRegion (key, layer.highVelocity + 1)] - here : 0.0;
+                mostBetweenKeys = std::max (mostBetweenKeys, std::abs (toNextKey));
+                mostBetweenLayers = std::max (mostBetweenLayers, std::abs (toNextLayer));
+                CHECK (std::abs (toNextKey) < 5.0);
+                CHECK (std::abs (toNextLayer) < 5.0);
+            }
+        }
+
+        MESSAGE (file.getFileName().toStdString()
+                 << ": " << mostBetweenKeys << " dB between keys, " << mostBetweenLayers << " between layers");
     }
 }
 
