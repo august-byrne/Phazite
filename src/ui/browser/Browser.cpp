@@ -1103,7 +1103,7 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
       settings (s),
       projectContext (context),
       model (l, pack),
-      soundPackInstalled (pack.isInstalled()),
+      soundPackShown (model.getInstalledSoundPack()),
       title (words::browser::titles::browser),
       tree (std::make_unique<Tree> (*this)),
       searchRoot (std::make_unique<RootNode> (*this)),
@@ -2202,17 +2202,18 @@ void Browser::textEditorEscapeKeyPressed (juce::TextEditor&)
 
 void Browser::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    // Once Phazite Sounds are installed, their place lists them, and search and the filters find them. Asked of the disk
-    // only as the download's state changes, not at each of its progress's messages.
-    if (const auto state = soundPack.getState(); state != packState)
+    // Once Phazite Sounds are installed or updated, their place lists them, and search and the filters find them. Asked of
+    // the disk only as the download's state changes, not at each of its progress's messages; or its number, where one begun
+    // and ended between two messages left the state as it was.
+    if (const auto work = std::pair (soundPack.getState(), soundPack.getWorkNumber()); work != packWork)
     {
-        packState = state;
+        packWork = work;
         model.soundPackChanged();
     }
 
-    if (const auto installed = model.isSoundPackInstalled(); installed != soundPackInstalled)
+    if (const auto installed = model.getInstalledSoundPack(); installed != soundPackShown)
     {
-        soundPackInstalled = installed;
+        soundPackShown = installed;
         library.refresh();
         refreshPlace (BrowserPlace::Kind::sounds);
     }

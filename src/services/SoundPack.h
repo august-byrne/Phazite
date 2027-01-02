@@ -118,9 +118,11 @@ public:
     double getProgress() const; // of a download, from 0 to 1
     juce::String getError() const;
 
-    // Whether its folder holds a pack Phazite installed of this release's id (of any version), whatever the last attempt
-    // to install it did; and whether that one isn't this release (a newer one is offered). Asks the disk.
-    bool isInstalled() const;
+    // Phazite's record of the pack its folder holds, if Phazite installed one of this release's id there (of any version),
+    // whatever the last attempt to install it did; whether there is one; and whether that one isn't this release (a newer one
+    // is offered). Each asks the disk.
+    std::optional<Record> getInstalled() const;
+    bool isInstalled() const { return getInstalled().has_value(); }
     bool hasUpdate() const;
 
     // Downloads the release and installs it (over the version there, all of it or none), on a thread of its own. Does

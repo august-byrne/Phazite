@@ -18,6 +18,7 @@
 #include "player/plugins/internal/PluginHost.h"
 #include "player/project/internal/Mp3Writer.h"
 #include "player/transport/internal/Playback.h"
+#include "services/CatalogueInstalls.h"
 #include "services/Library.h"
 #include "song/arrangement/internal/AudioClips.h"
 #include "song/arrangement/internal/Clips.h"
@@ -2067,6 +2068,65 @@ TEST_CASE ("Until Phazite Sounds are installed, the browser offers them, and lis
     CHECK_FALSE (installed.joinIntoString ("|").contains ("Download ("));
     REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
     CHECK_FALSE (library.search ("kick").empty());
+}
+
+TEST_CASE ("Phazite Sounds updated: the browser lists the new version's folders and finds its sounds, and the old ones no more; an update "
+           "cancelled leaves it all as it was")
+{
+    // Version 1 as an earlier Phazite installed it: Drums and Loops. The release this one installs has Bells and Drums.
+    phazite::test::TemporaryFolder packs, made;
+    writeSoundPack (packs.folder);
+    const auto folder = made.folder.getChildFile ("pack");
+    phazite::test::writeSound (folder.getChildFile ("Bells/Chime.wav"), 0.3);
+    phazite::test::writeSound (folder.getChildFile ("Drums/Kick.wav"), 0.4);
+    const auto zip = phazite::test::zipFolder (folder, made.folder.getChildFile ("Phazite-Sounds-2.zip"), "Phazite Sounds/");
+    phazite::SoundPack soundPack (packs.folder, phazite::test::makeRelease (zip), {}, phazite::PluginInstalls::deleteInstead);
+    REQUIRE (soundPack.hasUpdate());
+
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, soundPack.getFolder());
+    const auto previewer = phazite::createPreviewer (phazite::test::getEngineContext());
+    const phazite::ProjectContext noProject (phazite::test::getEngineContext());
+    phazite::ui::Browser browser (library, *previewer, soundPack, settings, noProject);
+    phazite::test::TestWindow window (browser, 320, 700);
+    const auto waitForIndex = [&library] { return phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }); };
+    REQUIRE (waitForIndex());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&browser] { return getRows (browser).contains ("Loops"); }));
+
+    // Cancelled as it unpacks: version 1, as before.
+    std::atomic<bool> unpacking { false };
+    phazite::test::holdUnpacking (soundPack, unpacking);
+    soundPack.installFromFile (zip);
+    REQUIRE (phazite::test::runTimersUntil ([&unpacking] { return unpacking.load(); }));
+    soundPack.cancel();
+    REQUIRE (phazite::test::waitForSoundPack (soundPack));
+    phazite::test::dispatchPendingMessages();
+    CHECK (soundPack.hasUpdate());
+    CHECK (getRows (browser).contains ("Loops"));
+    CHECK_FALSE (library.search ("snare").empty());
+    REQUIRE (waitForIndex());
+
+    // Updated between two messages, so that the browser hears of the whole of it at once. Something may still read a file of
+    // version 1 (the browser a folder, a virus scanner a new file), and the pack then says it is in use: asked again, as a
+    // user would.
+    soundPack.setBeforeUnpacking (nullptr);
+    const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) phazite::test::hangTimeout;
+
+    while (soundPack.hasUpdate() && juce::Time::getMillisecondCounter() < until)
+    {
+        soundPack.installFromFile (zip);
+
+        while (soundPack.getState() == phazite::SoundPack::State::installing)
+            juce::Thread::sleep (1);
+    }
+
+    INFO ("the pack says: " << soundPack.getError());
+    REQUIRE_FALSE (soundPack.hasUpdate());
+    CHECK (phazite::test::dispatchMessagesUntil ([&browser] { return getRows (browser).contains ("Bells"); }));
+    CHECK_FALSE (getRows (browser).contains ("Loops"));
+    REQUIRE (waitForIndex());
+    CHECK_FALSE (library.search ("chime").empty());
+    CHECK (library.search ("snare").empty());
 }
 
 TEST_CASE ("A dragged item says what it is, and remembers being placed")

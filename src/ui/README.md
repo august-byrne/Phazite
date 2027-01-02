@@ -296,7 +296,7 @@ The window's content and everything around the views.
 | `UsagePanels.*` | The welcome window's page that asks whether Phazite may send usage numbers (`UsagePage`), and the window that shows what was sent last (`SentUsagePanel`). |
 | `UsageWatch.*` | Which part of Phazite is in use, for those numbers: looks at the pointer once a second, and hears of each command, only once the user agreed. |
 | `Welcome.*` | The welcome window; its page of Phazite's own packs ends with More sound packs..., which opens the catalogue's packs. |
-| `PackRow.*` | One sound pack as the window offers it: what it is, its download with its progress and Cancel, why one failed with the release's page, and Install from a File...; the welcome window lists one for each pack. |
+| `PackRow.*` | One sound pack as the window offers it: what it is, its download, or the update of what is installed, with its progress and Cancel, why one failed with the release's page, and Install from a File...; the welcome window lists one for each pack. |
 | `PackCard.*` | The card that offers the sound pack a preset (or a project's missing instrument) needs, with the pack's row and Cancel, which stops the download or install it started, and tells the window once the pack is installed; another card shown over it hides it until that card closes, its work going on (`ownsWork()`). |
 | `NewProjectPanel.*` | The new-project window. |
 | `ExportPanel.*` | The export window, for the song, its stems or a share link; the songs shared show in its place too. |

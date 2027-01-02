@@ -206,10 +206,10 @@ private:
     SoundPack& soundPack;
     Settings& settings;
     const ProjectContext& projectContext;
-    const CommandRegistry* commandRegistry = nullptr; // addCommands()'s
-    BrowserModel model;                               // what the tree shows
-    bool soundPackInstalled = false;                  // when the tree last showed it
-    std::optional<SoundPack::State> packState;        // the download's, as last told
+    const CommandRegistry* commandRegistry = nullptr;         // addCommands()'s
+    BrowserModel model;                                       // what the tree shows
+    juce::String soundPackShown;                              // which the tree lists (BrowserModel::getInstalledSoundPack())
+    std::optional<std::pair<SoundPack::State, int>> packWork; // its download or install as last told: its state and number
 
     ViewTitle title;
     SearchField searchField;

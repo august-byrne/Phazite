@@ -82,7 +82,9 @@ void PackRow::update()
     const auto& release = pack.getRelease();
     const auto state = pack.getState();
     const auto busy = state == State::downloading || state == State::installing;
-    const auto installed = ! busy && pack.isInstalled();
+    const auto record = busy ? std::nullopt : pack.getInstalled();
+    const auto update = record.has_value() && pack.hasUpdate(); // another version is there: offered as a first download is
+    const auto installed = record.has_value() && ! update;
     const auto size = juce::File::descriptionOfSizeInBytes (release.size);
     juce::String mainText, mainTip, statusText;
     auto statusColour = p.textMuted;
@@ -121,9 +123,10 @@ void PackRow::update()
         if (pack.canDownload())
         {
             mainText = state == State::failed ? juce::String (words::shared::tryAgain)
+                       : update               ? juce::String (said::updateSized (size))
                        : compact              ? juce::String (said::download)
                                               : juce::String (said::downloadSized (size));
-            mainTip = said::downloadTip (size);
+            mainTip = update ? juce::String (said::updateTip (release.version, record->version)) : juce::String (said::downloadTip (size));
         }
         else
         {
@@ -133,9 +136,15 @@ void PackRow::update()
 
         if (state == State::failed)
         {
-            statusText = installingFromFile ? juce::String (said::failedFile (pack.getError()))
-                                            : juce::String (said::failedDownload (pack.getError()));
+            // An update's reason alone: it may be a file of the version there held open, which isn't the download's fault.
+            statusText = update               ? pack.getError()
+                         : installingFromFile ? juce::String (said::failedFile (pack.getError()))
+                                              : juce::String (said::failedDownload (pack.getError()));
             statusColour = p.danger;
+        }
+        else if (update && pack.canDownload())
+        {
+            statusText = said::versionInstalled (record->version, pack.getFolder().getFullPathName());
         }
         else if (pack.canDownload())
         {

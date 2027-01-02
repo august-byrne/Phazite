@@ -186,6 +186,9 @@ Sounds in the browser, the Welcome window, or **Help > Phazite Sounds**. Once in
 the [phazite-sounds releases](https://github.com/august-byrne/phazite-sounds/releases) elsewhere and use **Install
 from a File...** on the Welcome window's Phazite Sounds page.
 
+When a new version of Phazite brings a new version of the sounds, **Help > Phazite Sounds** offers **Update**. Your songs
+don't change, as each keeps its own copies of the sounds it plays.
+
 **Phazite Grand Piano** is a second pack: a concert grand sampled key by key at four strengths, with the strings'
 resonance while the sustain pedal is down, about 73 MB. The **Grand Piano** preset (under the
 Sampler, in Keys) plays it. Until it is installed, that preset shows a small download mark, and its hint says what it

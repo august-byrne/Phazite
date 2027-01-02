@@ -1005,13 +1005,14 @@ std::unique_ptr<Library::FolderListing> BrowserModel::check (const LibraryItem& 
     return library.checkListing (library.getPresetFoldersWith (item.file), describeFolder (std::move (opened)));
 }
 
-bool BrowserModel::isSoundPackInstalled() const
+juce::String BrowserModel::getInstalledSoundPack() const
 {
     // Asked of the disk once, and again only once the pack changed (soundPackChanged()): not at each opening.
     if (! installed.has_value())
     {
         Library::noteFileQuery();
-        installed = soundPack.isInstalled();
+        const auto record = soundPack.getInstalled();
+        installed = record.has_value() ? record->sha256 : juce::String();
     }
 
     return *installed;

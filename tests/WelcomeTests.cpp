@@ -5,6 +5,7 @@
 #include "TestCataloguePacks.h"
 #include "TestPacks.h"
 #include "UiTestHelpers.h"
+#include "services/CatalogueInstalls.h"
 #include "song/commands/CommandRegistry.h"
 #include "ui/input/CommandUI.h"
 #include "ui/shell/Welcome.h"
@@ -413,6 +414,61 @@ TEST_CASE ("Where Phazite can't use the web, a pack's row given a stand-in for i
     REQUIRE (phazite::test::waitForSoundPack (withStandIn));
     CHECK (withStandIn.getState() == phazite::SoundPack::State::installed);
     CHECK (phazite::test::dispatchMessagesUntil ([&row] { return row.getStatus().startsWith ("Installed in "); }));
+}
+
+TEST_CASE ("A pack's row offers Update where another version is installed: one that fails says why and leaves that version, and one "
+           "that goes through puts the new one in its place")
+{
+    // Version 1, with a sound that version 2 hasn't.
+    phazite::test::PackRelease source;
+    phazite::test::TemporaryFolder packs;
+    const auto folder = phazite::test::writePack (packs.folder.getChildFile ("Phazite Sounds"), "Phazite Sounds", 1, true);
+    const auto old = folder.getChildFile ("Drums/Old Kick.wav");
+    phazite::test::writeSound (old, 0.3);
+
+    auto release = source.release;
+    release.version = "2";
+    release.zip = juce::URL ("https://example.com/Phazite-Sounds-2.zip");
+    phazite::test::PackServer server; // which answers 404 at first
+    phazite::SoundPack pack (packs.folder, release, server.getOpener(), phazite::PluginInstalls::deleteInstead);
+    phazite::ui::PackRow row (pack);
+    phazite::test::TestWindow window { row, 600, 200 };
+    auto& button = row.getMainButton();
+
+    CHECK (row.getStatus() == "Version 1 is installed in " + folder.getFullPathName() + ".");
+    CHECK (button.getButtonText().startsWith ("Update ("));
+    CHECK (button.getTooltip() == juce::String ("Installs version 2 in place of version 1"));
+    CHECK (row.getFileButton().isVisible());
+    CHECK_FALSE (row.getShowButton().isVisible());
+    phazite::test::checkChildrenApart (row);
+
+    phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
+    REQUIRE (phazite::test::waitForSoundPack (pack));
+    CHECK (phazite::test::dispatchMessagesUntil ([&button] { return button.getButtonText() == "Try Again"; }));
+    CHECK (pack.getState() == phazite::SoundPack::State::failed);
+    CHECK (row.getStatus() == pack.getError());
+    CHECK (row.getStatus().startsWith ("example.com answered 404"));
+    CHECK (row.getPageButton().isVisible());
+    CHECK (old.existsAsFile());
+    CHECK (pack.hasUpdate());
+    phazite::test::checkChildrenApart (row);
+
+    // Something may still read a file just written (a virus scanner), and the pack then says it is in use: clicked again, as
+    // a user would.
+    server.answer (release.zip, source.zip);
+    CHECK (phazite::test::dispatchMessagesUntil (
+        [&row, &button]
+        {
+            if (button.getButtonText() == "Try Again")
+                phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
+
+            return row.getStatus().startsWith ("Installed in ");
+        }));
+    CHECK_FALSE (button.isVisible());
+    CHECK (row.getShowButton().isVisible());
+    CHECK_FALSE (pack.hasUpdate());
+    CHECK (pack.getInstalled().value_or (phazite::SoundPack::Record()).version == juce::String ("2"));
+    CHECK_FALSE (old.exists());
 }
 
 TEST_CASE ("The welcome window's piano row offers Cancel while the pack installs too, which stops it and leaves nothing of it")

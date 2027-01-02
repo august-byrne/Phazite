@@ -635,16 +635,16 @@ SoundPack::State SoundPack::getRestingState() const
     return isInstalled() ? State::installed : State::notInstalled;
 }
 
-bool SoundPack::isInstalled() const
+std::optional<SoundPack::Record> SoundPack::getInstalled() const
 {
-    const auto record = readRecord (getFolder());
-    return record.has_value() && record->id == release.id;
+    auto record = readRecord (getFolder());
+    return record.has_value() && record->id == release.id ? std::move (record) : std::nullopt;
 }
 
 bool SoundPack::hasUpdate() const
 {
-    const auto record = readRecord (getFolder());
-    return record.has_value() && record->id == release.id && record->sha256 != release.sha256;
+    const auto record = getInstalled();
+    return record.has_value() && record->sha256 != release.sha256;
 }
 
 double SoundPack::getProgress() const

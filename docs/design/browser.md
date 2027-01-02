@@ -425,6 +425,9 @@ to 174 BPM, risers, impacts and other effects, and foley.
 - **Install:** the zip unpacks into `Documents/Phazite/Packs/Phazite Sounds`, with Phazite's record of what it
   installed (`installed.json`: the pack, its version and its zip's SHA-256). A zip downloaded by hand installs the same
   way (**Install from a File...**), for computers without a connection.
+- **Update:** where another version than the pinned one is installed, **Help > Phazite Sounds** says which, and its button
+  is **Update**, as on the catalogue's page ([catalogue.md](catalogue.md#a-sound-packs-install)). The new version takes the
+  old one's place, and the browser lists it at once. No song changes: each plays its own copies of its sounds.
 - **On Linux** it downloads over the system's libcurl. Where there is none, the button opens the release's page in a
   browser.
 - **CC0 only,** so songs made with them carry no conditions. The sounds repository's README has the rules for what
@@ -499,7 +502,6 @@ and is removed the same way ([catalogue.md](catalogue.md#a-sound-packs-install))
 - Previews through the selected track's devices: Planned.
 - An item dropped onto a device slot replacing the device there: Planned.
 - Swap for a plug-in's presets, for wavetables, and for a pad's layers after the first: Planned.
-- Updates of Phazite Sounds when a new version is pinned: Planned.
 - Sample maps, recorded previews of plug-ins' presets, and ratings: Declined.
 
 ## In the code
