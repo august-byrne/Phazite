@@ -8,7 +8,7 @@ The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.ph
 |---|---|---|
 | Synth | 127 | Bass, Brass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings, Winds |
 | FM | 37 | Bass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck |
-| Sampler | 35 | Bass, Brass, FX, Guitar, Keys, Lead, Mallets, Pad, Pluck, Strings, Winds |
+| Sampler | 33 | Bass, Brass, FX, Guitar, Keys, Lead, Mallets, Pad, Pluck, Strings, Winds |
 | Drum Sampler | 10 kits | Acoustic, House, Lo-Fi, 808, 909, Trap, Rhythm Box, Percussion, Synthwave, Dark Synthwave |
 
 | Effect | Presets | Kinds |
@@ -475,6 +475,18 @@ What a synth is asked for, whatever the genre; what single genres are made with 
 | Zap | electro, techno | falls four octaves and is gone in under half a second |
 
 Five more, and the Sampler's Wide Saw Pluck, are dark synthwave's (below).
+
+**The Sampler's,** of Phazite's drums and its Wide Saw (below):
+
+| Preset | Where it is played | What it is |
+|---|---|---|
+| 808 Glide | trap, drill | an 808 as long as its key, sliding where notes overlap |
+| 808 Punch | trap, pop | a short 808 that opens with a knock |
+| Lo-Fi 808 | phonk, lo-fi hip-hop | an 808 through an old sampler |
+| Cowbell Lead | phonk | a cowbell, tuned, across the keys |
+| Reverse Crash | everywhere | a real cymbal backwards, 2 s long: start it a bar before the drop at 120 BPM |
+| Wide Saw Pad | ambient, trance | saws spread in pitch and from side to side, opening slowly |
+| Wide Saw Strings | pop, trance | the same, as a string machine plays |
 
 **Where their settings come from:**
 - **From an instrument's own data,** decoded and converted as Dexed's engine (msfa) and ymfm work them out: Tine E-Piano and Tubular Bells from the DX7's ROM1A, each its six operators made four; Lately Bass from the TX81Z; 16-Bit Bass and 16-Bit Lead from the first zone of Sonic on the Genesis. A modulator's index is its level squared times 4π, a DX7 output level OL is a level of 2^((OL - 99) / 16), and the DX7's feedback FB is 2^(FB - 7).
