@@ -16,7 +16,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Waits for the owner:** 137, 197, 238, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
   nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **The written reason of a test's exception:** 136.
-- **Seen once and not again in the runs made to find it:** 259, 275 and 310; 290, seen once on CI, not yet looked for.
+- **Seen once and not again in the runs made to find it:** 259, 275 and 310.
 - **A test that crashed twice, here and on CI, its cause not found:** 298.
 - **Tests that failed in some nightly runs:** 311, where the test expects the wrong thing, and 312, seen once, its cause
   not found.
@@ -647,19 +647,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   *DeviceWritersTests*,*MidiLinkTests*,*MergeAlike*,*ProjectViewTests*,*PluginWindow*,*ProjectContext*"`. To fix it: find
   who tells it (a breakpoint in `ProjectContext`'s `add (pending.devices)` on the second), and have the file that left it
   wait for it.
-
-- **290. A Swap ended while its folder is read didn't show "Reading this folder..." once** (2026-12-24, CI's
-  `windows-release` on `555a6139`, the AI Control branch, which changes nothing of the browser or the library:
-  `BrowserFilterTests`, "A Swap ended while a folder is still being read scrolls the browser back...", its second pass,
-  the wheel turned meanwhile; the first pass had passed; the job run again passed). The test holds the pack's listing in the library's
-  `setBeforeListing()` hook, lists from the disk (`setListsFromIndex (false)`), presses Escape to end the Swap, and waits
-  for the tree to show "Reading this folder..." (line 1280): it never did, in the two minutes a wait allows. So ending the
-  Swap didn't list the pack again through the held hook. Either the tree kept the pack's rows from a listing that ended
-  between `waitForRows()` and the hook being set, or a walk of the library already under way gave the rows. Each pass
-  makes a fresh song, library and browser, but the second may find the first's folder walk or index state. To find it:
-  run that case alone, 20 or more copies at once, from a `windows-release` build (whose timing meets what a debug build
-  doesn't), with the library's listings logged as they start and end, and see which listing the tree's rows came from
-  after Escape. (The commit that entered it, 4f1c79bd, calls it 286, a number `main` had given to another.)
 
 - **298. `PackOfferTests` has crashed twice in one case, its cause not found** (2026-12-21, in a whole ctest of the
   Debug build on this PC; 2026-12-25, on CI's `windows-debug`, run 51743359792 on `d6757b43`). Each time it was a

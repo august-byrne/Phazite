@@ -36,6 +36,13 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
 - **Its fuzzer allows for an assertion of JUCE's JSON reader** in the case that damages a recording's journal too. Debug
   builds raise it for a value without a name, and it harms nothing.
 
+## Tests that failed by chance, 2027-01-02
+
+- **Known bug 290, a folder's read a test holds:** three of the browser's tests could begin to hold the reads of a folder
+  while one that a click had started was still under way. The next listing joined that read, which nothing held, and the
+  row the test waits for, "Reading this folder...", never showed. Every browser test that holds a folder's reads now
+  waits for those under way first (`tests/HeldReads.h`).
+
 ## The song's folder, 2027-01-01
 
 - **The song's layer is `src/song/`,** no longer `src/model/`, with its library, `phazite_song`, its texts

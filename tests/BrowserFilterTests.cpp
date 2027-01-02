@@ -3,6 +3,7 @@
 // the kicks in one key alone; what its index reads of loop data, once; collections kept by file, a renamed sound in them
 // still; and Swap, which tries a pad's kicks in place with the keys and keeps one, or puts the old one back, and shows a
 // device's presets alone to try them.
+#include "HeldReads.h"
 #include "SoundPackTestHelpers.h"
 #include "TestEngine.h"
 #include "TestSong.h"
@@ -1106,28 +1107,18 @@ TEST_CASE ("A row to be selected again as a Swap ends, its folder still being re
     waitForRows (browser);
     REQUIRE (browser.isSwapping());
 
-    // Esc, the pack's read held (let go however the test ends): the pack open again, saying it is being read, nothing
-    // selected yet.
+    // Esc, the pack's read held: the pack open again, saying it is being read, nothing selected yet.
     library.setListsFromIndex (false);
-    const auto going = std::make_shared<std::atomic<bool>> (false);
-    const juce::ScopeGuard alwaysLetGo { [going] { *going = true; } };
-    library.setBeforeListing (
-        [going, pack] (const juce::File& folder)
-        {
-            while (folder == pack && ! going->load())
-                juce::Thread::sleep (1);
-        });
-
+    phazite::test::HeldReads held (library, { pack });
     window.pressKey (escapeKey);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&browser] { return getRows (browser).contains ("Reading this folder..."); }));
     CHECK (browser.getTree().getNumSelectedItems() == 0);
 
     // Its rows in: Kick Two selected again.
-    *going = true;
+    held.letGo();
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return ! library.isReadingFolders() && ! browser.isReadingFolders() && getRows (browser).contains ("Kick Two"); }));
     phazite::test::dispatchPendingMessages();
-    library.setBeforeListing (nullptr);
     library.setListsFromIndex (true);
 
     REQUIRE (browser.getSelectedItem().has_value());
@@ -1226,27 +1217,19 @@ TEST_CASE ("A row to be selected again as a Swap ends, its folder still being re
     waitForRows (browser);
     REQUIRE (browser.isSwapping());
 
-    // Esc, the pack's read held as a drive asleep holds it: the pack open again, Kick Two to be selected once its rows are in.
+    // Esc, the pack's read held: the pack open again, Kick Two to be selected once its rows are in.
     library.setListsFromIndex (false);
-    const auto going = std::make_shared<std::atomic<bool>> (false);
-    library.setBeforeListing (
-        [going, pack] (const juce::File& folder)
-        {
-            while (folder == pack && ! going->load())
-                juce::Thread::sleep (1);
-        });
-
+    phazite::test::HeldReads held (library, { pack });
     window.pressKey (escapeKey);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&browser] { return getRows (browser).contains ("Reading this folder..."); }));
 
     // Recent selected by the user meanwhile: it stays the one selected.
     mouse.click (getRow (browser, "Recent").getCentre());
     phazite::test::dispatchPendingMessages();
-    *going = true;
+    held.letGo();
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return ! library.isReadingFolders() && ! browser.isReadingFolders() && getRows (browser).contains ("Kick Two"); }));
     phazite::test::dispatchPendingMessages();
-    library.setBeforeListing (nullptr);
     library.setListsFromIndex (true);
 
     auto& tree = browser.getTree();
@@ -1289,17 +1272,9 @@ TEST_CASE ("A Swap ended while a folder is still being read scrolls the browser 
         waitForRows (browser);
         REQUIRE (browser.isSwapping());
 
-        // Esc, the pack's read held (let go however the test ends): too few rows meanwhile to be scrolled so far.
+        // Esc, the pack's read held: too few rows meanwhile to be scrolled so far.
         library.setListsFromIndex (false);
-        const auto going = std::make_shared<std::atomic<bool>> (false);
-        const juce::ScopeGuard alwaysLetGo { [going] { *going = true; } };
-        library.setBeforeListing (
-            [going, pack] (const juce::File& folder)
-            {
-                while (folder == pack && ! going->load())
-                    juce::Thread::sleep (1);
-            });
-
+        phazite::test::HeldReads held (library, { pack });
         window.pressKey (escapeKey);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&browser] { return getRows (browser).contains ("Reading this folder..."); }));
         const auto meanwhile = viewport.getViewPositionY();
@@ -1311,11 +1286,10 @@ TEST_CASE ("A Swap ended while a folder is still being read scrolls the browser 
         const auto byHand = viewport.getViewPositionY();
 
         // Its rows in: back where it was, or where the user's wheel left it.
-        *going = true;
+        held.letGo();
         REQUIRE (phazite::test::dispatchMessagesUntil (
             [&] { return ! library.isReadingFolders() && ! browser.isReadingFolders() && getRows (browser).contains ("Kick 40"); }));
         phazite::test::dispatchPendingMessages();
-        library.setBeforeListing (nullptr);
         library.setListsFromIndex (true);
         CHECK (viewport.getViewPositionY() == (wheelMeanwhile ? byHand : 300));
     }

@@ -2497,6 +2497,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/HeldFile.h
         tests/HeldKeysTests.cpp
         tests/HeldNoteTests.cpp
+        tests/HeldReads.h
         tests/HelperWindows.cpp
         tests/HelperWindows.h
         tests/HttpAnswerTests.cpp
