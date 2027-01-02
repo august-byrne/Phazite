@@ -23,7 +23,7 @@ Asked for by the owner: Phazite Sounds grown into a collection, sorted by style.
   percussion and eight guitars, recorded note by note at several strengths.
 - **The page of packs** lists sounds and loops first, then instruments, and its field finds a pack by any style it holds,
   such as "UKG" or "amapiano". Each pack downloads alone, and only when you ask
-  ([catalogue.md](design/catalogue.md#the-sound-packs)).
+  ([catalogue.md](design/catalogue.md#the-sound-packs)). A pack's note now shows in its row, as a plug-in's does.
 
 ## Features with AI, from 2027-01-01
 

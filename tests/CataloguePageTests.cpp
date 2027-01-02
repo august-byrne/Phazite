@@ -21,6 +21,7 @@
 #include "ui/theme/ButtonRole.h"
 
 #include <atomic>
+#include <cmath>
 #include <functional>
 #include <typeinfo>
 
@@ -300,6 +301,36 @@ TEST_CASE ("Get More Plug-ins fits the smallest window: the filter, the rows and
         CHECK (button->getWidth() > 0);
         CHECK (row->getWidth() <= page.getListView().getMaximumVisibleWidth());
         phazite::test::checkChildrenApart (*row);
+    }
+}
+
+TEST_CASE ("A row says what to know of its plug-in or of its sound pack, whole")
+{
+    AppScreen screen;
+    auto& page = openPage (screen);
+
+    for (const juce::String id : { "js80p", "emilyguitar" })
+    {
+        CAPTURE (id);
+        const auto* entry = screen.services.pluginInstalls.getCatalogue().find (id);
+        REQUIRE (entry != nullptr);
+        REQUIRE (entry->note.isNotEmpty());
+        auto* button = page.findButton (id);
+        REQUIRE (button != nullptr);
+        auto* row = button->getParentComponent();
+        const juce::Label* note = nullptr;
+
+        for (const auto* label : phazite::test::findAll<juce::Label> (*row))
+            if (label->getText() == entry->note)
+                note = label;
+
+        REQUIRE (note != nullptr);
+        CHECK (note->isVisible());
+        CHECK (row->getLocalBounds().contains (note->getBounds()));
+
+        // As tall as the lines it takes at its width.
+        const auto lines = juce::GlyphArrangement::getStringWidth (note->getFont(), entry->note) / (float) note->getWidth();
+        CHECK ((float) note->getHeight() >= std::ceil (lines) * note->getFont().getHeight());
     }
 }
 

@@ -74,6 +74,7 @@ inline SoundPack::Release makeRelease (const juce::File& zip)
              .size = zip.getSize(),
              .sha256 = juce::SHA256 (zip).toHexString(),
              .about = {},
+             .note = {},
              .id = "phazite-sounds",
              .maker = {},
              .licence = {},

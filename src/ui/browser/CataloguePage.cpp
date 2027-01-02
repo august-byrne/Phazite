@@ -419,9 +419,9 @@ private:
 };
 
 //==============================================================================
-// One sound pack: its name, who made it and its version, what it is, its licence, its download's size, what went wrong, and
-// its button: Install, Cancel with the share downloaded, Remove, or Update; or, once it failed, Open Its Page and Install
-// from a File... beside it. Each pack downloads and installs on its own, beside the others.
+// One sound pack: its name, who made it and its version, what it is, its licence, its download's size, what to know of it,
+// what went wrong, and its button: Install, Cancel with the share downloaded, Remove, or Update; or, once it failed, Open Its
+// Page and Install from a File... beside it. Each pack downloads and installs on its own, beside the others.
 class CataloguePage::PackRow : public juce::Component,
                                private juce::ChangeListener
 {
@@ -437,10 +437,12 @@ public:
         setUpLabel (byline, getSmallFont());
         setUpLabel (what, getBodyFont());
         setUpLabel (details, getSmallFont());
+        setUpLabel (note, getSmallFont());
         setUpLabel (error, getSmallFont());
         name.setText (release.name, juce::dontSendNotification);
         byline.setText (said::entries::bylineWithVersion (release.maker, release.version), juce::dontSendNotification);
         what.setText (release.about, juce::dontSendNotification);
+        note.setText (release.note, juce::dontSendNotification);
         details.setText (juce::File::descriptionOfSizeInBytes (release.size), juce::dontSendNotification);
 
         licence.setButtonText (describeLicence (release.licence));
@@ -463,7 +465,7 @@ public:
         fileButton.setTooltip (said::packs::fromFileTip (release.name, release.zip.getFileName()));
         fileButton.onClick = [this] { chooseFile(); };
 
-        for (auto* child : std::initializer_list<juce::Component*> { &name, &byline, &what, &licence, &details, &error, &action,
+        for (auto* child : std::initializer_list<juce::Component*> { &name, &byline, &what, &licence, &details, &note, &error, &action,
                                                                      &pageButton, &fileButton })
             addAndMakeVisible (child);
 
@@ -541,8 +543,9 @@ public:
         const auto textWidth = getTextWidth (width);
         auto height = Space::s + controlHeight + measureHeight (what.getText(), getBodyFont(), textWidth) + controlHeight;
 
-        if (error.isVisible())
-            height += Space::xs + measureHeight (error.getText(), getSmallFont(), textWidth);
+        for (const auto* label : { &note, &error })
+            if (label->getText().isNotEmpty() && label->isVisible())
+                height += Space::xs + measureHeight (label->getText(), getSmallFont(), textWidth);
 
         // The buttons beside the text, one under another, may be taller.
         auto buttons = controlHeight;
@@ -587,10 +590,13 @@ public:
         line.removeFromLeft (Space::s);
         details.setBounds (line.withSizeKeepingCentre (line.getWidth(), (int) std::ceil (details.getFont().getHeight())));
 
-        if (error.isVisible())
+        for (auto* label : { &note, &error })
         {
+            if (label->getText().isEmpty() || ! label->isVisible())
+                continue;
+
             area.removeFromTop (Space::xs);
-            error.setBounds (area.removeFromTop (measureHeight (error.getText(), getSmallFont(), textWidth)));
+            label->setBounds (area.removeFromTop (measureHeight (label->getText(), getSmallFont(), textWidth)));
         }
     }
 
@@ -604,6 +610,7 @@ public:
     {
         setThemeColour (byline, juce::Label::textColourId, &Palette::textMuted);
         setThemeColour (details, juce::Label::textColourId, &Palette::textMuted);
+        setThemeColour (note, juce::Label::textColourId, &Palette::text);
         setThemeColour (error, juce::Label::textColourId, &Palette::warning);
     }
 
@@ -619,7 +626,7 @@ public:
 private:
     CataloguePage& page;
     SoundPack& pack; // the services', which outlive it
-    juce::Label name, byline, what, details, error;
+    juce::Label name, byline, what, details, note, error;
     juce::TextButton licence, action, pageButton, fileButton;
     std::unique_ptr<juce::FileChooser> chooser;
 

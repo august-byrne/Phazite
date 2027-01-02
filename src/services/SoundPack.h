@@ -36,6 +36,7 @@ public:
         juce::int64 size = 0;    // the zip's, in bytes
         juce::String sha256 {};  // the zip's, in lowercase hexadecimal
         juce::String about {};   // what it is, in a sentence the window shows
+        juce::String note {};    // what to know of it, or empty (a catalogue pack's)
         juce::String id {};      // never changed: "phazite-sounds", or the catalogue's id
         juce::String maker {};   // who made it (a catalogue pack's)
         juce::String licence {}; // its SPDX short name: "CC0-1.0"
