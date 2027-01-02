@@ -175,6 +175,29 @@ struct Stage
         return *found;
     }
 
+    // A track's clip that starts at a beat, in the piano roll with the window to itself, the playhead at its start: opened
+    // once the editor fills the window, as a clip opens zoomed to the size the editor has, its notes in the middle of it.
+    // Then so many pixels further down.
+    void showInPianoRoll (const char* trackName, double startBeats, int pixelsDown = 0)
+    {
+        auto& selection = context().getSongSelection();
+        const auto start = phazite::BeatPosition::fromBeats (startBeats);
+        selection.clear();
+        screen.showView<phazite::ui::PianoRoll> ("view.pianoRoll");
+        run ("view.maximizeEditor");
+        phazite::movePlayhead (context(), start);
+
+        for (const auto& clip : phazite::getClips (context(), track (trackName)))
+            if (clip.range.getStart() == start)
+                selection.add (clip.id);
+
+        REQUIRE (selection.getClips().size() == 1);
+        dispatchPendingMessages();
+        auto* pianoRoll = findAll<phazite::ui::PianoRoll> (screen.shell).getFirst();
+        REQUIRE (pianoRoll != nullptr);
+        pianoRoll->setScrollY (pianoRoll->getScrollY() + pixelsDown);
+    }
+
     // The playlist from its first track, wherever it went for the track the song opened with selected.
     void showFirstTrack()
     {
@@ -343,26 +366,18 @@ TEST_CASE ("The website's pictures of the piano roll" * doctest::test_suite ("si
     {
         look.show (theme);
 
+        // The keys in the middle of the song, with every other track's notes over and under them: four rows further down, for
+        // the bass and the drums.
         {
             Stage stage (look, "loFiBeat");
-            stage.context().getSongSelection().selectOnly (phazite::getClips (stage.context(), stage.track ("Keys")).front().id);
-            stage.screen.showView<phazite::ui::PianoRoll> ("view.pianoRoll");
-            stage.run ("view.maximizeEditor");
+            stage.showInPianoRoll ("Keys", 64.0, 4 * 14);
             stage.write ("piano-roll");
         }
 
         // The drop's first four bars of drums, a clip.
         {
             Stage stage (look, "houseGroove");
-            auto& selection = stage.context().getSongSelection();
-            selection.clear();
-
-            for (const auto& clip : phazite::getClips (stage.context(), stage.track ("Beat")))
-                if (clip.range.getStart().inBeats() >= 128.0 && clip.range.getStart().inBeats() < 144.0)
-                    selection.add (clip.id);
-
-            stage.screen.showView<phazite::ui::PianoRoll> ("view.pianoRoll");
-            stage.run ("view.maximizeEditor");
+            stage.showInPianoRoll ("Beat", 128.0);
             stage.write ("piano-roll-drums");
         }
     }
