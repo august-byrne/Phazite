@@ -28,8 +28,6 @@ map of the layers is [architecture.md](architecture.md).
   real-time rules, the code conventions, the tests and the submodules apply to everyone.
 - [architecture.md](architecture.md): the layers and which may include which, how the song becomes sound, and the
   architecture rules.
-- [drafts/structure/README.md](drafts/structure/README.md): how to bring a branch that was begun before 2026-12-25 into
-  the structure the code has since, with the scripts that finish it.
 - [third-party.md](third-party.md): the code from others that Phazite builds with, and its licences.
 
 ## Reference
@@ -65,8 +63,6 @@ map of the layers is [architecture.md](architecture.md).
 - [layer-audit-checklist.md](layer-audit-checklist.md): what the audit of every source folder but the model found to
   improve, folder by folder from the quickest to the largest, each item ticked in the commit that finishes it.
 - [open-questions.md](open-questions.md): what waits for the owner's answer.
-- [drafts/](drafts/): work drafted on a branch and not built yet, a page a branch: what is drafted, what is missing, the
-  open choices and the commands to begin with. A page goes when its branch is built or dropped.
 
 ## Archive
 

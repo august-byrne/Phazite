@@ -15,7 +15,7 @@ flowchart TD
     ui["src/ui<br/>the window's components"]
     services["src/services<br/>what the app keeps outside a project"]
     player["src/player<br/>what plays the song"]
-    model["src/song<br/>the song model"]
+    song["src/song<br/>the song model"]
     engine["src/engine<br/>the playback engine"]
     sandbox["src/sandbox<br/>what Phazite shares with its helpers"]
     host["src/host<br/>the helper program, PhaziteHost"]
@@ -26,25 +26,25 @@ flowchart TD
     app --> ui
     app --> services
     app --> player
-    app --> model
+    app --> song
     gallery --> ui
     gallery --> services
     gallery --> player
-    gallery --> model
+    gallery --> song
     ui --> services
     ui --> player
-    ui --> model
+    ui --> song
     services --> player
-    services --> model
-    player --> model
+    services --> song
+    player --> song
     player --> engine
     player --> sandbox
-    model --> engine
-    model --> sandbox
+    song --> engine
+    song --> sandbox
     host --> sandbox
     engine --> devices
     sandbox --> devices
-    model --> devices
+    song --> devices
     host --> devices
     devices --> text
 ```

@@ -64,6 +64,12 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
   mix in the left panel, each with its tracks and its bars: clipping, loudness against where the song is headed, what
   goes in mono, a kick and a bass that cancel each other, parts that crowd each other. **Show Me** goes to the place.
 
+## The song's folder, 2027-01-01
+
+- **The song's layer is `src/song/`,** no longer `src/model/`, with its library, `phazite_song`, its texts
+  (`resources/strings/en/song-*.json`) and the architecture check's rules. The name says what it holds: the song and what
+  edits it, beside `src/player/`, what plays it.
+
 ## Stems on a share link, 2027-01-01
 
 Worked on away from the owner's PC, and asked for by the owner. It shows in Phazite once the sharing server is online,
