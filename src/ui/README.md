@@ -241,7 +241,7 @@ The mixer, the Devices view and the inspector.
 | `Browser.*` | The browser. It also saves presets and shows them, swaps a pad's sound or a device's preset in place (Swap) with its strip over the search, and names collections in a field over its tree; renames and deletes the user's own presets from their rows. |
 | `FilterBar.*` | The filters under its search. |
 | `SoundView.*` | What a sound selected in the browser holds, under its tree: its waveform, whether it is a loop (at what tempo, how many bars) or a one-shot, how long it lasts, and its format. |
-| `PluginPicker.*` | The plug-in picker (F8). |
+| `PluginPicker.*` | The plug-in picker (F8), which finds an effect by what it is called elsewhere too. |
 | `CataloguePage.*` | Get More Plug-ins and Sound Packs (`browser.getMore`), in the window's modal card: the catalogue's free plug-ins by category, then the sound packs (Phazite's own first, through `services/SoundPack.h`), a filter, the buttons that show one part of the list (`Show`), and each row's one button whose word is its state (Install, Cancel with the share downloaded, Remove, Update, Open Its Page; a pack's failed install adds Install from a File...), through `services/CatalogueInstalls.h`. Every word it shows is in one place at the top of its `.cpp`. |
 | `TreeState.*` | What the browser's tree shows of its rows, as a value: the rows open by their paths, the row selected and how far it is scrolled, which each of its roots holds and its tree is brought to; and the open rows as the settings keep them between sessions. |
 

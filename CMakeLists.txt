@@ -789,6 +789,8 @@ target_sources(phazite_model PRIVATE
     src/model/mixer/ContainerModel.h
     src/model/mixer/Containers.cpp
     src/model/mixer/DeviceClashes.cpp
+    src/model/mixer/DeviceParts.cpp
+    src/model/mixer/DeviceParts.h
     src/model/mixer/DeviceType.h
     src/model/mixer/DeviceWriters.cpp
     src/model/mixer/Freeze.cpp
@@ -2420,6 +2422,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/DeviceHeaderRowTests.cpp
         tests/DeviceInfoTests.cpp
         tests/DeviceListsTests.cpp
+        tests/DevicePartsTests.cpp
         tests/DeviceReadersTests.cpp
         tests/DeviceStatesTests.cpp
         tests/DeviceStoreValueTests.cpp

@@ -203,7 +203,9 @@
       "typeAnInstrumentOr": "Type an instrument or effect, e.g. reverb"
     },
     "about_note": "What a row says after the device's name: {{category}} is what it is (Instrument|Synth), {{maker}} who makes it.",
-    "about": "{{category}} - {{maker}}"
+    "about": "{{category}} - {{maker}}",
+    "inDevice_note": "What a row says after the name of what one of Phazite's devices does under a name of its own: \"Flanger\", \"in Motion\".",
+    "inDevice": "in {{device}}"
   },
   "soundView": {
     "titles": {

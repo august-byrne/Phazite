@@ -8,6 +8,9 @@
 
 #include <juce_core/juce_core.h>
 
+#include <utility>
+#include <vector>
+
 namespace phazite
 {
 struct DeviceType
@@ -20,6 +23,10 @@ struct DeviceType
 
     bool isInstrument = false;
     bool isBuiltIn = false; // one of Phazite's own, rather than a plug-in
+
+    // What a new one of Phazite's own starts with besides its defaults, by its parameters' IDs: a part of it that was looked
+    // for by a name of its own (DeviceParts.h), as a flanger is Motion in that mode.
+    std::vector<std::pair<juce::String, float>> start {};
 };
 
 // The device an identity names: an instrument or an effect, by the identity's name.

@@ -9,6 +9,7 @@
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/AppInfo.h"
 #include "model/engine/AudioFiles.h"
+#include "model/mixer/DeviceParts.h"
 #include "player/engine/EngineContext.h"
 #include "services/SoundPack.h"
 
@@ -16,6 +17,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <set>
@@ -3273,6 +3275,31 @@ std::vector<LibraryItem> Library::searchDevices (const juce::String& query) cons
     if (Query (query).isEmpty())
         return devices;
 
+    // Each of Phazite's own by other words for it too, and what it does under a name of its own beside it, as rows of their
+    // own, which start it so (model/mixer/DeviceParts.h). A search for the device's name finds them as well.
+    std::vector<LibraryItem> parts;
+
+    for (auto& device : devices)
+    {
+        if (! device.device.has_value() || ! device.device->isBuiltIn)
+            continue;
+
+        const auto typeID = device.device->identity.identifier;
+
+        for (const auto& part : getDeviceParts (typeID))
+        {
+            auto item = device;
+            item.name = part.name;
+            item.device->start = part.start;
+            item.tags = part.otherWords;
+            item.tags.add (device.name);
+            parts.push_back (std::move (item));
+        }
+
+        device.tags.addArray (getOtherDeviceWords (typeID));
+    }
+
+    devices.insert (devices.end(), std::make_move_iterator (parts.begin()), std::make_move_iterator (parts.end()));
     return searchIndex ({}, devices, query, (int) devices.size(), nullptr).items;
 }
 

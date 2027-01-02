@@ -23,7 +23,7 @@ name.
 | Drag and drop into the playlist, the mixer and a drum pad | Built | |
 | SFZ instruments in the user's folders, put on a new track, a track or a Sampler | Built | Not previewed; no Swap (backlog) |
 | Enter or a double-click puts an item into the song | Built | |
-| Plug-in picker (F8) | Built | |
+| Plug-in picker (F8), which finds an effect by what it is called elsewhere too | Built | |
 | Favorites and recent items | Built | |
 | Collections, kept by file | Built | |
 | Swap: a pad's sound or a device's preset tried in place | Built | Not for plug-ins' presets, wavetables, or a pad's layers after the first |
@@ -326,7 +326,10 @@ Held at an edge of the playlist, the mixer or the device shown, an item scrolls 
 ([window.md](window.md#design-language)).
 
 **Enter or a double-click** puts a sound on the selected track at the play start (where Space plays from), or on a
-new track; a device or a preset goes onto the selected track.
+new track; a device or a preset goes onto the selected track. With no track selected, an effect or its preset goes
+onto the track the lower panel shows ([window.md](window.md#the-lower-panel-shows-one-track)), which a selected clip,
+its notes or a device chose: on the master, unasked, it would change the whole song, and nothing would say so. An
+instrument or its preset makes a new track then.
 
 **SFZ instruments** (an instrument of many recordings, `.sfz`: [the Sampler's Instruments](devices/sampler.md#instruments))
 are listed wherever the browser lists the user's files: in their folders, in search, favorites, recent items and
@@ -348,9 +351,17 @@ filters are a sound's (Type, Loop, Tempo, Key).
 
 F8 (**Add Instrument or Effect**) opens a small search over the devices: Phazite's own and the plug-ins found by
 scanning. Type part of an instrument's or effect's name or its maker's, use the arrow keys, and press Enter (or
-click one) to add it to the selected track, or to a new one. Before anything is typed it lists instruments, then
-effects, Phazite's own first in each; once something is typed, the best matches first. Esc or a click elsewhere
-closes it.
+click one) to add it to the selected track, or with none selected where Enter in the browser puts it (above). Before
+anything is typed it lists instruments, then effects, Phazite's own first in each; once something is typed, the best
+matches first. Esc or a click elsewhere closes it.
+
+What other programs ship as a small effect of its own is often a part of one of Phazite's devices
+([decisions.md](decisions.md)), so the picker finds those parts by name. Once something is typed, each is a row of
+its own with the device it is in beside it ("Flanger", "in Motion"), and adds that device with a few of its values
+set: a mode, or what one of its presets would set. The De-Esser, for one, is a dynamic band of the EQ at 7 kHz. The
+devices go by other words besides (echo for the Delay, equalizer for the EQ). Before anything is typed the list has
+the devices alone. The parts are in `src/model/mixer/DeviceParts.cpp`, and their names and words in the strings
+table (`model-mixer.json`). A new device gets its words there too, which a test asks for.
 
 F8 is the picker in every keymap. Showing and hiding the left panel is Ctrl+Alt+B in Phazite's and Ableton Live's
 keymaps and Alt+F8 in FL Studio's.

@@ -318,7 +318,8 @@ private:
     void keepOverlaysInFront(); // the cards over the panels, the lesson's ring and card over them, the notices over all
     void placeNotices();        // the lesson card in the bottom right corner, the notices of devices plugged in over it
     void setActiveEditor (TimelineEditor*);
-    // From the browser or the plug-in picker, onto the selected track (Browser::onPlace).
+    // From the browser or the plug-in picker, onto the selected track, or an effect onto the one the lower panel shows
+    // (Browser::onPlace).
     PresetPick placeItem (const LibraryItem&, std::function<void()> whenPutLater);
     juce::String getDefaultHint() const;                 // the guide's next step, or how to search for commands
     void globalFocusChanged (juce::Component*) override; // makes the editor that has the focus the active one

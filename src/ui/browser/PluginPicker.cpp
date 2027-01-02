@@ -14,11 +14,14 @@ namespace
     constexpr int rowHeight = 30;
     constexpr int numVisibleRows = 10;
 
-    // What a row says after the device's name: what it is, and who makes it.
+    // What a row says after the device's name: what it is, and who makes it; or the device that what it names is a part of.
     juce::String describe (const LibraryItem& item)
     {
         if (! item.device.has_value())
             return {};
+
+        if (! item.device->start.empty())
+            return words::pluginPicker::inDevice (item.device->name);
 
         const auto maker = item.device->isBuiltIn ? juce::String (words::pluginPicker::texts::builtIn) : item.device->identity.maker;
         return maker.isNotEmpty() ? juce::String (words::pluginPicker::about (item.device->category, maker)) : item.device->category;

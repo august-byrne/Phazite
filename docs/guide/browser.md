@@ -101,8 +101,11 @@ bars, or a one-shot; how long it lasts; its sample rate, bits and channels.
 | The Amp | The sound becomes its cabinet, the impulse response of a speaker. [Captures](devices/amp.md) come from your file explorer |
 | The Reverb's picture | The sound becomes the space the Reverb plays (its Impulse space): a recording of a room, or any sound. Its Decay stays in seconds: a sound longer than the Decay fades out there, a shorter one plays whole (the picture's handle stops at the sound's end, and its hint says how long the sound is) |
 
-**Enter** or a double-click puts a sound on the selected track where playback starts (or on a new track), and a
-device or a preset onto the selected track. **Add to the Song**, in an item's right-click menu, does the same.
+**Enter** or a double-click puts a sound on the selected track where playback starts (or on a new track), and a device
+or a preset onto the selected track. With a clip selected instead of a track, an effect goes onto the clip's track and
+an instrument onto a new one. With nothing selected, an effect goes onto the track whose devices the lower panel
+shows, which is the first track in a project you've just opened. **Add to the Song**, in an item's right-click menu,
+does the same.
 
 **SFZ instruments.** An SFZ file is an instrument of many recordings (a piano sampled key by key, say), which you can
 download from many places. Wherever the browser lists your files it lists an SFZ file as an instrument, with a piano
@@ -126,7 +129,25 @@ A track dragged from the playlist into the browser is saved as a track preset, w
 
 **Add Instrument or Effect** (**F8**) opens a small search over every device: Phazite's own and your plug-ins. Type
 part of a name or a maker's name, move with the arrow keys, and press **Enter** (or click) to add it to the selected
-track, or to a new one. **Escape** closes it.
+track. With a clip selected instead, an effect goes onto the clip's track and an instrument onto a new one. With
+nothing selected, an effect goes onto the track whose devices the lower panel shows. **Escape** closes it.
+
+Type an effect by the name you know it by, and you get the device that does it, already set that way. The row says
+which device that is.
+
+| Type | You get |
+|---|---|
+| **chorus**, **flanger**, **phaser** or **vibrato** | Motion |
+| **de-esser** | EQ, with a band that turns loud S sounds down |
+| **gate**, **ducker** or **transient shaper** | Compressor |
+| **clipper**, **wavefolder**, **bitcrusher** or **exciter** | Saturator |
+| **vinyl** or **tape** | Age |
+| **half-time**, **stutter** or **tape stop** | Time |
+| **ping-pong** | Delay |
+| **room**, **plate**, **hall**, **convolution**, **reverse** or **gated** | Reverb |
+| **slicer** | Sampler |
+
+Other words for a device find it too, such as **echo**, **equalizer** or **distortion**.
 
 ## Favorites and collections
 

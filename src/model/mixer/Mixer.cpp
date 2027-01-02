@@ -599,7 +599,7 @@ MadeDevices makeOwnDevice (Song& song, std::string_view typeID, const std::vecto
 MadeDevices makeDevice (Song& song, const DeviceType& type)
 {
     if (type.isBuiltIn)
-        return makeOwnDevice (song, type.identity.identifier.toStdString());
+        return makeOwnDevice (song, type.identity.identifier.toStdString(), type.start);
 
     DeviceValue plugin;
     plugin.id = DeviceID::fromRaw (song.makeID());

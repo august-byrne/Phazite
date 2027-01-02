@@ -447,6 +447,8 @@ public:
 
     // Instruments and effects whose names, makers or kinds have every word of the query, best first; for an empty
     // query, all of them: instruments, then effects, each with the built-in ones first. The plug-in picker shows them.
+    // A query finds Phazite's own by other words for them too ("echo"), and what they do under a name of its own ("Flanger"),
+    // whose item is its device, which then starts as that (model/mixer/DeviceParts.h; DeviceType::start).
     std::vector<LibraryItem> searchDevices (const juce::String& query) const;
 
     // Search finds the sounds in an index of the factory library, the user's folders and the presets, which a background

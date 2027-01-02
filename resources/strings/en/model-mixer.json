@@ -69,6 +69,131 @@
     "instrument": "Instrument",
     "effect": "Effect"
   },
+  "deviceParts_note": "What people look for by a name of its own as they add a device (F8), and Phazite has as a part of one of its devices: a flanger is a mode of Motion. Each one's name, as other programs name such a device, and its synonyms, other words it is looked for by, a comma after each; they are searched, not shown.",
+  "deviceParts": {
+    "slicer": {
+      "name": "Slicer",
+      "synonyms": "beat slicer, loop slicer, chop, chopper"
+    },
+    "deEsser": {
+      "name": "De-Esser",
+      "synonyms": "deesser, sibilance, sharp s sounds"
+    },
+    "gate": {
+      "name": "Gate",
+      "synonyms": "noise gate, expander"
+    },
+    "ducker": {
+      "name": "Ducker",
+      "synonyms": "ducking, sidechain, side-chain, pump"
+    },
+    "transientShaper": {
+      "name": "Transient Shaper",
+      "synonyms": "attack, punch, sustain"
+    },
+    "clipper": {
+      "name": "Clipper",
+      "synonyms": "clipping, hard clip"
+    },
+    "wavefolder": {
+      "name": "Wavefolder",
+      "synonyms": "wave-folder, folding"
+    },
+    "bitcrusher": {
+      "name": "Bitcrusher",
+      "synonyms": "bit-crusher, bit reduction, downsampler, lo-fi, lofi"
+    },
+    "exciter": {
+      "name": "Exciter",
+      "synonyms": "enhancer, air, brighten"
+    },
+    "vinyl": {
+      "name": "Vinyl",
+      "synonyms": "record, turntable, crackle, lo-fi, lofi"
+    },
+    "tape": {
+      "name": "Tape",
+      "synonyms": "cassette, tape machine, wow, flutter, hiss, lo-fi, lofi"
+    },
+    "pingPongDelay": {
+      "name": "Ping-Pong Delay",
+      "synonyms": "pingpong, stereo echo"
+    },
+    "roomReverb": {
+      "name": "Room Reverb",
+      "synonyms": "small space, ambience"
+    },
+    "plateReverb": {
+      "name": "Plate Reverb",
+      "synonyms": "metal plate"
+    },
+    "hallReverb": {
+      "name": "Hall Reverb",
+      "synonyms": "large space, church, cathedral"
+    },
+    "convolutionReverb": {
+      "name": "Convolution Reverb",
+      "synonyms": "impulse response, IR"
+    },
+    "reverseReverb": {
+      "name": "Reverse Reverb",
+      "synonyms": "backwards"
+    },
+    "gatedReverb": {
+      "name": "Gated Reverb",
+      "synonyms": "gate"
+    },
+    "chorus": {
+      "name": "Chorus",
+      "synonyms": "ensemble, doubler, thicken"
+    },
+    "flanger": {
+      "name": "Flanger",
+      "synonyms": "flange, jet"
+    },
+    "phaser": {
+      "name": "Phaser",
+      "synonyms": "phase shifter, phasing"
+    },
+    "vibrato": {
+      "name": "Vibrato",
+      "synonyms": "pitch wobble"
+    },
+    "halfTime": {
+      "name": "Half-Time",
+      "synonyms": "halftime, half speed, slow down"
+    },
+    "stutter": {
+      "name": "Stutter",
+      "synonyms": "beat repeat, glitch, roll"
+    },
+    "tapeStop": {
+      "name": "Tape Stop",
+      "synonyms": "turntable stop, spin down, power down"
+    }
+  },
+  "deviceSynonyms_note": "Other words each of Phazite's devices is looked for by as a device is added (F8), a comma after each; they are searched, not shown.",
+  "deviceSynonyms": {
+    "synth": "synthesizer, wavetable, subtractive, analog",
+    "fm": "synthesizer, frequency modulation, phase modulation, operators",
+    "sampler": "sample player, one-shot, multisample, sfz",
+    "drumSampler": "drum machine, drum kit, pads, beats",
+    "eq": "equalizer, equaliser, parametric, dynamic eq, tone, low cut, high cut, shelf",
+    "filter": "low-pass, lowpass, high-pass, highpass, band-pass, bandpass, notch, comb filter, vowel, formant, wah",
+    "compressor": "dynamics, leveler, glue, sidechain, side-chain",
+    "multiband": "multiband compressor, multi-band, upward compression, dynamics",
+    "limiter": "maximizer, brickwall, loudness",
+    "saturator": "saturation, distortion, overdrive, fuzz, tube, warmth, waveshaper, harmonics",
+    "amp": "amplifier, guitar amp, bass amp, cabinet, cab, speaker, impulse response, pedal",
+    "age": "lo-fi, lofi, vintage, old, noise, wobble",
+    "delay": "echo, slapback, dub",
+    "reverb": "space, ambience",
+    "motion": "modulation, movement, swirl",
+    "time": "glitch, tempo effects",
+    "vocoder": "robot voice, talkbox",
+    "stereo": "utility, gain, trim, volume, pan, balance, imager, widener, width, mono, phase invert",
+    "tuner": "guitar tuner, pitch meter"
+  },
   "sendTo": "Send to {{track}}",
   "sendTo_note": "A send's level, as its control and lane name it.",
   "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",

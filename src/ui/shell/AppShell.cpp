@@ -439,10 +439,15 @@ PresetPick AppShell::placeItem (const LibraryItem& item, std::function<void()> w
 
     const auto putIf = [] (bool put) { return put ? PresetPick::put : PresetPick::refused; };
 
-    // A device goes onto the selected track (or a new one: phazite::addDeviceTo()), and so does a preset (a track's makes
-    // a new track after it: loadPreset()); a sound goes at the play start.
+    // A device goes onto the selected track, and so does a preset (a track's makes a new track after it: loadPreset()); a
+    // sound goes at the play start. With no track selected an instrument goes onto a new one (phazite::addDeviceTo()), and an
+    // effect onto the track the lower panel shows, which a clip, its notes or a device that is selected chose
+    // (getShownChannel()): on the master, unasked, it would change the whole song, and nothing would say so.
+    const auto isEffect = item.device.has_value()
+                              ? ! item.device->isInstrument
+                              : item.preset.has_value() && item.preset->kind != PresetKind::track && ! item.preset->isInstrument;
     const auto tracks = projectContext.getSongSelection().getTracks();
-    const auto track = tracks.empty() ? TrackID() : tracks.front();
+    const auto track = ! tracks.empty() ? tracks.front() : isEffect ? getShownChannel (projectContext).value_or (TrackID()) : TrackID();
 
     if (item.device.has_value())
         return putIf (addDeviceTo (projectContext, track, *item.device));

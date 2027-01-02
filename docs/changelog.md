@@ -15,6 +15,11 @@ The full text of every step, as it was written when it was built, is in the
 
 Worked on away from the owner's PC, and asked for by the owner.
 
+- **F8 finds an effect by the name it has elsewhere:** chorus, flanger, de-esser, gate, bitcrusher, tape stop and more,
+  each added as the device of Phazite's that does it, set that way; and words such as echo or equalizer for the devices
+  themselves ([browser.md](design/browser.md#the-plug-in-picker)).
+- **An effect picked while a clip is selected goes onto the clip's track,** from F8 or with Enter in the browser. With no
+  track selected it went onto the master, and nothing said so ([browser.md](design/browser.md#the-plug-in-picker)).
 - **The two tests that failed in some nightly runs** (known bugs 311 and 312), both wrong in the test alone: the fuzzer's
   expected a pack for an instrument of Phazite's own, and the count of Select All's work took in the look at the clip
   renders' folder, where that ended late.
