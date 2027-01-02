@@ -146,8 +146,8 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   18 to 21 dB down, and under an 808 they stayed 12 dB down.
 - **Two more guitars and an electric bass, with no download** (2027-01-02): an acoustic guitar with steel strings, a
   clean electric guitar and an electric bass, measured and kept as numbers like the other real instruments, 0.4 MB for
-  the three. Twenty-three instruments come with Phazite now. And the Harp's B4 to D5 no longer play softer for a harder
-  key.
+  the three. Twenty-three instruments come with Phazite now. And the Harp's B4 to D5 no longer drop by 6 dB for a
+  harder key.
 - **The Sampler's older presets, gone through** (2027-01-02): Reverse Crash is a real cymbal now, 2 s long. Ride Chops and
   Rising Toms are gone: one was silent on most keys, and the other was a single tom.
 

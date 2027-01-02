@@ -207,7 +207,7 @@ TEST_CASE ("No key of Phazite's own instruments jumps in loudness from the key b
 
         for (const auto& layer : measured->layers)
         {
-            for (int key = layer.notes.front().key; key < layer.notes.back().key; ++key)
+            for (int key = 0; key < 127; ++key)
             {
                 CAPTURE (key);
                 CAPTURE (layer.highVelocity);

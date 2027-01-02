@@ -480,7 +480,7 @@ Five more, and the Sampler's Wide Saw Pluck, are dark synthwave's (below).
 
 | Preset | Where it is played | What it is |
 |---|---|---|
-| 808 Glide | trap, drill | an 808 as long as its key, sliding where notes overlap |
+| 808 Glide | trap, drill | an 808 that rings for up to 3 s while its key is held, sliding where notes overlap |
 | 808 Punch | trap, pop | a short 808 that opens with a knock |
 | Lo-Fi 808 | phonk, lo-fi hip-hop | an 808 through an old sampler |
 | Cowbell Lead | phonk | a cowbell, tuned, across the keys |
@@ -624,7 +624,7 @@ The Acoustic and the Electric Guitar and the Electric Bass came on 2027-01-02, m
 **Bowed and blown,** which hold for as long as the key: String Section (Strings); Flute, Clarinet, Oboe and Tenor Saxophone (Winds); Trumpet, French Horn, Trombone and Brass Section (Brass); Pipe Organ (Keys). They took the place of the FM synth's String Section, Warm Strings, Flute and Brass, which were heard as a synthesizer, a clarinet and a keyboard. The same classifier hears a trumpet 0.92 (its recording 0.90, the FM Brass 0.08), a flute 0.91 (0.94, the FM Flute 0.13), a saxophone 0.86 (0.76), a clarinet 0.72 (0.47), a French horn 0.63 (0.75), a violin in the strings 0.61 (0.57, the FM String Section 0.01), an organ 0.57 (0.64), and a trombone 0.15 (0.08, a brass instrument 0.53 against 0.55). It knows no oboe; two models of how alike two sounds are put it at 0.95 of its recording. The brass section is four players made of the trumpet and, under B flat 3, the trombone: a trumpet 0.91 (0.90).
 
 - **Velocity** picks the layer (one to three, from soft to hard) and sets the level as its square. The Flute, the Pipe Organ and the Harpsichord have one. The Kalimba, measured at one strength, opens a low-pass with it too (Filter Velocity 35 %), as a softer thumb sounds duller.
-- **Some recorded notes are left out,** as they stood out from the notes around them: ten of the electric guitar's hard ones, which swell by 2 to 4 dB after the pick where their neighbours hold; the acoustic guitar's E5, damped at once where it is picked softly, so that it came 6.6 dB louder from velocity 69 to 70; and the harp's hard C5, which dies away so fast that a harder key played 5 dB softer. A test holds every key of every instrument within 5 dB of the key beside it, and from one layer to the next.
+- **Some recorded notes are left out,** as they stood out from the notes around them: ten of the electric guitar's hard ones, which swell by 2 to 4 dB after the pick where their neighbours hold; the acoustic guitar's E5, damped at once where it is picked softly, so that it came 6.6 dB louder from velocity 69 to 70; and the harp's hard C5, which dies away so fast that a harder key played almost 6 dB softer. A test holds every key of every instrument within 5 dB of the key beside it, and from one layer to the next.
 - **The Vibraphone's motor** is its LFO: 5 Hz on the level, 15 % deep.
 - **A key let go** damps the note as the instrument does: a guitar's and the electric bass's in 0.12 to 0.13 s, a piano's in 0.25 s, a vibraphone's and a harpsichord's in 0.5 s. A harp's, a marimba's and the other mallets' ring on for 1 to 2 s; a flute's and an oboe's stop in 0.15 s, the other winds', the brass's and the strings' in 0.3 s, the organ's in 0.45 s, as the room they were recorded in lets them go.
 - **Piano or Grand Piano?** Piano is there at once. Grand Piano is a download of 73 MB, with four layers, the sustain pedal's resonance and every note's own colour.
