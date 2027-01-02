@@ -2864,6 +2864,14 @@ if(PHAZITE_BUILD_TESTS)
 
     phazite_precompile_juce(phazite_tests ${PHAZITE_UI_MODULES} juce_cryptography)
 
+    # In linux-asan this program nears the 2 GB within which its code must reach its variables (CMakePresets.json): 22 MB were
+    # left on 2027-01-01. Much of it is UBSan's record of each of its checks, which AddressSanitizer guards as it does any
+    # global variable: 128 bytes for one of 32. So the tests' own files go without that guard, and Phazite's keep it. What is
+    # no longer found is a read past the end of a test's own table or literal, whoever makes it.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_FLAGS MATCHES "-fsanitize=address")
+        target_compile_options(phazite_tests PRIVATE "SHELL:--param asan-globals=0")
+    endif()
+
     # Whoever builds phazite_tests has the small programs too, so that ctest runs none made before.
     add_dependencies(phazite_tests phazite_engine_tests phazite_song_tests)
 
