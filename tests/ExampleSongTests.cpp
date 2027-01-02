@@ -603,6 +603,7 @@ TEST_CASE ("Check Mix finds nothing in the example songs as they come, and what 
     struct Spoiled
     {
         const char* song;
+        phazite::MixTarget target; // how loud it is meant to be
         std::function<void (Example&)> spoil;
         Problems problems;
     };
@@ -611,7 +612,9 @@ TEST_CASE ("Check Mix finds nothing in the example songs as they come, and what 
     {
         auto volume = phazite::getVolume (example.context, example.track (track));
         REQUIRE (volume.exists());
-        volume.setValue (phazite::decibelsToFaderPosition (phazite::faderPositionToDecibels (volume.getValue()) + decibels));
+        const auto position = phazite::decibelsToFaderPosition (phazite::faderPositionToDecibels (volume.getValue()) + decibels);
+        REQUIRE (position <= 1.0f); // as far up as a fader goes
+        volume.setValue (position);
     };
 
     const auto turnRightUpsideDown = [] (Example& example, const char* track)
@@ -629,10 +632,13 @@ TEST_CASE ("Check Mix finds nothing in the example songs as they come, and what 
 
     const auto check = [] (Example& example)
     {
+        // The instrument of a track copied a moment ago loads in the background, and no render starts before it has.
+        REQUIRE (phazite::test::runTimersUntil ([&example] { return phazite::getInstrumentsLoading (example.context).isEmpty(); }));
         phazite::test::TestProgressHost host;
         phazite::checkMix (example.context, host);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, 1200000));
         const auto status = phazite::getMixCheckStatus (example.context);
+        CAPTURE (status.whyFailed);
         REQUIRE (status.stage == phazite::MixCheckStatus::Stage::checked);
         Problems problems;
 
@@ -646,18 +652,26 @@ TEST_CASE ("Check Mix finds nothing in the example songs as they come, and what 
     };
 
     const std::vector<Spoiled> songs {
-        // The sub as loud as the kick's hits, and the two layers of its chords as loud as each other.
+        // A bass as loud as the sub under it. Both are ducked under the kick by their bus, and the sub's wide, slow chorus is
+        // meant.
         { "exodus",
+          phazite::MixTarget::loud,
+          [turn] (Example& example) { turn (example, "Rolling Bass", 8.0f); },
+          { { Kind::crowdedLows, "Rolling Bass and Sub" } } },
+        // A beat that drowns in the bass, a guitar doubled, and the record's crackle, which is far under the mix as it comes
+        // too, and heard all the same.
+        { "loFiBeat",
+          phazite::MixTarget::streaming,
           [turn] (Example& example)
           {
-              turn (example, "Sub", 5.0f);
-              turn (example, "Square", 4.0f);
+              phazite::duplicateTracks (example.project->getSong(), { example.track ("Guitar") }, nullptr);
+              turn (example, "Beat", -15.0f);
+              turn (example, "Vinyl", -20.0f);
           },
-          { { Kind::crowdedLows, "Kick and Sub" }, { Kind::crowdedMids, "Square and Wide Saw" } } },
-        // The record's crackle, which is far under the mix as it comes too, and heard all the same.
-        { "loFiBeat", [turn] (Example& example) { turn (example, "Vinyl", -15.0f); }, { { Kind::farQuieter, "Vinyl" } } },
+          { { Kind::crowdedLows, "Beat and Bass" }, { Kind::crowdedMids, "Guitar and Guitar" }, { Kind::farQuieter, "Vinyl" } } },
         // A bass whose sides cancel, and a lead nobody hears.
         { "houseGroove",
+          phazite::MixTarget::streaming,
           [turn, turnRightUpsideDown] (Example& example)
           {
               turnRightUpsideDown (example, "Bass");
@@ -671,7 +685,7 @@ TEST_CASE ("Check Mix finds nothing in the example songs as they come, and what 
         const juce::String name (song.song);
         CAPTURE (name);
         Example example (song.song);
-        phazite::setMixTarget (example.context, phazite::MixTarget::streaming); // the one a user begins with
+        phazite::setMixTarget (example.context, song.target);
         CHECK (check (example).empty());
         song.spoil (example);
         phazite::setMixTarget (example.context, phazite::MixTarget::none); // how loud each is then is not what is looked for

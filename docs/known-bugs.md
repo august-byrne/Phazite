@@ -33,7 +33,7 @@ that 280 was not a bug. What stays, each entry saying why:
   neighbours, which moves them at every width).
 - **Found by reading, only past the length a song can have:** 296.
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
-- **Found by a review, seen in a test, and rare in use** (2026-12-30): 309.
+- **Found by a review, seen in a test, and rare in use:** 309 (2026-12-30) and 325 (2027-01-02).
 - **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
 - **Seen as something else was tried, and harmless** (2026-12-31): 313 and 314.
 - **Found by reading as new features were reviewed, seen in a test, and older than them** (2027-01-01): 318 and 319.
@@ -456,6 +456,14 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   folders above it, with their curves and their modulation, beside its volume in the engine's channel, and only for the
   folders that no channel its sound goes on into (`findOutput()`) is in too. With tests in `tests/EnginePlaybackTests.cpp`
   of each case here.
+- **325. Check Mix calls a track silent whose bus plays nothing but a late echo of it** (2027-01-02, found by a review,
+  then seen in a test). Short hits on a bus with a delay at 100 % wet are heard once they have ended themselves, when
+  nothing comes into the bus. Why: `engine::hearThrough()` (`src/engine/analysis/MixMeter.cpp`) tells what a bus does to a
+  track by what comes into it and what leaves it in the same window, so what it plays while nothing comes in is no
+  track's. A longer sound, or a bus that plays the dry sound too, is judged right, but for a reverb's tail, which is no
+  track's either: a short sound counts as up to 1.3 dB quieter than it is. To fix: share out what a bus plays while
+  nothing comes in among the sounds that came in last, as it does the sides that a reverb makes, and run Check Mix on the
+  example songs again (`mix-check-songs` in `tests/ExampleSongTests.cpp`).
 
 ## Notes and clips
 

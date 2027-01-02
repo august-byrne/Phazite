@@ -28,6 +28,8 @@ Asked for by the owner: four of the features drafted on 2026-12-24.
 - **Check Mix** (2027-01-01), **File > Check Mix**: Phazite listens through the song and lists the likely problems of its
   mix in the left panel, each with its tracks and its bars: clipping, loudness against where the song is headed, what
   goes in mono, a kick and a bass that cancel each other, parts that crowd each other. **Show Me** goes to the place.
+  Since 2027-01-02 it judges each track as the mix has it, past its buses, and its limits are set on the example songs as
+  they sound.
 
 ## The nightly run, 2027-01-02
 

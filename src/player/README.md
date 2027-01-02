@@ -70,7 +70,7 @@ The engine as the app and the UI reach it, and what Phazite opens around it.
 | `Freezing.h` | Freezing and bouncing a track in place, and consolidating clips, each a render the progress window shows (`src/song/base/Progress.h`). |
 | `LevelSource.h`, `internal/LevelSource.h` | `phazite::LevelSource`, what a meter shows: one of Phazite's engine's meters. |
 | `MixCheckModel.h` | Check Mix: likely problems of the song's mix, each with its tracks, bars and words, found by a render the progress window shows; Show Me, Dismiss and the target of loudness; and its commands, an AI's two among them (`MixCheckCommands.cpp`). |
-| `internal/MixCheck.h` | Its insides: the thresholds, each with its reason, and the rules, plain functions of what was measured (`MixCheckRules.cpp`); the render, which hears the mix and each track beside it, and what the open project keeps of the latest check (`MixCheck.cpp`). |
+| `internal/MixCheck.h` | Its insides: the thresholds, each with its reason, and the rules, plain functions of what was measured (`MixCheckRules.cpp`); the render, which hears the mix and each track beside it, past its buses, and what the open project keeps of the latest check (`MixCheck.cpp`). |
 
 ## modulation/
 

@@ -5,8 +5,12 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <map>
 #include <numeric>
+#include <set>
+#include <utility>
+#include <vector>
 
 namespace phazite
 {
@@ -43,11 +47,11 @@ namespace
     {
         double left = 0.0, right = 0.0, product = 0.0;
 
-        void add (const StereoPower& power, double gain)
+        void add (const StereoPower& power, double share)
         {
-            left += power.left * gain;
-            right += power.right * gain;
-            product += power.product * gain;
+            left += power.left * share;
+            right += power.right * share;
+            product += power.product * share;
         }
 
         double getPower() const { return (left + right) / 2.0; }
@@ -61,7 +65,7 @@ namespace
         return toDecibels (sum.getPower()) - toDecibels (sum.getMono());
     }
 
-    // The input with what several rules read worked out once: each track's bands in each bar, at its gain to the master.
+    // The input with what several rules read worked out once: each track's bands in each bar, and how loud its lows are there.
     class Mix
     {
     public:
@@ -71,14 +75,20 @@ namespace
         {
             for (const auto& track : input.tracks)
             {
-                powerGains.push_back ((double) track.gain * track.gain);
-                bars.push_back (addUp (track.measure, powerGains.back()));
+                bars.push_back (addUp (track.measure));
+                lowLevels.push_back (findLowLevels (track.measure));
             }
 
-            masterBars = addUp (input.master, 1.0);
+            masterBars = addUp (input.master);
 
             for (int bar = 0; bar < getNumBars(); ++bar)
+            {
                 loudestLows = std::max (loudestLows, getAll (bar, 0, numLowBands));
+                loudestLowLevels.push_back (0.0);
+
+                for (const auto& levels : lowLevels)
+                    loudestLowLevels.back() = std::max (loudestLowLevels.back(), levels[(std::size_t) bar]);
+            }
         }
 
         const MixInput& input;
@@ -87,7 +97,6 @@ namespace
         int getNumTracks() const { return (int) input.tracks.size(); }
         int getNumBars() const { return windows.getNumBars(); }
         int getFirstWindow (int bar) const { return windows.firstOfBar[(std::size_t) bar]; }
-        double getPowerGain (int track) const { return powerGains[(std::size_t) track]; }
         const MixInput::Track& getTrack (int track) const { return input.tracks[(std::size_t) track]; }
 
         const Bands& getWindow (int track, int window) const { return getTrack (track).measure.windows[(std::size_t) window].bands; }
@@ -107,11 +116,12 @@ namespace
             return power;
         }
 
-        // Whether a bar's lows count, and the tracks whose do (mixLimits::loudLows, faintestLows).
+        // Whether a bar's lows count, and the tracks whose do (mixLimits::loudLows, lowsOfAll, faintestLows).
         bool hasLows (int bar) const
         {
-            return getAll (bar, 0, numLowBands)
-                   >= std::max (loudestLows * toPower (-mixLimits::loudLows), toPower (mixLimits::faintestLows));
+            const auto lows = getAll (bar, 0, numLowBands);
+            return lows >= std::max (loudestLows * toPower (-mixLimits::loudLows), toPower (mixLimits::faintestLows))
+                   && lows >= getAll (bar, 0, numBands) * toPower (-mixLimits::lowsOfAll);
         }
 
         std::vector<int> findLoudLows (int bar) const
@@ -134,6 +144,19 @@ namespace
             return loud;
         }
 
+        // Whether a track's lows, while they sound, are heard in a bar at all, and whether they are as loud there as the
+        // loudest or not much quieter (mixLimits::faintestLows, crowdedLowsUnder).
+        bool soundsInLows (int track, int bar) const
+        {
+            return lowLevels[(std::size_t) track][(std::size_t) bar] >= toPower (mixLimits::faintestLows);
+        }
+
+        bool isLoudInLows (int track, int bar) const
+        {
+            return lowLevels[(std::size_t) track][(std::size_t) bar]
+                   >= loudestLowLevels[(std::size_t) bar] * toPower (-mixLimits::crowdedLowsUnder);
+        }
+
         bool areLinked (int a, int b) const
         {
             const auto first = getTrack (a).id;
@@ -145,18 +168,19 @@ namespace
 
         Hits makeHits() const { return Hits ((std::size_t) getNumBars(), 0); }
 
-        // The fewest bars running that count (mixLimits::barsRunning).
-        int getFewestRunning() const { return std::min (mixLimits::barsRunning, getNumBars()); }
+        // The fewest bars running that count: so many, or all of a song shorter than that.
+        int getFewestRunning (int ofLongerSong = mixLimits::barsRunning) const { return std::min (ofLongerSong, getNumBars()); }
 
     private:
         using BarSums = std::array<Sum, (std::size_t) numBands>;
 
-        std::vector<double> powerGains;
         std::vector<std::vector<BarSums>> bars;
         std::vector<BarSums> masterBars;
-        double loudestLows = 0.0; // of any bar, every track's together
+        std::vector<std::vector<double>> lowLevels; // of each track, in each bar
+        std::vector<double> loudestLowLevels;       // in each bar
+        double loudestLows = 0.0;                   // of any bar, every track's together
 
-        std::vector<BarSums> addUp (const MixMeasure& measure, double gain) const
+        std::vector<BarSums> addUp (const MixMeasure& measure) const
         {
             std::vector<BarSums> sums ((std::size_t) getNumBars());
 
@@ -167,10 +191,37 @@ namespace
 
                 for (int window = first; window < last; ++window)
                     for (std::size_t band = 0; band < (std::size_t) numBands; ++band)
-                        sums[(std::size_t) bar][band].add (measure.windows[(std::size_t) window].bands[band], gain / (last - first));
+                        sums[(std::size_t) bar][band].add (measure.windows[(std::size_t) window].bands[band], 1.0 / (last - first));
             }
 
             return sums;
+        }
+
+        // How loud a track's lows are in each bar while they sound: the mean of its windows, each weighed by its own power, so
+        // that the rests between a kick's hits don't make them quieter than the bass that is held on through both.
+        std::vector<double> findLowLevels (const MixMeasure& measure) const
+        {
+            std::vector<double> levels;
+
+            for (int bar = 0; bar < getNumBars(); ++bar)
+            {
+                auto all = 0.0, weighed = 0.0;
+
+                for (int window = getFirstWindow (bar); window < getFirstWindow (bar + 1); ++window)
+                {
+                    auto power = 0.0;
+
+                    for (std::size_t band = 0; band < (std::size_t) numLowBands; ++band)
+                        power += measure.windows[(std::size_t) window].bands[band].getPower();
+
+                    all += power;
+                    weighed += power * power;
+                }
+
+                levels.push_back (weighed / std::max (none, all));
+            }
+
+            return levels;
         }
 
         static Sum add (const BarSums& sums, int from, int to)
@@ -293,7 +344,7 @@ namespace
 
             for (const auto& track : mix.input.tracks)
             {
-                if (const auto peak = track.measure.windows[(std::size_t) worstWindow].peak * track.gain; peak > loudest)
+                if (const auto peak = track.measure.windows[(std::size_t) worstWindow].peak; peak > loudest)
                 {
                     loudest = peak;
                     problem.tracks = { track.id };
@@ -441,8 +492,8 @@ namespace
 
             for (auto i = from; i < to; ++i)
             {
-                const auto valueA = (double) first.measure.lows[i] * first.gain;
-                const auto valueB = (double) second.measure.lows[i] * second.gain;
+                const auto valueA = (double) first.measure.lows[i];
+                const auto valueB = (double) second.measure.lows[i];
                 powers.ofA += valueA * valueA;
                 powers.ofB += valueB * valueB;
                 powers.product += valueA * valueB;
@@ -501,95 +552,231 @@ namespace
         return places;
     }
 
-    // Of two tracks in a band over a bar, how much of what the one holds sounds while the other is as loud as it there, from 0 to
-    // 1, for the one that has the more of it: a kick whose hits a held bass covers, where a bass between the hits covers next to
+    // How much of a track's lows over some bars another covers, from 0 to 1: what sounds while that one is as loud in the same
+    // band or louder (mixLimits::crowdedAlike). A held bass covers a kick's hits; one that plays between them covers next to
     // nothing of them, though over the bar it is as loud as they are.
-    double getAlike (const Mix& mix, int a, int b, int bar, int band)
+    double getCovered (const Mix& mix, int track, int by, const BarRun& bars)
     {
-        const auto get = [&mix, band] (int track, int window)
-        { return (double) mix.getWindow (track, window)[(std::size_t) band].getPower() * mix.getPowerGain (track); };
-
         const auto under = toPower (-mixLimits::crowdedAlike);
-        auto alikeA = 0.0, alikeB = 0.0, allA = 0.0, allB = 0.0;
+        auto covered = 0.0, lows = 0.0;
+
+        for (int window = mix.getFirstWindow (bars.first); window < mix.getFirstWindow (bars.last + 1); ++window)
+        {
+            for (std::size_t band = 0; band < (std::size_t) numLowBands; ++band)
+            {
+                const auto own = (double) mix.getWindow (track, window)[band].getPower();
+                lows += own;
+
+                if (mix.getWindow (by, window)[band].getPower() >= own * under)
+                    covered += own;
+            }
+        }
+
+        return covered / std::max (none, lows);
+    }
+
+    // Whether a track plays little but lows while they sound (mixLimits::mostlyLows), as it leaves its fader: each window's share
+    // of them weighed by how loud they are, so that the hi-hats between its hits don't make a kick less of one.
+    bool isMostlyLows (const Mix& mix, int track, const BarRun& bars)
+    {
+        auto weighed = 0.0, lows = 0.0;
+
+        for (int window = mix.getFirstWindow (bars.first); window < mix.getFirstWindow (bars.last + 1); ++window)
+        {
+            auto low = 0.0, whole = 0.0;
+
+            for (std::size_t band = 0; band < (std::size_t) numBands; ++band)
+            {
+                const auto power = (double) mix.getTrack (track).own.windows[(std::size_t) window].bands[band].getPower();
+                whole += power;
+
+                if (band < (std::size_t) numLowBands)
+                    low += power;
+            }
+
+            weighed += low * low / std::max (none, whole);
+            lows += low;
+        }
+
+        return weighed >= lows * mixLimits::mostlyLows;
+    }
+
+    // Whether two tracks crowd each other's lows over some bars, taken together: one covers the other's, and both are among
+    // the loudest there (mixLimits::crowdedLowsUnder), or the one that is covered has little else to be heard by.
+    bool doCrowdLows (const Mix& mix, int a, int b, const BarRun& bars)
+    {
+        auto areLoud = true;
+
+        for (int bar = bars.first; bar <= bars.last; ++bar)
+            areLoud = areLoud && mix.isLoudInLows (a, bar) && mix.isLoudInLows (b, bar);
+
+        const auto isCovered = [&mix, &bars, areLoud] (int track, int by)
+        { return getCovered (mix, track, by, bars) >= mixLimits::crowdedTogether && (areLoud || isMostlyLows (mix, track, bars)); };
+
+        return isCovered (a, b) || isCovered (b, a);
+    }
+
+    // Of two tracks over a bar in a band, how much of what the one holds sounds while the two are as loud as each other
+    // (mixLimits::crowdedAlike), from 0 to 1, for the one that has the more of it.
+    double getTogether (const Mix& mix, int a, int b, int bar, int band)
+    {
+        const auto under = toPower (-mixLimits::crowdedAlike);
+        auto togetherA = 0.0, togetherB = 0.0, allA = 0.0, allB = 0.0;
 
         for (int window = mix.getFirstWindow (bar); window < mix.getFirstWindow (bar + 1); ++window)
         {
-            const auto ofA = get (a, window);
-            const auto ofB = get (b, window);
+            const auto ofA = (double) mix.getWindow (a, window)[(std::size_t) band].getPower();
+            const auto ofB = (double) mix.getWindow (b, window)[(std::size_t) band].getPower();
             allA += ofA;
             allB += ofB;
 
             if (std::min (ofA, ofB) >= std::max (ofA, ofB) * under)
             {
-                alikeA += ofA;
-                alikeB += ofB;
+                togetherA += ofA;
+                togetherB += ofB;
             }
         }
 
-        return std::max (alikeA / std::max (none, allA), alikeB / std::max (none, allB));
+        return std::max (togetherA / std::max (none, allA), togetherB / std::max (none, allB));
     }
 
-    // How much of two sounds is in the same place, from 0 to 1 (alike): nothing of one hard left and one hard right, and half of
-    // one in the middle and one whose sides have nothing in common.
+    // How much of two sounds is in the same place, from 0 to 1 (alike). From left to right: nothing of one hard left and one
+    // hard right. And so and from the middle to the sides: half of one in the middle and one whose sides have nothing in common.
+    double getShared (double shareOfA, double shareOfB)
+    {
+        return std::min (shareOfA, shareOfB) + std::min (1.0 - shareOfA, 1.0 - shareOfB);
+    }
+
+    double getSharedSides (const Sum& a, const Sum& b)
+    {
+        const auto getLeft = [] (const Sum& sum) { return sum.left / std::max (none, sum.left + sum.right); };
+        return getShared (getLeft (a), getLeft (b));
+    }
+
     double getSharedPlace (const Sum& a, const Sum& b)
     {
-        const auto getShared = [] (double ofA, double ofB) { return std::min (ofA, ofB) + std::min (1.0 - ofA, 1.0 - ofB); };
-        const auto getLeft = [] (const Sum& sum) { return sum.left / std::max (none, sum.left + sum.right); };
         const auto getMiddle = [] (const Sum& sum) { return sum.getMono() / std::max (none, sum.getMono() + sum.getSide()); };
-        return std::min (getShared (getLeft (a), getLeft (b)), getShared (getMiddle (a), getMiddle (b)));
+        return std::min (getSharedSides (a, b), getShared (getMiddle (a), getMiddle (b)));
+    }
+
+    // The pairs of these tracks that crowd each other, but for those of which one plays through the other.
+    template <typename Crowd>
+    std::set<Pair> findPairs (const Mix& mix, const std::vector<int>& tracks, const Crowd& doCrowd)
+    {
+        std::set<Pair> pairs;
+
+        for (std::size_t i = 0; i < tracks.size(); ++i)
+            for (std::size_t j = i + 1; j < tracks.size(); ++j)
+                if (! mix.areLinked (tracks[i], tracks[j]) && doCrowd (tracks[i], tracks[j]))
+                    pairs.insert ({ tracks[i], tracks[j] });
+
+        return pairs;
+    }
+
+    std::set<Pair> findCrowdedLows (const Mix& mix, int bar)
+    {
+        if (! mix.hasLows (bar))
+            return {};
+
+        std::vector<int> sounding;
+
+        for (int track = 0; track < mix.getNumTracks(); ++track)
+            if (mix.soundsInLows (track, bar))
+                sounding.push_back (track);
+
+        return findPairs (mix, sounding,
+                          [&mix, bar] (int a, int b)
+                          {
+                              const auto lowsOfA = mix.get (a, bar, 0, numLowBands), lowsOfB = mix.get (b, bar, 0, numLowBands);
+                              return getSharedSides (lowsOfA, lowsOfB) >= mixLimits::crowdedPlace && doCrowdLows (mix, a, b, { bar, bar });
+                          });
+    }
+
+    // Whether a track's lows are in each of these bars, no more than mixLimits::loudLows under those of the bar that has the
+    // most of them: not in one into which only the last note of the bar before rings on.
+    bool hasLowsInEach (const Mix& mix, int track, const BarRun& bars)
+    {
+        auto least = std::numeric_limits<double>::max(), most = 0.0;
+
+        for (int bar = bars.first; bar <= bars.last; ++bar)
+        {
+            const auto lows = mix.get (track, bar, 0, numLowBands).getPower();
+            least = std::min (least, lows);
+            most = std::max (most, lows);
+        }
+
+        return least >= most * toPower (-mixLimits::loudLows);
+    }
+
+    // Of the bars that two tracks crowd each other's lows in, those so many running that have the lows of both and over which
+    // they do as a whole too: two basses that take turns bar by bar meet in each, as what rings on past the bar line is under
+    // the other's next note.
+    Hits keepWhole (const Mix& mix, const Pair& pair, const Hits& hits, int running)
+    {
+        auto kept = mix.makeHits();
+
+        for (int first = 0; first + running <= mix.getNumBars(); ++first)
+        {
+            const auto from = hits.begin() + first;
+            const BarRun bars { first, first + running - 1 };
+
+            if (std::all_of (from, from + running, [] (char hit) { return hit != 0; }) && hasLowsInEach (mix, pair.first, bars)
+                && hasLowsInEach (mix, pair.second, bars) && doCrowdLows (mix, pair.first, pair.second, bars))
+                std::fill_n (kept.begin() + first, running, (char) 1);
+        }
+
+        return kept;
+    }
+
+    std::set<Pair> findCrowdedMids (const Mix& mix, int bar)
+    {
+        const auto whole = mix.getAll (bar, 0, numBands);
+        std::set<Pair> pairs;
+
+        if (whole <= nothing)
+            return pairs;
+
+        for (int band = numLowBands; band < harshBand; ++band)
+        {
+            const auto all = mix.getAll (bar, band, band + 1);
+
+            if (all < whole * toPower (-mixLimits::crowdedBand))
+                continue;
+
+            std::vector<int> large;
+
+            for (int track = 0; track < mix.getNumTracks(); ++track)
+                if (mix.get (track, bar, band, band + 1).getPower() >= all * toPower (-mixLimits::crowdedShare))
+                    large.push_back (track);
+
+            pairs.merge (findPairs (mix, large,
+                                    [&mix, bar, band] (int a, int b)
+                                    {
+                                        return getSharedPlace (mix.get (a, bar, band, band + 1), mix.get (b, bar, band, band + 1))
+                                                   >= mixLimits::crowdedPlace
+                                               && getTogether (mix, a, b, bar, band) >= mixLimits::crowdedTogether;
+                                    }));
+        }
+
+        return pairs;
     }
 
     // Two tracks are named once for the same bars: for the lows they lose, or crowd (which reach into the band above), before
     // the mids. What pairs are named for so far, and what this adds to it.
     void checkCrowding (const Mix& mix, std::map<Pair, Place>& named, bool lows, std::vector<MixProblem>& problems)
     {
-        const auto firstBand = lows ? 0 : numLowBands;
-        const auto endBand = lows ? numLowBands : harshBand;
         std::map<Pair, Place> places;
 
         for (int bar = 0; bar < mix.getNumBars(); ++bar)
-        {
-            const auto whole = mix.getAll (bar, 0, numBands);
+            for (const auto& pair : lows ? findCrowdedLows (mix, bar) : findCrowdedMids (mix, bar))
+                if (const auto already = named.find (pair); already == named.end() || already->second.hits[(std::size_t) bar] == 0)
+                    findPlace (places, pair, mix).hit (bar, 0.0f);
 
-            if (whole <= nothing || (lows && ! mix.hasLows (bar)))
-                continue;
-
-            for (int band = firstBand; band < endBand; ++band)
-            {
-                const auto all = mix.getAll (bar, band, band + 1);
-
-                if (all < whole * toPower (-mixLimits::crowdedBand))
-                    continue;
-
-                std::vector<int> large;
-
-                for (int track = 0; track < mix.getNumTracks(); ++track)
-                    if (mix.get (track, bar, band, band + 1).getPower() >= all * toPower (-mixLimits::crowdedShare))
-                        large.push_back (track);
-
-                for (std::size_t i = 0; i < large.size(); ++i)
-                {
-                    for (std::size_t j = i + 1; j < large.size(); ++j)
-                    {
-                        const auto a = large[i];
-                        const auto b = large[j];
-                        const auto already = named.find (Pair { a, b });
-
-                        if (! mix.areLinked (a, b) && (already == named.end() || already->second.hits[(std::size_t) bar] == 0)
-                            && (lows
-                                || getSharedPlace (mix.get (a, bar, band, band + 1), mix.get (b, bar, band, band + 1))
-                                       >= mixLimits::crowdedPlace)
-                            && getAlike (mix, a, b, bar, band) >= mixLimits::crowdedTogether)
-                            findPlace (places, Pair { a, b }, mix).hit (bar, 0.0f);
-                    }
-                }
-            }
-        }
-
+        const auto fewest = mix.getFewestRunning (lows ? mixLimits::barsRunning : mixLimits::barsCrowdingMids);
         std::vector<std::pair<Pair, std::vector<BarRun>>> pairs;
 
         for (const auto& [pair, place] : places)
-            if (auto runs = toRuns (place.hits, mix.getFewestRunning()); ! runs.empty())
+            if (auto runs = toRuns (lows ? keepWhole (mix, pair, place.hits, fewest) : place.hits, fewest); ! runs.empty())
                 pairs.emplace_back (pair, std::move (runs));
 
         std::stable_sort (pairs.begin(), pairs.end(),
@@ -629,7 +816,7 @@ namespace
             return;
 
         mean /= sounding;
-        std::map<std::vector<TrackID>, Place> places;
+        auto harsh = mix.makeHits();
 
         for (int bar = 0; bar < mix.getNumBars(); ++bar)
         {
@@ -637,23 +824,35 @@ namespace
             const auto below = mix.getMaster (bar, numLowBands, harshBand).getPower();
             const auto there = mix.getMaster (bar, harshBand, harshBand + 1).getPower();
 
-            if (power <= nothing || power < mean * toPower (-mixLimits::harshBarUnderMean)
-                || toDecibels (there) - toDecibels (below) < mixLimits::harsh || there <= nothing)
-                continue;
+            if (power > nothing && power >= mean * toPower (-mixLimits::harshBarUnderMean)
+                && toDecibels (there) - toDecibels (below) >= mixLimits::harsh && there > nothing)
+                harsh[(std::size_t) bar] = 1;
+        }
 
+        std::map<std::vector<TrackID>, Place> places;
+
+        for (const auto& run : toRuns (harsh, mix.getFewestRunning()))
+        {
+            // The track that has the most of it over these bars, as a hi-hat and a lead may have it by turns.
             std::vector<TrackID> most;
             auto mostPower = 0.0;
 
             for (int track = 0; track < mix.getNumTracks(); ++track)
             {
-                if (const auto ofTrack = mix.get (track, bar, harshBand, harshBand + 1).getPower(); ofTrack > mostPower)
+                auto ofTrack = 0.0;
+
+                for (int bar = run.first; bar <= run.last; ++bar)
+                    ofTrack += mix.get (track, bar, harshBand, harshBand + 1).getPower();
+
+                if (ofTrack > mostPower)
                 {
                     mostPower = ofTrack;
                     most = { mix.getTrack (track).id };
                 }
             }
 
-            findPlace (places, most, mix).hit (bar, 0.0f);
+            for (int bar = run.first; bar <= run.last; ++bar)
+                findPlace (places, most, mix).hit (bar, 0.0f);
         }
 
         for (const auto& [tracks, place] : places)
@@ -663,7 +862,7 @@ namespace
     void checkBassWidth (const Mix& mix, std::vector<MixProblem>& problems)
     {
         std::map<std::vector<TrackID>, Place> places;
-        const auto isWide = [] (const Sum& sum) { return toDecibels (sum.getSide()) - toDecibels (sum.getMono()) >= -mixLimits::wideBass; };
+        const auto isWide = [] (const Sum& sum) { return getMonoLoss (sum) >= mixLimits::monoLossOfLows; };
 
         for (int bar = 0; bar < mix.getNumBars(); ++bar)
         {
@@ -678,7 +877,7 @@ namespace
                 }
             }
 
-            // What makes no track wide by itself, but the mix: two basses panned apart, or a device on the master.
+            // What makes no track wide by itself, but the mix: two basses panned apart that cancel, or an effect on the master.
             if (const auto master = mix.getMaster (bar, 0, numLowBands);
                 ! anyTrack && mix.hasLows (bar) && master.getPower() >= toPower (mixLimits::faintestLows) && isWide (master))
                 findPlace (places, std::vector<TrackID> {}, mix).hit (bar, 0.0f);
@@ -700,7 +899,7 @@ namespace
             {
                 for (std::size_t band = 0; band < (std::size_t) numBands; ++band)
                 {
-                    const auto power = (double) mix.getWindow (other, window)[band].getPower() * mix.getPowerGain (other);
+                    const auto power = (double) mix.getWindow (other, window)[band].getPower();
                     all[band] += power;
 
                     if (other == track)
@@ -724,7 +923,7 @@ namespace
         const auto getLoudness = [&mix] (int track, int window)
         {
             const auto loudness = mix.getTrack (track).measure.windows[(std::size_t) window].loudness;
-            return loudness > MixMeasure::silent ? toPower (loudness) * mix.getPowerGain (track) : 0.0;
+            return loudness > MixMeasure::silent ? toPower (loudness) : 0.0;
         };
 
         // Of every track together, in each window.
@@ -755,7 +954,7 @@ namespace
 
                     bars[(std::size_t) bar] = 1;
                     playsAny = true;
-                    peak = std::max (peak, checked.measure.windows[(std::size_t) window].peak * checked.gain);
+                    peak = std::max (peak, checked.measure.windows[(std::size_t) window].peak);
                     loudest = std::max (loudest, getLoudness (track, window));
                 }
             }
