@@ -110,12 +110,19 @@ struct Previewer::Impl : private juce::Timer
 
     ~Impl() override { stopTimer(); }
 
-    // Stops the sound: what it played rings out as a stopped song's does, and its plan stays until the next sound's.
+    // Stops the sound: what it played rings out as a stopped song's does, and its file is closed after (timerCallback()).
     void release()
     {
-        stopTimer();
         starting = false;
         previews.stop();
+        startTimer (250);
+    }
+
+    // Whether the previews' plan plays audio, a file's as a rule, and not a MIDI file's notes.
+    bool playsAudio() const
+    {
+        const auto* plan = previews.getPlan();
+        return plan != nullptr && ! plan->strips.empty() && ! plan->strips.front().audio.empty();
     }
 
     void start()
@@ -126,21 +133,33 @@ struct Previewer::Impl : private juce::Timer
     }
 
     // A loop starts once its start is stretched (StretchedLoop::isReadyToPlay()), a moment after it is chosen; a sound
-    // that plays once is released once it has played to its end.
+    // that plays once is released once it has played to its end. Once a sound is over, its plan goes, which closes its file:
+    // on Windows no folder moves while one of its files is open, and so no sound pack is updated or removed.
     void timerCallback() override
     {
+        // The plans of the sounds before, each once the audio thread has finished with it.
+        const auto noneLeft = previews.dropPassedPlans();
+
         if (starting)
         {
             if (loop == nullptr || loop->isReadyToPlay())
                 start();
         }
-        else if (! previews.isPlaying())
+        else if (previews.isPlaying())
+        {
+            if (! repeating && previews.getPlayheadBeat() >= lengthBeats)
+                release();
+        }
+        else if (playsAudio())
+        {
+            // Released at the look before this one, and faded out since. (A MIDI file's plan stays until the next sound's: it
+            // keeps no file, and its notes may still ring.)
+            previews.setPlan (nullptr);
+            loop = nullptr;
+        }
+        else if (noneLeft)
         {
             stopTimer();
-        }
-        else if (! repeating && previews.getPlayheadBeat() >= lengthBeats)
-        {
-            release();
         }
     }
 

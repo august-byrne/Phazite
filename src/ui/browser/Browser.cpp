@@ -1103,7 +1103,7 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
       settings (s),
       projectContext (context),
       model (l, pack),
-      soundPackShown (model.getInstalledSoundPack()),
+      soundPackWatch (pack),
       title (words::browser::titles::browser),
       tree (std::make_unique<Tree> (*this)),
       searchRoot (std::make_unique<RootNode> (*this)),
@@ -2202,18 +2202,10 @@ void Browser::textEditorEscapeKeyPressed (juce::TextEditor&)
 
 void Browser::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    // Once Phazite Sounds are installed or updated, their place lists them, and search and the filters find them. Asked of
-    // the disk only as the download's state changes, not at each of its progress's messages; or its number, where one begun
-    // and ended between two messages left the state as it was.
-    if (const auto work = std::pair (soundPack.getState(), soundPack.getWorkNumber()); work != packWork)
+    // Once Phazite Sounds are installed, updated or gone, their place lists what is there, and search and the filters find it.
+    if (soundPackWatch.haveFilesChanged())
     {
-        packWork = work;
         model.soundPackChanged();
-    }
-
-    if (const auto installed = model.getInstalledSoundPack(); installed != soundPackShown)
-    {
-        soundPackShown = installed;
         library.refresh();
         refreshPlace (BrowserPlace::Kind::sounds);
     }
@@ -3211,6 +3203,24 @@ void Browser::setPacks (const SoundPacks* all)
     tree->repaint();
 }
 
+bool Browser::isInMovingPack (const juce::File& file) const
+{
+    const auto isMoving = [&file] (const SoundPack& pack)
+    {
+        const auto state = pack.getState();
+        return (state == SoundPack::State::installing || state == SoundPack::State::removing) && file.isAChildOf (pack.getFolder());
+    };
+
+    if (isMoving (soundPack))
+        return true;
+
+    for (int i = 0; packs != nullptr && i < packs->size(); ++i)
+        if (isMoving ((*packs)[i]))
+            return true;
+
+    return false;
+}
+
 const SoundPack* Browser::findMissingPack (const LibraryItem& item) const
 {
     if (packs == nullptr || item.kind != LibraryItem::Kind::preset || ! item.preset.has_value() || item.preset->pack.isEmpty())
@@ -3546,6 +3556,10 @@ void Browser::timerCallback()
 
     listHeldBack();
     previewer.keepInTime (projectContext);
+
+    // A sound of a pack that is being updated or removed stops: on Windows the pack's folder can't move while it plays.
+    if (previewer.isPlaying() && isInMovingPack (previewer.getFile()))
+        previewer.stop();
 
     // A folder whose read has waited on its drive for a few seconds: its line says the drive isn't answering.
     for (auto* node : openingRows)

@@ -1361,6 +1361,68 @@ TEST_CASE ("A pack's instrument's recordings are never listed or found, whicheve
     }
 }
 
+TEST_CASE ("A pack updated, or installed again after its folder went, makes the open project's samplers that name its programs read "
+           "them again")
+{
+    const phazite::test::StandInPackRelease strings;
+    phazite::test::AppScreen screen;
+    juce::StringArray told; // what the window says, as an alert
+    screen.session.onError = [&told] (const juce::String& title, const juce::String& message) { told.add (title + ": " + message); };
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+
+    // An older version is installed, whose program plays one recording on every key.
+    const auto folder = screen.temp.folder.getChildFile ("Packs").getChildFile (phazite::test::standInPackName);
+    phazite::test::writeStandInPack (folder);
+    REQUIRE (folder.getChildFile ("Plucked.sfz").copyFileTo (folder.getChildFile ("Bowed.sfz")));
+    phazite::test::markInstalled (folder, phazite::test::standInPackName, 0, { "Bowed.sfz", "Plucked.sfz" }, { "Samples" });
+    auto& pack = screen.services.soundPacks.add (strings.release);
+    REQUIRE (pack.hasUpdate());
+
+    REQUIRE (screen.registry.invoke ("track.add"));
+    auto& song = *phazite::findSong (screen.session.getContext());
+    const auto track = phazite::getTrackIDs (song).back();
+    phazite::DeviceID sampler;
+
+    for (const auto& type : phazite::getDeviceTypes (screen.session.getContext()))
+        if (type.isBuiltIn && type.name == "Sampler")
+            sampler = phazite::addDeviceTo (song, track, type, nullptr);
+
+    REQUIRE (sampler.isValid());
+    {
+        const phazite::UndoStep step (song, "Name the Strings");
+        phazite::setDeviceSound (song, sampler, phazite::schema::samplerInstrument,
+                                 "pack:" + phazite::test::standInPackName + "/Bowed.sfz");
+    }
+
+    const auto handle = phazite::makeDeviceHandle (song, sampler);
+    const auto playsRegions = [&handle] (size_t regions)
+    {
+        const auto info = phazite::getInstrumentInfo (handle);
+        return info.state == phazite::InstrumentInfo::State::loaded && info.regions.size() == regions;
+    };
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return playsRegions (1); }));
+
+    // Updated between two messages, so that the window hears of the whole of it at once.
+    pack.download();
+    REQUIRE (phazite::test::waitForSoundPackSilently (pack));
+    INFO ("the pack says: " << pack.getError());
+    REQUIRE (pack.getState() == phazite::SoundPack::State::installed);
+    REQUIRE_FALSE (pack.hasUpdate());
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return playsRegions (2); }));
+    CHECK (told.isEmpty());
+
+    // Its folder deleted by hand, so that a project opened then misses it, and the same version downloaded again.
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&folder] { return folder.deleteRecursively(); }));
+    CHECK (phazite::reloadPackInstruments (screen.session.getContext(), phazite::test::standInPackName) == 1);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return phazite::getInstrumentInfo (handle).state == phazite::InstrumentInfo::State::failed; }));
+    pack.download();
+    REQUIRE (phazite::test::waitForSoundPack (pack));
+    REQUIRE (pack.getState() == phazite::SoundPack::State::installed);
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return playsRegions (2); }));
+}
+
 TEST_CASE ("A pack just installed makes the open project's samplers that name its instruments read them, once for each instrument")
 {
     const Packs packs;

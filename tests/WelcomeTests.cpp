@@ -410,6 +410,21 @@ TEST_CASE ("Where Phazite can't use the web, a pack's row given a stand-in for i
     CHECK (plain.getMainButton().getButtonText() == juce::String ("Open the Download Page"));
     CHECK (plain.getStatus().startsWith ("Phazite needs libcurl to download it, and this computer doesn't have it."));
 
+    // One without, where an older version is installed: its row says which.
+    phazite::test::TemporaryFolder older;
+    phazite::test::writePack (older.folder.getChildFile ("Phazite Sounds"), "Phazite Sounds", 1, true);
+    const phazite::test::PackRelease sounds;
+    auto next = sounds.release;
+    next.version = "2";
+    next.zip = juce::URL ("https://example.com/Phazite-Sounds-2.zip");
+    phazite::SoundPack behind (older.folder, next);
+    phazite::ui::PackRow behindRow (behind);
+    REQUIRE (behind.hasUpdate());
+    CHECK (behindRow.getMainButton().getButtonText() == juce::String ("Open the Download Page"));
+    CHECK (behindRow.getStatus()
+           == juce::String ("Version 1 is installed. Phazite can't download version 2 without libcurl. Download Phazite-Sounds-2.zip "
+                            "from its page in a browser, then install it from the file."));
+
     phazite::test::Mouse (row.getMainButton()).click (row.getMainButton().getLocalBounds().getCentre());
     REQUIRE (phazite::test::waitForSoundPack (withStandIn));
     CHECK (withStandIn.getState() == phazite::SoundPack::State::installed);
@@ -453,17 +468,10 @@ TEST_CASE ("A pack's row offers Update where another version is installed: one t
     CHECK (pack.hasUpdate());
     phazite::test::checkChildrenApart (row);
 
-    // Something may still read a file just written (a virus scanner), and the pack then says it is in use: clicked again, as
-    // a user would.
     server.answer (release.zip, source.zip);
-    CHECK (phazite::test::dispatchMessagesUntil (
-        [&row, &button]
-        {
-            if (button.getButtonText() == "Try Again")
-                phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
-
-            return row.getStatus().startsWith ("Installed in ");
-        }));
+    phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
+    REQUIRE (phazite::test::waitForSoundPack (pack));
+    CHECK (phazite::test::dispatchMessagesUntil ([&row] { return row.getStatus().startsWith ("Installed in "); }));
     CHECK_FALSE (button.isVisible());
     CHECK (row.getShowButton().isVisible());
     CHECK_FALSE (pack.hasUpdate());

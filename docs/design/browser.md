@@ -28,8 +28,8 @@ name.
 | Collections, kept by file | Built | |
 | Swap: a pad's sound or a device's preset tried in place | Built | Not for plug-ins' presets, wavetables, or a pad's layers after the first |
 | Phazite Sounds as an optional download | Built | On Linux it needs the system's libcurl |
-| Other sound packs, each pinned and downloaded alone (Phazite Grand Piano); a preset that needs one offers it as it is picked | Built | Phazite Grand Piano's release isn't published yet: its download answers 404 until it is |
-| Updating Phazite Sounds when a new version is pinned | Planned | No roadmap step |
+| Other sound packs, each pinned and downloaded alone (Phazite Grand Piano); a preset that needs one offers it as it is picked | Built | |
+| Updating Phazite Sounds when a new version is pinned | Built | Offered in Help > Phazite Sounds alone |
 | A catalogue of free plug-ins, each pinned by its size and SHA-256 (Get More Plug-ins and Sound Packs...; [catalogue.md](catalogue.md)) | Built | Windows and Linux archives in zips only; no check on line for a newer list |
 | Sound packs in the catalogue, installed, updated and removed from its page, the same way as Phazite's own ([catalogue.md](catalogue.md#a-sound-packs-install)) | Built | Seven packs, each listed only with the programs that play right as the Sampler loads them; no wind or drum pack yet |
 | The user's sounds known by analysis; Show Similar; a pad's next similar sound | Planned | After v1 ([roadmap](../roadmap.md#after-10)) |
@@ -428,6 +428,10 @@ to 174 BPM, risers, impacts and other effects, and foley.
 - **Update:** where another version than the pinned one is installed, **Help > Phazite Sounds** says which, and its button
   is **Update**, as on the catalogue's page ([catalogue.md](catalogue.md#a-sound-packs-install)). The new version takes the
   old one's place, and the browser lists it at once. No song changes: each plays its own copies of its sounds.
+- **Files still open:** on Windows a folder doesn't move while one of its files is open, and an update and a removal both
+  move the pack's. So a sound of the pack that plays stops then, and every preview lets go of its file once it is over. The
+  move is tried again for 5 s, for what is open a moment longer (the browser's waveform, a virus scanner), before the row
+  says that a file is open.
 - **On Linux** it downloads over the system's libcurl. Where there is none, the button opens the release's page in a
   browser.
 - **CC0 only,** so songs made with them carry no conditions. The sounds repository's README has the rules for what

@@ -319,6 +319,11 @@ void Engine::dropReplacedPlans()
     drops.fetch_add (1, std::memory_order_release);
 }
 
+bool Engine::dropPassedPlans()
+{
+    return plans.freePassed();
+}
+
 void Engine::setRecording (std::unique_ptr<Recording> recording)
 {
     recordings.give (std::move (recording));

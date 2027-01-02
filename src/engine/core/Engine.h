@@ -76,6 +76,11 @@ public:
     // The same, but for the plan given last, which stays: while a device that is on asks for no block, in which those replaced
     // would go (player/playback/PlaybackHost.cpp).
     void dropReplacedPlans();
+
+    // Message thread, while the audio thread plays or not: lets go of the plans replaced that it has finished with, as the
+    // next plan given would, for who wants the files of one closed before that (player/engine/Preview.cpp). Whether none is
+    // left.
+    bool dropPassedPlans();
     const Plan* getPlan() const noexcept { return plans.get(); }
 
     // The transport, as the message thread asks for it (one thread: the message thread, or a render's): the audio thread

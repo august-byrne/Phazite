@@ -5,8 +5,8 @@
 // 120 BPM") when it lasts whole bars at that tempo. Each sound plays as a plan of its own on Phazite's engine for
 // previews, whose sound is added to the song's (player/playback/internal/PlaybackHost.h);
 // while the project plays, a loop keeps in step with its bars, and starting or stopping the project stops it.
-// A MIDI file plays on Phazite's synth, in time, as a loop over whole bars. It also plays Phazite's startup sound
-// (StartupSound.h). The app makes it (internal/Preview.h).
+// A MIDI file plays on Phazite's synth, in time, as a loop over whole bars. A file is open while it plays, and for about
+// half a second after. It also plays Phazite's startup sound (StartupSound.h). The app makes it (internal/Preview.h).
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>

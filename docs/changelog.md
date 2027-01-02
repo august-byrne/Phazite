@@ -161,8 +161,10 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Rising Toms are gone: one was silent on most keys, and the other was a single tom.
 - **Chord Stab, made anew** (2027-01-02): bright at the hit, and as loud as the other plucks. It was dull, and 7 dB quieter.
 - **Phazite Sounds 2** (2027-01-02): 122 free sounds in place of 85, nearly all of them made again or replaced. Among them
-  are real drums mixed from several microphones, 19 loops from 78 to 174 BPM, 808s, risers, impacts and foley, 32 MB to
+  are real drums mixed from several microphones, 19 loops from 78 to 174 BPM, 808s, risers, impacts and foley, 31 MB to
   download. If you have version 1, **Help > Phazite Sounds** offers **Update**.
+- **A sound pack can be updated and removed after you play its sounds** (2027-01-02). On Windows, Phazite kept the last
+  sound you previewed open, and then couldn't change the pack it was from.
 
 ## Replies to listeners' notes, and notes that show at once, 2026-12-31
 

@@ -152,7 +152,8 @@ void PackRow::update()
         }
         else
         {
-            statusText = said::cantDownload (release.zip.getFileName());
+            statusText = update ? juce::String (said::cantUpdate (record->version, release.version, release.zip.getFileName()))
+                                : juce::String (said::cantDownload (release.zip.getFileName()));
         }
     }
 

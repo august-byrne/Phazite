@@ -2603,6 +2603,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/PopupsTests.cpp
         tests/PresetReport.cpp
         tests/PresetTests.cpp
+        tests/PreviewTests.cpp
         tests/ProcessMemory.cpp
         tests/ProcessMemory.h
         tests/ProjectContentsTests.cpp

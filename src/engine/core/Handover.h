@@ -2,10 +2,10 @@
 // How the message thread hands the audio thread something to play, whole, without either waiting for the other: the
 // message thread builds it, then gives it; the audio thread takes what was given last as each of its blocks starts.
 // What it replaces is freed on the message thread, never on the audio thread, once the audio thread has finished a
-// block since it was replaced: the next time something is given, or with the handover. The audio thread can keep playing
-// what it played for longer, past what was given since (the engine's fade across a plan whose delay compensation changed):
-// it says so in each block (Block::keep()), and what it keeps isn't freed until it keeps something else. So
-// too what it hands on to other threads (keepForReaders()).
+// block since it was replaced: the next time something is given, when asked (freePassed()), or with the handover. The audio
+// thread can keep playing what it played for longer, past what was given since (the engine's fade across a plan whose delay
+// compensation changed): it says so in each block (Block::keep()), and what it keeps isn't freed until it keeps something
+// else. So too what it hands on to other threads (keepForReaders()).
 #pragma once
 
 #include "devices/core/Retiring.h"
@@ -26,14 +26,7 @@ public:
     // Message thread. The audio thread plays it from its next block on; or nothing, if it is nullptr.
     void give (std::unique_ptr<T> next)
     {
-        // Those replaced before the audio thread last started a block that has since ended are no longer played, but the one
-        // it keeps. The count first: a keep in a block it counts is seen.
-        const auto finished = blocksFinished.load();
-        const auto* const keeps = kept.load();
-        const auto* const keepsForReaders = keptForReaders.load();
-        replaced.freePassed (finished, [keeps, keepsForReaders] (const std::unique_ptr<T>& old)
-                             { return old.get() == keeps || old.get() == keepsForReaders; });
-
+        freePassed();
         playing.store (next.get());
 
         // A block the audio thread is in now may have taken the one replaced as it started, and ends by the next count: a
@@ -43,6 +36,20 @@ public:
             replaced.retire (std::move (given), blocksFinished.load(), 2);
 
         given = std::move (next);
+    }
+
+    // Message thread: frees those replaced that the audio thread has finished with, as the next one given would. Whether
+    // none is left.
+    bool freePassed()
+    {
+        // Those replaced before the audio thread last started a block that has since ended are no longer played, but the one
+        // it keeps. The count first: a keep in a block it counts is seen.
+        const auto finished = blocksFinished.load();
+        const auto* const keeps = kept.load();
+        const auto* const keepsForReaders = keptForReaders.load();
+        replaced.freePassed (finished, [keeps, keepsForReaders] (const std::unique_ptr<T>& old)
+                             { return old.get() == keeps || old.get() == keepsForReaders; });
+        return replaced.size() == 0;
     }
 
     // Message thread: what was given last, or nullptr.

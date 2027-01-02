@@ -329,11 +329,11 @@ private:
 
     SoundPacks& soundPacks;
 
-    // The packs after Phazite Sounds (the Grand Piano's and the catalogue's, those added later too): once one is installed
-    // or goes, the browser lists its place and the library its files, and the open project's samplers that name its
-    // instruments read them again. Asked of the disk only as a pack's state changes, not at each message of its progress.
+    // The packs after Phazite Sounds (the Grand Piano's and the catalogue's, those added later too): once one is installed,
+    // updated or goes, the browser lists its place and the library its files, and the open project's samplers that name its
+    // instruments read them again.
     SelectionListener packsListener;
-    std::vector<SoundPack::State> packStates;
+    std::vector<SoundPackWatch> packWatches; // one for each, in their order
     void packsChanged();
     void soundPackAdded (SoundPack&) override;
 

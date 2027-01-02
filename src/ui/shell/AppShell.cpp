@@ -142,7 +142,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
 
     for (int i = 1; i < soundPacks.size(); ++i)
     {
-        packStates.push_back (soundPacks[i].getState());
+        packWatches.emplace_back (soundPacks[i]);
         soundPacks[i].addChangeListener (&packsListener);
     }
 
@@ -310,7 +310,7 @@ AppShell::~AppShell()
 
     soundPacks.removeListener (this);
 
-    for (size_t i = 0; i < packStates.size(); ++i)
+    for (size_t i = 0; i < packWatches.size(); ++i)
         soundPacks[(int) i + 1].removeChangeListener (&packsListener);
 
     if (modal != nullptr)
@@ -752,26 +752,13 @@ void AppShell::packsChanged()
 {
     auto changed = false;
 
-    for (size_t i = 0; i < packStates.size(); ++i) // those watched: the packs after Phazite Sounds
+    for (size_t i = 0; i < packWatches.size(); ++i)
     {
-        auto& was = packStates[i];
-        auto& pack = soundPacks[(int) i + 1];
-
-        if (const auto state = pack.getState(); was != state)
+        if (packWatches[i].haveFilesChanged())
         {
-            // A Remove refused (the open project plays it) changes nothing; an update in whose end the version before couldn't
-            // go to the recycle bin installed the new one.
-            using State = SoundPack::State;
-            const auto installedOrGone = state == State::installed || (was == State::installed && state != State::failed)
-                                         || (was == State::removing && state == State::notInstalled)
-                                         || (was == State::installing && state == State::failed && pack.isInstalled());
-            changed = changed || installedOrGone;
-
-            // The open project's samplers that name its instruments, missing until now or gone now, read them again.
-            if (installedOrGone)
-                reloadPackInstruments (projectContext, pack.getRelease().name);
-
-            was = state;
+            // The open project's samplers that name its instruments, missing until now, replaced or gone, read them again.
+            reloadPackInstruments (projectContext, soundPacks[(int) i + 1].getRelease().name);
+            changed = true;
         }
     }
 
@@ -781,7 +768,7 @@ void AppShell::packsChanged()
 
 void AppShell::soundPackAdded (SoundPack& pack)
 {
-    packStates.push_back (pack.getState());
+    packWatches.emplace_back (pack);
     pack.addChangeListener (&packsListener);
 }
 

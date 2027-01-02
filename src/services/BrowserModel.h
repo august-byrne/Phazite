@@ -207,10 +207,9 @@ public:
     std::optional<PresetHome> findHome (const juce::File& preset) const;
     bool leadsTo (const LibraryItem& folder, const juce::File& preset) const;
 
-    // Which Phazite Sounds are installed, by their zip's SHA-256, which an update changes (empty: none); and whether any
-    // are. Asked of the disk once, and again after soundPackChanged() (its download or install told).
-    juce::String getInstalledSoundPack() const;
-    bool isSoundPackInstalled() const { return getInstalledSoundPack().isNotEmpty(); }
+    // Whether Phazite Sounds are installed: asked of the disk once, and again after soundPackChanged() (its download or
+    // install told).
+    bool isSoundPackInstalled() const;
     void soundPackChanged() const { installed.reset(); }
 
     // The places with filters set and what each lists, as getPlaces() and getContents() give them, by each place's key
@@ -284,7 +283,7 @@ private:
     const Library& library;
     const SoundPack& soundPack;
     mutable Library::IndexWork counts { library }, listings { library }; // the filters' counts; the filtered places
-    mutable std::optional<juce::String> installed;                       // getInstalledSoundPack()'s
+    mutable std::optional<bool> installed;                               // isSoundPackInstalled()'s
     static Library::Listed describeFolder (std::function<void (BrowserContents)> opened);
 
     // What a place lists while filters are set: its sounds with their values, by name, as many as maxListed; and how many

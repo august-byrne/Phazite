@@ -572,6 +572,29 @@ juce::File SoundPack::getWorkFolderOf (const juce::File& packsFolder)
     return packsFolder.getSiblingFile (packsFolder.getFileName() + " (work)"); // not user text: a folder's name
 }
 
+SoundPackWatch::SoundPackWatch (const SoundPack& p)
+    : pack (p),
+      work (p.getState(), p.getWorkNumber())
+{
+    if (work.first != SoundPack::State::notInstalled) // for which the pack asked the disk
+        installed = p.getInstalled().value_or (SoundPack::Record()).sha256;
+}
+
+bool SoundPackWatch::haveFilesChanged()
+{
+    const std::pair now (pack.getState(), pack.getWorkNumber());
+
+    if (pack.isBusy() || now == work)
+        return false;
+
+    work = now;
+    const auto before = std::exchange (installed, pack.getInstalled().value_or (SoundPack::Record()).sha256);
+
+    // The release's own zip installed: its files are new ones, even if the same were there before, whose folder may have gone
+    // meanwhile, deleted by hand.
+    return installed != before || (now.first == SoundPack::State::installed && installed == pack.getRelease().sha256);
+}
+
 SoundPack::SoundPack (juce::File packsFolder, Release r, Download::Opener open, Discard d)
     : packs (std::move (packsFolder)),
       release (std::move (r)),
@@ -681,6 +704,12 @@ void SoundPack::setBeforeChecking (std::function<void (const std::function<bool(
 {
     const juce::ScopedLock sl (lock);
     beforeChecking = std::move (hook);
+}
+
+void SoundPack::setBeforeMovingAgain (std::function<void (int)> hook)
+{
+    const juce::ScopedLock sl (lock);
+    beforeMovingAgain = std::move (hook);
 }
 
 void SoundPack::setInUse (InUse asked)
@@ -821,28 +850,29 @@ juce::Result SoundPack::install (const juce::File& zip, const std::function<bool
     }
 
     // A folder there already (an update, what is left of one, or a pack without Phazite's record of it) goes aside first,
-    // whole, into the work folder: nothing of it moves while a project plays its recordings (on Windows). Each of its files
-    // is opened to find that out, which stops between two of them when asked.
-    const auto held = target.exists() && holdsFileOpen (target, shouldStop);
+    // whole, into the work folder.
+    const auto old = work.getNonexistentChildFile (release.name + removingSuffix, {}, true);
+    const auto isAside = target.exists() && moveAside (old, shouldStop);
 
-    if (shouldStop())
+    if (! isAside && shouldStop())
     {
         staging.deleteRecursively();
         return juce::Result::ok(); // cancelled
     }
 
-    const auto old = work.getNonexistentChildFile (release.name + removingSuffix, {}, true);
-
-    if (target.exists() && (held || ! target.moveFileTo (old)))
+    if (! isAside && target.exists())
     {
         staging.deleteRecursively();
         return juce::Result::fail (words::soundPacks::inUse (release.name));
     }
 
-    if (! staging.moveFileTo (target))
+    // From here on it finishes, whatever is asked: the new folder in place, or the one before back in it.
+    const std::function<bool()> never = [] { return false; };
+
+    if (! tryMoving ([&] { return staging.moveFileTo (target); }, never))
     {
-        if (old.exists())
-            old.moveFileTo (target);
+        if (isAside)
+            tryMoving ([&] { return old.moveFileTo (target); }, never);
 
         staging.deleteRecursively();
         return juce::Result::fail (words::downloads::couldntPut (release.name, packs.getFullPathName()));
@@ -874,7 +904,7 @@ juce::Result SoundPack::removeFolder (const std::function<bool()>& shouldStop)
     // quitting, it stays aside for the next start to throw away (install() says why).
     const auto old = getWorkFolderOf (packs).getNonexistentChildFile (release.name + removingSuffix, {}, true);
 
-    if (holdsFileOpen (target, shouldStop) || shouldStop() || ! target.moveFileTo (old))
+    if (! moveAside (old, shouldStop))
         return juce::Result::fail (words::soundPacks::inUse (release.name));
 
     if (shouldStop())
@@ -882,10 +912,48 @@ juce::Result SoundPack::removeFolder (const std::function<bool()>& shouldStop)
 
     if (! throwAway (old))
     {
-        old.moveFileTo (target);
+        tryMoving ([&] { return old.moveFileTo (target); }, [] { return false; });
         return juce::Result::fail (words::soundPacks::notRemoved (release.name));
     }
 
     return juce::Result::ok();
+}
+
+bool SoundPack::tryMoving (const std::function<bool()>& move, const std::function<bool()>& shouldStop) const
+{
+    // On Windows no folder moves while one of its files is open, as one often is for a moment: that of a sound just heard
+    // (player/engine/Preview.cpp), one whose waveform the browser shows, which JUCE keeps open for three seconds after it drew
+    // it last, and a new one, which a virus scanner reads.
+    constexpr juce::uint32 tryingMilliseconds = 5000;
+    constexpr int betweenTries = 50;
+    std::function<void (int)> hook;
+
+    {
+        const juce::ScopedLock sl (lock);
+        hook = beforeMovingAgain;
+    }
+
+    const auto start = juce::Time::getMillisecondCounter();
+
+    for (int tries = 1; ! move(); ++tries)
+    {
+        if (shouldStop() || juce::Time::getMillisecondCounter() - start >= tryingMilliseconds)
+            return false;
+
+        if (hook != nullptr)
+            hook (tries);
+
+        juce::Thread::sleep (betweenTries);
+    }
+
+    return true;
+}
+
+bool SoundPack::moveAside (const juce::File& to, const std::function<bool()>& shouldStop) const
+{
+    // Not while a project plays its recordings, nor another program has one open (on Windows): each of its files is opened to
+    // find that out, which stops between two of them when asked.
+    const auto folder = getFolder();
+    return tryMoving ([&] { return ! holdsFileOpen (folder, shouldStop) && ! shouldStop() && folder.moveFileTo (to); }, shouldStop);
 }
 } // namespace phazite

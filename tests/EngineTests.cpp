@@ -122,6 +122,48 @@ TEST_CASE ("The handover frees what it replaced only once the audio thread has f
     CHECK (Counted::alive == 0);
 }
 
+TEST_CASE ("The handover frees what it replaced when asked too, once the audio thread has finished with it, and not what that keeps")
+{
+    engine::Handover<Counted> handover;
+    CHECK (handover.freePassed()); // nothing to free
+
+    handover.give (std::make_unique<Counted> (1));
+    handover.give (std::make_unique<Counted> (2));
+    CHECK_FALSE (handover.freePassed()); // no block has ended since
+    CHECK (Counted::alive == 2);
+
+    for (int i = 0; i < 2; ++i)
+    {
+        const engine::Handover<Counted>::Block block { handover };
+        CHECK (block.get()->value == 2);
+    }
+
+    CHECK (handover.freePassed());
+    CHECK (Counted::alive == 1);
+
+    // The second given way to the third, but kept by the audio thread over more blocks; then no longer.
+    const auto* const second = handover.get();
+    handover.give (std::make_unique<Counted> (3));
+
+    for (int i = 0; i < 3; ++i)
+    {
+        const engine::Handover<Counted>::Block block { handover };
+        block.keep (second);
+    }
+
+    CHECK_FALSE (handover.freePassed());
+    CHECK (Counted::alive == 2);
+
+    {
+        const engine::Handover<Counted>::Block block { handover };
+        block.keep (block.get());
+    }
+
+    CHECK (handover.freePassed());
+    CHECK (Counted::alive == 1);
+    CHECK (handover.get()->value == 3);
+}
+
 TEST_CASE ("A fixed list holds as many as its room, drops what is added once it is full, and is read as a span")
 {
     engine::FixedList<int> list;

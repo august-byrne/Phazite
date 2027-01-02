@@ -206,10 +206,9 @@ private:
     SoundPack& soundPack;
     Settings& settings;
     const ProjectContext& projectContext;
-    const CommandRegistry* commandRegistry = nullptr;         // addCommands()'s
-    BrowserModel model;                                       // what the tree shows
-    juce::String soundPackShown;                              // which the tree lists (BrowserModel::getInstalledSoundPack())
-    std::optional<std::pair<SoundPack::State, int>> packWork; // its download or install as last told: its state and number
+    const CommandRegistry* commandRegistry = nullptr; // addCommands()'s
+    BrowserModel model;                               // what the tree shows
+    SoundPackWatch soundPackWatch;                    // Phazite Sounds', which the tree lists
 
     ViewTitle title;
     SearchField searchField;
@@ -362,6 +361,7 @@ private:
     void toggleFavorite (const LibraryItem&);
     void noteUsed (const LibraryItem&);
     bool isPreviewing (const LibraryItem&) const;
+    bool isInMovingPack (const juce::File&) const; // a file of a pack that is being installed anew or removed
     bool isPreviewOn() const;
     void selectionMoved();  // the sound view shows the item selected now
     void showFilters();     // the filter bar as the filters and the search are now

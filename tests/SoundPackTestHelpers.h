@@ -274,12 +274,19 @@ struct WithoutWeb
 // Waits for a download, an installation or a removal to end, as the message thread would.
 inline bool waitForSoundPack (const SoundPack& pack)
 {
-    return runTimersUntil (
-        [&pack]
-        {
-            const auto state = pack.getState();
-            return state != SoundPack::State::downloading && state != SoundPack::State::installing && state != SoundPack::State::removing;
-        });
+    return runTimersUntil ([&pack] { return ! pack.isBusy(); });
+}
+
+// The same with the message thread held meanwhile, as something long holds it: who follows the pack hears of the whole of
+// its work at once, after it.
+inline bool waitForSoundPackSilently (const SoundPack& pack)
+{
+    const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) hangTimeout;
+
+    while (pack.isBusy() && juce::Time::getMillisecondCounter() < until)
+        juce::Thread::sleep (1);
+
+    return ! pack.isBusy();
 }
 
 // Holds the pack's installs as each begins to unpack, its first file open, until it is told to stop (or a hang's limit

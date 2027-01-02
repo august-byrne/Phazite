@@ -262,6 +262,8 @@
     "downloading": "Downloading... {{percent}}% of {{size}}",
     "from": "From {{domain}}, into {{folder}}.",
     "cantDownload": "Phazite needs libcurl to download it, and this computer doesn't have it. Download {{file}} from its page in a browser, then install it from the file.",
+    "cantUpdate_note": "The same where an older version is installed, in two lines: {{before}} is the version there (1), {{version}} the one offered (2).",
+    "cantUpdate": "Version {{before}} is installed. Phazite can't download version {{version}} without libcurl. Download {{file}} from its page in a browser, then install it from the file.",
     "failedDownload_note": "A download failed: {{why}} is the reason, a sentence or two.",
     "failedDownload": "Couldn't download: {{why}}",
     "failedFile": "Couldn't install it from the file: {{why}}",

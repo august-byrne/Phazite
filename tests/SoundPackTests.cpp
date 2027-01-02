@@ -6,6 +6,9 @@
 #include "TestPacks.h"
 #include "services/CatalogueInstalls.h"
 
+#include <atomic>
+#include <memory>
+
 using phazite::SoundPack;
 using phazite::test::TemporaryFolder;
 using phazite::test::waitForSoundPack;
@@ -326,4 +329,107 @@ TEST_CASE ("A pack's download cancelled leaves nothing behind, and the other pac
     CHECK_FALSE (list[1].getFolder().exists());
     CHECK_FALSE (packs.folder.getChildFile ("Phazite Grand Piano.zip").exists());
     CHECK (packs.folder.findChildFiles (juce::File::findFiles, false).isEmpty()); // no part of the download left
+}
+
+TEST_CASE ("A pack's watch tells that its files changed once its work has ended: updated, installed again after its folder went, or "
+           "removed; not for an update cancelled or a removal refused")
+{
+    const phazite::test::PackRelease source;
+    TemporaryFolder temp;
+    const auto packs = temp.folder.getChildFile ("Packs");
+    phazite::test::writePack (packs.getChildFile ("Phazite Sounds"), "Phazite Sounds", 1, true);
+    SoundPack pack (packs, source.release, {}, phazite::PluginInstalls::deleteInstead);
+    REQUIRE (pack.hasUpdate());
+    phazite::SoundPackWatch watch (pack);
+    CHECK_FALSE (watch.haveFilesChanged());
+
+    std::atomic<bool> unpacking { false };
+    phazite::test::holdUnpacking (pack, unpacking);
+    pack.download();
+    REQUIRE (phazite::test::runTimersUntil ([&unpacking] { return unpacking.load(); }));
+    CHECK_FALSE (watch.haveFilesChanged());
+    pack.cancel();
+    REQUIRE (waitForSoundPack (pack));
+    CHECK_FALSE (watch.haveFilesChanged());
+    pack.setBeforeUnpacking (nullptr);
+
+    const auto install = [&pack]
+    {
+        pack.download();
+        REQUIRE (waitForSoundPack (pack));
+        REQUIRE (pack.getState() == SoundPack::State::installed);
+    };
+    install();
+    CHECK (watch.haveFilesChanged());
+    CHECK_FALSE (watch.haveFilesChanged()); // told once
+
+    REQUIRE (phazite::test::runTimersUntil ([&pack] { return pack.getFolder().deleteRecursively(); }));
+    install();
+    CHECK (watch.haveFilesChanged());
+
+    pack.setInUse ([] (const juce::String&) { return true; });
+    pack.remove();
+    REQUIRE (pack.getState() == SoundPack::State::failed);
+    CHECK_FALSE (watch.haveFilesChanged());
+
+    pack.setInUse (nullptr);
+    pack.remove();
+    REQUIRE (waitForSoundPack (pack));
+    REQUIRE (pack.getState() == SoundPack::State::notInstalled);
+    CHECK (watch.haveFilesChanged());
+    CHECK_FALSE (watch.haveFilesChanged());
+}
+
+TEST_CASE ("An update and a removal wait for a file of the pack that something still reads; one that stays open stops them, and nothing "
+           "changes")
+{
+    // An earlier version installed, and the release this Phazite installs.
+    const phazite::test::PackRelease source;
+    TemporaryFolder temp;
+    const auto packs = temp.folder.getChildFile ("Packs");
+    phazite::test::writePack (packs.getChildFile ("Phazite Sounds"), "Phazite Sounds", 1, true);
+    SoundPack pack (packs, source.release, {}, phazite::PluginInstalls::deleteInstead);
+    REQUIRE (pack.hasUpdate());
+
+    // A sound of it open, as a preview, the browser's waveform or a virus scanner has one for a moment: until the pack has
+    // tried to move its folder so many times (0: for as long as the test holds it). On Windows no folder moves meanwhile.
+    std::unique_ptr<juce::FileInputStream> reading;
+    const auto openKick = [&] (int triesUntilClosed)
+    {
+        pack.setBeforeMovingAgain (
+            [&reading, triesUntilClosed] (int tries)
+            {
+                if (tries == triesUntilClosed)
+                    reading = nullptr;
+            });
+        reading = std::make_unique<juce::FileInputStream> (pack.getFolder().getChildFile ("Drums/Kick.wav"));
+        REQUIRE (reading->openedOk());
+    };
+
+    openKick (3);
+    pack.download();
+    REQUIRE (waitForSoundPack (pack));
+    CHECK (pack.getError() == juce::String());
+    CHECK (pack.getState() == SoundPack::State::installed);
+    CHECK_FALSE (pack.hasUpdate());
+
+#if JUCE_WINDOWS
+    openKick (0);
+    pack.remove();
+    REQUIRE (waitForSoundPack (pack));
+    CHECK (pack.getState() == SoundPack::State::failed);
+    CHECK (pack.getError()
+           == juce::String ("Phazite couldn't change Phazite Sounds. Phazite or another program has one of its files open: close the "
+                            "projects that use it and any window on its folder, and try again."));
+    CHECK (pack.isInstalled());
+    CHECK_FALSE (pack.hasUpdate());
+#endif
+
+    openKick (3);
+    pack.remove();
+    REQUIRE (waitForSoundPack (pack));
+    CHECK (pack.getError() == juce::String());
+    CHECK (pack.getState() == SoundPack::State::notInstalled);
+    CHECK_FALSE (pack.getFolder().exists());
+    CHECK_FALSE (SoundPack::getWorkFolderOf (packs).exists());
 }

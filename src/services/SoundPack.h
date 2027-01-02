@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace phazite
@@ -113,8 +114,11 @@ public:
         failed // the last attempt: getError() says why
     };
 
-    // A change message follows every change of these, from download(), installFromFile() and remove() too.
+    // A change message follows every change of these, from download(), installFromFile() and remove() too. While it is busy
+    // (downloading, installing or removing) its folder may be between two places: what asks the disk about it then can find
+    // nothing of a pack that is being updated.
     State getState() const;
+    bool isBusy() const;
     double getProgress() const; // of a download, from 0 to 1
     juce::String getError() const;
 
@@ -141,7 +145,8 @@ public:
     int getWorkNumber() const noexcept { return workNumber; }
 
     // Moves the pack's folder to the recycle bin, on a thread of its own: refused, changing nothing, while the open project
-    // plays it (setInUse()) or a program holds one of its files open (on Windows), and never through a link.
+    // plays it (setInUse()) or a program holds one of its files open (on Windows, for more than a few seconds), and never
+    // through a link.
     void remove();
 
     // Whether the open project plays an instrument of the pack, by its name: what keeps remove() from removing it. The app
@@ -156,6 +161,10 @@ public:
     // For tests that act as it checks a zip installed from a file: called on the job's thread the first time the check of
     // its SHA-256 asks whether to stop, with what it asks.
     void setBeforeChecking (std::function<void (const std::function<bool()>&)>);
+
+    // For tests that act as it waits for a file of the pack that is open: called on the job's thread each time the pack's
+    // folder didn't move and is about to be tried again, with how often it was.
+    void setBeforeMovingAgain (std::function<void (int tries)>);
 
     // Whether this pack downloads from inside Phazite: where it was given a stand-in for the web of its own (tests), or
     // Phazite reaches the web over HTTPS (Download::canUseWeb()). On a Linux without libcurl it can't: there, the release's
@@ -178,6 +187,7 @@ private:
     double progress = 0.0;
     juce::String error;
     std::function<void (const std::function<bool()>&)> beforeUnpacking, beforeChecking;
+    std::function<void (int)> beforeMovingAgain;
 
     enum class Task
     {
@@ -188,7 +198,6 @@ private:
     void start (Task, const juce::File& zip); // none: download
     void update (State, double newProgress, const juce::String& newError = {});
     State getRestingState() const; // installed or not, as the disk says
-    bool isBusy() const;           // downloading, installing or removing
 
     // The release's own file, byte for byte; false once shouldStop says so, between two blocks of its SHA-256.
     bool isRelease (const juce::File& zip, const std::function<bool()>& shouldStop) const;
@@ -197,6 +206,28 @@ private:
     juce::Result install (const juce::File& zip, const std::function<bool()>& shouldStop);
     juce::Result removeFolder (const std::function<bool()>& shouldStop);
     bool throwAway (const juce::File&) const;
+
+    // A move of the pack's folder, tried again for a few seconds while it fails and nothing asks to stop; and that of the
+    // folder there to another place, whole or not at all. Whether it moved.
+    bool tryMoving (const std::function<bool()>& move, const std::function<bool()>& shouldStop) const;
+    bool moveAside (const juce::File& to, const std::function<bool()>& shouldStop) const;
+};
+
+//==============================================================================
+// Tells who shows or plays a pack's files when they are others than before: installed, updated or gone. Asked at each of the
+// pack's change messages, it asks the disk only once the pack's work has ended. Message thread.
+class SoundPackWatch
+{
+public:
+    explicit SoundPackWatch (const SoundPack&);
+
+    // Whether they changed since this was last asked, or made.
+    bool haveFilesChanged();
+
+private:
+    const SoundPack& pack;
+    std::pair<SoundPack::State, int> work; // whose end was seen last, by its number too: one may begin and end between two messages
+    juce::String installed;                // the SHA-256 of the zip installed then, or none
 };
 
 //==============================================================================

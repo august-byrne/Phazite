@@ -272,7 +272,8 @@ TEST_CASE ("The handover raced: the audio thread's blocks never hold what was fr
     std::atomic<bool> allGiven { false };
     std::atomic<int> started { 0 };
 
-    // The message thread's part: gives each number in turn.
+    // The message thread's part: gives each number in turn, and after some of them frees what the audio thread has finished
+    // with.
     std::thread giver (
         [&]
         {
@@ -282,7 +283,12 @@ TEST_CASE ("The handover raced: the audio thread's blocks never hold what was fr
                 std::this_thread::yield();
 
             for (std::uint64_t n = 1; n <= gives; ++n)
+            {
                 handover.give (std::make_unique<Given> (n, states));
+
+                if (n % 3 == 0)
+                    handover.freePassed();
+            }
 
             allGiven = true;
         });

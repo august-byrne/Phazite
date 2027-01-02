@@ -5,6 +5,7 @@
 #include "EditorScreens.h"
 #include "HeldReads.h"
 #include "InstrumentFiles.h"
+#include "RealTimePlayback.h"
 #include "SoundPackTestHelpers.h"
 #include "TestCataloguePacks.h"
 #include "TestDeviceValues.h"
@@ -2070,63 +2071,129 @@ TEST_CASE ("Until Phazite Sounds are installed, the browser offers them, and lis
     CHECK_FALSE (library.search ("kick").empty());
 }
 
-TEST_CASE ("Phazite Sounds updated: the browser lists the new version's folders and finds its sounds, and the old ones no more; an update "
-           "cancelled leaves it all as it was")
+namespace
 {
-    // Version 1 as an earlier Phazite installed it: Drums and Loops. The release this one installs has Bells and Drums.
-    phazite::test::TemporaryFolder packs, made;
-    writeSoundPack (packs.folder);
-    const auto folder = made.folder.getChildFile ("pack");
-    phazite::test::writeSound (folder.getChildFile ("Bells/Chime.wav"), 0.3);
-    phazite::test::writeSound (folder.getChildFile ("Drums/Kick.wav"), 0.4);
-    const auto zip = phazite::test::zipFolder (folder, made.folder.getChildFile ("Phazite-Sounds-2.zip"), "Phazite Sounds/");
-    phazite::SoundPack soundPack (packs.folder, phazite::test::makeRelease (zip), {}, phazite::PluginInstalls::deleteInstead);
-    REQUIRE (soundPack.hasUpdate());
+// Phazite Sounds 1 as an earlier Phazite installed it, Drums and Loops, in a browser with a song open; and the zip of the
+// release this one installs, which has Bells and Drums.
+struct OldSoundsScreen
+{
+    OldSoundsScreen()
+    {
+        setSong (context, song.get());
+        REQUIRE (soundPack.hasUpdate());
+        REQUIRE (waitForIndex());
+        REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return getRows (browser).contains ("Loops"); }));
+    }
 
+    ~OldSoundsScreen() { previewer->stop(); }
+
+    static juce::File writeNewSounds (const juce::File& folder)
+    {
+        phazite::test::writeSound (folder.getChildFile ("Bells/Chime.wav"), 0.3);
+        phazite::test::writeSound (folder.getChildFile ("Drums/Kick.wav"), 0.4);
+        return folder;
+    }
+
+    bool waitForIndex()
+    {
+        return phazite::test::runTimersUntil ([this] { return ! library.isIndexing(); });
+    }
+
+    void click (const juce::String& row)
+    {
+        phazite::test::Mouse (browser.getTree()).click (getRow (browser, row).getCentre());
+        phazite::test::dispatchPendingMessages();
+    }
+
+    phazite::test::TemporaryFolder packs, made;
+    const juce::File old = writeSoundPack (packs.folder);
+    const juce::File zip = phazite::test::zipFolder (writeNewSounds (made.folder.getChildFile ("pack")),
+                                                     made.folder.getChildFile ("Phazite-Sounds-2.zip"), "Phazite Sounds/");
+    phazite::SoundPack soundPack { packs.folder, phazite::test::makeRelease (zip), {}, phazite::PluginInstalls::deleteInstead };
     phazite::Settings settings;
-    phazite::Library library (phazite::test::getEngineContext(), settings, soundPack.getFolder());
-    const auto previewer = phazite::createPreviewer (phazite::test::getEngineContext());
-    const phazite::ProjectContext noProject (phazite::test::getEngineContext());
-    phazite::ui::Browser browser (library, *previewer, soundPack, settings, noProject);
-    phazite::test::TestWindow window (browser, 320, 700);
-    const auto waitForIndex = [&library] { return phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }); };
-    REQUIRE (waitForIndex());
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&browser] { return getRows (browser).contains ("Loops"); }));
+    phazite::Library library { phazite::test::getEngineContext(), settings, soundPack.getFolder() };
+    const std::unique_ptr<phazite::Previewer> previewer = phazite::createPreviewer (phazite::test::getEngineContext());
+    const phazite::Song::Ptr song = phazite::createSong();
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
+    phazite::test::TestWindow window { browser, 320, 700 };
+};
+} // namespace
+
+TEST_CASE ("Phazite Sounds updated: the browser lists the new version's folders and finds its sounds, and the old ones no more; an update "
+           "cancelled leaves it all as it was, and the same version installed again after its folder went is listed again")
+{
+    OldSoundsScreen screen;
+    auto& soundPack = screen.soundPack;
 
     // Cancelled as it unpacks: version 1, as before.
     std::atomic<bool> unpacking { false };
     phazite::test::holdUnpacking (soundPack, unpacking);
-    soundPack.installFromFile (zip);
+    soundPack.installFromFile (screen.zip);
     REQUIRE (phazite::test::runTimersUntil ([&unpacking] { return unpacking.load(); }));
     soundPack.cancel();
     REQUIRE (phazite::test::waitForSoundPack (soundPack));
     phazite::test::dispatchPendingMessages();
     CHECK (soundPack.hasUpdate());
-    CHECK (getRows (browser).contains ("Loops"));
-    CHECK_FALSE (library.search ("snare").empty());
-    REQUIRE (waitForIndex());
+    CHECK (getRows (screen.browser).contains ("Loops"));
+    CHECK_FALSE (screen.library.search ("snare").empty());
+    REQUIRE (screen.waitForIndex());
 
-    // Updated between two messages, so that the browser hears of the whole of it at once. Something may still read a file of
-    // version 1 (the browser a folder, a virus scanner a new file), and the pack then says it is in use: asked again, as a
-    // user would.
+    // Updated between two messages, so that the browser hears of the whole of it at once.
     soundPack.setBeforeUnpacking (nullptr);
-    const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) phazite::test::hangTimeout;
-
-    while (soundPack.hasUpdate() && juce::Time::getMillisecondCounter() < until)
-    {
-        soundPack.installFromFile (zip);
-
-        while (soundPack.getState() == phazite::SoundPack::State::installing)
-            juce::Thread::sleep (1);
-    }
-
+    soundPack.installFromFile (screen.zip);
+    REQUIRE (phazite::test::waitForSoundPackSilently (soundPack));
     INFO ("the pack says: " << soundPack.getError());
     REQUIRE_FALSE (soundPack.hasUpdate());
-    CHECK (phazite::test::dispatchMessagesUntil ([&browser] { return getRows (browser).contains ("Bells"); }));
-    CHECK_FALSE (getRows (browser).contains ("Loops"));
-    REQUIRE (waitForIndex());
-    CHECK_FALSE (library.search ("chime").empty());
-    CHECK (library.search ("snare").empty());
+    CHECK (phazite::test::dispatchMessagesUntil ([&screen] { return getRows (screen.browser).contains ("Bells"); }));
+    CHECK_FALSE (getRows (screen.browser).contains ("Loops"));
+    REQUIRE (screen.waitForIndex());
+    CHECK_FALSE (screen.library.search ("chime").empty());
+    CHECK (screen.library.search ("snare").empty());
+
+    // Its folder deleted by hand, and the same version installed again.
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&soundPack] { return soundPack.getFolder().deleteRecursively(); }));
+    screen.library.refresh();
+    REQUIRE (screen.waitForIndex());
+    CHECK (screen.library.search ("chime").empty());
+    soundPack.installFromFile (screen.zip);
+    REQUIRE (phazite::test::waitForSoundPack (soundPack));
+    CHECK (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.library.search ("chime").empty(); }));
+    CHECK (phazite::test::dispatchMessagesUntil ([&screen] { return getRows (screen.browser).contains ("Bells"); }));
+}
+
+TEST_CASE ("Phazite Sounds are updated and removed while they are heard: a loop of theirs that plays stops, one from elsewhere plays on")
+{
+    // On a device that plays all the while, as the app's does. A sound heard to its end, and the loop after it, over and over.
+    const phazite::test::RealTimePlayback device;
+    OldSoundsScreen screen;
+    auto& previewer = *screen.previewer;
+    screen.click ("Drums");
+    screen.click ("Kick");
+    REQUIRE (previewer.getFile().getFileName() == juce::String ("Kick.wav"));
+    CHECK (phazite::test::runTimersUntil ([&previewer] { return ! previewer.isPlaying(); }));
+    screen.click ("Loops");
+    screen.click ("Break 120 BPM");
+    REQUIRE (previewer.isPlaying());
+    REQUIRE (previewer.isInTime());
+
+    // Updated meanwhile: on Windows no folder moves while one of its files is open.
+    screen.soundPack.download();
+    REQUIRE (phazite::test::waitForSoundPack (screen.soundPack));
+    CHECK (screen.soundPack.getError() == juce::String());
+    CHECK_FALSE (screen.soundPack.hasUpdate());
+    CHECK_FALSE (previewer.isPlaying());
+    CHECK (phazite::test::dispatchMessagesUntil ([&screen] { return getRows (screen.browser).contains ("Bells"); }));
+
+    // Removed while a loop of the user's own plays.
+    const auto own = phazite::test::writeSound (screen.made.folder.getChildFile ("Own Loop 120 BPM.wav"), 4.0);
+    REQUIRE (previewer.play (own, screen.context));
+    screen.soundPack.remove();
+    REQUIRE (phazite::test::waitForSoundPack (screen.soundPack));
+    CHECK (screen.soundPack.getError() == juce::String());
+    CHECK (screen.soundPack.getState() == phazite::SoundPack::State::notInstalled);
+    CHECK (previewer.isPlaying());
+    CHECK (previewer.getFile() == own);
 }
 
 TEST_CASE ("A dragged item says what it is, and remembers being placed")

@@ -199,14 +199,14 @@ finishes. A pack the open project plays (a sampler of its song names one of its 
 recordings are read whole or from disk) isn't removed: Remove says "Phazite didn't remove ...: the open project plays it.
 Close the project, or take the pack's instruments out of it, and try again." and changes nothing. Otherwise **Remove**
 moves the pack's folder aside into the work folder, then to the recycle bin (or back where it was, said, if the bin
-won't take it); a pack whose recordings another project or program holds open (on Windows) is said to be in use, and
-nothing changes, as for a plug-in. **Update** moves the version before aside into the work folder, puts the new one in
-its place, then sends the old to the recycle bin; if the bin won't take it, it stays whole in the work folder (Phazite
-deletes none of it itself), and the row says where: "... is installed, but the files of the version before couldn't go
-to the recycle bin: they are in ...". A `Packs/<name>` that is a link to another place is never followed. What a run
-stopped by force leaves in the packs' work folder (an unpacking, a download, a version set aside) is thrown away on a
-thread of its own as Phazite starts, as the plug-ins' is: a version set aside goes to the recycle bin, or stays whole.
-The work folder goes once no install or removal uses it.
+won't take it); a pack whose recordings another project or program still holds open after 5 s (on Windows) is said to be
+in use, and nothing changes, as for a plug-in. **Update** moves the version before aside into the work folder, puts the
+new one in its place, then sends the old to the recycle bin; if the bin won't take it, it stays whole in the work folder
+(Phazite deletes none of it itself), and the row says where: "... is installed, but the files of the version before
+couldn't go to the recycle bin: they are in ...". A `Packs/<name>` that is a link to another place is never followed.
+What a run stopped by force leaves in the packs' work folder (an unpacking, a download, a version set aside) is thrown
+away on a thread of its own as Phazite starts, as the plug-ins' is: a version set aside goes to the recycle bin, or
+stays whole. The work folder goes once no install or removal uses it.
 
 In the browser an installed pack is a folder under Sounds, named after it; its programs are instruments, under
 Instruments and in search; its instruments' folders are never listed, indexed or found, and its SFZ files that aren't
