@@ -42,9 +42,10 @@ Worked on away from the owner's PC, and asked for by the owner.
   themselves ([browser.md](design/browser.md#the-plug-in-picker)).
 - **An effect picked while a clip is selected goes onto the clip's track,** from F8 or with Enter in the browser. With no
   track selected it went onto the master, and nothing said so ([browser.md](design/browser.md#the-plug-in-picker)).
-- **The two tests that failed in some nightly runs** (known bugs 311 and 312), both wrong in the test alone: the fuzzer's
-  expected a pack for an instrument of Phazite's own, and the count of Select All's work took in the look at the clip
-  renders' folder, where that ended late.
+- **Tests that failed in some runs,** wrong in the test alone: the fuzzer's expected a pack for an instrument of
+  Phazite's own (known bug 311), the count of Select All's work took in the look at the clip renders' folder, where that
+  ended late (312), and two of a recording that a crash cuts off found in what the crash left the autosave that a slow
+  machine has the time to write.
 
 ## Features with AI, from 2027-01-01
 

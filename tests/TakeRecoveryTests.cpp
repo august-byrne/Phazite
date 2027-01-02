@@ -2355,6 +2355,15 @@ struct AppSession
     // Its folder, where a crash would leave it, copied into another.
     juce::File crash (const juce::File& to) { return ::crash (getContext(), getProject(), to); }
 
+    // The same without the autosave that a recording's beginning writes, which only a slow machine has the time for before the copy is
+    // made: opened in place of the project's file, it is an unsaved change itself, whatever comes of the take.
+    juce::File crashBeforeAutosave (const juce::File& to)
+    {
+        const auto crashed = crash (to);
+        REQUIRE (phazite::Project::getAutosaveFile (crashed).deleteFile());
+        return crashed;
+    }
+
     phazite::Settings settings;
     phazite::RecentProjects recent { settings };
     phazite::ProjectSession session;
@@ -2381,12 +2390,8 @@ TEST_CASE ("The app puts back what a crash cut off as it opens a project, says s
         AppSession app (temp.folder.getChildFile ("Before"));
         app.openNew (temp.folder.getChildFile ("Before"), "Song");
         track = app.record (playback);
-        crashed = app.crash (temp.folder.getChildFile ("Song"));
+        crashed = app.crashBeforeAutosave (temp.folder.getChildFile ("Song"));
         CHECK (app.notices.isEmpty());
-
-        // Without the autosave that a recording's beginning writes, which a slow machine has the time for before the copy is made:
-        // opened in place of the project's file, it is an unsaved change itself, whatever comes of the take.
-        REQUIRE (phazite::Project::getAutosaveFile (crashed).deleteFile());
     }
 
     AppSession app (temp.folder.getChildFile ("After"));
@@ -2826,7 +2831,7 @@ TEST_CASE ("A take that has to wait comes along into the copy that Save As makes
         AppSession app (temp.folder.getChildFile ("Before"));
         app.openNew (temp.folder.getChildFile ("Before"), "Song");
         track = app.record (playback);
-        crashed = app.crash (temp.folder.getChildFile ("Song"));
+        crashed = app.crashBeforeAutosave (temp.folder.getChildFile ("Song"));
     }
 
     AppSession app (temp.folder.getChildFile ("After"));
