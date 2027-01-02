@@ -750,7 +750,7 @@ TEST_CASE ("A render hears a song's channels beside the whole song, each as a re
             sound.insert (sound.end(), { channels[0][i], channels[1][i] });
     };
 
-    std::map<std::int64_t, Sound> heard;
+    std::map<std::int64_t, Sound> heard, cameIn;
     phazite::OfflineRender::Job whole;
     whole.endSeconds = 2.0;
     whole.hear = [] (const juce::AudioBuffer<float>&, int) {};
@@ -762,7 +762,38 @@ TEST_CASE ("A render hears a song's channels beside the whole song, each as a re
         { keep (sound, channels, numSamples); };
     }
 
+    // And what comes into the bus, and into the master (0).
+    for (const auto channel : { (std::int64_t) bus.getRaw(), (std::int64_t) 0 })
+    {
+        auto& sound = cameIn[channel];
+        whole.hearInputs[channel] = [&sound, keep] (const float* const* channels, int numSamples) { keep (sound, channels, numSamples); };
+    }
+
     render (whole);
+
+    // Into the bus the track in it, before the bus's own effect; and into the master every channel that plays into it, each in
+    // time, the one that its device makes late among them (from half a second on, as what is no number makes silence of the
+    // whole sum).
+    const auto& inBusAlone = heard[(std::int64_t) inBus.getRaw()];
+    const auto& intoBus = cameIn[(std::int64_t) bus.getRaw()];
+    const auto& intoMaster = cameIn[0];
+    REQUIRE (intoBus.size() >= 2 * 96000);
+    REQUIRE (intoMaster.size() >= 2 * 96000);
+    CHECK (std::equal (inBusAlone.begin(), inBusAlone.begin() + 2 * 96000, intoBus.begin()));
+    CHECK_FALSE (std::equal (intoBus.begin(), intoBus.begin() + 2 * 96000, heard[(std::int64_t) bus.getRaw()].begin()));
+    auto furthest = 0.0f;
+
+    for (std::size_t i = 48000; i < 2 * 96000; ++i)
+    {
+        auto sum = 0.0f;
+
+        for (const auto channel : { late, quiet, wrong, bus })
+            sum += heard[(std::int64_t) channel.getRaw()][i];
+
+        furthest = std::max (furthest, std::abs (sum - intoMaster[i]));
+    }
+
+    CHECK (furthest < 1.0e-6f);
 
     for (const auto channel : { late, inBus, quiet, wrong, bus })
     {

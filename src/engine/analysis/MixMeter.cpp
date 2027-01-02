@@ -47,6 +47,140 @@ MixWindows makeMixWindows (const std::vector<std::int64_t>& barStarts, double sa
     return windows;
 }
 
+namespace
+{
+    // Where a sound lies: its power in the middle ((left + right) / 2) and at the sides ((left - right) / 2), and how much more
+    // of it is on the left than on the right, from -1 to 1.
+    struct Field
+    {
+        explicit Field (const StereoPower& power)
+            : middle (std::max (0.0f, power.getMono())),
+              sides (std::max (0.0f, power.getSide())),
+              balance (power.getPower() > 0.0f ? (power.left - power.right) / (power.left + power.right) : 0.0f)
+        {
+        }
+
+        double middle, sides, balance;
+    };
+
+    // By how much more one part of everything, its middle or its sides, grows than the other before the one is made of the
+    // other, or the other is taken away: 20 dB.
+    constexpr double farMore = 100.0;
+
+    // What a channel makes of a sound's middle: as much louder or quieter as everything's. But where it makes the middle of the
+    // sides, as by turning one of them upside down, the sound has as much of it as of those.
+    double hearMiddle (const Field& own, const Field& from, const Field& to)
+    {
+        if (to.middle > farMore * from.middle && to.middle * from.sides > farMore * from.middle * to.sides)
+            return to.middle * own.sides / from.sides;
+
+        return from.middle > 0.0 ? own.middle * to.middle / from.middle : 0.0;
+    }
+
+    // And of its sides: where everything's grow by more than its middle does, they are turned as the middle is, and what is new
+    // is shared out among all that comes in, each sound by its power, as a pan, a chorus and a reverb make sides of
+    // everything. Not where the channel only takes the middle away: its sides have grown by less than a decibel then.
+    double hearSides (const Field& own, const Field& from, const Field& to)
+    {
+        constexpr double decibel = 1.26;
+        const auto gain = from.middle > 0.0 ? to.middle / from.middle : 0.0;
+        const auto kept = from.sides * gain;
+        const auto haveGrown = to.sides > decibel * from.sides;
+        const auto isMiddleTaken = to.sides * from.middle >= farMore * to.middle * from.sides;
+
+        if (to.sides > kept && (haveGrown || ! isMiddleTaken))
+            return own.sides * gain + (to.sides - kept) * (own.middle + own.sides) / (from.middle + from.sides);
+
+        return from.sides > 0.0 ? own.sides * to.sides / from.sides : 0.0;
+    }
+
+    StereoPower hearThrough (const StereoPower& sound, const StereoPower& into, const StereoPower& outOf)
+    {
+        // Under which nothing comes in (-90 dBFS): what leaves the channel then is its own, a tail. Of a sound that is there all
+        // the same, which another cancels on its way in, nothing is known but the sound.
+        constexpr float nothing = 1.0e-9f;
+
+        if (into.getPower() < nothing)
+            return sound;
+
+        const Field own (sound), from (into), to (outOf);
+        const auto middle = hearMiddle (own, from, to);
+        const auto sides = hearSides (own, from, to);
+        const auto power = middle + sides;
+
+        if (power <= 0.0)
+            return {};
+
+        // No further to a side than a sound with as much at the sides can be.
+        const auto furthest = 2.0 * std::sqrt (middle * sides) / power;
+        const auto balance = std::clamp (own.balance + to.balance - from.balance, -furthest, furthest);
+        return { (float) (power * (1.0 + balance)), (float) (power * (1.0 - balance)), (float) (middle - sides) };
+    }
+} // namespace
+
+void hearThrough (MixMeasure& sound, const MixMeasure& into, const MixMeasure& outOf, const MixWindows& windows)
+{
+    // The power of a part of the sound before the channel and past it.
+    struct Change
+    {
+        double before = 0.0, after = 0.0;
+
+        void add (double beforeIt, double pastIt)
+        {
+            before += beforeIt;
+            after += pastIt;
+        }
+
+        float getGain() const { return before > 0.0 ? (float) std::sqrt (after / before) : 0.0f; }
+    };
+
+    std::vector<Change> changes (sound.windows.size()); // every band of each window
+    const auto momentary = (std::int64_t) (0.4 * windows.sampleRate);
+
+    for (std::size_t window = 0; window < sound.windows.size(); ++window)
+    {
+        auto& measured = sound.windows[window];
+        Change lows;
+
+        for (std::size_t band = 0; band < measured.bands.size(); ++band)
+        {
+            auto& own = measured.bands[band];
+            const auto heard = hearThrough (own, into.windows[window].bands[band], outOf.windows[window].bands[band]);
+            changes[window].add (own.getPower(), heard.getPower());
+
+            if (band < (std::size_t) MixMeasure::numLowBands)
+                lows.add (std::max (0.0f, own.getMono()), std::max (0.0f, heard.getMono()));
+
+            own = heard;
+        }
+
+        // What isn't measured by bands, as the bands together: the peaks, the loudness, which is of the last 400 ms, and the
+        // low trace, which is mono.
+        const auto gain = changes[window].getGain();
+        measured.peak *= gain;
+        measured.truePeak *= gain;
+
+        if (measured.loudness > MixMeasure::silent)
+        {
+            Change lately;
+
+            for (auto i = window + 1; i-- > 0 && windows.starts[window + 1] - windows.starts[i] <= momentary;)
+                lately.add (changes[i].before, changes[i].after);
+
+            measured.loudness =
+                std::max (MixMeasure::silent, measured.loudness + juce::Decibels::gainToDecibels (lately.getGain(), MixMeasure::silent));
+        }
+
+        if (sound.lows.empty())
+            continue;
+
+        const auto lowGain = lows.getGain();
+
+        for (auto i = windows.firstLow[window]; i < windows.firstLow[window + 1]; ++i)
+            sound.lows[(std::size_t) i] *= lowGain;
+    }
+}
+
 std::optional<float> getLoudnessRange (const std::vector<float>& shortTerm)
 {
     // Tech 3342's gates and percentiles, named as it names them.

@@ -86,6 +86,18 @@ struct MixMeasure
     std::optional<float> integrated {}, loudnessRange {}; // in LUFS and LU, none where there was too little to say
 };
 
+// A sound measured before a channel it goes through (a bus, the master), made what is heard of it past that channel, from what
+// was measured of everything that comes into the channel and of everything that leaves it: in each window and band its middle
+// and its sides turned as those of everything were, and moved to a side as everything was. So whatever the channel does
+// counts: a fader that moves, lows cut by an EQ, a compressor that a kick ducks, a bass made mono. Sides that the channel
+// makes, as a reverb, a chorus or a pan does, are shared out among the sounds.
+//
+// Exact for a fader, and near for the rest: a fast compressor turns the start of a window otherwise than its end, a steep EQ two
+// pitches in a band, a saturator two sounds, and a device that widens only what is wide counts as a chorus. Not what it does
+// to the phase of a sound's lows, as by turning them upside down, which powers don't tell. And what a channel plays once
+// nothing comes in, a reverb's tail, is no sound's.
+void hearThrough (MixMeasure& sound, const MixMeasure& into, const MixMeasure& outOf, const MixWindows&);
+
 // EBU Tech 3342's loudness range, in LU, of the short-term loudnesses (3 s) taken at least ten times a second: from their
 // 10th percentile to their 95th, what is under -70 LUFS and what is over 20 LU under the rest left out. None for none.
 std::optional<float> getLoudnessRange (const std::vector<float>& shortTerm);

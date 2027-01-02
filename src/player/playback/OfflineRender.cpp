@@ -198,13 +198,22 @@ void OfflineRender::compile (size_t index)
     compiled.plan = compiled.player->compile (setup.sampleRate, setup.blockSize, std::nullopt, compiled.job.of);
     compiled.pluginTailSeconds = getLongestTail (*compiled.plan, true);
 
+    const auto listen = [this, &compiled] (const std::map<std::int64_t, Job::Hear>& toTell, std::int64_t id,
+                                           int latency) -> engine::StripListener*
+    {
+        const auto found = toTell.find (id);
+
+        if (found == toTell.end())
+            return nullptr;
+
+        compiled.listeners.push_back (std::make_unique<ChannelListener> (found->second, latency, setup.blockSize));
+        return compiled.listeners.back().get();
+    };
+
     for (auto& strip : compiled.plan->strips)
     {
-        if (const auto toTell = compiled.job.hearChannels.find (strip.id); toTell != compiled.job.hearChannels.end())
-        {
-            compiled.listeners.push_back (std::make_unique<ChannelListener> (toTell->second, strip.latency, setup.blockSize));
-            strip.listener = compiled.listeners.back().get();
-        }
+        strip.listener = listen (compiled.job.hearChannels, strip.id, strip.latency);
+        strip.inputListener = listen (compiled.job.hearInputs, strip.id, strip.inputs.empty() ? 0 : strip.inputs.front().latency);
 
         for (const auto& device : strip.devices)
         {

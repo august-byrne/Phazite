@@ -1051,6 +1051,9 @@ void Engine::addInputs (const Span& span, const Plan::Strip& strip, juce::AudioB
     for (const auto& input : strip.inputs)
         if (! playsPart || input.part == nullptr)
             addSum (span, strip, input, channels);
+
+    if (strip.inputListener != nullptr)
+        strip.inputListener->hear (channels, numSamples);
 }
 
 void Engine::addSum (const Span& span, const Plan::Strip& strip, const Plan::Input& input, float* const* channels) noexcept

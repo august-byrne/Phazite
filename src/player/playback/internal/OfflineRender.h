@@ -60,7 +60,12 @@ public:
         // And what hears channels of the song by themselves as the job plays, by their IDs (a track's, a bus's): its two sides as
         // they leave its fader, from the job's start on and in order, at their place in the song (what a device's latency makes
         // late comes in time). Each on the thread that plays its channel, several channels at once.
-        std::map<std::int64_t, std::function<void (const float* const* channels, int numSamples)>> hearChannels {};
+        using Hear = std::function<void (const float* const* channels, int numSamples)>;
+        std::map<std::int64_t, Hear> hearChannels {};
+
+        // The same of what comes into channels, added up as their effects are given it, by their IDs, 0 for the master: with
+        // what leaves them, it tells what they do to what goes through them.
+        std::map<std::int64_t, Hear> hearInputs {};
     };
 
     // On the render thread: what comes of a job's file once it is written, with what was measured of it (an export writes
@@ -118,7 +123,7 @@ private:
         juce::Array<juce::File> made {};         // those of them this thread made, to be told on the message thread
         std::unique_ptr<SongPlayer> player {};   // what its plan points at, kept to be let go of on the message thread
         std::unique_ptr<engine::Plan> plan {};
-        // What its plan's strips tell (Job::hearChannels).
+        // What its plan's strips tell (Job::hearChannels, hearInputs).
         std::vector<std::unique_ptr<engine::StripListener>> listeners {};
         std::vector<SandboxedProcessor*> plugins {};     // the plug-ins its plan plays, which its player keeps
         std::vector<const SandboxedProcessor*> heard {}; // those of them switched on as it was compiled

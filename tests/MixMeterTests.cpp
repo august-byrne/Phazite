@@ -12,6 +12,7 @@
 #include <iterator>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -220,6 +221,259 @@ TEST_CASE ("A sound without lows keeps no trace of them, and one whose lows come
     REQUIRE (later.lows.size() == 2000); // one a millisecond
     CHECK (std::all_of (later.lows.begin(), later.lows.begin() + 1000, [] (float value) { return std::abs (value) < 1.0e-6f; }));
     CHECK (*std::max_element (later.lows.begin() + 1200, later.lows.end()) == doctest::Approx (0.5f).epsilon (0.05));
+}
+
+TEST_CASE ("A sound is heard past a channel as that turns, narrows or moves everything that goes through it")
+{
+    using Stereo = std::pair<float, float>;
+    using Sound = std::function<Stereo (int)>;
+
+    // A wide bass and one in the middle in the same band, and a lead: a channel's sounds, each of whole cycles a window, so that
+    // what is measured of them together is the sum of what is of each.
+    const Sound wide = [] (int i) { return Stereo { sine (i, 80.0, 0.2f), sine (i, 80.0, 0.2f, 2.0) }; };
+    const Sound middle = [] (int i)
+    {
+        const auto value = sine (i, 100.0, 0.15f);
+        return Stereo { value, value };
+    };
+    const Sound lead = [] (int i) { return Stereo { sine (i, 700.0, 0.1f), sine (i, 700.0, 0.1f, 1.0) }; };
+
+    struct Channel
+    {
+        const char* name;
+        std::function<Stereo (const Stereo&, int)> play;
+    };
+
+    // Turns the middle and the sides, each by so much.
+    const auto turn = [] (float middleBy, float sidesBy)
+    {
+        return [middleBy, sidesBy] (const Stereo& in, int)
+        {
+            const auto sum = (in.first + in.second) / 2.0f * middleBy, side = (in.first - in.second) / 2.0f * sidesBy;
+            return Stereo { sum + side, sum - side };
+        };
+    };
+
+    const std::vector<Channel> channels {
+        { "nothing", turn (1.0f, 1.0f) },
+        { "far louder", turn (30.0f, 30.0f) },
+        { "a fader, or a compressor, that moves every three windows",
+          [&turn] (const Stereo& in, int i)
+          {
+              const auto gain = (i / 14400) % 2 == 1 ? 0.2f : 0.7f;
+              return turn (gain, gain) (in, i);
+          } },
+        { "mono", turn (1.0f, 0.0f) },
+        { "narrower", turn (1.0f, 0.5f) },
+        { "its sides alone", turn (0.0f, 1.0f) },
+    };
+
+    // In decibels, from -50 dB up, under which are only the slopes of the bands beside a sound's own.
+    const auto getApart = [] (float is, float should)
+    { return 10.0f * std::abs (std::log10 (std::max (is, 1.0e-5f) / std::max (should, 1.0e-5f))); };
+
+    // The power of its lows in a window, by their trace.
+    const auto windows = makeTwoBars();
+    const auto getLows = [&windows] (const MixMeasure& measured, std::size_t window)
+    {
+        auto power = 0.0f;
+        const auto end = std::min (windows->firstLow[window + 1], (int) measured.lows.size());
+
+        for (auto i = windows->firstLow[window]; i < end; ++i)
+            power += measured.lows[(std::size_t) i] * measured.lows[(std::size_t) i] / 100.0f;
+
+        return power;
+    };
+
+    for (const auto& channel : channels)
+    {
+        INFO (std::string (channel.name));
+        const auto add = [&] (int i)
+        {
+            const auto a = wide (i), b = middle (i), c = lead (i);
+            return Stereo { a.first + b.first + c.first, a.second + b.second + c.second };
+        };
+        const auto into = measure (add);
+        const auto outOf = measure ([&] (int i) { return channel.play (add (i), i); });
+
+        for (const auto& sound : { wide, middle, lead })
+        {
+            auto heard = measure (sound);
+            phazite::engine::hearThrough (heard, into, outOf, *windows);
+
+            // As it is measured behind such a channel of its own.
+            const auto alone = measure ([&] (int i) { return channel.play (sound (i), i); });
+
+            // The last of each three, as a band rings on for a moment after the fader has moved.
+            for (std::size_t window = 5; window < heard.windows.size(); window += 3)
+            {
+                CAPTURE (window);
+                const auto& is = heard.windows[window];
+                const auto& should = alone.windows[window];
+                CHECK (std::abs (is.peak - should.peak) <= 0.1f * should.peak + 0.01f);
+                CHECK (getApart (getLows (heard, window), getLows (alone, window)) <= 0.5f);
+
+                if (should.loudness > -50.0f)
+                    CHECK (is.loudness == doctest::Approx (should.loudness).epsilon (0.01)); // half an LU
+
+                for (std::size_t band = 0; band < is.bands.size(); ++band)
+                {
+                    CAPTURE (band);
+                    CHECK (getApart (is.bands[band].left, should.bands[band].left) <= 0.5f);
+                    CHECK (getApart (is.bands[band].right, should.bands[band].right) <= 0.5f);
+                    CHECK (getApart (is.bands[band].getMono(), should.bands[band].getMono()) <= 0.5f);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE ("The sides that a channel makes of all that comes in don't count as those of the one sound that was wide before")
+{
+    using Stereo = std::pair<float, float>;
+    using Sound = std::function<Stereo (int)>;
+
+    // In one band, each of whole cycles a window: a lead in the middle, and 12 dB under it a pad whose sides have nothing in
+    // common, and a guitar hard left.
+    const Sound lead = [] (int i) { return Stereo { sine (i, 650.0, 0.2f), sine (i, 650.0, 0.2f) }; };
+    const Sound pad = [] (int i) { return Stereo { sine (i, 700.0, 0.05f), sine (i, 700.0, 0.05f, juce::MathConstants<double>::halfPi) }; };
+    const Sound guitar = [] (int i) { return Stereo { sine (i, 750.0, 0.05f), 0.0f }; };
+    const Sound all = [&] (int i)
+    {
+        const auto a = lead (i), b = pad (i), c = guitar (i);
+        return Stereo { a.first + b.first + c.first, a.second + b.second + c.second };
+    };
+
+    struct Channel
+    {
+        const char* name;
+        std::function<Sound (const Sound&)> put;
+    };
+
+    // What is in the middle once more at the sides, 5 ms late and half as loud, as a chorus or a reverb has it many times.
+    const auto echo = [] (float gain)
+    {
+        return [gain] (const Sound& sound)
+        {
+            return [gain, sound] (int i)
+            {
+                const auto [left, right] = sound (i);
+                const auto [earlierLeft, earlierRight] = sound (i - 240);
+                const auto side = (earlierLeft + earlierRight) / 4.0f;
+                return Stereo { (left + side) * gain, (right - side) * gain };
+            };
+        };
+    };
+
+    const std::vector<Channel> channels {
+        { "panned",
+          [] (const Sound& sound)
+          {
+              return [sound] (int i)
+              {
+                  const auto [left, right] = sound (i);
+                  return Stereo { left, right / 2.0f };
+              };
+          } },
+        { "echoed", echo (1.0f) },
+        { "echoed and ducked, its sides quieter than they came in", echo (0.2f) },
+    };
+
+    const auto getDecibels = [] (float power) { return 10.0f * std::log10 (power); };
+    const auto into = measure (all);
+
+    for (const auto& channel : channels)
+    {
+        INFO (std::string (channel.name));
+        const auto outOf = measure (channel.put (all));
+        constexpr std::size_t window = 10, band = 4; // 500 Hz to 1 kHz
+
+        for (const auto& sound : { lead, pad })
+        {
+            auto measured = measure (sound);
+            phazite::engine::hearThrough (measured, into, outOf, *makeTwoBars());
+            const auto& is = measured.windows[window].bands[band];
+            const auto alone = measure (channel.put (sound));
+            const auto& should = alone.windows[window].bands[band];
+            CHECK (std::abs (getDecibels (is.getPower() / should.getPower())) <= 1.0f);
+            CHECK (std::abs (getDecibels (is.getPower() / is.getMono()) - getDecibels (should.getPower() / should.getMono())) <= 1.0f);
+        }
+
+        // No further to the left than that.
+        auto measured = measure (guitar);
+        phazite::engine::hearThrough (measured, into, outOf, *makeTwoBars());
+        const auto& is = measured.windows[window].bands[band];
+        CHECK (is.right >= 0.0f);
+        CHECK (is.right <= 0.2f * is.left);
+    }
+}
+
+TEST_CASE ("A channel that pans, makes sides of the middle or plays on by itself gives a sound no more than its share")
+{
+    using Stereo = std::pair<float, float>;
+    const auto windows = makeTwoBars();
+    const auto isNear = [] (float is, float should) { return std::abs (is - should) <= 0.05f * should; };
+
+    // A bass in the middle, in the first bar alone, and a quieter one beside it.
+    const auto bass = [] (int i) { return i < 48000 ? sine (i, 80.0, 0.2f) : 0.0f; };
+    const auto both = [bass] (int i) { return i < 48000 ? bass (i) + sine (i, 100.0, 0.1f) : 0.0f; };
+    const auto inMiddle = [] (const std::function<float (int)>& sound)
+    { return measure ([&sound] (int i) { return Stereo { sound (i), sound (i) }; }); };
+    const auto into = inMiddle (both);
+    const auto before = inMiddle (bass);
+    const auto& own = before.windows[5].bands[1];
+    const auto hearPast = [&] (const MixMeasure& outOf)
+    {
+        auto heard = before;
+        phazite::engine::hearThrough (heard, into, outOf, *windows);
+        return heard;
+    };
+
+    // Panned: a quarter of it left on the right.
+    const auto panned = hearPast (measure ([both] (int i) { return Stereo { both (i), both (i) / 4.0f }; }));
+    CHECK (isNear (panned.windows[5].bands[1].left, own.left));
+    CHECK (isNear (panned.windows[5].bands[1].right, own.right / 16.0f));
+
+    // Its sides in nothing of each other, as a chorus makes them of it: as much of them the bass's as of the middle before.
+    const auto chorus =
+        measure ([] (int i) { return i < 48000 ? Stereo { sine (i, 80.0, 0.2f), sine (i, 100.0, 0.2f) } : Stereo { 0.0f, 0.0f }; });
+    const auto chorused = hearPast (chorus);
+    const auto share = own.getMono() / into.windows[5].bands[1].getMono();
+    CHECK (share > 0.6f);
+    CHECK (share < 0.9f);
+    CHECK (isNear (chorused.windows[5].bands[1].getSide(), share * chorus.windows[5].bands[1].getSide()));
+    CHECK (isNear (chorused.windows[5].bands[1].getMono(), share * chorus.windows[5].bands[1].getMono()));
+
+    // A tail that rings on through the second bar, where nothing comes in, is nobody's: not its bands, its peaks or its lows.
+    const auto rung = hearPast (measure (
+        [] (int i)
+        {
+            const auto value = sine (i, 80.0, 0.3f);
+            return Stereo { value, value };
+        }));
+    CHECK (rung.windows[12].bands[1].getPower() < 1.0e-9f);
+    CHECK (rung.windows[12].peak < 1.0e-6f);
+    REQUIRE (rung.lows.size() == 2000);
+    CHECK (std::all_of (rung.lows.begin() + 1200, rung.lows.end(), [] (float value) { return std::abs (value) < 1.0e-6f; }));
+    CHECK (*std::max_element (rung.lows.begin() + 500, rung.lows.begin() + 900) > 0.2f);
+
+    // One of its sides upside down, which the channel turns back: in the middle again.
+    const auto upsideDown = [] (const std::function<float (int)>& sound)
+    { return measure ([&sound] (int i) { return Stereo { sound (i), -sound (i) }; }); };
+    auto turnedBack = upsideDown (bass);
+    phazite::engine::hearThrough (turnedBack, upsideDown (both), into, *windows);
+    CHECK (isNear (turnedBack.windows[5].bands[1].getMono(), own.getMono()));
+    CHECK (turnedBack.windows[5].bands[1].getSide() < 1.0e-6f);
+
+    // One that another cancels whole on its way in, so that nothing comes in, is what it was.
+    const auto nothing = measure ([] (int) { return Stereo {}; });
+    auto cancelled = before;
+    phazite::engine::hearThrough (cancelled, nothing, nothing, *windows);
+    CHECK (isNear (cancelled.windows[5].bands[1].left, own.left));
+    CHECK (isNear (cancelled.windows[5].bands[1].getMono(), own.getMono()));
+    CHECK (isNear (cancelled.windows[5].peak, before.windows[5].peak));
+    CHECK (std::equal (cancelled.lows.begin(), cancelled.lows.end(), before.lows.begin(), before.lows.end(),
+                       [] (float is, float was) { return std::abs (is - was) < 1.0e-6f; }));
 }
 
 TEST_CASE ("The loudness range runs from the 10th to the 95th percentile, without what the gates leave out")
