@@ -774,8 +774,21 @@ target_sources(phazite_model PRIVATE
     src/model/engine/AppInfo.h
     src/model/engine/AudioFiles.cpp
     src/model/engine/AudioFiles.h
+    src/model/engine/M4aFile.cpp
+    src/model/engine/M4aFile.h
     src/model/engine/Mp3File.cpp
     src/model/engine/Mp3File.h
+    src/model/engine/internal/AacDecoder.cpp
+    src/model/engine/internal/AacDecoder.h
+    src/model/engine/internal/AacTables.cpp
+    src/model/engine/internal/AacTables.h
+    src/model/engine/internal/AlacDecoder.cpp
+    src/model/engine/internal/AlacDecoder.h
+    src/model/engine/internal/BitReader.h
+    src/model/engine/internal/Mp4File.cpp
+    src/model/engine/internal/Mp4File.h
+    src/model/engine/internal/PacketDecoder.h
+    src/model/engine/internal/PastEnd.h
     src/model/generator/SoundRecipes.cpp
     src/model/generator/SoundRecipes.h
     src/model/generator/SoundSets.cpp
@@ -2515,6 +2528,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/LockFreeTests.cpp
         tests/LookFrames.cpp
         tests/LookFrames.h
+        tests/M4aFileTests.cpp
+        tests/M4aFiles.cpp
+        tests/M4aFiles.h
         tests/MidiLinkTests.cpp
         tests/MidiLinksValueTests.cpp
         tests/MainThreadTests.cpp

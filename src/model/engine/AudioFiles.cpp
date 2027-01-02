@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AudioFiles.h"
+#include "M4aFile.h"
 #include "Mp3File.h"
 #include "devices/core/Clock.h"
 #include "devices/core/Processor.h"
@@ -18,6 +19,7 @@
 namespace phazite
 {
 namespace soundKeys = ::phazite::text::model::engine::keys;
+namespace words = ::phazite::text::model::engine::sounds;
 
 namespace
 {
@@ -491,7 +493,7 @@ juce::AudioFormatManager& getAudioFormats()
     // Registered once, on whichever thread asks first (renders read files on threads of their own).
     struct Formats
     {
-        Formats() { manager.registerBasicFormats(); }
+        Formats() { registerAudioFormats (manager); }
         juce::AudioFormatManager manager;
     };
 
@@ -499,14 +501,38 @@ juce::AudioFormatManager& getAudioFormats()
     return formats.manager;
 }
 
+void registerAudioFormats (juce::AudioFormatManager& formats)
+{
+    // The M4A files first: a Mac's own reader takes them too, and a file plays the same on every system.
+    formats.registerFormat (new M4aFormat(), false);
+    formats.registerBasicFormats();
+}
+
+juce::String getSoundFilePattern()
+{
+    return getAudioFormats().getWildcardForAllFormats();
+}
+
 namespace
 {
+    // Whether a file could be as long as it says. What shows a sound takes memory by that, for each of its channels (64 MB for a day
+    // in stereo), so that a file of a few hundred bytes could take all there is. A day in stereo at 48 kHz is believed of any: some say
+    // more than they have, such as one that was cut short. Of more, each byte is believed to hold up to 256 samples, many times as
+    // many as in any sound a coder makes small: what has more in a byte is silence.
+    bool canBeSoLong (const juce::AudioFormatReader& reader)
+    {
+        constexpr auto mostInByte = 256.0, aDay = (double) (1LL << 33); // each channel's samples counted
+        const auto numBytes = reader.input != nullptr ? reader.input->getTotalLength() : -1;
+        const auto numSamples = (double) reader.lengthInSamples * (double) reader.numChannels;
+        return numSamples <= aDay || numBytes < 0 || numSamples <= mostInByte * (double) numBytes;
+    }
+
     std::unique_ptr<juce::AudioFormatReader> keepIfSound (juce::AudioFormatReader* made)
     {
         auto reader = readMp3InPlace (std::unique_ptr<juce::AudioFormatReader> (made));
 
         if (reader == nullptr || ! std::isfinite (reader->sampleRate) || reader->sampleRate <= 0.0 || reader->sampleRate > highestSampleRate
-            || reader->numChannels == 0 || reader->lengthInSamples < 0)
+            || reader->numChannels == 0 || reader->lengthInSamples < 0 || ! canBeSoLong (*reader))
             return {};
 
         return reader;
@@ -526,6 +552,31 @@ std::unique_ptr<juce::AudioFormatReader> makeAudioReader (juce::AudioFormatManag
 std::unique_ptr<juce::AudioFormatReader> makeAudioReader (juce::AudioFormat& format, std::unique_ptr<juce::InputStream> stream)
 {
     return keepIfSound (format.createReaderFor (stream.release(), true));
+}
+
+juce::String findWhyNoSound (const juce::File& file, const juce::String& name)
+{
+    if (file.createInputStream() == nullptr)
+        return words::unopened (name);
+
+    if (const auto reader = makeAudioReader (file))
+    {
+        if (reader->lengthInSamples > 0)
+            return {};
+
+        // What is empty is hardly more than its header. A larger file that a reader finds nothing in has a header that it can't
+        // follow, such as a WAV file's from a program that didn't know how long it would be.
+        constexpr juce::int64 mostInEmpty = 65536;
+
+        if (file.getSize() <= mostInEmpty)
+            return words::empty (name);
+    }
+
+    if (M4aFormat m4a; m4a.canHandleFile (file))
+        if (const auto why = m4a.describeProblem (file, name); why.isNotEmpty())
+            return why;
+
+    return words::unknown (name);
 }
 
 int clearWhatIsNotSound (juce::AudioBuffer<float>& audio) noexcept

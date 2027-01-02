@@ -5,6 +5,7 @@
 #include "model/base/RealPath.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/Sfz.h"
+#include "model/engine/AudioFiles.h"
 #include "model/plugins/PluginState.h"
 #include "model/project/UnusedAudio.h"
 #include "ui/input/AppInFront.h"
@@ -31,7 +32,6 @@ namespace
     constexpr int ticksBetweenReads = 5 * readsPerSecond; // the plug-ins' states change by themselves: read again so often
     constexpr juce::uint32 typingPause = 1500;            // milliseconds without a key that end a burst of typing
     constexpr int fewestNoteLines = 3, mostNoteLines = 12;
-    const juce::String audioFilePattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
     const juce::String captureFilePattern ("*.nam");
     const juce::String instrumentFilePattern ("*.sfz");
 
@@ -737,7 +737,7 @@ void ProjectView::locate (int row)
                                                    missing.file.getParentDirectory(),
                                                    missing.instrument ? instrumentFilePattern
                                                    : missing.capture  ? captureFilePattern
-                                                                      : audioFilePattern);
+                                                                      : getSoundFilePattern());
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [put] (const juce::FileChooser& chosen)
                           {

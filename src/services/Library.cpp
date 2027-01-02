@@ -1144,7 +1144,7 @@ Library::Library (EngineContext& e, Settings& s, juce::File factory, juce::File 
       index (std::make_shared<const LibraryIndex>())
 {
     listingsShared->library = this;
-    listingsShared->formats.registerBasicFormats(); // the listings' own: a read left behind needs nothing of the program's
+    registerAudioFormats (listingsShared->formats); // the listings' own: a read left behind needs nothing of the program's
     walks->library = this;
     readSets();
 

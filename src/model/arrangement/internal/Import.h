@@ -63,9 +63,9 @@ ClipID importFile (Song&, TrackID, const juce::File&, BeatPosition start);
 // Adds files dropped on the playlist, at a beat, as one undo step ("Add File" or "Add Files"). The first goes on the target
 // track if it suits it (MIDI on a track with no audio clips; audio on one with no MIDI clips and no instrument, which would
 // silence it); each other file, and one that doesn't suit the track, goes on a new track below, named after the file and
-// colored by what its name says. Files that are neither audio nor MIDI are left out. Returns the clips added. These read the
-// files at once, on the calling thread: for what Phazite makes itself (an example song) and tests. What the user drops is
-// read in the background (makeImportJob()).
+// colored by what its name says. Files that are neither audio nor MIDI, or have nothing to play, are left out. Returns the
+// clips added. These read the files at once, on the calling thread: for what Phazite makes itself (an example song) and
+// tests. What the user drops is read in the background (makeImportJob()).
 std::vector<ClipID> importFiles (Song&, const juce::StringArray& paths, TrackID target, BeatPosition start);
 
 //==============================================================================
@@ -80,7 +80,8 @@ struct ImportedFile
     juce::File copy {};
     AudioFileInfo info {};
     bool wroteCopy = false;
-    bool brought = false; // copied, or found the same by its content: remembered once the import keeps it (copyIntoProject())
+    bool brought = false;    // copied, or found the same by its content: remembered once the import keeps it (copyIntoProject())
+    juce::String problem {}; // why there is nothing of it to put on a track, for the user: it has no copy, clip or track then
 };
 
 // Nothing once shouldStop says so, which it asks between megabytes; progress hears how much of the work is done, from 0 to 1.
@@ -92,7 +93,8 @@ std::vector<ClipID> addImportedFiles (Song&, const std::vector<ImportedFile>&, T
 
 // The job (AudioWork.h) of an import of the files the user drops: read in the background, then added as importFiles() adds
 // them, as one undo step, and added called with the clips added. Nothing changes, and the user is told why, if the track
-// they were dropped on went meanwhile, or the project moved to another folder. Nothing for no file that can be imported.
+// they were dropped on went meanwhile, or the project moved to another folder; and the user is told of each file with nothing
+// to play, and why. Nothing for no file that can be imported.
 std::unique_ptr<AudioWork::Job> makeImportJob (const Song&, const juce::StringArray& paths, TrackID target, BeatPosition start,
                                                std::function<void (const std::vector<ClipID>&)> added);
 

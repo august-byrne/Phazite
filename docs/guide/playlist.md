@@ -52,6 +52,8 @@ To make clips:
 - Drag a sound, a MIDI file, an instrument or a preset from the [browser](browser.md) onto a track, or onto the empty
   space below the tracks for a new track. Audio and MIDI files dragged in from your file explorer work the same way.
   Hold it at the playlist's edge to scroll further.
+  Phazite plays WAV, AIFF, FLAC, MP3, M4A, Ogg Vorbis and Opus files, and on Windows also Windows Media files. A voice
+  memo from an iPhone is an M4A file. Of a file that has nothing to play, a notice says so and why.
   Phazite copies each audio file into the project's Audio folder: for a long recording that takes a moment, while the
   window holds still (it takes no clicks or keys but play and stop), and after a second a small window shows how far
   it is, with **Cancel**, which leaves the project as it was. Putting a sound on a drum pad, the sampler or a wavetable

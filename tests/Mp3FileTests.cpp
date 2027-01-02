@@ -97,8 +97,8 @@ bool isSame (const juce::AudioBuffer<float>& sound, int start, const juce::Audio
     return true;
 }
 
-// Reads a file from its start to its end, then stretches of it all over the place, which must be the same to the last bit.
-// Every read must succeed. Returns the sound.
+// Reads a file from its start to its end, then stretches of it all over the place, which must be the same to the last bit, and
+// some past its end, which must be silent. Every read must succeed. Returns the sound.
 juce::AudioBuffer<float> readFromEverywhere (const juce::File& file)
 {
     const auto reader = phazite::makeAudioReader (file);
@@ -117,6 +117,24 @@ juce::AudioBuffer<float> readFromEverywhere (const juce::File& file)
     }
 
     CHECK (different == 0);
+
+    // As far past it as a place can be: where it is further than a whole number of 32 bits counts, nothing is read from a place
+    // that one would make of it.
+    for (const auto past :
+         { -100LL, 0LL, 1LL << 31, (1LL << 31) + 5000, 3LL << 30, (1LL << 32) - 1, 1LL << 32, (1LL << 32) + 1000, 1LL << 40 })
+    {
+        CAPTURE (past);
+        juce::AudioBuffer<float> part (2, 600);
+
+        for (int channel = 0; channel < 2; ++channel)
+            juce::FloatVectorOperations::fill (part.getWritePointer (channel), 1.0f, part.getNumSamples());
+
+        REQUIRE (reader->read (&part, 0, part.getNumSamples(), reader->lengthInSamples + past, true, true));
+        const auto inFile = past < 0 ? (int) -past : 0;
+        CHECK (isSame (part, 0, sound, sound.getNumSamples() - inFile, inFile));
+        CHECK (juce::exactlyEqual (part.getMagnitude (inFile, part.getNumSamples() - inFile), 0.0f));
+    }
+
     return sound;
 }
 

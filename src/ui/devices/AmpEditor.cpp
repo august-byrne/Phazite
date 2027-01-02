@@ -6,6 +6,7 @@
 #include "devices/amp/Capture.h"
 #include "model/base/RealPath.h"
 #include "model/devices/Sfz.h"
+#include "model/engine/AudioFiles.h"
 #include "player/devices/PlayedDevice.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/LibraryDrag.h"
@@ -440,8 +441,8 @@ void AmpEditor::chooseFile (Slot slot)
     namespace said = words::ampEditor;
     const auto forCapture = slot == Slot::capture;
 
-    // not user text in the block below: the chooser's patterns of file names, which no one reads as words
-    const juce::String pattern (forCapture ? "*.nam" : "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    // not user text in the block below: the chooser's pattern of file names, which no one reads as words
+    const auto pattern = forCapture ? juce::String ("*.nam") : getSoundFilePattern();
 
     chooser = std::make_unique<juce::FileChooser> (
         forCapture ? juce::String (said::texts::captureChooser) : juce::String (said::texts::cabinetChooser), juce::File(), pattern);

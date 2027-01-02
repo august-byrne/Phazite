@@ -159,6 +159,10 @@ Phazite's name and notices, and what it reads of audio files without playing the
 | `AppInfo.h` | Phazite's name and version, and the notices the About box shows. |
 | `AudioFiles.h` | What Phazite reads of an audio file without playing it, a sound's key from its name or its loop data, and a file's identity on the disk (asked at most once a second), which the player, the renders' names and the hits found in a file go by, with the same read on a thread of its own (`readFileIdentity()`) and taken on the message thread (`takeFileIdentity()`: the look at the open song's files as Phazite comes to the front); what is known of files forgotten as a project closes (`forgetKnownFiles()`). |
 | `Mp3File.h` | MP3 files read in place, over JUCE's reader: from the sound's first sample to its last, as the file's tag tells them, each sample the same however it is reached, and silence for what is damaged. |
+| `M4aFile.h` | M4A files, iPhones' voice memos among them, read as a format of JUCE's (`M4aFormat`, which `registerAudioFormats()` puts before JUCE's own): AAC-LC and Apple Lossless, from the first sample that is heard to the last, each the same however it is reached; and why a file can't be read, for the user. |
+| `internal/Mp4File.h` | The MP4 file around an M4A's sound: its tracks, where each packet is and what of them is heard, by the file's outline, whether that is whole or in pieces; no number in it believed past the file's end. |
+| `internal/PacketDecoder.h` | What makes sound of an M4A's packets one at a time, and why one can't: `internal/AacDecoder.h` for AAC-LC (its codes and bands are in `internal/AacTables.h`), `internal/AlacDecoder.h` for Apple Lossless; each reads its packets with `internal/BitReader.h`, which gives zeros past their end. |
+| `internal/PastEnd.h` | What Phazite's own readers of sound files give past a sound's end, however far: silence. |
 
 ## project/
 

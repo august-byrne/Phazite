@@ -157,6 +157,7 @@ and nothing is listed in both.
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
 | MIDI import of every track of a file, and MIDI export | `src/model/arrangement/Import.cpp` | M | 5 | model-arrangement 2, model-arrangement 11, product-gaps 11 |
+| WAV files that don't say how long they are, as a program writes them that hands them on as it makes them (FFmpeg into a pipe) or that crashed: JUCE's reader finds nothing in them, and the notice says that Phazite can't read them. Put their header right in the project's copy, as a take's is that a crash cut short (`mendWavFile()`) | `src/model/arrangement/Import.cpp` | S | — | exports and M4A files, 2027-01-01 |
 | Warp markers written into and read from DAWproject files (roadmap step S5.8) | `src/model/project/DawProjectWriter.cpp`, `src/model/project/DawProjectReader.cpp` | (M) | 5 | recording audit |
 | Linked tracks: a folder's switch that makes a move, a trim, a split or a deletion of one track's clip happen to the clips at the same place on its other tracks, as one undo step, for takes recorded on several microphones (roadmap step S7.10) | `src/model/arrangement/Tracks.cpp` | L | 7 | comparison with another DAW, 2026-11-17 |
 | A project file that holds audio and notes on one track loads as it is (`makeDocumentConsistent()`), though the model now keeps them apart (known bug 235's fix, 2026-12-09): split such a track as it loads, as the DAWproject import does, into the track and `<name> (audio)` below it | `src/model/project/SongLoader.cpp` | S | — | known bug 235's fix, 2026-12-09 |

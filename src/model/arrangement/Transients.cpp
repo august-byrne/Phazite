@@ -8,6 +8,7 @@
 #include <cmath>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <limits>
+#include <utility>
 
 namespace phazite
 {
@@ -123,9 +124,12 @@ std::optional<std::vector<double>> Transients::analyse (const juce::File& file, 
 
     // As much as longestSeconds, a second at a time, so that it can stop between them; its channels mixed as the onsets'
     // detection mixes them, and a rate over keptRate kept at a share of it (each so many frames averaged), so that what it
-    // keeps is at most longestSeconds at keptRate, whatever the file says. It stops where the sound ends, the stream used up
-    // and what comes silence the reader makes up: a header that says the file is longer than it is costs only what it
-    // holds, as it claims, never more than that most.
+    // keeps is at most longestSeconds at keptRate, whatever the file says. Silence, but for the first second after a sound, is
+    // kept only as a sound follows it: it is a pause then, and else a file's silent end, or what a reader makes up where a
+    // header says that the file is longer than it is. Nor is any sound looked for after more of it than mostHeldBack, as a few
+    // bytes can say hours of it, in many channels.
+    constexpr float quietest = 1.0e-7f;           // no hit is found of less (devices::detectOnsets()); an Opus file's silence isn't zero
+    constexpr juce::int64 mostHeldBack = 1 << 30; // samples, each channel's: three hours in stereo at 48 kHz
     const auto every = std::max (1, (int) std::ceil (reader->sampleRate / keptRate));
     const auto rate = reader->sampleRate / every;
     const auto frames = std::min (reader->lengthInSamples, (juce::int64) (longestSeconds * reader->sampleRate));
@@ -138,7 +142,8 @@ std::optional<std::vector<double>> Transients::analyse (const juce::File& file, 
     const auto most = (int) std::min ((juce::int64) (keptRate * longestSeconds), frames / every + 1);
     juce::AudioBuffer<float> audio (1, std::max (1, most));
     auto* kept = audio.getWritePointer (0);
-    auto count = 0;
+    auto count = 0, numHeldBack = 0;
+    auto wasSilent = true;
 
     for (juce::int64 start = 0; start < frames; start += piece)
     {
@@ -146,13 +151,30 @@ std::optional<std::vector<double>> Transients::analyse (const juce::File& file, 
             return std::nullopt;
 
         const auto length = (int) std::min ((juce::int64) piece, frames - start);
-        const auto usedUp = reader->input != nullptr && reader->input->isExhausted(); // before: what a decoder holds comes now
 
         if (! reader->read (&read, 0, length, start, true, true))
             read.clear (0, length);
 
         AudioWork::noteRead (length * bytesPerFrame);
-        auto silent = true;
+
+        if (progress != nullptr)
+            progress (0.5f * (float) ((double) (start + length) / (double) frames)); // then the hits are found
+
+        const auto isSilent = read.getMagnitude (0, length) < quietest;
+
+        if (std::exchange (wasSilent, isSilent) && isSilent)
+        {
+            numHeldBack += length / every;
+
+            if ((juce::int64) numHeldBack * every * channels > mostHeldBack)
+                break;
+
+            continue;
+        }
+
+        for (; numHeldBack > 0; --numHeldBack)
+            if (count < most)
+                kept[count++] = 0.0f;
 
         for (int i = 0; i + every <= length; i += every)
         {
@@ -168,18 +190,9 @@ std::optional<std::vector<double>> Transients::analyse (const juce::File& file, 
                 sum += mixed;
             }
 
-            const auto sample = sum / (float) every;
-            silent = silent && juce::exactlyEqual (sample, 0.0f);
-
             if (count < most)
-                kept[count++] = sample;
+                kept[count++] = sum / (float) every;
         }
-
-        if (progress != nullptr)
-            progress (0.5f * (float) ((double) (start + length) / (double) frames)); // then the hits are found
-
-        if (silent && usedUp)
-            break;
     }
 
     if (framesKept != nullptr)

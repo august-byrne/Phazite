@@ -11,6 +11,7 @@
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
+#include "model/engine/AudioFiles.h"
 #include "player/devices/InstrumentLoads.h"
 #include "player/devices/PlayedDevice.h"
 #include "text/Text.h"
@@ -1489,9 +1490,7 @@ void SamplerEditor::chooseInstrument()
 
 void SamplerEditor::chooseFile()
 {
-    // not user text: the chooser's pattern of file names, which no one reads as words
-    const juce::String pattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-    chooser = std::make_unique<juce::FileChooser> (words::samplerEditor::chooseSound, juce::File(), pattern);
+    chooser = std::make_unique<juce::FileChooser> (words::samplerEditor::chooseSound, juce::File(), getSoundFilePattern());
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safe = juce::Component::SafePointer<SamplerEditor> (this)] (const juce::FileChooser& chosen)
                           {

@@ -617,7 +617,7 @@ namespace
             const auto& path = clip.sound.file;
             const auto file = readSongPath (path, song.getFile().getParentDirectory());
             juce::AudioFormatManager formats;
-            formats.registerBasicFormats();
+            registerAudioFormats (formats);
             const auto reader = makeAudioReader (formats, file);
 
             if (reader == nullptr)

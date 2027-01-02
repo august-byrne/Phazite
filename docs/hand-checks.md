@@ -98,6 +98,12 @@ Needs one with an ASIO® driver, and a microphone or a guitar.
 | 31 | Record eight bars with the sustain pedal, the mod wheel and the pitch bend; play without recording and press Ctrl+Shift+C; then hold a key and unplug the keyboard | The take plays as you played it, and no note rings on into the next clip; what you played without recording is a clip too; the held note ends | H10, H11, F3, G93, W3, W6, BS1, BS26 | |
 | 32 | Right-click a synth's knob, choose MIDI Learn and turn a hardware knob; save, open the project again and turn it once more | It turns the knob both times | W10 to W13 | |
 
+### An iPhone
+
+| # | Do | Right when | From | Checked on |
+|---|---|---|---|---|
+| 56 | Record a few words in Voice Memos as it is set, then again with Lossless as its Audio Quality, and, where the iPhone can, one with a second layer. Send them to the PC and drop them into a song, all at once; load one in a Sampler | Each has a track of its own and plays at its pitch, from where the recording begins to its end | | |
+
 ### Your own plug-ins (S3.4)
 
 Needs about twenty VST®3 plug-ins, the ones you use most among them. Write what failed under the table.

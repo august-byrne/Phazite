@@ -10,6 +10,7 @@
 #include "EnginePlayback.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
+#include "M4aFiles.h"
 #include "RealPaths.h"
 #include "SfzCheck.h"
 #include "SongCheck.h"
@@ -2871,6 +2872,113 @@ TEST_CASE ("Fuzz: a damaged MP3 is read to its end, no longer than its bytes can
                            if (std::memcmp (part.getReadPointer (c), whole.getReadPointer (c, start), (size_t) numSamples * sizeof (float))
                                != 0)
                                return "other samples after a jump to " + std::to_string (start) + " of " + std::to_string (length);
+                   }
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a damaged M4A file is read to its end, no longer than its bytes can be, and the same however a place is reached, or "
+           "refused with its reason")
+{
+    namespace m4a = phazite::test::m4a;
+    using Pieces = m4a::Form::Pieces;
+    juce::Random random (2701);
+    std::vector<juce::MemoryBlock> seeds;
+
+    // Short ones of both codings: the file's outline before the sound, after it, and in pieces with some of it each.
+    const auto addAac = [&] (int rateIndex, int numChannels, const m4a::Form& form, const std::vector<m4a::Edit>& edits = {})
+    {
+        m4a::Track track { .description = m4a::describeAac (rateIndex, numChannels, form.version), .packets = {}, .edits = edits };
+
+        for (const auto& packet : m4a::makeRandomAac (random, rateIndex, numChannels, 6))
+            track.packets.push_back (m4a::writeAac (packet, rateIndex));
+
+        if (form.sizes == m4a::Form::Sizes::oncePerPiece)
+            m4a::makeEvenlyLong (track);
+
+        seeds.push_back (m4a::makeFile ({ track }, form));
+    };
+    addAac (4, 2, { .gapNote = " 00000000 00000840 000001C0 0000000000000E00" }, { { 0.08, 2112 } });
+    addAac (3, 1, { .pieces = Pieces::fromPiece });
+    addAac (7, 2, { .pieces = Pieces::fromFile, .packetsInPiece = 2 });
+    addAac (4, 1,
+            { .pieces = Pieces::fromLast, .sizes = m4a::Form::Sizes::oncePerPiece, .length = m4a::Form::Length::inLong, .saysMore = true });
+    addAac (4, 6, { .isOutlineLast = true, .sizes = m4a::Form::Sizes::inShort });
+
+    const auto addLossless = [&] (const m4a::Lossless& lossless, const m4a::Form& form)
+    {
+        std::vector<std::vector<int>> samples ((size_t) lossless.numChannels);
+
+        for (auto& channel : samples)
+            for (int i = 0; i < 1500; ++i)
+                channel.push_back ((int) std::lround (std::sin (0.05 * i) * (double) (1 << (lossless.bitsPerSample - 3)))
+                                   + random.nextInt (i < 700 ? 5 : 500));
+
+        seeds.push_back (m4a::makeFile ({ { .description = m4a::describeLossless (lossless, form.version),
+                                            .packets = m4a::writeLossless (samples, lossless, random),
+                                            .samplesPerPacket = lossless.samplesPerPacket,
+                                            .samplesInLast = 1500 % lossless.samplesPerPacket } },
+                                        form));
+    };
+    addLossless ({ .samplesPerPacket = 400 }, { .isOutlineLast = true });
+    addLossless ({ .bitsPerSample = 24, .numChannels = 1, .samplesPerPacket = 400 }, { .hasFarPlaces = true, .version = 1 });
+
+    const TemporaryFolder temporary;
+    const auto file = temporary.folder.getChildFile ("Memo.m4a");
+
+    fuzz::run ("M4A files", seeds, fuzz::Shape::bytes, 1000,
+               [&file] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! file.replaceWithData (input.getData(), input.getSize()))
+                       return "a file that can't be written";
+
+                   const auto reader = phazite::makeAudioReader (file);
+                   const auto whyNot = phazite::findWhyNoSound (file, file.getFileName());
+
+                   if (reader == nullptr)
+                       return whyNot.contains (file.getFileName()) ? std::string() : "a file refused without its reason";
+
+                   const auto length = reader->lengthInSamples;
+                   const auto numChannels = (int) reader->numChannels;
+                   constexpr int mostChannels = 6, mostInByte = 2048; // 16384 samples in 8 bytes
+
+                   if (whyNot.isNotEmpty())
+                       return "a reason why what can be read can't be: " + whyNot.toStdString();
+
+                   if (numChannels < 1 || numChannels > mostChannels)
+                       return std::to_string (numChannels) + " channels";
+
+                   if (length <= 0 || length > (juce::int64) input.getSize() * mostInByte)
+                       return "a length its bytes can't hold: " + std::to_string (length);
+
+                   const auto read = [&reader, numChannels] (juce::int64 start, int numSamples)
+                   {
+                       std::vector<std::vector<int>> samples ((size_t) numChannels, std::vector<int> ((size_t) numSamples, 1));
+                       std::vector<int*> channels;
+
+                       for (auto& channel : samples)
+                           channels.push_back (channel.data());
+
+                       reader->read (channels.data(), numChannels, start, numSamples, false);
+                       return samples;
+                   };
+
+                   // Its start, its end and places between, each read by itself and with what is before it.
+                   juce::Random places (length);
+
+                   for (int i = 0; i < 12; ++i)
+                   {
+                       constexpr int numSamples = 700;
+                       const auto anywhere = std::min ((juce::int64) (places.nextDouble() * (double) length), length - 1);
+                       const auto start = i == 0 ? 0 : i == 1 ? std::max<juce::int64> (0, length - 300) : anywhere;
+                       const auto before = (int) std::min<juce::int64> (start, places.nextInt (3000));
+                       const auto through = read (start - before, before + numSamples), alone = read (start, numSamples);
+
+                       for (size_t channel = 0; channel < alone.size(); ++channel)
+                           if (! std::equal (alone[channel].begin(), alone[channel].end(), through[channel].begin() + before))
+                               return "other samples at " + std::to_string (start) + " of " + std::to_string (length)
+                                      + " by themselves than after those before them";
                    }
 
                    return {};

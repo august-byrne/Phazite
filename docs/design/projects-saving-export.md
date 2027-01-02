@@ -26,6 +26,7 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | Stems | Built | |
 | A link to a page that plays the song, with its stems to switch on and off | Built | [sharing.md](sharing.md); shown once its server is online |
 | Export of a range or of sections | Planned | A range or the loop: roadmap step S5.8; sections have no step |
+| Audio files opened: WAV, AIFF, FLAC, MP3, M4A, Ogg Vorbis and Opus, and Windows Media on Windows | Built | M4A files in HE-AAC or another rarer coding aren't ([below](#m4a-files-iphones-voice-memos-among-them)) |
 | Freeze Track | Built | |
 | Bounce in Place | Built | |
 | Paste Bounced Audio; a selection of clips bounced to a new track | Declined | 2026-12-04: Consolidate, Bounce in Place and resampling (S5.17) cover it |
@@ -355,6 +356,46 @@ the encoders in the same order.
 - **Helix** is under RealNetworks' licence, which can't be joined with Phazite's.
 
 Phazite's own files measure as 4.0's in the table. A song of 3:30 takes about 2 seconds to encode.
+
+## M4A files, iPhones' voice memos among them
+
+An iPhone records its voice memos as M4A files: sound in an MP4 file, coded in AAC, or in Apple Lossless where that is
+chosen in its settings. Many shops and programs write such files too. Windows and Linux bring nothing that JUCE reads
+them with, so Phazite does it itself (`src/model/engine/M4aFile.h`).
+
+- **What it reads:** `.m4a` files and `.qta` ones, the QuickTime recordings that newer iPhones make, in AAC-LC or in
+  Apple Lossless, in up to 5.1 channels. They go wherever a sound can: the song, the browser, a sampler, a reverb, an
+  amp's cabinet.
+- **The sound starts where it starts in the file:** the silence that a coder puts before it, a few hundredths of a
+  second, is left out, as the file tells of it. Each sample is at its place, the same to the last bit however playback
+  gets there. A Mac plays such a file as Windows and Linux do, as its own reader comes after Phazite's.
+- **Edited and joined files:** of a file with a list of edits, what the list has is heard, without the silence it may
+  have between two. In a file that a program joined of several without coding them anew, sounds in Apple Lossless
+  follow on each other without a gap. Those in AAC have what each one's coder put around it, as in other programs:
+  nothing in the file says what of it is silence. A list of more than 1000 edits isn't followed, and the whole sound
+  is heard.
+- **Of several tracks of sound** it plays the first that it can read, those last that the file has switched off. By
+  what people found who took such files apart, an iPhone's spatial recording, in Apple's own APAC, has a copy in AAC
+  beside it: that copy plays.
+- **Not read,** and told as such: HE-AAC and the rarer forms of AAC, other codings, and files protected against
+  copying. Phazite doesn't take the `.mp4` and `.mov` files of videos at all, and says nothing of them: an import
+  copies the file into the project, and a video is large for its sound.
+- **A damaged file** plays what can be made out of it, and the rest is silent. No number in the file is believed
+  further than the file goes, so it costs no more memory or time than it is long. And a file of any kind that says it
+  is longer than a day in stereo, and than its bytes could be of any sound, isn't read: the waveforms take memory by
+  what it says.
+
+**The decoders are Phazite's own,** written for these two codings alone (2027-01-01). The free ones that exist didn't
+fit: FFmpeg's and libxaac are far larger; FDK-AAC's licence can't be joined with the GPL by the Free Software
+Foundation's list; FAAD2 has a row of memory faults on made files behind it (CVE-2018-19502 among them). The
+systems' own differ from one another, and Linux has none. Phazite's were checked against the standard's formulas and
+against FFmpeg, on files of two encoders (FFmpeg's and Fraunhofer's) and on thousands of made packets with each part
+of the coding in them (`tests/M4aFileTests.cpp` keeps the first of these checks). No recording of a real iPhone was
+there to try, so that is a [hand check](../hand-checks.md).
+
+**A file with nothing to play,** of any kind, makes no track when it is dropped into the song, and no copy of it stays
+in the project. A notice names it and says why: it can't be opened, is damaged or protected, is in a coding that Phazite
+can't read, or has no sound or no notes in it.
 
 ## Freeze
 

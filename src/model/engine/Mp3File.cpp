@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Mp3File.h"
+#include "internal/PastEnd.h"
 #include "model/base/Numbers.h"
 
 #include <algorithm>
@@ -323,7 +324,7 @@ namespace
         // moves nothing that comes after it.
         bool readSamples (int* const* destination, int numDestChannels, int startOffset, juce::int64 start, int numSamples) override
         {
-            clearSamplesBeyondAvailableLength (destination, numDestChannels, startOffset, start, numSamples, lengthInSamples);
+            numSamples = silencePastEnd (destination, numDestChannels, startOffset, start, numSamples, lengthInSamples);
 
             while (numSamples > 0)
             {

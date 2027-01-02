@@ -15,6 +15,13 @@ The full text of every step, as it was written when it was built, is in the
 
 Worked on away from the owner's PC, and asked for by the owner.
 
+- **M4A files open on Windows and Linux,** an iPhone's voice memos among them: dropped into the song, in the browser, in
+  a sampler, a reverb and an amp's cabinet. In AAC and Apple Lossless, from where the recording begins, by two decoders
+  of Phazite's own ([projects-saving-export.md](design/projects-saving-export.md#m4a-files-iphones-voice-memos-among-them)).
+- **A dropped file with nothing to play says why:** it is damaged, protected against copying, in a coding that Phazite
+  can't read, or empty. Until now it left an empty track, and nothing said so.
+- **The hits of a recording that begins silent are found:** the ticks along an audio clip and what Quantize Audio moves.
+  In a WAV or AIFF file with more than a second of silence at its start Phazite found none.
 - **F8 finds an effect by the name it has elsewhere:** chorus, flanger, de-esser, gate, bitcrusher, tape stop and more,
   each added as the device of Phazite's that does it, set that way; and words such as echo or equalizer for the devices
   themselves ([browser.md](design/browser.md#the-plug-in-picker)).

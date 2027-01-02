@@ -193,9 +193,14 @@ std::optional<SoundKey> getKeyFromName (const juce::String&, bool notesAlone = t
 // hasn't ("Shaker 2", "Shaker") or with different tempos or keys ("Vox Am", "Vox Em") aren't alike.
 bool areNamesAlike (const juce::String&, const juce::String&);
 
-// The formats Phazite reads audio files in: JUCE's (WAV, AIFF, FLAC, Ogg Vorbis, MP3 and what the system adds), from any
-// thread.
+// The formats Phazite reads audio files in: JUCE's (WAV, AIFF, FLAC, Ogg Vorbis, Opus, MP3 and what the system adds) and its
+// own of M4A files (M4aFile.h), from any thread. registerAudioFormats() gives the same to a manager of a caller's own, which
+// reads the user's files too.
 juce::AudioFormatManager& getAudioFormats();
+void registerAudioFormats (juce::AudioFormatManager&);
+
+// The names of the files these read, as a file chooser takes them ("*.wav;*.aiff").
+juce::String getSoundFilePattern();
 
 // The highest rate a sound file may say it has: a WAV's header takes any number for it (4 GHz, in a file made to), and
 // what plays a sound steps through it by its rate (a sampler's voices; a clip's resampler, which a file at thousands of
@@ -210,6 +215,10 @@ inline constexpr double highestSampleRate = 768000.0;
 std::unique_ptr<juce::AudioFormatReader> makeAudioReader (const juce::File&);
 std::unique_ptr<juce::AudioFormatReader> makeAudioReader (juce::AudioFormatManager&, const juce::File&);
 std::unique_ptr<juce::AudioFormatReader> makeAudioReader (juce::AudioFormat&, std::unique_ptr<juce::InputStream>);
+
+// Why a sound file has nothing to play, as a sentence for the user, who knows it by this name: no reader of it
+// (makeAudioReader()), for what its format says of it, or not one sample. Empty for a file that has. Any thread, which reads it.
+juce::String findWhyNoSound (const juce::File&, const juce::String& name);
 
 // Silence in place of every sample read from a file that isn't sound (devices::soundOf(): not a number, an infinity, or beyond
 // any level sound has), as a float file can hold: a sampler reading one between its samples spreads it to its neighbours, its

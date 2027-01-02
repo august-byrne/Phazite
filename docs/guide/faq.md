@@ -70,7 +70,7 @@ Yes, as DAWproject files. Bitwig Studio, Studio One and Cubase can save them. **
 
 Phazite saves DAWproject files too. Your VST3 plug-ins keep their settings. Phazite's own devices are bounced to audio so the song sounds the same.
 
-You can drag MIDI and audio files straight into the playlist.
+You can drag MIDI and audio files straight into the playlist, voice memos from an iPhone too.
 
 ## How can I help?
 

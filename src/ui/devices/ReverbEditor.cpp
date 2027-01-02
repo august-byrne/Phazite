@@ -7,6 +7,7 @@
 #include "devices/reverb/Reverb.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
+#include "model/engine/AudioFiles.h"
 #include "player/devices/PlayedDevice.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
@@ -870,9 +871,7 @@ private:
 
     void chooseFile()
     {
-        // not user text: the chooser's pattern of file names, which no one reads as words
-        const juce::String pattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-        chooser = std::make_unique<juce::FileChooser> (words::reverbEditor::chooseSound, juce::File(), pattern);
+        chooser = std::make_unique<juce::FileChooser> (words::reverbEditor::chooseSound, juce::File(), getSoundFilePattern());
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [safe = juce::Component::SafePointer<SoundRow> (this)] (const juce::FileChooser& chosen)
                               {

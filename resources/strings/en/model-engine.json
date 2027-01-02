@@ -3,5 +3,26 @@
   "keys": {
     "inMajor": "{{note}} major",
     "inMinor": "{{note}} minor"
+  },
+  "sounds_note": "Why a sound file can't be imported, named by {{file}}.",
+  "sounds": {
+    "empty": "There is no sound in {{file}}.",
+    "unopened": "Phazite couldn't open {{file}}.",
+    "unknown": "Phazite can't read {{file}}: it is damaged, or in a form that Phazite doesn't know."
+  },
+  "m4a_note": "Why Phazite can't read an M4A file (sound in an MP4 file, as iPhones record it), named by {{file}}. {{coding}} is what its sound is coded in: one of the codings below, or four letters by which the file names it.",
+  "m4a": {
+    "damaged": "Phazite can't read {{file}}: it is damaged, or not an M4A file.",
+    "isProtected": "{{file}} is protected against copying, so only the program it was bought for can play it.",
+    "otherCoding": "The sound in {{file}} is {{coding}}, which Phazite can't read. It reads M4A files in AAC-LC and Apple Lossless.",
+    "channels": "{{file}} has more channels than Phazite can read from an M4A file.",
+    "layout": "Phazite can't read how the channels in {{file}} are laid out.",
+    "codings": {
+      "highEfficiency": "HE-AAC",
+      "unified": "xHE-AAC",
+      "main": "AAC Main",
+      "otherAac": "another form of AAC",
+      "spatial": "Apple's spatial sound (APAC)"
+    }
   }
 }

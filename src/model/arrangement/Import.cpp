@@ -18,11 +18,13 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-engine.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <mutex>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace phazite
@@ -540,6 +542,9 @@ std::optional<ImportedFile> readForImport (const juce::File& file, const juce::F
 {
     ImportedFile read { file, getFileKind (file) };
 
+    if (read.kind == FileKind::midi && ! readMidiFile (file).has_value())
+        read.problem = words::audioWork::noNotes (file.getFileName());
+
     if (read.kind != FileKind::audio)
         return read;
 
@@ -556,6 +561,21 @@ std::optional<ImportedFile> readForImport (const juce::File& file, const juce::F
     if (const auto reader = makeAudioReader (read.copy); reader != nullptr)
         read.info = readAudioFileInfo (*reader, read.copy.getFileNameWithoutExtension());
 
+    if (read.info.getSeconds() > 0.0)
+        return read;
+
+    // The general words where it can be read now all the same, from a place on a network say.
+    const auto why = findWhyNoSound (read.copy, file.getFileName());
+    read.problem = why.isNotEmpty() ? why : juce::String (text::model::engine::sounds::unknown (file.getFileName()));
+
+    if (std::exchange (read.wroteCopy, false))
+    {
+        read.copy.deleteFile();
+        releaseName (read.copy);
+    }
+
+    read.copy = file;
+    read.brought = false;
     return read;
 }
 
@@ -717,15 +737,16 @@ std::vector<ClipID> addImportedFiles (Song& song, const std::vector<ImportedFile
         if (const auto tracks = getTrackIDs (song); ! tracks.empty())
             after = tracks.back();
 
+    const auto hasClip = [] (const ImportedFile& imported) { return isClipFile (imported.kind) && imported.problem.isEmpty(); };
     std::vector<ClipID> added;
-    const UndoStep step (song, words::steps::addFile (files.size()));
+    const UndoStep step (song, words::steps::addFile (std::count_if (files.begin(), files.end(), hasClip)));
 
     for (const auto& imported : files)
     {
         const auto& file = imported.file;
         const auto kind = imported.kind;
 
-        if (! isClipFile (kind))
+        if (! hasClip (imported))
             continue;
 
         // A new track is named after the file, and colored by what its name says it is.
@@ -843,6 +864,8 @@ namespace
 
             if (added != nullptr)
                 added (clips);
+
+            tellProblems (context);
         }
 
         void discard (ProjectContext& context) override { deleteUnused (context, copies.take()); }
@@ -866,6 +889,30 @@ namespace
         juce::String describeWhy (text::Built (*ofOne) (text::Part), text::Text ofMany) const
         {
             return paths.size() == 1 ? juce::String (ofOne (juce::File (paths[0]).getFileName())) : juce::String (ofMany);
+        }
+
+        // Each file with nothing to play, and why, of so many: with all of a folder's dropped, the rest are only counted.
+        void tellProblems (const ProjectContext& context) const
+        {
+            constexpr std::size_t mostTold = 4;
+            std::vector<juce::String> problems;
+
+            for (const auto& file : files)
+                if (file.problem.isNotEmpty())
+                    problems.push_back (file.problem);
+
+            if (problems.empty())
+                return;
+
+            const auto title = problems.size() == files.size() ? juce::String (words::audioWork::nothingImported)
+                                                               : juce::String (words::audioWork::notImported (problems.size()));
+            const auto left = problems.size() - std::min (problems.size(), mostTold);
+            problems.resize (problems.size() - left);
+
+            if (left > 0)
+                problems.push_back (words::audioWork::moreNotImported (left));
+
+            reportProblem (context, title, text::joinParagraphs (std::vector<text::Part> (problems.begin(), problems.end())));
         }
     };
 

@@ -144,6 +144,106 @@ TEST_CASE ("A dropped file is read in the background, and its clip and its one u
     CHECK_FALSE (phazite::importFilesInBackground (s.context, { text.getFullPathName() }, s.firstTrack, at (0.0)));
 }
 
+TEST_CASE ("A dropped file with nothing to play makes no track and leaves no copy, and the user is told which and why")
+{
+    phazite::test::TestSong s;
+    auto& song = getSong (s);
+    Problems problems (s.context);
+    const auto folder = s.getSoundsFolder(), audioFolder = s.getProject().getAudioFolder();
+    REQUIRE (folder.createDirectory());
+    song.getHistory().clear();
+
+    const auto writeWords = [&folder] (const juce::String& name)
+    {
+        const auto file = folder.getChildFile (name);
+        REQUIRE (file.replaceWithText ("Only some words."));
+        return file.getFullPathName();
+    };
+    const auto writeTone = [&folder] (const juce::String& name)
+    { return phazite::test::writeSound (folder.getChildFile (name), 1.0).getFullPathName(); };
+    const auto drop = [&] (const juce::StringArray& paths)
+    {
+        std::vector<phazite::ClipID> added;
+        REQUIRE (phazite::importFilesInBackground (s.context, paths, s.firstTrack, at (4.0),
+                                                   [&added] (const std::vector<phazite::ClipID>& clips) { added = clips; }));
+        phazite::test::waitForAudioWork (s.context);
+        return added;
+    };
+    const auto countCopies = [&audioFolder] { return audioFolder.getNumberOfChildFiles (juce::File::findFiles); };
+
+    SUBCASE ("One file")
+    {
+        CHECK (drop ({ writeWords ("Memo.m4a") }).empty());
+        CHECK (problems.told
+               == juce::StringArray { "Nothing was imported: Phazite can't read Memo.m4a: it is damaged, or not an M4A file." });
+        CHECK (phazite::getTrackIDs (song).size() == 1);
+        CHECK (phazite::getClips (song, s.firstTrack).empty());
+        CHECK_FALSE (phazite::canUndo (song));
+        CHECK (countCopies() == 0);
+
+        // Its name is free again for another.
+        const auto added = drop ({ writeTone ("Memo.wav") });
+        REQUIRE (added.size() == 1);
+        CHECK (phazite::getClipFile (song, added[0]) == audioFolder.getChildFile ("Memo.wav"));
+        CHECK (problems.told.size() == 1);
+    }
+
+    SUBCASE ("Some of several: the first that plays is on the track they were dropped on")
+    {
+        juce::MidiFile silent; // a track of nothing but its name
+        juce::MidiMessageSequence name;
+        name.addEvent (juce::MidiMessage::textMetaEvent (3, "Nothing"));
+        silent.addTrack (name);
+        const auto midi = folder.getChildFile ("Nothing.mid");
+        {
+            juce::FileOutputStream stream (midi);
+            REQUIRE (silent.writeTo (stream));
+        }
+
+        const auto added = drop ({ writeWords ("Broken.wav"), writeTone ("Kick.wav"), midi.getFullPathName(), writeTone ("Snare.wav") });
+        REQUIRE (added.size() == 2);
+        CHECK (phazite::getClipTrack (song, added[0]) == s.firstTrack);
+        CHECK (phazite::getTrackIDs (song).size() == 2);
+        CHECK (phazite::describeUndo (&song) == juce::String ("Undo Add Files"));
+        CHECK (countCopies() == 2);
+        REQUIRE (problems.told.size() == 1);
+        CHECK (problems.told[0]
+               == juce::String ("2 files weren't imported: Phazite can't read Broken.wav: it is damaged, or in a form that Phazite "
+                                "doesn't know.\n\nThere are no notes that Phazite can read in Nothing.mid."));
+    }
+
+    SUBCASE ("One that plays among two is a step of one file")
+    {
+        CHECK (
+            drop ({ writeTone ("Kick.wav"), phazite::test::writeSound (folder.getChildFile ("Empty.wav"), 0.0).getFullPathName() }).size()
+            == 1);
+        CHECK (phazite::describeUndo (&song) == juce::String ("Undo Add File"));
+        CHECK (countCopies() == 1);
+        CHECK (problems.told == juce::StringArray { "1 file wasn't imported: There is no sound in Empty.wav." });
+    }
+
+    SUBCASE ("Of a whole folder of them, the first few are told of")
+    {
+        juce::StringArray paths;
+
+        for (int i = 1; i <= 6; ++i)
+            paths.add (writeWords ("Words " + juce::String (i) + ".m4a"));
+
+        CHECK (drop (paths).empty());
+        REQUIRE (problems.told.size() == 1);
+        CHECK (problems.told[0].startsWith ("Nothing was imported: Phazite can't read Words 1.m4a:"));
+        CHECK (problems.told[0].contains ("Words 4.m4a"));
+        CHECK_FALSE (problems.told[0].contains ("Words 5.m4a"));
+        CHECK (problems.told[0].endsWith ("\n\n2 more files have nothing that Phazite can play."));
+
+        // Five: the last paragraph is of one.
+        paths.remove (0);
+        CHECK (drop (paths).empty());
+        REQUIRE (problems.told.size() == 2);
+        CHECK (problems.told[1].endsWith ("\n\n1 more file has nothing that Phazite can play."));
+    }
+}
+
 TEST_CASE ("When the song changes so that what was read no longer fits, nothing changes and the user is told")
 {
     phazite::test::TestSong s;
