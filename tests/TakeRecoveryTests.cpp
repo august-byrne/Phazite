@@ -2316,12 +2316,18 @@ struct AppSession
         open (file);
     }
 
-    // Half a second recorded on the first track, from a beat on; the track's name.
+    // Half a second recorded on the first track, from a beat on; the track's name. A song with a file of its own is saved
+    // just before: what is unsaved as a recording begins is autosaved at the timer's next tick, a quarter of a second away at
+    // most, and whether that comes before or after the crash that a test makes then would be chance.
     juce::String record (EnginePlayback& playback, double beat = 0.0)
     {
         const auto track = phazite::getAllPlaylistTracks (getContext()).front();
         phazite::setTrackInput (getContext(), track, "1");
         phazite::setArmed (getContext(), track, true);
+
+        if (! session.isUntitled())
+            REQUIRE (getProject().save().wasOk());
+
         phazite::movePlayhead (getContext(), at (beat));
         playback.play (0.01);
         phazite::startRecording (getProject().getSong());
@@ -2355,6 +2361,7 @@ struct AppSession
     // Its folder, where a crash would leave it, copied into another.
     juce::File crash (const juce::File& to) { return ::crash (getContext(), getProject(), to); }
 
+    const phazite::test::HeldClock clock; // so that nothing is autosaved for having waited, however slow the machine is
     phazite::Settings settings;
     phazite::RecentProjects recent { settings };
     phazite::ProjectSession session;
